@@ -15,3 +15,19 @@ _Avoid_: Base (when meaning a single source), extension (when meaning a source i
 **Layer stack**:
 An ordered list of layers, lowest first, whose merged result is what the game actually loads.
 _Avoid_: Load order (when meaning the stack itself), bases
+
+**Top layer**:
+The layer a stack is built up from: it and everything it depends on make the stack. Usually the mod under development.
+_Avoid_: Target mod, SWI (when meaning any top layer)
+
+**Game path**:
+A file's path as the game addresses it: lowercase, forward slashes, relative to the game root.
+_Avoid_: Catalog path, file path
+
+**Merged file**:
+What a layer stack makes of one game path: the file the game actually loads there.
+_Avoid_: Patched file, final file
+
+**Op outcome**:
+What happened to one diff op during a merge: applied, or skipped and why.
+_Avoid_: Patch result, failure (when the game merely skips the op)
