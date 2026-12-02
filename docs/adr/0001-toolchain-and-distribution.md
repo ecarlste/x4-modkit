@@ -37,6 +37,7 @@ Facts that constrained the choice:
 - **GitHub Release tarballs or GitHub Packages instead of npm:** tarball URLs can't take semver ranges and have to be bumped by hand. GitHub Packages needs an auth token even to install public packages. Neither fits the `npx` convention that other harnesses use.
 - **Bundling the MCP into one committed JS file for the plugin:** it works without npm, but it adds a second build path just to avoid the one channel every consumer already uses.
 - **One package with an `x4-modkit/mcp` subpath:** every mod repo would pull in the MCP SDK.
+- **One repo per npm package:** mcp is a thin layer over core, so most changes cross the boundary. Separate repos would turn each of those into a sequence: release core, bump mcp, open a second PR. mcp's CI also couldn't test against unreleased core, and the plugin would need a home in another repo. With two packages, a workspace needs only one plain CI workflow, and both packages can use npm trusted publishing from it. Splitting later is cheap (`git subtree split`), so this is a two-way door.
 
 ## Consequences
 
