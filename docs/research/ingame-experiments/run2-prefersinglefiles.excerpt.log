@@ -1,0 +1,59 @@
+[=ERROR=] 0.00 WareDB::Import(): ware 'x4mk_l2' has transport type 'container' but not the corresponding transport tag 'container'
+[=ERROR=] 0.00 WareDB::Import(): Duplicate definition of 'x4mk_l2' in file 'libraries\wares'
+[=ERROR=] 5.51 [x4mk] autostart: starting gamestart x4mk_test
+[=ERROR=] 0.00 WareDB::Import(): ware 'x4mk_l2' has transport type 'container' but not the corresponding transport tag 'container'
+[=ERROR=] 0.00 WareDB::Import(): Duplicate definition of 'x4mk_l2' in file 'libraries\wares'
+[Init   ] 0.00 Starting new game using gamestart 'x4mk_test' in 8.00 (590967)
+[=ERROR=] 0.00 Property lookup failed: readtext.{11513L}.{4L}
+[=ERROR=] 0.00 Multiple matching nodes for path '//debug_text[@comment='m4']' in patch file 'extensions\x4mk_diffpatch\extensions\x4mk_difftarget\md\x4mk_e.xml'. Skipping node.
+[=ERROR=] 0.00 No matching node for path '//debug_text[@comment='e9-missing']' in patch file 'extensions\x4mk_diffpatch\extensions\x4mk_difftarget\md\x4mk_e.xml'. Skipping node.
+[=ERROR=] 0.00 Cannot replace a node as an attribute or text for path '//debug_text[@comment='r2']' node in patch file 'extensions\x4mk_diffpatch\extensions\x4mk_difftarget\md\x4mk_e2.xml'. Skipping node.
+[=ERROR=] 0.00 Invalid pos attribute 'bogus' for path '//debug_text[@comment='p1']' node in patch file 'extensions\x4mk_diffpatch\extensions\x4mk_difftarget\md\x4mk_e3a.xml'. Skipping node.
+[=ERROR=] 0.00 Invalid pos attribute 'append' for path '//debug_text[@comment='p2']' node in patch file 'extensions\x4mk_diffpatch\extensions\x4mk_difftarget\md\x4mk_e3b.xml'. Skipping node.
+[=ERROR=] 0.00 Property lookup failed: readtext.{1790001L}.{2L}
+[=ERROR=] 0.00 extensions\x4mk_difftarget\md\x4mk_l.xml(12): Warning while parsing expression: Property lookup failed
+* Input: 'x4mk L6 t2=' + {1790001,2}
+[=ERROR=] 0.00 Skipping MD file extensions\x4mk_difftarget\md\x4mk_l4.xml: Script name 'X4MK_L4' already found in file extensions\x4mk_difftarget\md\x4mk_l4.xml
+[=ERROR=] 0.00 Skipping MD file extensions\x4mk_l5\md\x4mk_l5.xml: Script name 'X4MK_L5' already found in file extensions\x4mk_l5\md\x4mk_l5.xml
+[=ERROR=] 0.00 No matching node for path '(//event_object_signalled[@object="this.sector"][@param="'police'"][@check="false"])[2]' in patch file 'extensions\starwarsmod_m1\aiscripts\move.seekenemies.xml'. Skipping node.
+[Scripts] 0.00 *** Context:md.X4MK_L4.Run: x4mk L4 base
+[Scripts] 0.00 *** Context:md.X4MK_L4.Run: x4mk L4 ext diff from earlier extension (l4_d1)
+[Scripts] 0.00 *** Context:md.X4MK_L4.Run: x4mk L4 ext diff from same extension as subst (l4_s)
+[Scripts] 0.00 *** Context:md.X4MK_L4.Run: x4mk L4 ext diff from later extension (l4_d2)
+[Scripts] 0.00 *** Context:md.X4MK_L4.Run: x4mk L4 end
+[Scripts] 0.00 *** Context:md.X4MK_E.Run: x4mk E begin
+[Scripts] 0.00 *** Context:md.X4MK_E.Run: x4mk E1 a
+[Scripts] 0.00 *** Context:md.X4MK_E.Run: x4mk E1 b
+[Scripts] 0.00 *** Context:md.X4MK_E.Run: x4mk m4
+[Scripts] 0.00 *** Context:md.X4MK_E.Run: x4mk m4
+[Scripts] 0.00 *** Context:md.X4MK_E.Run: x4mk m5
+[Scripts] 0.00 *** Context:md.X4MK_E.Run: x4mk m5
+[Scripts] 0.00 *** Context:md.X4MK_E.Run: x4mk E end
+[Scripts] 0.00 *** Context:md.X4MK_E.Run: x4mk s10
+[Scripts] 0.00 *** Context:md.X4MK_E2.Run: x4mk E2 begin
+[Scripts] 0.00 *** Context:md.X4MK_E2.Run: x4mk r2
+[Scripts] 0.00 *** Context:md.X4MK_E2.Run: x4mk E2 end
+[Scripts] 0.00 *** Context:md.X4MK_E3A.Run: x4mk E3a begin
+[Scripts] 0.00 *** Context:md.X4MK_E3A.Run: x4mk p1
+[Scripts] 0.00 *** Context:md.X4MK_E3A.Run: x4mk E3a end
+[Scripts] 0.00 *** Context:md.X4MK_E3B.Run: x4mk E3b begin
+[Scripts] 0.00 *** Context:md.X4MK_E3B.Run: x4mk p2
+[Scripts] 0.00 *** Context:md.X4MK_E3B.Run: x4mk E3b end
+[Scripts] 0.00 *** Context:md.X4MK_L.Run: x4mk L begin
+[Scripts] 0.00 *** Context:md.X4MK_L.Run: x4mk L1 anchor
+[Scripts] 0.00 *** Context:md.X4MK_L.Run: x4mk L1 applied: folder=x4mk_l1_a id=x4mk_l1_z
+[Scripts] 0.00 *** Context:md.X4MK_L.Run: x4mk L1 applied: folder=x4mk_l1_b id=x4mk_l1_y
+[Scripts] 0.00 *** Context:md.X4MK_L.Run: x4mk L1 end
+[Scripts] 0.00 *** Context:md.X4MK_L.Run: x4mk L2 ware name=x4mk L2 from x4mk_difftarget (earlier)
+[Scripts] 0.00 *** Context:md.X4MK_L.Run: x4mk L6 t1=L6 l044 t1
+[Scripts] 0.00 *** Context:md.X4MK_L.Run: x4mk L6 t2==ReadText1790001-2=
+[Scripts] 0.00 *** Context:md.X4MK_L.Run: x4mk L end
+[Scripts] 0.00 *** Context:md.X4MK_RIF.Run: x4mk RIF begin
+[Scripts] 0.00 *** Context:md.X4MK_RIF.Run: x4mk rif1 (if=mdscript: doc node)
+[Scripts] 0.00 *** Context:md.X4MK_RIF.Run: x4mk rif2 (if=cues: root element)
+[Scripts] 0.00 *** Context:md.X4MK_RIF.Run: x4mk rif3 (if=self::: sel node)
+[Scripts] 0.00 *** Context:md.X4MK_RIF.Run: x4mk rif4sib
+[Scripts] 0.00 *** Context:md.X4MK_RIF.Run: x4mk rif4 (if=sibling: parent)
+[Scripts] 0.00 *** Context:md.X4MK_RIF.Run: x4mk RIF end
+[Scripts] 0.00 *** Context:md.X4MK_L5.Run: x4mk L5 loose file won
+[Scripts] 15.02 *** Context:md.X4MK_L.Quit: x4mk quit
