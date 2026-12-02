@@ -39,3 +39,15 @@ _Avoid_: Known-harmless, KNOWN, exceptions, ignore list
 **Allowlist entry**:
 One item on an allowlist: what it matches, why it is accepted, and optionally the issue that will remove it.
 _Avoid_: Known issue, exception
+
+**Id kind**:
+A category of named game object that is defined in one place and named from others: a macro, ware, faction, cue or text entry, for example.
+_Avoid_: Id type, object type
+
+**Definition**:
+The element in a merged file that brings an id of some kind into existence.
+_Avoid_: Declaration
+
+**Reference**:
+A place in a merged file that names an id of some kind and expects it to be defined elsewhere.
+_Avoid_: Usage, link
