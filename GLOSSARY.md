@@ -31,3 +31,11 @@ _Avoid_: Patched file, final file
 **Op outcome**:
 What happened to one diff op during a merge: applied, or skipped and why.
 _Avoid_: Patch result, failure (when the game merely skips the op)
+
+**Allowlist**:
+A mod's list of op outcomes and debug-log lines that it accepts and that don't count against it, each with a reason.
+_Avoid_: Known-harmless, KNOWN, exceptions, ignore list
+
+**Allowlist entry**:
+One item on an allowlist: what it matches, why it is accepted, and optionally the issue that will remove it.
+_Avoid_: Known issue, exception
