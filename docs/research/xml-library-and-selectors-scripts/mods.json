@@ -1,0 +1,128 @@
+{
+ "headhunter": {
+  "files": 8,
+  "ops": {
+   "replace": 20,
+   "remove": 6,
+   "add": 18
+  },
+  "attrs": {
+   "replace@sel": 20,
+   "remove@sel": 6,
+   "add@sel": 18,
+   "add@pos": 13,
+   "add@type": 1,
+   "add@if": 1,
+   "add@silent": 1
+  },
+  "pos": {
+   "before": 5,
+   "after": 7,
+   "prepend": 1
+  },
+  "type": {
+   "@name": 1
+  },
+  "silent": {
+   "1": 1
+  },
+  "selFeatures": {
+   "leading //": 41,
+   "final /@attr": 18,
+   "[@a='v']": 43,
+   "[@a] exists": 1,
+   "double-quoted literal": 4,
+   "leading /": 3
+  },
+  "ifFeatures": {
+   "relative/other start": 1,
+   "mid //": 1,
+   "[@a='v']": 1,
+   "not()": 1
+  },
+  "xsdFail": [
+   "headhuntermd.xml <replace> //cue[@name='PapaCue']/actions/find_ship[@groupname='global.$HHAllShips']/match[@trueowner]/@trueowner"
+  ],
+  "xpathFail": [],
+  "ifSamples": [
+   "not(//radarrange[@ware='mod_ship_radarrange_01_mk1_headhunter'])"
+  ],
+  "oddSamples": [],
+  "textOps": 0,
+  "multiReplace": 0,
+  "xsdFailCount": 1
+ },
+ "bounty-hunter": {
+  "files": 5,
+  "ops": {
+   "add": 9
+  },
+  "attrs": {
+   "add@sel": 9,
+   "add@pos": 6
+  },
+  "pos": {
+   "before": 4,
+   "prepend": 2
+  },
+  "type": {},
+  "silent": {},
+  "selFeatures": {
+   "leading /": 8,
+   "[@a='v']": 6,
+   "[n]": 1,
+   "chained predicates": 1,
+   "leading //": 1
+  },
+  "ifFeatures": {},
+  "xsdFail": [],
+  "xpathFail": [],
+  "ifSamples": [],
+  "oddSamples": [],
+  "textOps": 0,
+  "multiReplace": 0,
+  "xsdFailCount": 0
+ },
+ "pirates": {
+  "files": 9,
+  "ops": {
+   "replace": 2,
+   "add": 17
+  },
+  "attrs": {
+   "replace@sel": 2,
+   "add@sel": 17,
+   "add@pos": 13
+  },
+  "pos": {
+   "after": 5,
+   "before": 8
+  },
+  "type": {},
+  "silent": {},
+  "selFeatures": {
+   "leading //": 13,
+   "final /@attr": 2,
+   "[@a='v']": 13,
+   "and": 2,
+   "leading /": 6,
+   "mid //": 9,
+   "double-quoted literal": 1,
+   "chained predicates": 1
+  },
+  "ifFeatures": {},
+  "xsdFail": [
+   "fight.attack.object.fighter.xml <add> //get_attackstrength[@object='this.assignedcontrolled' and missileresult]",
+   "fight.attack.object.fighter.xml <add> //get_attackstrength[@object='$locship' and missileresult]"
+  ],
+  "xpathFail": [],
+  "ifSamples": [],
+  "oddSamples": [
+   "<add> //get_attackstrength[@object='this.assignedcontrolled' and missileresult]",
+   "<add> //get_attackstrength[@object='$locship' and missileresult]"
+  ],
+  "textOps": 0,
+  "multiReplace": 0,
+  "xsdFailCount": 2
+ }
+}

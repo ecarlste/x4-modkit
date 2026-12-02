@@ -1,0 +1,45 @@
+{
+ "timing": {
+  "parse": 3482.8996310000575,
+  "select": 140162.81479700003,
+  "ops": 4764
+ },
+ "one": 3267,
+ "noTarget": 366,
+ "zero": 19,
+ "many": 0,
+ "err": [
+  "libraries/equipmentmods.xml <replace> /equipmentmods APPLY Only one element can be added and only after doctype",
+  "libraries/gamestarts.xml <replace> //gamestarts APPLY Only one element can be added and only after doctype",
+  "libraries/god.xml <replace> /god APPLY Only one element can be added and only after doctype",
+  "libraries/jobs.xml <replace> //jobs APPLY Only one element can be added and only after doctype",
+  "libraries/modules.xml <replace> /modules APPLY Only one element can be added and only after doctype",
+  "libraries/shipgroups.xml <replace> //groups APPLY Only one element can be added and only after doctype",
+  "libraries/ships.xml <replace> //ships APPLY Only one element can be added and only after doctype",
+  "libraries/terraforming.xml <replace> //terraforming APPLY Only one element can be added and only after doctype",
+  "libraries/timeline.xml <replace> //timeline APPLY Only one element can be added and only after doctype",
+  "md/khaak_activity.xml <replace> //mdscript APPLY Only one element can be added and only after doctype"
+ ]
+}
+ZERO:
+aiscripts/move.seekenemies.xml <add> (//event_object_signalled[@object="this.sector"][@param="'police'"][@check="false"])[2]
+libraries/constructionplans.xml <replace> /plans/plan[@id='spl_equipmentdock']/@name
+libraries/constructionplans.xml <replace> /plans/plan[@id='ter_equipmentdock']/@name
+libraries/constructionplans.xml <replace> /plans/plan[@id='pio_equipmentdock']/@name
+libraries/constructionplans.xml <replace> /plans/plan[@id='spl_equipmentdock']/@name
+libraries/drops.xml <remove> /droplists/droplist[@id='erlking_blueprint_01']
+libraries/drops.xml <remove> /droplists/droplist[@id='erlking_blueprint_02']
+libraries/drops.xml <remove> /droplists/droplist[@id='erlking_blueprint_03']
+libraries/drops.xml <remove> /droplists/droplist[@id='erlking_blueprint_04']
+libraries/drops.xml <remove> /droplists/droplist[@id='erlking_blueprint_05']
+libraries/region_definitions.xml <replace> //regions/region[@name='region_c503s01_base']
+libraries/region_definitions.xml <replace> //regions/region[@name='region_c503s01_casino']
+libraries/region_definitions.xml <replace> //regions/region[@name='region_c503s01_casino2']
+libraries/region_definitions.xml <replace> //regions/region[@name='region_c503s01_casino3']
+libraries/wares.xml <remove> //wares/ware[@id='turret_gen_m_disabler_01_mk1']
+libraries/wares.xml <remove> //wares/ware[@id='turret_gen_m_gatling_01_mk1']
+libraries/wares.xml <remove> //wares/ware[@id='turret_gen_m_shieldpierce_01_mk1']
+libraries/wares.xml <remove> //wares/ware[@id='weapon_gen_m_disabler_01_mk1']
+libraries/wares.xml <remove> //wares/ware[@id='weapon_gen_m_shieldpierce_01_mk1']
+MANY:
+

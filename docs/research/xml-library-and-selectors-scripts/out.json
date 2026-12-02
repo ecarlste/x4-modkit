@@ -1,0 +1,429 @@
+{
+ "egosoft DLCs 8.00": {
+  "files": 158,
+  "ops": {
+   "add": 1404,
+   "replace": 217,
+   "remove": 20
+  },
+  "attrs": {
+   "add@sel": 1404,
+   "add@silent": 107,
+   "replace@sel": 217,
+   "add@pos": 94,
+   "remove@sel": 20,
+   "add@if": 59,
+   "replace@silent": 1,
+   "remove@silent": 15,
+   "replace@if": 6,
+   "remove@if": 2,
+   "add@type": 29
+  },
+  "pos": {
+   "after": 73,
+   "prepend": 8,
+   "before": 13
+  },
+  "type": {
+   "@name": 29
+  },
+  "silent": {
+   "1": 74,
+   "true": 49
+  },
+  "selFeatures": {
+   "leading /": 1432,
+   "[@a='v']": 1436,
+   "final /@attr": 148,
+   "or": 8,
+   "leading //": 209,
+   "mid //": 152,
+   "[.='v']": 29,
+   "[n]": 9,
+   "chained predicates": 8,
+   "double-quoted literal": 44,
+   "fn comment()": 13,
+   "not()": 18
+  },
+  "ifFeatures": {
+   "leading /": 40,
+   "[@a='v']": 67,
+   "relative/other start": 19,
+   "mid //": 19,
+   "not()": 19,
+   "leading //": 8
+  },
+  "xsdFail": [
+   "scenario_combat.xml <replace> //loadout/@ref[.='scenario_combat_arg_destroyer' or .='scenario_combat_spl_transporter' or .='scenario_combat_ter_destroyer' or.='scenario_combat_bor_destroyer']",
+   "scenario_combat.xml <replace> //loadout/@ref[.='scenario_combat_arg_bomber' or .='scenario_combat_spl_frigate' or .='scenario_combat_ter_frigate' or .='scenario_combat_bor_corvette']",
+   "scenario_combat.xml <replace> //pilot/@group[.='split.pilot' or .='argon.pilot' or .='terran.pilot']",
+   "setup_gamestarts.xml <add> //cue[@name='Test_Squadron']/actions//do_all[@exact=4]/generate_loadout",
+   "signal_leaks.xml <replace> //comment()[. = ' DLC_Pirate_GM_Assassinate__Trigger_patchmarker ']",
+   "signal_leaks.xml <replace> //comment()[. = ' DLC_Pirate_GM_Transport_Passengers__Trigger_patchmarker ']",
+   "signal_leaks.xml <replace> //comment()[. = ' DLC_Pirate_GM_Sabotage__Trigger_patchmarker ']",
+   "signal_leaks.xml <replace> //comment()[. = ' DLC_Pirate_GM_BoardShip__Trigger_EnemyFactions_patchmarker ']",
+   "signal_leaks.xml <replace> //comment()[. = ' DLC_Pirate_GM_BoardShip__Trigger_patchmarker ']",
+   "signal_leaks.xml <replace> //comment()[. = ' DLC_Pirate_GM_HackPanel__Trigger_patchmarker ']",
+   "scenario_combat.xml <replace> //loadout/@ref[.='scenario_combat_arg_destroyer']",
+   "scenario_combat.xml <replace> //loadout/@ref[.='scenario_combat_arg_bomber']",
+   "scenario_combat.xml <replace> //loadout/@ref[.='scenario_combat_arg_heavyfighter']",
+   "scenario_combat.xml <replace> //loadout/@ref[.='scenario_combat_arg_fighter']",
+   "scenario_combat.xml <replace> //page/@exact[.='10107']",
+   "scenario_combat.xml <replace> //page/@exact[.='10109']",
+   "scenario_combat.xml <replace> //page/@exact[.='10101']",
+   "scenario_combat.xml <replace> //page/@exact[.='10102']",
+   "scenario_combat.xml <replace> //page/@exact[.='10110']",
+   "scenario_combat.xml <replace> //pilot/@group[.='argon.pilot']",
+   "signal_leaks.xml <replace> //comment()[. = ' DLC_Split_GM_Assassinate__Trigger_patchmarker ']",
+   "signal_leaks.xml <replace> //comment()[. = ' DLC_Split_GM_Transport_Passengers__Trigger_patchmarker ']",
+   "signal_leaks.xml <replace> //comment()[. = ' DLC_Split_GM_Sabotage__Trigger_patchmarker ']",
+   "signal_leaks.xml <replace> //comment()[. = ' DLC_Split_GM_BoardShip__Trigger_EnemyFactions_patchmarker ']",
+   "signal_leaks.xml <replace> //comment()[. = ' DLC_Split_GM_BoardShip__Trigger_patchmarker ']"
+  ],
+  "xpathFail": [
+   "scenario_combat.xml: //loadout/@ref[.='scenario_combat_arg_destroyer' or .='scenario_combat_spl_transporter' or .='scenario_combat_ter_destroyer' or.='scenario_combat_bor_destroyer'] (XPath parse error)"
+  ],
+  "ifSamples": [
+   "/wares/production/method[@id='closedloop']",
+   "/wares/production/method[@id='closedloop']",
+   "/wares/production/method[@id='closedloop']",
+   "/wares/production/method[@id='closedloop']",
+   "/wares/production/method[@id='closedloop']",
+   "/wares/production/method[@id='closedloop']",
+   "/wares/production/method[@id='closedloop']",
+   "/wares/production/method[@id='closedloop']",
+   "/wares/production/method[@id='closedloop']",
+   "/wares/production/method[@id='closedloop']",
+   "/wares/production/method[@id='closedloop']",
+   "/wares/production/method[@id='closedloop']",
+   "not(//faction[@id='terran'])",
+   "not(//faction[@id='terran'])",
+   "not(//faction[@id='terran'])"
+  ],
+  "oddSamples": [
+   "<replace> //loadout/@ref[.='scenario_combat_arg_destroyer' or .='scenario_combat_spl_transporter' or .='scenario_combat_ter_destroyer' or.='scenario_combat_bor_destroyer']",
+   "<replace> //loadout/@ref[.='scenario_combat_arg_bomber' or .='scenario_combat_spl_frigate' or .='scenario_combat_ter_frigate' or .='scenario_combat_bor_corvette']",
+   "<replace> //pilot/@group[.='split.pilot' or .='argon.pilot' or .='terran.pilot']",
+   "<replace> //comment()[. = ' DLC_Pirate_GM_Assassinate__Trigger_patchmarker ']",
+   "<replace> //comment()[. = ' DLC_Pirate_GM_Transport_Passengers__Trigger_patchmarker ']",
+   "<replace> //comment()[. = ' DLC_Pirate_GM_Sabotage__Trigger_patchmarker ']",
+   "<replace> //comment()[. = ' DLC_Pirate_GM_BoardShip__Trigger_EnemyFactions_patchmarker ']",
+   "<replace> //comment()[. = ' DLC_Pirate_GM_BoardShip__Trigger_patchmarker ']",
+   "<replace> //comment()[. = ' DLC_Pirate_GM_HackPanel__Trigger_patchmarker ']",
+   "<replace> //loadout/@ref[.='scenario_combat_arg_destroyer']",
+   "<replace> //loadout/@ref[.='scenario_combat_arg_bomber']",
+   "<replace> //loadout/@ref[.='scenario_combat_arg_heavyfighter']",
+   "<replace> //loadout/@ref[.='scenario_combat_arg_fighter']",
+   "<replace> //page/@exact[.='10107']",
+   "<replace> //page/@exact[.='10109']",
+   "<replace> //page/@exact[.='10101']",
+   "<replace> //page/@exact[.='10102']",
+   "<replace> //page/@exact[.='10110']",
+   "<replace> //pilot/@group[.='argon.pilot']",
+   "<replace> //comment()[. = ' DLC_Split_GM_Assassinate__Trigger_patchmarker ']",
+   "<replace> //comment()[. = ' DLC_Split_GM_Transport_Passengers__Trigger_patchmarker ']",
+   "<replace> //comment()[. = ' DLC_Split_GM_Sabotage__Trigger_patchmarker ']",
+   "<replace> //comment()[. = ' DLC_Split_GM_BoardShip__Trigger_EnemyFactions_patchmarker ']",
+   "<replace> //comment()[. = ' DLC_Split_GM_BoardShip__Trigger_patchmarker ']",
+   "<replace> //comment()[. = ' DLC_Split_GM_HackPanel__Trigger_patchmarker ']"
+  ],
+  "textOps": 16,
+  "multiReplace": 3,
+  "xsdFailCount": 30
+ },
+ "SWI 0.91hf1": {
+  "files": 556,
+  "ops": {
+   "replace": 3016,
+   "remove": 2032,
+   "add": 1020
+  },
+  "attrs": {
+   "replace@sel": 3016,
+   "remove@sel": 2032,
+   "add@sel": 1020,
+   "add@pos": 329,
+   "add@type": 95,
+   "add@append": 2,
+   "remove@silent": 15
+  },
+  "pos": {
+   "before": 80,
+   "after": 159,
+   "prepend": 90
+  },
+  "type": {
+   "@name": 95
+  },
+  "silent": {
+   "true": 15
+  },
+  "selFeatures": {
+   "leading //": 2384,
+   "[@a='v']": 5254,
+   "leading /": 3673,
+   "[child(/..)='v']": 3,
+   "chained predicates": 178,
+   "final /@attr": 2270,
+   "or": 1,
+   "double-quoted literal": 481,
+   "fn contains()": 7,
+   "mid //": 118,
+   "[n]": 49,
+   "fn comment()": 7,
+   "relative/other start": 11,
+   "and": 1,
+   "axis::": 2,
+   "not()": 2,
+   "fn count()": 3
+  },
+  "ifFeatures": {},
+  "xsdFail": [
+   "engineer.ai.xml <add> //actions/do_if[contains(@value, 'not $CurrentElement.exists')]/wait",
+   "fight.attack.object.fighter.xml <add> //attention[@min='unknown']/actions/do_while/do_if[contains(@value, 'not $duration_movement? or')]",
+   "move.seekenemies.xml <add> (//event_object_signalled[@object=\"this.sector\"][@param=\"'police'\"][@check=\"false\"])[1]",
+   "move.seekenemies.xml <add> (//event_object_signalled[@object=\"this.sector\"][@param=\"'police'\"][@check=\"false\"])[2]",
+   "order.fight.attack.object.xml <remove> //handler/actions/do_if[contains(@value, 'this.assignedcontrolled.order.id') and contains(@value, 'Attack')]/edit_order_param",
+   "order.fight.attack.object.xml <add> //handler/conditions[event_object_attacked[@object='this.assignedcontrolled']]",
+   "order.move.recon.xml <add> //do_if[@value=\"@$attacker.isoperational\"]//do_if[@value=\"not this.isplayerowned\"]/following-sibling::do_else",
+   "interrupt.attacked.xml <replace> //handler/conditions/check_any/check_all[@comment='fight']/check_any/check_value[contains(@value, 'attacked')]/@value",
+   "order.plunder.xml <add> //attention/actions/do_if[@value='$targetzone.policefaction']/do_if/do_if[contains(@value, 'this.attention lt attention.visible')]",
+   "order.plunder.xml <add> //attention/actions/do_if[@value='$targetzone.policefaction']/do_if/do_if[contains(@value, 'this.attention lt attention.visible')]",
+   "order.plunder.xml <add> //attention/actions/do_if[@value='$targetzone.policefaction']/do_if/do_if[contains(@value, 'this.attention lt attention.visible')]",
+   "parameters.xml <add> /parameters/holomap/general/icons/objectupgrade[not(slot/@tags='turret small')]",
+   "parameters.xml <add> /parameters/holomap/general/icons/objectupgrade[not(slot/@tags='turret extralarge')]",
+   "gm_retrieveitem.xml <replace> (//library[@name=\"GenerateTextTable\"]//set_value[@name=\"$TextTable.$description\"])[3]",
+   "notifications.xml <add> (//cue[@name=\"IllegalActivityRetaliate\"]/actions//add_faction_relation[@faction=\"faction.player\"])[1]",
+   "notifications.xml <add> (//cue[@name=\"IllegalActivityRetaliate\"]/actions//signal_objects[@object=\"$reporter.sector\"])[1]",
+   "rml_collect_inventory.xml <add> (//cue[@name=\"StartMission\"]/actions)[1]",
+   "x4ep1_war_subscriptions.xml <add> (//cues)[1]",
+   "x4ep1_war_subscriptions.xml <add> (//do_if[@value=\"$OfferSector.owner == $HostFaction or $OfferSector.iscontestedby.{$HostFaction}\"])[1]",
+   "x4ep1_war_subscriptions.xml <replace> (//do_if[@value=\"$OfferSector.owner == $HostFaction or $OfferSector.iscontestedby.{$HostFaction}\"])[1]/@value",
+   "x4ep1_war_subscriptions.xml <add> (//do_if[@value=\"$OfferSector.owner == $HostFaction or $OfferSector.iscontestedby.{$HostFaction}\"])[1]",
+   "x4ep1_war_subscriptions.xml <replace> (//do_if[@value=\"$OfferSector.owner == $HostFaction or $OfferSector.iscontestedby.{$HostFaction}\"])[1]/@value"
+  ],
+  "xpathFail": [],
+  "ifSamples": [],
+  "oddSamples": [
+   "<remove> /components/component[@name='dockingbay_arg_s_01']/connections/connection[@name='Connection38'][parts/part/@name='fx_NE_dots']",
+   "<remove> /components/component[@name='dockingbay_arg_s_01_hightech']/connections/connection[@name='Connection38'][parts/part/@name='fx_NE_dots']",
+   "<remove> /components/component[@name='dockingbay_arg_s_01_lowtech']/connections/connection[@name='Connection38'][parts/part/@name='fx_NE_dots']",
+   "<add> //actions/do_if[contains(@value, 'not $CurrentElement.exists')]/wait",
+   "<add> //attention[@min='unknown']/actions/do_while/do_if[contains(@value, 'not $duration_movement? or')]",
+   "<add> /aiscript/attention/actions/do_while/comment()[12]",
+   "<add> (//event_object_signalled[@object=\"this.sector\"][@param=\"'police'\"][@check=\"false\"])[1]",
+   "<add> (//event_object_signalled[@object=\"this.sector\"][@param=\"'police'\"][@check=\"false\"])[2]",
+   "<remove> //handler/actions/do_if[contains(@value, 'this.assignedcontrolled.order.id') and contains(@value, 'Attack')]/edit_order_param",
+   "<add> //do_if[@value=\"@$attacker.isoperational\"]//do_if[@value=\"not this.isplayerowned\"]/following-sibling::do_else",
+   "<add> //do_if[@value=\"@$attacker.isoperational\"]//do_if[@value=\"not this.isplayerowned\"]/following-sibling::do_else/set_relation_boost[@object=\"$attacker\"]",
+   "<replace> //handler/conditions/check_any/check_all[@comment='fight']/check_any/check_value[contains(@value, 'attacked')]/@value",
+   "<add> //attention/actions/do_if[@value='$targetzone.policefaction']/do_if/do_if[contains(@value, 'this.attention lt attention.visible')]",
+   "<add> //attention/actions/do_if[@value='$targetzone.policefaction']/do_if/do_if[contains(@value, 'this.attention lt attention.visible')]",
+   "<add> //attention/actions/do_if[@value='$targetzone.policefaction']/do_if/do_if[contains(@value, 'this.attention lt attention.visible')]",
+   "<add> /mdscript/cues/cue[@name='Start']/cues/cue[@name='CustomGamestart_IntroductionsDone']/actions[1]/comment()[2]",
+   "<add> /mdscript/cues/cue[@name='Start']/cues/cue[@name='CustomGamestart_IntroductionsDone']/actions[1]/comment()[2]",
+   "<remove> /mdscript/cues/cue[@name='Start']/cues/cue[@name='EmbassyCues']/cues/cue[@name='AgentManagement']/cues/cue[@name='AgentActions']/cues/cue[@name='InterferenceActions']/cues/comment()[4]",
+   "<replace> (//library[@name=\"GenerateTextTable\"]//set_value[@name=\"$TextTable.$description\"])[3]",
+   "<add> (//cue[@name=\"IllegalActivityRetaliate\"]/actions//add_faction_relation[@faction=\"faction.player\"])[1]",
+   "<add> (//cue[@name=\"IllegalActivityRetaliate\"]/actions//signal_objects[@object=\"$reporter.sector\"])[1]",
+   "<add> /mdscript/cues/cue/actions/comment()[3]",
+   "<add> /mdscript/cues/cue/actions/comment()[3]",
+   "<add> /mdscript/cues/cue/actions/comment()[3]",
+   "<add> (//cue[@name=\"StartMission\"]/actions)[1]"
+  ],
+  "textOps": 1,
+  "multiReplace": 9,
+  "xsdFailCount": 22
+ },
+ "better-piracy-reborn": {
+  "files": 5,
+  "ops": {
+   "remove": 5,
+   "add": 5,
+   "replace": 3
+  },
+  "attrs": {
+   "remove@sel": 5,
+   "add@sel": 5,
+   "add@type": 1,
+   "replace@sel": 3,
+   "add@pos": 1
+  },
+  "pos": {
+   "after": 1
+  },
+  "type": {
+   "@name": 1
+  },
+  "silent": {},
+  "selFeatures": {
+   "leading /": 3,
+   "[@a='v']": 9,
+   "leading //": 9,
+   "mid //": 3,
+   "relative/other start": 1,
+   "[n]": 1,
+   "double-quoted literal": 1,
+   "final /@attr": 1
+  },
+  "ifFeatures": {},
+  "xsdFail": [
+   "notifications.xml <replace> (//cue[@name='PlayerOwnedShipAttacks']//set_value[@name='$ejectchance'])[1]"
+  ],
+  "xpathFail": [],
+  "ifSamples": [],
+  "oddSamples": [
+   "<replace> (//cue[@name='PlayerOwnedShipAttacks']//set_value[@name='$ejectchance'])[1]"
+  ],
+  "textOps": 0,
+  "multiReplace": 1,
+  "xsdFailCount": 1
+ },
+ "headhunter": {
+  "files": 8,
+  "ops": {
+   "add": 18,
+   "replace": 20,
+   "remove": 6
+  },
+  "attrs": {
+   "add@sel": 18,
+   "add@pos": 13,
+   "replace@sel": 20,
+   "remove@sel": 6,
+   "add@type": 1,
+   "add@if": 1,
+   "add@silent": 1
+  },
+  "pos": {
+   "after": 7,
+   "before": 5,
+   "prepend": 1
+  },
+  "type": {
+   "@name": 1
+  },
+  "silent": {
+   "1": 1
+  },
+  "selFeatures": {
+   "leading //": 41,
+   "[@a='v']": 43,
+   "double-quoted literal": 4,
+   "final /@attr": 18,
+   "[@a] exists": 1,
+   "leading /": 3
+  },
+  "ifFeatures": {
+   "relative/other start": 1,
+   "mid //": 1,
+   "[@a='v']": 1,
+   "not()": 1
+  },
+  "xsdFail": [
+   "headhuntermd.xml <replace> //cue[@name='PapaCue']/actions/find_ship[@groupname='global.$HHAllShips']/match[@trueowner]/@trueowner"
+  ],
+  "xpathFail": [],
+  "ifSamples": [
+   "not(//radarrange[@ware='mod_ship_radarrange_01_mk1_headhunter'])"
+  ],
+  "oddSamples": [],
+  "textOps": 0,
+  "multiReplace": 0,
+  "xsdFailCount": 1
+ },
+ "bounty-hunter": {
+  "files": 10,
+  "ops": {
+   "add": 19,
+   "remove": 1
+  },
+  "attrs": {
+   "add@sel": 19,
+   "add@pos": 6,
+   "remove@sel": 1
+  },
+  "pos": {
+   "before": 4,
+   "prepend": 2
+  },
+  "type": {},
+  "silent": {},
+  "selFeatures": {
+   "leading /": 16,
+   "[@a='v']": 12,
+   "[n]": 2,
+   "chained predicates": 2,
+   "leading //": 2,
+   "final /@attr": 1,
+   "relative/other start": 2,
+   "mid //": 1,
+   "fn count()": 1
+  },
+  "ifFeatures": {},
+  "xsdFail": [
+   "swi_script.xml <add> /mdscript/cues/cue[@name='Second'",
+   "swi_script.xml <add> count(//x)"
+  ],
+  "xpathFail": [
+   "swi_script.xml: /mdscript/cues/cue[@name='Second' (XPath parse error)"
+  ],
+  "ifSamples": [],
+  "oddSamples": [
+   "<add> mdscript/cues",
+   "<add> count(//x)"
+  ],
+  "textOps": 6,
+  "multiReplace": 0,
+  "xsdFailCount": 2
+ },
+ "pirates": {
+  "files": 20,
+  "ops": {
+   "replace": 5,
+   "add": 30,
+   "remove": 3
+  },
+  "attrs": {
+   "replace@sel": 5,
+   "add@sel": 30,
+   "add@pos": 15,
+   "add@type": 5,
+   "remove@sel": 3
+  },
+  "pos": {
+   "after": 6,
+   "before": 9
+  },
+  "type": {
+   "@name": 5
+  },
+  "silent": {},
+  "selFeatures": {
+   "leading //": 26,
+   "final /@attr": 5,
+   "[@a='v']": 26,
+   "and": 2,
+   "leading /": 12,
+   "mid //": 9,
+   "double-quoted literal": 1,
+   "chained predicates": 2,
+   "[n]": 1,
+   "or": 1
+  },
+  "ifFeatures": {},
+  "xsdFail": [
+   "fight.attack.object.fighter.xml <add> //get_attackstrength[@object='this.assignedcontrolled' and missileresult]",
+   "fight.attack.object.fighter.xml <add> //get_attackstrength[@object='$locship' and missileresult]"
+  ],
+  "xpathFail": [],
+  "ifSamples": [],
+  "oddSamples": [
+   "<add> //get_attackstrength[@object='this.assignedcontrolled' and missileresult]",
+   "<add> //get_attackstrength[@object='$locship' and missileresult]"
+  ],
+  "textOps": 1,
+  "multiReplace": 0,
+  "xsdFailCount": 2
+ }
+}
