@@ -38,6 +38,14 @@ Multi-context repo (presence of `GLOSSARY-MAP.md` at the root):
         └── docs/adr/
 ```
 
+## Getting domain docs onto main
+
+`GLOSSARY.md` and `docs/adr/` are durable. Every session reads them from the repo root, so they have to reach `main` quickly:
+
+- Put each change on its own short-lived `docs/<ticket-slug>` branch, cut from a fresh `origin/main` (for a wayfinder ticket, use the ticket's title as the slug). Open a PR and squash-merge it promptly. Don't let doc changes ride along on an unrelated or already-merged branch.
+- Merge before the next ticket starts if you can. Parallel sessions branch from `main` and can't see unmerged docs, and concurrent edits to `GLOSSARY.md` conflict.
+- This applies only to durable docs. Research findings (`research/<name>`) and prototypes stay on throwaway branches that are pushed but never merged, linked from their ticket.
+
 ## Use the glossary's vocabulary
 
 When your output names a domain concept (in an issue title, a refactor proposal, a hypothesis, a test name), use the term as defined in `GLOSSARY.md`. Don't drift to synonyms the glossary explicitly avoids.
