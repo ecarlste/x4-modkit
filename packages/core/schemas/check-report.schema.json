@@ -183,7 +183,8 @@
                     "x-open-enum": [
                       "op",
                       "lint",
-                      "log"
+                      "log",
+                      "reference"
                     ]
                   },
                   "outcome": {
@@ -333,7 +334,8 @@
                     "x-open-enum": [
                       "op",
                       "lint",
-                      "log"
+                      "log",
+                      "reference"
                     ]
                   },
                   "lint": {
@@ -433,7 +435,8 @@
                     "x-open-enum": [
                       "op",
                       "lint",
-                      "log"
+                      "log",
+                      "reference"
                     ]
                   },
                   "line": {
@@ -527,6 +530,98 @@
                 "required": [
                   "kind",
                   "line"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "kind": {
+                    "type": "string",
+                    "const": "reference",
+                    "x-open-enum": [
+                      "op",
+                      "lint",
+                      "log",
+                      "reference"
+                    ]
+                  },
+                  "reference": {
+                    "type": "object",
+                    "properties": {
+                      "kind": {
+                        "type": "string"
+                      },
+                      "id": {
+                        "type": "string"
+                      },
+                      "at": {
+                        "type": "object",
+                        "properties": {
+                          "layer": {
+                            "type": "string"
+                          },
+                          "source": {
+                            "type": "string"
+                          },
+                          "gamePath": {
+                            "type": "string"
+                          },
+                          "line": {
+                            "type": "integer",
+                            "minimum": -9007199254740991,
+                            "maximum": 9007199254740991
+                          }
+                        },
+                        "required": [
+                          "layer",
+                          "source",
+                          "gamePath"
+                        ],
+                        "additionalProperties": false
+                      },
+                      "path": {
+                        "type": "string"
+                      },
+                      "attribute": {
+                        "type": "string"
+                      },
+                      "value": {
+                        "type": "string"
+                      },
+                      "via": {
+                        "type": "string",
+                        "enum": [
+                          "attribute",
+                          "expression"
+                        ]
+                      }
+                    },
+                    "required": [
+                      "kind",
+                      "id",
+                      "at",
+                      "path",
+                      "attribute",
+                      "value",
+                      "via"
+                    ],
+                    "additionalProperties": false
+                  },
+                  "idKind": {
+                    "type": "string"
+                  },
+                  "languages": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    }
+                  }
+                },
+                "required": [
+                  "kind",
+                  "reference",
+                  "idKind"
                 ],
                 "additionalProperties": false
               }

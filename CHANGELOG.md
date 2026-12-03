@@ -185,7 +185,6 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - `listFiles(stack, glob, { limit?, cursor? })` lists the game paths matching a glob with every contributing
   file (layer, source, path) in merge order and the rule each used, and `x4-mod-mcp` `list_files` pages it
   (`limit` default 50, `cursor`, `nextCursor`).
-<<<<<<< HEAD
 - Id index: `ID_KINDS`, the id-kind table held as data (macro, component, ware, faction, loadout, job,
   `md-script`, `md-cue` keyed `Script.Cue`, aiscript), each row with its definition location, reference shapes
   (attribute names, list attributes, expression prefixes), "not a reference" keywords (faction `player`,
@@ -197,7 +196,6 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
   { kind?, scope? })` returns per kind the winner, shadowed duplicates and references (`via: attribute |
   expression`), with up to 5 near matches on a miss. New error code `id-unknown-kind { kind, kinds }`.
   `x4-mod-mcp` `find_id` pages references (`limit` default 50, `cursor`, `nextCursor`, `invalid-cursor`).
-=======
 - `checkPatches` judges dead content. A `shadowed` copy in a judged layer is `unallowed` when it differs
   canonically from the winner (attribute order, whitespace between elements and comments ignored,
   descendants compared) and `info` with `why: "identical"` otherwise. `ShadowedDefinition` gains
@@ -208,4 +206,17 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
   text. `unread` in a judged layer is always `unallowed`, never allowlistable.
 - Allowlist `def: { layer, kind, id }` entries allow a differing shadowed definition (text ids `{page,t}`,
   spaces ignored); one that allows nothing where it is active is stale. Type `DefMatcher`.
->>>>>>> origin/feat/core-and-mcp
+- `checkReferences(opts)` is the reference check: it builds the id index in every run (stack and, with
+  `orders: "all"`, every allowed order) and judges each reference that nothing in the stack defines, built on
+  the pure `judgeReferences(runs, allowlist, { judge, labels, languages })` (`languages` default `["044"]`).
+  A dangling reference in a judged layer (by provenance, so a reference a diff adds to a base file is the
+  diff's layer) is `unallowed` unless allowed, elsewhere `info` (`not-judged-layer`). A reference to a broken
+  definition dangles; references built from variables are skipped. A per-language kind (text) gives one
+  finding naming the judged languages it dangles in. `nothing-to-check` when no judged layer holds a
+  reference. New subject kind `{ kind: "reference", reference, idKind, languages? }`; types `ReferenceRun`,
+  `ResolvedReference`, `JudgeReferencesOptions`, `CheckReferencesOptions`.
+- Allowlist `ref: { layer, kind, id }` entries allow every dangling reference to that id from that layer, in
+  every language for text (spaces in a text id ignored); one that allows nothing where it is active is
+  stale. Type `RefMatcher`.
+- `x4-mod-mcp` `check_references` runs `checkReferences` with the same `stack`, `judge`, `labels`, `orders`,
+  `allowlist` and paging (`limit`, `cursor`) arguments as `check_patches`, plus `languages`.
