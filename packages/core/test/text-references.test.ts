@@ -21,7 +21,7 @@ const language = (
 
 describe("text id kind: definitions per language (rule 4)", () => {
   async function textInstall() {
-    return fakeInstall({
+    return await fakeInstall({
       vanilla: layer({
         catalogs: [
           {
@@ -137,7 +137,7 @@ describe("text id kind: definitions per language (rule 4)", () => {
 
 describe("text references", () => {
   async function referenceInstall() {
-    return fakeInstall({
+    return await fakeInstall({
       vanilla: layer({
         catalogs: [
           {

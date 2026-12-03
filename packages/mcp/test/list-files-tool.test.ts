@@ -5,7 +5,7 @@ import { connect } from "./helpers.ts";
 async function install(count: number) {
   const vanilla: Record<string, string> = {};
   for (let i = 0; i < count; i++) vanilla[`md/f${String(i).padStart(3, "0")}.xml`] = "<mdscript/>";
-  return fakeInstall({
+  return await fakeInstall({
     vanilla: layer({ catalogs: [vanilla] }),
     extensions: {
       mod: layer({

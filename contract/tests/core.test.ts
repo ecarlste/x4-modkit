@@ -20,7 +20,7 @@ import { contentXml, diff, fakeInstall, layer } from "x4-modkit/testing";
 import { publishedSchema } from "./helpers.ts";
 
 async function install() {
-  return fakeInstall({
+  return await fakeInstall({
     vanilla: layer({ catalogs: [{ "libraries/wares.xml": '<wares><ware id="a"/></wares>' }] }),
     extensions: {
       mod: layer({

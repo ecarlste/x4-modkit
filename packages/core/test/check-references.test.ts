@@ -20,7 +20,7 @@ const dangling = (report: CheckReport) =>
   );
 
 async function modInstall(modFiles: Record<string, string>, vanillaFiles: Record<string, string> = {}) {
-  return fakeInstall({
+  return await fakeInstall({
     vanilla: layer({ catalogs: [{ "libraries/wares.xml": WARES, ...vanillaFiles }] }),
     extensions: { mod: layer({ content: contentXml({ id: "mod" }), loose: modFiles }) },
   });

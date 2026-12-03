@@ -2,6 +2,7 @@
 
 **Status:** Accepted, 2026-12-01. Versioning superseded by [ADR 0002](0002-versioning-and-contract.md)
 **Ticket:** [Package shape, runtime and distribution](https://github.com/ecarlste/x4-modkit/issues/2)
+**Amended:** 2026-12-03, lint (see below)
 
 ## Context
 
@@ -45,3 +46,9 @@ Facts that constrained the choice:
 - Release CI has to publish both packages and bump the version pinned in `plugin/.mcp.json` and the plugin manifest in the same release.
 - `enum`, `namespace` and constructor parameter properties are off-limits in source.
 - This ADR is the reference when the four repos are converted.
+
+## Amendment: lint
+
+_2026-12-03, from [Add a linter with promise rules](https://github.com/ecarlste/x4-modkit/issues/71)._ Twice a test returned an un-awaited promise from inside `await using`, so the temp install could be deleted mid-read. The repo now lints with **oxlint in type-aware mode** (`oxlint-tsgolint`, built on the TS 7 compiler), as `npm run lint`, which CI runs on ubuntu. The ruleset is small and aimed at promises: `typescript/return-await` set to `always` (which catches that bug), `typescript/no-floating-promises` and `typescript/no-misused-promises`. Other categories are off. Violations are fixed, not disabled. Both packages are pinned exactly, because tsgolint's versions track TS 7 builds and a lint result shouldn't change without a commit.
+
+Rejected: **typescript-eslint**. Its type-aware rules need the TypeScript compiler API, and its peer range (`typescript >=4.8.4 <6.1.0`) excludes TS 7.

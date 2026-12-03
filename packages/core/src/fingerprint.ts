@@ -71,5 +71,5 @@ async function looseFiles(source: Extract<Source, { kind: "loose" }>, vanilla: b
   paths.push(source.path);
   await walk(source.path, true);
   paths.sort();
-  return Promise.all(paths.map(async (path) => `${path}\t${await stamp(path)}`));
+  return await Promise.all(paths.map(async (path) => `${path}\t${await stamp(path)}`));
 }

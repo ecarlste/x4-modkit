@@ -8,7 +8,7 @@ import { contentXml, diff, fakeInstall, layer } from "x4-modkit/testing";
 import { connect } from "./helpers.ts";
 
 async function install() {
-  return fakeInstall({
+  return await fakeInstall({
     vanilla: layer({
       catalogs: [
         {

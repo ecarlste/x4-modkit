@@ -17,7 +17,7 @@ const diffXsds = new WeakMap<Stack, Promise<XsdSet | undefined>>();
 export function loadDiffXsd(stack: Stack): Promise<XsdSet | undefined> {
   let set = diffXsds.get(stack);
   if (!set) {
-    const loading = (async () => ((await readBase(stack, DIFF_XSD)) === undefined ? undefined : baseXsdSet(stack, DIFF_XSD)))();
+    const loading = (async () => ((await readBase(stack, DIFF_XSD)) === undefined ? undefined : await baseXsdSet(stack, DIFF_XSD)))();
     loading.catch(() => {
       if (diffXsds.get(stack) === loading) diffXsds.delete(stack);
     });

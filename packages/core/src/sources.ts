@@ -70,10 +70,10 @@ export async function readSourceFile(source: Source, gamePath: string): Promise<
   const path = toGamePath(gamePath);
   if (source.kind === "catalog") {
     const entry = (await indexOf(source)).get(path);
-    return entry && readFromDat(source, entry);
+    return entry === undefined ? undefined : await readFromDat(source, entry);
   }
   const native = await findLoose(source, path);
-  return native === undefined ? undefined : readFile(native);
+  return native === undefined ? undefined : await readFile(native);
 }
 
 /**

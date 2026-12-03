@@ -27,6 +27,18 @@ jobs:
       - run: npm run typecheck
       - run: npm test
 
+  lint:
+    name: Lint
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - run: npm run lint
+
   contract:
     name: Contract gate
     runs-on: ubuntu-latest

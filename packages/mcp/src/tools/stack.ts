@@ -52,7 +52,7 @@ export async function stackFromInput(context: ToolContext, options: z.infer<type
   const config = resolveConfig(context.cwd, context);
   const install = requireConfigKey(config, "X4_PATH");
   const { top = defaultTop(config), ...rest } = nativeStackOptions(context, options) ?? {};
-  return context.stacks.stack(install, top, rest);
+  return await context.stacks.stack(install, top, rest);
 }
 
 /** The top layer when the `stack` argument names none: `X4_MOD_PATH`, else vanilla. */
