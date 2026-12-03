@@ -4,6 +4,7 @@ import { isNotFound } from "./catalog.ts";
 import { ModkitError } from "./errors.ts";
 import { toGamePath } from "./game-path.ts";
 import { jsonSchemaOf, type SameType } from "./json-schema.ts";
+import { stripLogPrefix } from "./log.ts";
 
 /** The allowlist file looked for at the mod repo's root. */
 export const ALLOWLIST_FILE = "x4-allowlist.json";
@@ -21,6 +22,15 @@ export type OpMatcher =
   | { layer: string; file: string; sel: string; outcome: "no-match" | "multi-match" }
   | { layer: string; file: string; outcome: "orphan" };
 
+/**
+ * Accepts every debug-log line whose text (the line with its
+ * `[channel] time ` prefix stripped) the regex `match` finds a match in,
+ * whatever its level. `example` is a real line `match` must match (checked
+ * when the allowlist loads); a timestamp prefix on it is stripped first. A
+ * log entry is never stale, only unused.
+ */
+export type LogMatcher = { match: string; example: string };
+
 /** What every entry carries beside its matcher. */
 export type AllowlistEnvelope = {
   /** Why the exception is accepted. Required and non-empty. */
@@ -33,7 +43,7 @@ export type AllowlistEnvelope = {
  * Exactly one matcher per entry. More matcher kinds (`log`, `ref`, `def`)
  * join this union; each check reads only the kinds it judges.
  */
-export type AllowlistMatcher = { op: OpMatcher };
+export type AllowlistMatcher = { op: OpMatcher } | { log: LogMatcher };
 
 export type AllowlistEntry = AllowlistEnvelope & AllowlistMatcher;
 
@@ -53,6 +63,25 @@ const opMatcher = z.discriminatedUnion("outcome", [
 ]);
 const _opMatcher: SameType<z.infer<typeof opMatcher>, OpMatcher> = true;
 
+const logMatcher = z
+  .strictObject({
+    match: nonEmpty.describe("A JavaScript regex, tested against the line with its [channel] time prefix stripped."),
+    example: nonEmpty.describe("A real log line the regex must match."),
+  })
+  .check((ctx) => {
+    let regex: RegExp;
+    try {
+      regex = new RegExp(ctx.value.match);
+    } catch (error) {
+      ctx.issues.push({ code: "custom", input: ctx.value.match, path: ["match"], message: `not a valid regex: ${(error as Error).message}` });
+      return;
+    }
+    if (!regex.test(stripLogPrefix(ctx.value.example))) {
+      ctx.issues.push({ code: "custom", input: ctx.value.example, path: ["example"], message: "match does not match example" });
+    }
+  });
+const _logMatcher: SameType<z.infer<typeof logMatcher>, LogMatcher> = true;
+
 const envelope = {
   reason: nonEmpty.refine((s) => s.trim() !== "", "reason must not be blank").describe("Why this exception is accepted."),
   issue: z
@@ -63,7 +92,7 @@ const envelope = {
 const _envelope: SameType<z.infer<z.ZodObject<typeof envelope>>, AllowlistEnvelope> = true;
 
 /** The matcher kinds, by key. Add a kind here and to {@link AllowlistMatcher}. */
-const matchers = { op: opMatcher };
+const matchers = { op: opMatcher, log: logMatcher };
 const MATCHER_KEYS = Object.keys(matchers);
 
 const entry = z
@@ -138,4 +167,9 @@ export function opMatches(
   if (matcher.layer !== outcome.at.layer || matcher.outcome !== outcome.kind) return false;
   if (toGamePath(matcher.file) !== toGamePath(outcome.at.gamePath)) return false;
   return matcher.outcome === "orphan" || matcher.sel.trim() === outcome.sel.trim();
+}
+
+/** A log matcher as a regex. Internal. */
+export function logRegex(matcher: LogMatcher): RegExp {
+  return new RegExp(matcher.match);
 }

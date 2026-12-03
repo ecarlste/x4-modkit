@@ -55,11 +55,13 @@ export {
   type AllowlistEntry,
   type AllowlistEnvelope,
   type AllowlistMatcher,
+  type LogMatcher,
   type OpMatcher,
 } from "./allowlist.ts";
 export {
   CHECK_REPORT_SCHEMA,
   formatReport,
+  LOG_CHECK_REPORT_SCHEMA,
   type CheckName,
   type CheckReason,
   type CheckReport,
@@ -79,3 +81,26 @@ export {
   type JudgeOptions,
   type PatchRun,
 } from "./check-patches.ts";
+export {
+  fileReadTrace,
+  logStack,
+  readLog,
+  scopeLog,
+  type FileRead,
+  type KnownLogMessage,
+  type KnownLogMessageKind,
+  type Log,
+  type LogHeader,
+  type LogLevel,
+  type LogLine,
+  type LogScope,
+  type LogStack,
+} from "./log.ts";
+export {
+  checkLog,
+  judgeLog,
+  type CheckLogOptions,
+  type JudgeLogOptions,
+  type LogCheckReport,
+  type LogSummary,
+} from "./check-log.ts";

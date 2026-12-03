@@ -60,7 +60,7 @@ describe("checkPatches", () => {
     const report = await checkPatches({ cwd: join(repo.path, "sub"), env: { X4_PATH: fixture.path }, stack: { top: "mod" } });
 
     expect(report.status).toBe("pass");
-    expect(report.findings.find((f) => f.subject.outcome.at.layer === "mod")).toMatchObject({
+    expect(report.findings.find((f) => f.subject.kind === "op" && f.subject.outcome.at.layer === "mod")).toMatchObject({
       verdict: "allowed",
       entry: { index: 0, reason: "r" },
     });
@@ -86,7 +86,7 @@ describe("checkPatches", () => {
       ["swi", "no-match", "unallowed", undefined],
       ["swi", "no-match", "unallowed", undefined],
     ]);
-    expect(report.findings.map((f) => f.subject.outcome.at.gamePath)).toEqual(["md/a.xml", "md/b.xml"]);
+    expect(report.findings.map((f) => f.subject.kind === "op" && f.subject.outcome.at.gamePath)).toEqual(["md/a.xml", "md/b.xml"]);
   });
 
   test("no diff in the judged layers is nothing-to-check", async () => {
@@ -177,6 +177,6 @@ describe("CHECK_REPORT_SCHEMA", () => {
     const text = JSON.stringify(CHECK_REPORT_SCHEMA);
     expect(text).toContain('"x-open-enum":["applied","if-false","no-match"');
     expect(text).toContain('"x-open-enum":["not-judged-layer","if-false","silent","identical"]');
-    expect(text).toContain('"x-open-enum":["op"]');
+    expect(text).toContain('"x-open-enum":["op","log"]');
   });
 });

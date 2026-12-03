@@ -117,3 +117,20 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - `x4-mod-mcp` `check_patches` tool: `stack`, `judge`, `labels`, `allowlist` (made native), findings paged with
   `limit`/`cursor`/`nextCursor` (`invalid-cursor` for a bad cursor). `structuredContent` is the report and the
   text is `formatReport`; a broken install or missing key is `not-checked`, not a tool error.
+- Debug log reader: `readLog(path)` parses the `Logfile started` header (`started` as a zoneless ISO time) and
+  the game version and build, then each line's channel (padded `rawChannel` kept), `level` (`error`,
+  `warning` for warnings carried on `[=ERROR=]`, `info`), game time and text; `*` continuation lines join their
+  parent; known skip and duplicate messages are recognised as `known: { kind, … }`. An unreadable log throws
+  `ModkitError` `log-unreadable` with details `{ path }`. `scopeLog(lines, scope)` takes the whole launch,
+  `{ marker, occurrence? }` or `{ from?, to? }`; `fileReadTrace(lines, stack?)` lists the file signature lines
+  in order with error codes raw; `logStack(stack)` collects each layer's names (folder, content id, MD script and
+  aiscript names) for ownership.
+- `log` allowlist matcher `{ match, example }`: a regex tested against the line without its `[channel] time `
+  prefix, any severity; `example` must match when the allowlist loads. A log entry is never stale, only unused.
+- `judgeLog(lines, allowlist, { stack, labels, levels })` (levels default `["error"]`) and `checkLog(opts)`,
+  which reads `path` or `X4_LOG` (never guessed), scopes, tags each judged line with its layer and returns a
+  `LogCheckReport` (the check report plus `log: { path, header, trace? }`); an empty scope is
+  `nothing-to-check`. New finding subject kind `log`; `LOG_CHECK_REPORT_SCHEMA` is published as
+  `x4-modkit/schemas/log-check-report.schema.json`.
+- `x4-mod-mcp` `read_log` tool: `path` (made native), `stack`, `scope`, `labels`, `levels`, `trace`,
+  `allowlist`, findings paged with `limit`/`cursor`.

@@ -127,7 +127,8 @@ export async function checkPatches(options: CheckPatchesOptions): Promise<CheckR
   }
 }
 
-async function stackFromConfig(options: CheckPatchesOptions): Promise<Stack> {
+/** Resolves the stack a check names: `X4_PATH`, `top` defaulting to `X4_MOD_PATH`, else vanilla. Internal. */
+export async function stackFromConfig(options: CheckPatchesOptions): Promise<Stack> {
   const config = resolveConfig(options.cwd, options);
   const install = requireConfigKey(config, "X4_PATH");
   const top =
