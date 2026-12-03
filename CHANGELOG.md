@@ -68,6 +68,12 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
   several elements inserts them all, op content keeps text and comments, a `text()` target is replaced by the
   content, and a 0-byte file contributes nothing.
 - `mergedFile` throws `install-xml-parse` `{ source, gamePath, line, column }` for a file that is not well-formed.
+- `mergedText(stack, language)` resolves one language's text by merge rule 4 (verified): each layer contributes
+  its `t/0001-lL.xml` if it ships one (any case, so `L007` counts), else its neutral `t/0001.xml`, diff or
+  plain, and the last write of each `{page,t}` wins across layers and within one file. Returns `entries` (the
+  winners, with the `<t>`'s provenance), `overwritten` (earlier writes, in write order), `outcomes` and
+  non-verified `rules`. `mergedFile` of a `t/0001-lL.xml` path applies the same per-layer choice. A language
+  that isn't up to 3 digits throws `ModkitError` `text-invalid-language` `{ language }`.
 - `x4-mod-mcp` `get_merged_file` tool: the merged XML, op-outcome counts by layer and the non-verified rules
   relied on.
 - `x4-modkit/testing` `diff()` accepts any `pos` and a string `silent`, for invalid-op fixtures.

@@ -26,6 +26,8 @@ export interface ModkitErrorDetailsMap {
   "schema-unknown-path": { xsd: string; path: string[]; at: number };
   /** A diff `sel` that `schema` can't resolve to an element path (see `reason`). */
   "schema-unsupported-sel": { sel: string; reason: string };
+  /** `mergedText` was given a language that isn't a number of up to 3 digits (`"044"`). */
+  "text-invalid-language": { language: string };
   /**
    * A layer the stack needs is not installed. `dependency` is the content id
    * (or the `top`/`extraLayers` argument); `requiredBy` is the content id that
