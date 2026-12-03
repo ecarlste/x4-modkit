@@ -1,0 +1,20 @@
+[Init   ] 0.00 Starting new game using gamestart 'x4mk_test' in 8.00 (590967)
+[FileIO ] 0.00 File I/O: Failed to verify the file signature for file '.\extensions\x4mk_p_a1\aiscripts\move.race.xml' (error: 14)
+[FileIO ] 0.00 File I/O: Failed to verify the file signature for file '.\extensions\x4mk_p_s1\assets\units\size_s\macros\ship_par_s_fighter_01_b_macro.xml' (error: 14)
+[FileIO ] 0.00 File I/O: Failed to verify the file signature for file '.\extensions\x4mk_p_s1\index\macros.xml' (error: 14)
+[FileIO ] 0.00 File I/O: Failed to verify the file signature for file '.\extensions\x4mk_p_s2\assets\units\size_s\macros\ship_arg_s_fighter_01_b_macro.xml' (error: 14)
+[FileIO ] 0.00 File I/O: Failed to verify the file signature for file '.\extensions\x4mk_p_s2p\assets\units\size_s\macros\ship_tel_s_fighter_01_b_macro.xml' (error: 14)
+[=ERROR=] 5.73 [x4mk] U1 X4MK_U1=nil DebugConfig=table ToReprString=function
+[=ERROR=] 5.73 [x4mk] autostart: starting gamestart x4mk_test
+[=ERROR=] 0.00 aiscripts\move.race.xml(9): Multiple action nodes for the same attention level 'unknown'
+[Scripts] 2.02 *** Context:md.X4MK_SHIP_C.Run: x4mk SHIP c begin (ship_arg_s_heavyfighter_01_b_macro)
+[Scripts] 2.02 *** Context:md.X4MK_SHIP_C.Run: x4mk SHIP c ship_arg_s_heavyfighter_01_b_macro exists=1 maxhull=5300
+[Scripts] 2.02 *** Context:md.X4MK_SHIP_S1_BASE.Run: x4mk SHIP s1_base begin (ship_par_s_fighter_01_b_macro)
+[Scripts] 2.02 *** Context:md.X4MK_SHIP_S1_BASE.Run: x4mk SHIP s1_base ship_par_s_fighter_01_b_macro exists=1 maxhull=4400
+[Scripts] 2.02 *** Context:md.X4MK_SHIP_S1_NEW.Run: x4mk SHIP s1_new begin (x4mk_s1_macro)
+[Scripts] 2.02 *** Context:md.X4MK_SHIP_S1_NEW.Run: x4mk SHIP s1_new x4mk_s1_macro exists=1 maxhull=1111
+[Scripts] 2.02 *** Context:md.X4MK_SHIP_S2.Run: x4mk SHIP s2 begin (ship_arg_s_fighter_01_b_macro)
+[Scripts] 2.02 *** Context:md.X4MK_SHIP_S2.Run: x4mk SHIP s2 ship_arg_s_fighter_01_b_macro exists=1 maxhull=3800
+[Scripts] 2.02 *** Context:md.X4MK_SHIP_S2P.Run: x4mk SHIP s2p begin (ship_tel_s_fighter_01_b_macro)
+[Scripts] 2.02 *** Context:md.X4MK_SHIP_S2P.Run: x4mk SHIP s2p ship_tel_s_fighter_01_b_macro exists=1 maxhull=4600
+[Scripts] 12.00 *** Context:md.X4MK_P.Quit: x4mk quit
