@@ -64,6 +64,22 @@ _Avoid_: Declaration
 A place in a merged file that names an id of some kind and expects it to be defined elsewhere.
 _Avoid_: Usage, link
 
+**Dangling reference**:
+A reference whose id has no definition of its kind anywhere in the layer stack.
+_Avoid_: Broken link, missing id, unresolved reference
+
+**Shadowed definition**:
+A definition the game ignores because a lower layer already defines the same id. The first definition wins, and the game says nothing.
+_Avoid_: Override (it overrides nothing), duplicate (when meaning the losing copy)
+
+**Unread file**:
+A file a layer ships at a path the game never reads from that layer.
+_Avoid_: Ignored file, orphan (that is an op outcome)
+
+**Dead content**:
+Content in a layer that has no effect in game: shadowed definitions and unread files.
+_Avoid_: Unused content
+
 **Contract**:
 The surface of x4-modkit and its MCP server that consumers depend on and that a minor or patch release never breaks.
 _Avoid_: API (when meaning the whole surface), interface
