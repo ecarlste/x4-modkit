@@ -26,7 +26,7 @@ describe("what each package publishes", () => {
   });
 
   test("the root LICENSE is MIT", async () => {
-    expect(await read("LICENSE")).toMatch(/^MIT License\n/);
+    expect(await read("LICENSE")).toMatch(/^MIT License\r?\n/); // CRLF on a Windows checkout
   });
 
   test.each(["packages/core/package.json", "packages/mcp/package.json", "plugin/.claude-plugin/plugin.json"])(
