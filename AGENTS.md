@@ -2,10 +2,11 @@
 
 ## Starting work
 
-`origin/main` is the source of truth for `GLOSSARY.md`, `docs/adr/` and `docs/agents/`. A SessionStart hook fetches origin and reports where this checkout stands: its branch, how many commits it is behind `origin/main`, how many files are uncommitted, and whether its upstream is gone.
+`origin/main` is the source of truth for `GLOSSARY.md`, `docs/adr/` and `docs/agents/`.
 
-- Start each new ticket on a fresh branch: `git switch -c <branch> origin/main`.
-- If the report shows you behind `origin/main`, or on a branch whose upstream is gone, move onto a fresh branch before you read those docs. If there are uncommitted changes, ask before carrying them over.
+- Start each new ticket in its own worktree: `git worktree add .claude/worktrees/<branch> -b <branch> origin/main`, then `npm ci` inside it, and work from there. Every session shares the main checkout, so leave its branch and uncommitted files as they are.
+- A SessionStart hook fetches origin and reports where this checkout stands, then lists the other worktrees. Those are other sessions' work in progress: leave them as they are.
+- If you resume a ticket in its worktree and the report shows it behind `origin/main`, or its upstream gone, move to a fresh worktree before you read those docs. If it has uncommitted changes, ask before carrying them over.
 
 ## Agent skills
 
