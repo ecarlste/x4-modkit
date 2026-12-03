@@ -38,6 +38,7 @@ describe("rule 3: a non-diff file at an existing path appends", () => {
           kind: "ware",
           id: "x4mk_l2",
           winner: { layer: "t", source: "loose", gamePath: "libraries/wares.xml", line: 1 },
+          identical: false,
         },
       },
     ]);
@@ -70,6 +71,48 @@ describe("rule 3: a non-diff file at an existing path appends", () => {
     expect(file.rules).toEqual([]);
   });
 
+  test("a shadowed copy is identical when it matches the winner canonically: attribute order, whitespace between elements and comments ignored", async () => {
+    await using install = await fakeInstall({
+      vanilla: layer({
+        catalogs: [
+          { "libraries/wares.xml": '<wares><ware id="a" b="1" c="2"><price min="1"/><!-- x --></ware><ware id="d"><x>t</x></ware></wares>' },
+        ],
+      }),
+      extensions: {
+        m: layer({
+          content: contentXml({ id: "m" }),
+          loose: {
+            "libraries/wares.xml":
+              '<wares>\n  <ware c="2" id="a"   b="1">\n    <price min="1" />\n  </ware>\n  <ware id="d"><x>t </x></ware>\n</wares>',
+          },
+        }),
+      },
+    });
+
+    const file = await mergedFile(await resolveStack(install.path, "m"), "libraries/wares.xml");
+
+    expect(file.outcomes.map((o) => [o.definition?.id, o.definition?.identical])).toEqual([
+      ["a", true],
+      ["d", false],
+    ]);
+  });
+
+  test("a shadowed copy differs when a descendant's attribute or child differs", async () => {
+    await using install = await fakeInstall({
+      vanilla: layer({ catalogs: [{ "libraries/wares.xml": '<wares><ware id="a"><p v="1"/></ware><ware id="b"><p/></ware></wares>' }] }),
+      extensions: {
+        m: layer({
+          content: contentXml({ id: "m" }),
+          loose: { "libraries/wares.xml": '<wares><ware id="a"><p v="2"/></ware><ware id="b"><p/><q/></ware></wares>' },
+        }),
+      },
+    });
+
+    const file = await mergedFile(await resolveStack(install.path, "m"), "libraries/wares.xml");
+
+    expect(file.outcomes.map((o) => o.definition?.identical)).toEqual([false, false]);
+  });
+
   test("A1: an aiscript's root children append under the base root, keeping its attributes (verified)", async () => {
     const PATH = "aiscripts/move.race.xml";
     await using install = await fakeInstall({
@@ -87,8 +130,44 @@ describe("rule 3: a non-diff file at an existing path appends", () => {
     expect(mergedXml(file)).toBe(
       '<aiscript name="move.race" v="1"><attention min="unknown"/><attention min="unknown" a1=""/></aiscript>',
     );
-    expect(file.outcomes).toEqual([]);
+    expect(file.outcomes).toEqual([
+      {
+        kind: "shadowed",
+        op: "append",
+        sel: "/aiscript",
+        silent: false,
+        at: { layer: "a1", source: "loose", gamePath: PATH, line: 1 },
+        target: PATH,
+        opIndex: 0,
+        definition: {
+          kind: "aiscript",
+          id: "move.race",
+          winner: { layer: "vanilla", source: "01.cat", gamePath: PATH, line: 1 },
+          identical: false,
+        },
+      },
+    ]);
     expect(file.rules).toEqual([]);
+  });
+
+  test("an aiscript copy under another name is not shadowed; an identical copy is", async () => {
+    const PATH = "aiscripts/a.xml";
+    const base = '<aiscript name="a"><attention min="unknown"/></aiscript>';
+    await using install = await fakeInstall({
+      vanilla: layer({ catalogs: [{ [PATH]: base, "aiscripts/b.xml": base }] }),
+      extensions: {
+        m: layer({
+          content: contentXml({ id: "m" }),
+          loose: { [PATH]: base.replace("><", ">\n  <"), "aiscripts/b.xml": '<aiscript name="other"/>' },
+        }),
+      },
+    });
+    const stack = await resolveStack(install.path, "m");
+
+    expect((await mergedFile(stack, PATH)).outcomes).toMatchObject([
+      { kind: "shadowed", definition: { kind: "aiscript", id: "a", identical: true } },
+    ]);
+    expect((await mergedFile(stack, "aiscripts/b.xml")).outcomes).toEqual([]);
   });
 
   test("M1/M1p/M3: an md file appends (a second <cues> the loader never reads); rule 3 is inferred there", async () => {

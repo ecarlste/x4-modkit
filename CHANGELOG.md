@@ -185,3 +185,13 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - `listFiles(stack, glob, { limit?, cursor? })` lists the game paths matching a glob with every contributing
   file (layer, source, path) in merge order and the rule each used, and `x4-mod-mcp` `list_files` pages it
   (`limit` default 50, `cursor`, `nextCursor`).
+- `checkPatches` judges dead content. A `shadowed` copy in a judged layer is `unallowed` when it differs
+  canonically from the winner (attribute order, whitespace between elements and comments ignored,
+  descendants compared) and `info` with `why: "identical"` otherwise. `ShadowedDefinition` gains
+  `identical`. Covered: macro, component, ware, faction, loadout, job, aiscript (an aiscript file at an
+  existing path with the same `name` as the lower root; its children still append) and text (the earlier of
+  two writes in a judged layer loses; overriding a lower layer's text is no finding). MD is left out.
+  `checkPatches` now also merges a judged layer's non-diff definition files and unread files, and reads its
+  text. `unread` in a judged layer is always `unallowed`, never allowlistable.
+- Allowlist `def: { layer, kind, id }` entries allow a differing shadowed definition (text ids `{page,t}`,
+  spaces ignored); one that allows nothing where it is active is stale. Type `DefMatcher`.

@@ -23,6 +23,13 @@ export type OpMatcher =
   | { layer: string; file: string; outcome: "orphan" };
 
 /**
+ * Accepts a `shadowed` definition in `layer` that differs from the winner:
+ * every losing copy of that `kind` (`macro`, `ware`, `aiscript`, `text`…)
+ * and `id` there. A text id is `{page,t}`; spaces in it are ignored.
+ */
+export type DefMatcher = { layer: string; kind: string; id: string };
+
+/**
  * Accepts every debug-log line whose text (the line with its
  * `[channel] time ` prefix stripped) the regex `match` finds a match in,
  * whatever its level. `example` is a real line `match` must match (checked
@@ -64,7 +71,7 @@ export type AllowlistEnvelope = {
  * Exactly one matcher per entry. More matcher kinds (`log`, `ref`, `def`)
  * join this union; each check reads only the kinds it judges.
  */
-export type AllowlistMatcher = { op: OpMatcher } | { log: LogMatcher };
+export type AllowlistMatcher = { op: OpMatcher } | { log: LogMatcher } | { def: DefMatcher };
 
 export type AllowlistEntry = AllowlistEnvelope & AllowlistMatcher;
 
@@ -103,6 +110,13 @@ const logMatcher = z
   });
 const _logMatcher: SameType<z.infer<typeof logMatcher>, LogMatcher> = true;
 
+const defMatcher = z.strictObject({
+  layer: nonEmpty.describe("The content id of the layer holding the losing copy."),
+  kind: nonEmpty.describe("The id kind: macro, component, ware, faction, loadout, job, aiscript or text."),
+  id: nonEmpty.describe("The id; for text, {page,t}."),
+});
+const _defMatcher: SameType<z.infer<typeof defMatcher>, DefMatcher> = true;
+
 const envelope = {
   reason: nonEmpty.refine((s) => s.trim() !== "", "reason must not be blank").describe("Why this exception is accepted."),
   issue: z
@@ -125,7 +139,7 @@ const envelope = {
 const _envelope: SameType<z.infer<z.ZodObject<typeof envelope>>, AllowlistEnvelope> = true;
 
 /** The matcher kinds, by key. Add a kind here and to {@link AllowlistMatcher}. */
-const matchers = { op: opMatcher, log: logMatcher };
+const matchers = { op: opMatcher, log: logMatcher, def: defMatcher };
 const MATCHER_KEYS = Object.keys(matchers);
 
 const entry = z
@@ -267,4 +281,14 @@ function compare(op: Comparator["op"], a: number, b: number): boolean {
     case "=":
       return a === b;
   }
+}
+
+/** Whether a def matcher accepts a `shadowed` outcome: same layer, kind and id. Internal. */
+export function defMatches(
+  matcher: DefMatcher,
+  outcome: { at: { layer: string }; definition?: { kind: string; id: string } },
+): boolean {
+  const d = outcome.definition;
+  if (!d || matcher.layer !== outcome.at.layer || matcher.kind !== d.kind) return false;
+  return d.kind === "text" ? matcher.id.replace(/\s+/g, "") === d.id.replace(/\s+/g, "") : matcher.id === d.id;
 }

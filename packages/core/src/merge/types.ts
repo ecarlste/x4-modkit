@@ -49,8 +49,14 @@ export type ShadowedDefinition = {
   /** The id kind, e.g. `"ware"` or `"macro"`. */
   kind: string;
   id: string;
-  /** Where the winning (first) definition is. */
+  /** Where the winning definition is. */
   winner: Location;
+  /**
+   * Whether the losing copy equals the winner canonically: attribute order,
+   * whitespace between elements and comments ignored, descendants compared.
+   * For text, whether the two strings are equal.
+   */
+  identical: boolean;
 };
 
 export type OpOutcome = {
