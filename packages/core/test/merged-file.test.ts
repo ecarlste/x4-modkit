@@ -83,7 +83,7 @@ describe("mergedFile", () => {
   });
 
   describe("in-game diff-op cases (#14)", () => {
-    test("control: a skipped op never stops the file; later ops still run", async () => {
+    test("Control: a skipped op never stops the file; later ops still run", async () => {
       const file = await patch(
         script("a", "ctl"),
         { op: "remove", sel: marker("missing") },

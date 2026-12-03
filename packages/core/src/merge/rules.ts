@@ -63,9 +63,10 @@ export const MERGE_RULES = [
   {
     id: "6",
     summary:
-      "Unread paths (an extension's ui/addons/<addon>/ui.xml, files in subfolders of md/, libraries/, t/) contribute nothing and become unread outcomes.",
+      "Unread paths (an extension's ui/addons/<addon>/ui.xml, files in subfolders of md/, libraries/, t/, and any text file for another extension at extensions/<folder>/t/) contribute nothing and become unread outcomes.",
     status: "verified",
-    evidence: "#29 U1, #35 S1; merge-layers.test.ts",
+    evidence:
+      "#29 U1, #35 S1; x4-headhunter-swi-patch#42 (showcase run 10 read trace: nothing under extensions/<folder>/t/ read); merge-layers.test.ts, harvest.test.ts",
   },
   {
     id: "ext-folder",
@@ -84,9 +85,9 @@ export const MERGE_RULES = [
   {
     id: "ext-multi-copy",
     summary:
-      "When an extension ships a path in more than one of its own sources, a file at extensions/<folder>/<rel> patches its highest copy.",
+      "When an extension ships a path in more than one of its own sources, a file at extensions/<folder>/<rel> patches its top copy: the one read first (packed by default, loose with preferLooseFiles, by #14 L5).",
     status: "inferred",
-    evidence: "#44 (no probe)",
+    evidence: "#44 (no probe); merge-layers.test.ts",
   },
   {
     id: "non-xml",

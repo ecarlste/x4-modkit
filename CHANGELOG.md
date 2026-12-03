@@ -244,3 +244,14 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
   folder can be removed on Windows. XSDs (`schema`, the `diff.xsd` lint) are parsed once per stack.
 - An empty catalog entry with an all-zero MD5 (as the base game ships them) reads as empty instead of throwing
   `install-md5-mismatch`.
+- Structural coverage test (`packages/core/test/coverage.test.ts`): every merge rule, op kind, op-outcome kind,
+  id kind and in-game experiment (#14, #24, #29, #35) must have a named fixture case, and every rule and id
+  kind must point at evidence that exists. New fixture cases for L5, M2, A0, C, and the component, loadout
+  and job id kinds.
+- Regression harvest (`packages/core/test/harvest.test.ts`): real bugs from the headhunter, bounty-hunter,
+  pirates and ship-builder repos as minimal fixture cases named `// from <repo>#<n>`, including every
+  selector form ship-builder's patcher rejected as a must-pass case.
+- Within one extension, the copy from its top source is now merged first and wins (#14 L5): the packed copy
+  by default, the loose one with `preferLooseFiles`. A file at `extensions/<folder>/<rel>` patches that copy.
+- Text for another extension (`extensions/<folder>/t/…`) is unread (rule 6): the game reads each
+  extension's text only from its own `t/` (x4-headhunter-swi-patch#42).

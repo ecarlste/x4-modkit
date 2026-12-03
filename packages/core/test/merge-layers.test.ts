@@ -45,7 +45,7 @@ describe("rule 3: a non-diff file at an existing path appends", () => {
     expect(file.rules).toEqual([]);
   });
 
-  test("S1/S2/S2p: an assets/ macro file appends new macros; a copy of an existing macro is shadowed (verified)", async () => {
+  test("S1/S2/S2p (#29): an assets/ macro file appends new macros; a copy of an existing macro is shadowed (verified)", async () => {
     const PATH = "assets/units/size_s/macros/ship_s_macro.xml";
     await using install = await fakeInstall({
       vanilla: layer({ catalogs: [{ [PATH]: '<macros><macro name="ship_s_macro" hull="3800"/></macros>' }] }),
@@ -191,6 +191,61 @@ describe("rule 3: a non-diff file at an existing path appends", () => {
     expect(ruleIds(file)).toEqual(["3-inferred-path"]);
   });
 
+  test("M2: an md file at a new path reusing a base script name is a new file, not shadowed (the game logs it)", async () => {
+    // In game: `Skipping MD file …x4mk_m2.xml: Script name 'GS_Fight' already found in file md\gs_fight.xml`,
+    // a log line (readLog's duplicate-md-script), so checkLog judges it; the merge has no outcome for it.
+    await using install = await fakeInstall({
+      vanilla: layer({ catalogs: [{ "md/gs_fight.xml": '<mdscript name="GS_Fight"><cues><cue name="Base"/></cues></mdscript>' }] }),
+      extensions: {
+        x4mk_r_m2: layer({
+          content: contentXml({ id: "x4mk_r_m2" }),
+          loose: { "md/x4mk_m2.xml": '<mdscript name="GS_Fight"><cues><cue name="X4MK_M2"/></cues></mdscript>' },
+        }),
+      },
+    });
+    const stack = await resolveStack(install.path, "x4mk_r_m2");
+
+    const added = await mergedFile(stack, "md/x4mk_m2.xml");
+    const base = await mergedFile(stack, "md/gs_fight.xml");
+
+    expect(mergedXml(added)).toBe('<mdscript name="GS_Fight"><cues><cue name="X4MK_M2"/></cues></mdscript>');
+    expect(mergedXml(base)).toBe('<mdscript name="GS_Fight"><cues><cue name="Base"/></cues></mdscript>');
+    expect([...added.outcomes, ...base.outcomes]).toEqual([]);
+  });
+
+  test("A0: an aiscript with a new name at a new path is a new file", async () => {
+    await using install = await fakeInstall({
+      vanilla: layer({ catalogs: [{ "aiscripts/move.race.xml": '<aiscript name="move.race"/>' }] }),
+      extensions: {
+        a0: layer({ content: contentXml({ id: "a0" }), loose: { "aiscripts/x4mk.a0.xml": '<aiscript name="x4mk.a0"><attention/></aiscript>' } }),
+      },
+    });
+
+    const file = await mergedFile(await resolveStack(install.path, "a0"), "aiscripts/x4mk.a0.xml");
+
+    expect(mergedXml(file)).toBe('<aiscript name="x4mk.a0"><attention/></aiscript>');
+    expect(file.outcomes).toEqual([]);
+    expect(file.rules).toEqual([]);
+  });
+
+  test("C (#29): a base macro file no layer touches merges as the base file", async () => {
+    const PATH = "assets/units/size_s/macros/ship_arg_s_heavyfighter_01_b_macro.xml";
+    await using install = await fakeInstall({
+      vanilla: layer({ catalogs: [{ [PATH]: '<macros><macro name="ship_arg_s_heavyfighter_01_b_macro" hull="5300"/></macros>' }] }),
+      extensions: {
+        s1: layer({
+          content: contentXml({ id: "s1" }),
+          loose: { "assets/units/size_s/macros/other_macro.xml": '<macros><macro name="other_macro"/></macros>' },
+        }),
+      },
+    });
+
+    const file = await mergedFile(await resolveStack(install.path, "s1"), PATH);
+
+    expect(mergedXml(file)).toBe('<macros><macro name="ship_arg_s_heavyfighter_01_b_macro" hull="5300"/></macros>');
+    expect(file.outcomes).toEqual([]);
+  });
+
   test("index/ files and name-keyed libraries rely on the inferred rule 3", async () => {
     await using install = await fakeInstall({
       vanilla: layer({
@@ -215,6 +270,31 @@ describe("rule 3: a non-diff file at an existing path appends", () => {
 
     expect(ruleIds(await mergedFile(stack, "index/macros.xml"))).toEqual(["3-inferred-path"]);
     expect(ruleIds(await mergedFile(stack, "libraries/sounds.xml"))).toEqual(["3-inferred-path"]);
+  });
+});
+
+describe("source order within a layer", () => {
+  test("L5: the packed copy is read first and wins; with preferLooseFiles the loose one does", async () => {
+    const PATH = "md/x4mk_l5.xml";
+    const copy = (cue: string) => `<mdscript name="X4MK_L5"><cues><cue name="${cue}"/></cues></mdscript>`;
+    await using install = await fakeInstall({
+      vanilla: layer({ catalogs: [{ "md/other.xml": "<x/>" }] }),
+      extensions: {
+        x4mk_l5: layer({ content: contentXml({ id: "x4mk_l5" }), loose: { [PATH]: copy("loose") }, catalogs: [{ [PATH]: copy("packed") }] }),
+      },
+    });
+
+    for (const [preferLooseFiles, first, second] of [
+      [false, "packed", "loose"],
+      [true, "loose", "packed"],
+    ] as const) {
+      const file = await mergedFile(await resolveStack(install.path, "x4mk_l5", { preferLooseFiles }), PATH);
+
+      // The loader reads only the first <cues>; the game logs the second copy as a skipped duplicate script.
+      expect(mergedXml(file)).toBe(
+        `<mdscript name="X4MK_L5"><cues><cue name="${first}"/></cues><cues><cue name="${second}"/></cues></mdscript>`,
+      );
+    }
   });
 });
 
@@ -283,6 +363,29 @@ describe("extension patching: extensions/<folder>/<rel>", () => {
 
     expect(mergedXml(file)).toBe('<wares><ware id="b"/></wares>');
     expect(ruleIds(file)).toEqual(["ext-diff-file"]);
+  });
+
+  test("an extension shipping the path in several of its sources is patched in its top copy (inferred)", async () => {
+    const PATH = "md/x.xml";
+    const copy = (cue: string) => `<mdscript name="X"><cues><cue name="${cue}"/></cues></mdscript>`;
+    await using install = await fakeInstall({
+      vanilla: layer({ catalogs: [{ "md/other.xml": "<x/>" }] }),
+      extensions: {
+        target: layer({ content: contentXml({ id: "target" }), loose: { [PATH]: copy("loose") }, catalogs: [{ [PATH]: copy("packed") }] }),
+        mod: layer({
+          content: contentXml({ id: "mod", dependencies: ["target"] }),
+          loose: { [`extensions/target/${PATH}`]: diff({ op: "add", sel: "//cue", content: "<a/>" }) },
+        }),
+      },
+    });
+
+    const file = await mergedFile(await resolveStack(install.path, "mod"), `extensions/target/${PATH}`);
+
+    expect(file.outcomes).toMatchObject([{ kind: "applied", matched: 1 }]);
+    expect(mergedXml(file)).toBe(
+      '<mdscript name="X"><cues><cue name="packed"><a/></cue></cues><cues><cue name="loose"/></cues></mdscript>',
+    );
+    expect(ruleIds(file)).toEqual(["3-inferred-path", "ext-multi-copy"]);
   });
 });
 
@@ -384,7 +487,7 @@ describe("rule 6: unread paths contribute nothing", () => {
     ]);
   });
 
-  test("S1: files in subfolders of md/, libraries/ and t/ are unread, also under extensions/<folder>/", async () => {
+  test("S1 (#35): files in subfolders of md/, libraries/ and t/ are unread, also under extensions/<folder>/", async () => {
     await using install = await fakeInstall({
       vanilla: layer({ catalogs: [{ "md/other.xml": "<x/>" }] }),
       extensions: {
