@@ -148,6 +148,11 @@ function findRepoFile(start: string, searched: string[]): { file?: ConfigFile; r
   }
 }
 
+/** The repo root (the nearest folder holding `.git`) at or above `cwd`, if any. Internal. */
+export function findRepoRoot(cwd: string): string | undefined {
+  return findRepoFile(resolve(cwd), []).root;
+}
+
 /** `content.xml` at the repo root and in each folder directly under it, sorted. */
 function findContentXml(root: string): string[] {
   const found: string[] = [];
