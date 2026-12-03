@@ -80,6 +80,16 @@ export type AllowlistMatcher = { op: OpMatcher } | { log: LogMatcher } | { def: 
 
 export type AllowlistEntry = AllowlistEnvelope & AllowlistMatcher;
 
+/** Whether an entry's matcher is of kind `key` (`op`, `log`, `def`, `ref`). Internal. */
+export function hasMatcher<K extends KeysOf<AllowlistMatcher>>(
+  entry: AllowlistEntry,
+  key: K,
+): entry is AllowlistEnvelope & Extract<AllowlistMatcher, Record<K, unknown>> {
+  return key in entry;
+}
+
+type KeysOf<U> = U extends unknown ? keyof U : never;
+
 /** A loaded allowlist. Entries keep their file order; an entry's index is its identity in reports. */
 export type Allowlist = { entries: AllowlistEntry[] };
 

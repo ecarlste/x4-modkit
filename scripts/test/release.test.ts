@@ -1,13 +1,12 @@
 import { mkdtempDisposable, mkdir, readFile, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
-import { fileURLToPath } from "node:url";
 import { describe, expect, test } from "vitest";
 import { git } from "../contract/git.ts";
 import { release, verify } from "../release.ts";
 import { versionMismatches } from "../versions.ts";
 
-const repoRoot = fileURLToPath(new URL("../../", import.meta.url));
+const repoRoot = join(import.meta.dirname, "../..");
 
 /** The version-bearing files, copied from this repo, in a fresh git repo on main. */
 async function fakeRepo(dir: string, changelog: string) {

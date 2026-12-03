@@ -284,6 +284,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
   generated at dev time (zod is a devDependency) and `ALLOWLIST_SCHEMA`, `CHECK_REPORT_SCHEMA` and
   `LOG_CHECK_REPORT_SCHEMA` are read from the shipped `schemas/` files. `loadAllowlist` validates with a
   hand-written checker; problem messages are reworded.
+- `JudgeOptions` is renamed `JudgeOutcomesOptions`, after `judgeOutcomes`.
 - `PatchStackOptions` is gone: `checkPatches`, `checkReferences` and `checkLog` all take `CheckStackOptions`.
 - `checkPatches`, `checkReferences` and `checkLog` take `resolveStack` (a `StackResolver`), so a long-lived
   caller can reuse stacks. The MCP `check_patches`, `check_references` and `read_log` tools now resolve their

@@ -2,12 +2,11 @@ import { spawnSync } from "node:child_process";
 import { mkdir, mkdtempDisposable, readdir, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { fileURLToPath } from "node:url";
 import { Client } from "@modelcontextprotocol/client";
 import { getDefaultEnvironment, StdioClientTransport } from "@modelcontextprotocol/client/stdio";
 import { expect, test } from "vitest";
 
-const repoRoot = fileURLToPath(new URL("../../..", import.meta.url));
+const repoRoot = join(import.meta.dirname, "../../..");
 
 function npm(cwd: string, args: string[]): string {
   const result = spawnSync("npm", args, { cwd, encoding: "utf8", shell: process.platform === "win32" });

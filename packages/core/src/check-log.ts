@@ -1,4 +1,4 @@
-import { logRegex, type Allowlist, type LogMatcher } from "./allowlist.ts";
+import { hasMatcher, logRegex, type Allowlist } from "./allowlist.ts";
 import { checkAllowlist, resolveCheckStacks, type CheckStackOptions, type StackResolver } from "./check-runs.ts";
 import { requireConfigKey, resolveConfig, type ResolveConfigOptions } from "./config.ts";
 import { isModkitError } from "./errors.ts";
@@ -37,10 +37,10 @@ export function judgeLog(lines: LogLine[], allowlist: Allowlist, options: JudgeL
   const levels = new Set(options.levels ?? ["error"]);
   const owner = options.stack && ownerFinder(options.stack);
   const summary = options.stack?.summary;
-  const usage = new EntryUsage(allowlist.entries.flatMap((entry, index) => ("log" in entry ? [{ entry, index }] : [])));
+  const usage = new EntryUsage(allowlist.entries.flatMap((entry, index) => (hasMatcher(entry, "log") ? [{ entry, index }] : [])));
   const active = usage
     .activeIn({ gameVersion: summary?.gameVersion ?? "", layers: summary?.order ?? [], labels: options.labels ?? [] })
-    .map((e) => ({ ...e, regex: logRegex(e.entry.log as LogMatcher) }));
+    .map((e) => ({ ...e, regex: logRegex(e.entry.log) }));
   const findings = new FindingSet();
   for (const original of lines) {
     if (!levels.has(original.level)) continue;

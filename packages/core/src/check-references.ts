@@ -1,4 +1,4 @@
-import { refMatches, type Allowlist, type AllowlistEntry, type RefMatcher } from "./allowlist.ts";
+import { hasMatcher, refMatches, type Allowlist, type AllowlistEntry } from "./allowlist.ts";
 import { checkAllowlist, resolveCheckStacks, stackRuns, type CheckRunsOptions, type CheckStackOptions, type StackResolver } from "./check-runs.ts";
 import { isModkitError } from "./errors.ts";
 import { buildIdIndex, type IdIndex, type Reference } from "./id-index.ts";
@@ -75,7 +75,7 @@ export function judgeReferences(runs: ReferenceRun[], allowlist: Allowlist, opti
 
   function judgeOne(reference: Reference, active: { entry: AllowlistEntry; index: number }[]): Pick<Finding, "verdict" | "why" | "entry"> {
     if (!judged.has(reference.at.layer)) return { verdict: "info", why: "not-judged-layer" };
-    const match = active.find((e) => "ref" in e.entry && refMatches(e.entry.ref as RefMatcher, reference));
+    const match = active.find((e) => hasMatcher(e.entry, "ref") && refMatches(e.entry.ref, reference));
     if (!match) return { verdict: "unallowed" };
     usage.use(match.index);
     return { verdict: "allowed", entry: entryRef(match.entry, match.index) };

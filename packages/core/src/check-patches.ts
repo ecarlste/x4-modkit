@@ -1,11 +1,10 @@
 import { matchesGlob } from "node:path/posix";
 import {
   defMatches,
+  hasMatcher,
   opMatches,
   type Allowlist,
   type AllowlistEntry,
-  type DefMatcher,
-  type OpMatcher,
 } from "./allowlist.ts";
 import { checkAllowlist, resolveCheckStacks, stackRuns, type CheckStackOptions, type StackResolver } from "./check-runs.ts";
 import type { ResolveConfigOptions } from "./config.ts";
@@ -33,7 +32,7 @@ import {
  */
 export type PatchRun = { id: string; stack: StackSummary; outcomes: OpOutcome[]; lints?: DiffLint[] };
 
-export type JudgeOptions = {
+export type JudgeOutcomesOptions = {
   /** The judged layers, by content id. Default: the first run's top layer. */
   judge?: string[];
   /** Opaque caller labels; an entry with `when.labels` is active only when they are all among these. */
@@ -66,7 +65,7 @@ const ALLOWABLE = new Set(["no-match", "multi-match", "orphan"]);
  * (subject identity, verdict). An `op` or `def` entry that allowed nothing in
  * every run where it was active is stale; one active in no run is inactive.
  */
-export function judgeOutcomes(runs: PatchRun[], allowlist: Allowlist, options: JudgeOptions = {}): CheckReport {
+export function judgeOutcomes(runs: PatchRun[], allowlist: Allowlist, options: JudgeOutcomesOptions = {}): CheckReport {
   const stack = runs[0]?.stack;
   const judged = new Set(options.judge ?? (stack ? [stack.top] : []));
   const labels = options.labels ?? [];
@@ -107,11 +106,11 @@ export function judgeOutcomes(runs: PatchRun[], allowlist: Allowlist, options: J
     if (outcome.kind === "if-false") return { verdict: "info", why: "if-false" };
     if (outcome.kind === "shadowed" && outcome.definition) {
       if (outcome.definition.identical) return { verdict: "info", why: "identical" };
-      return allowedBy(active.find((e) => "def" in e.entry && defMatches(e.entry.def as DefMatcher, outcome)));
+      return allowedBy(active.find((e) => hasMatcher(e.entry, "def") && defMatches(e.entry.def, outcome)));
     }
     if (!ALLOWABLE.has(outcome.kind)) return { verdict: "unallowed" };
     if (outcome.silent) return { verdict: "info", why: "silent" };
-    return allowedBy(active.find((e) => "op" in e.entry && opMatches(e.entry.op as OpMatcher, outcome)));
+    return allowedBy(active.find((e) => hasMatcher(e.entry, "op") && opMatches(e.entry.op, outcome)));
   }
 
   function allowedBy(match: { entry: AllowlistEntry; index: number } | undefined): Pick<Finding, "verdict" | "entry"> {
@@ -131,7 +130,7 @@ function lintIdentity(l: DiffLint): string {
 }
 
 export type CheckPatchesOptions = ResolveConfigOptions &
-  JudgeOptions & {
+  JudgeOutcomesOptions & {
     /** The folder config (and the default allowlist) is resolved from. */
     cwd: string;
     /**
