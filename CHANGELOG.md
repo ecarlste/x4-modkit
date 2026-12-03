@@ -96,6 +96,18 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
   New error codes: `install-xml-parse`, `schema-unknown-file`, `schema-missing-xsd`, `schema-unknown-path` and
   `schema-unsupported-sel` (for `//`, relative or non-name steps, until the merge engine can select them).
 - `x4-mod-mcp` `schema` tool over `schema`, taking `file` and one of `path` or `sel` (no `stack` argument).
+- The merge evaluates simple `sel`/`if` paths on its own fast path (absolute child paths and a leading
+  `//name` through a tag index; `[@a]`, `[@a='v']`, `[n]`, `and`; trailing `/@x` or `/text()`) and hands
+  everything else to npm `xpath`, which now sorts node-sets by lazily assigned float gap labels instead of
+  walking the tree. Results are unchanged; the fast path is diff-tested against the fallback on the fixture
+  corpus.
+- Reading through a stack checks each catalog and lists each loose folder once per `resolveStack`, not once
+  per file read (a stat or `readdir` per read dominated a full merge on a WSL-mounted install). A new stack
+  still sees changed files.
+- `npm run bench [-- <top>]` reports merge timings on the real install (`X4_PATH`) against the speed target
+  (full merge ≤ 15 s, any file ≤ 2 s, p90 ≤ 50 ms, cold), with fast-path coverage. It never fails.
+- An `if` or `sel` giving a number, string or boolean (`count(…)`, `… = 2`) no longer crashes the merge under
+  plain Node with `Right-hand side of 'instanceof' is not an object` (only Vitest's module interop hid it).
 - Patch check. `loadAllowlist(path)` reads `x4-allowlist.json` (`ALLOWLIST_FILE`; a missing file is an empty
   allowlist) and lints it: schema, a non-empty `reason` on every entry, an optional `issue` URL. It throws
   `allowlist-invalid` `{ path, problems: { at, message }[] }` with every problem. The `op` matcher
@@ -117,6 +129,23 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - `x4-mod-mcp` `check_patches` tool: `stack`, `judge`, `labels`, `allowlist` (made native), findings paged with
   `limit`/`cursor`/`nextCursor` (`invalid-cursor` for a bad cursor). `structuredContent` is the report and the
   text is `formatReport`; a broken install or missing key is `not-checked`, not a tool error.
+- Debug log reader: `readLog(path)` parses the `Logfile started` header (`started` as a zoneless ISO time) and
+  the game version and build, then each line's channel (padded `rawChannel` kept), `level` (`error`,
+  `warning` for warnings carried on `[=ERROR=]`, `info`), game time and text; `*` continuation lines join their
+  parent; known skip and duplicate messages are recognised as `known: { kind, … }`. An unreadable log throws
+  `ModkitError` `log-unreadable` with details `{ path }`. `scopeLog(lines, scope)` takes the whole launch,
+  `{ marker, occurrence? }` or `{ from?, to? }`; `fileReadTrace(lines, stack?)` lists the file signature lines
+  in order with error codes raw; `logStack(stack)` collects each layer's names (folder, content id, MD script and
+  aiscript names) for ownership.
+- `log` allowlist matcher `{ match, example }`: a regex tested against the line without its `[channel] time `
+  prefix, any severity; `example` must match when the allowlist loads. A log entry is never stale, only unused.
+- `judgeLog(lines, allowlist, { stack, labels, levels })` (levels default `["error"]`) and `checkLog(opts)`,
+  which reads `path` or `X4_LOG` (never guessed), scopes, tags each judged line with its layer and returns a
+  `LogCheckReport` (the check report plus `log: { path, header, trace? }`); an empty scope is
+  `nothing-to-check`. New finding subject kind `log`; `LOG_CHECK_REPORT_SCHEMA` is published as
+  `x4-modkit/schemas/log-check-report.schema.json`.
+- `x4-mod-mcp` `read_log` tool: `path` (made native), `stack`, `scope`, `labels`, `levels`, `trace`,
+  `allowlist`, findings paged with `limit`/`cursor`.
 - Diff lint: `MergedFile.lints` lists `DiffLint`s for every diff at the path, beside its outcomes and never
   changing the merge. A relative `if` (one with a path from the context node, such as `cues` or `not(cues)`) is
   `relative-if` and still evaluates as the game does. When the base game ships `libraries/diff.xsd`, diffs are
@@ -130,6 +159,19 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
   it still reads absolute element steps. New error codes `schema-sel-no-match` `{ file, sel }` and
   `schema-ambiguous-sel` `{ file, sel, paths }`; `schema-unsupported-sel` now covers XPath that doesn't parse or
   gives no node-set, a `sel` selecting the document, and unsupported steps against a file kind.
+- Allowlist entries take an optional `when` (type `AllowlistWhen`): `version`, a game-version range against
+  `version.dat` (`>=7.60 <9.00`, `<=7.60 || >=8.00`; versions dotted or plain like `800`), `layers` that must
+  all be in the run's stack, and `labels` that must all be among the caller's `labels`. An entry outside its
+  `when` is inactive in that run: it allows nothing there. `loadAllowlist` rejects a range that doesn't parse.
+- `judgeOutcomes` honours `when` per run and labels; an op entry is stale only when it allowed nothing in every
+  run where it was active, and `entries.inactive` lists entries active in no run. `PatchRun.lints` are judged
+  as findings of a new subject kind `{ kind: "lint", lint }`: a `relative-if` in a judged layer is
+  `unallowed`, other lints are `info` with `why: "lint"`, other layers' lints `not-judged-layer`; no entry ever
+  allows a lint.
+- `checkPatches` takes `orders: "default" | "all"` (with `all`, every order `allowedOrders` gives, run ids
+  `default`, `order-2`…) and `stack` as one stack or several judged together (type `PatchStackOptions`; run ids
+  `stack-1`, `stack-1.order-2`…; the report's `stack` is the first), e.g. an optional dependency `disabled` vs
+  the full stack. It judges each merge's diff lints. The `check_patches` tool takes `orders`.
 - `mergedFile` follows the rest of the merge rules. Rule 3: a non-diff file at an existing path appends its
   root children under the lower root, and a definition whose id is already defined (macro, component, ware,
   faction, loadout, job) gives a `shadowed` outcome (`op: "append"`, `definition: { kind, id, winner }`);

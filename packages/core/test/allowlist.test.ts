@@ -88,6 +88,46 @@ describe("loadAllowlist", () => {
     expect(details.problems.length).toBeGreaterThan(0);
   });
 
+  test("reads log entries", async () => {
+    const entries = [
+      {
+        log: { match: "^Property lookup failed: readtext", example: "[=ERROR=] 0.00 Property lookup failed: readtext.{11513L}.{4L}" },
+        reason: "baseline noise",
+      },
+    ];
+    await using dir = await allowlistFile({ entries });
+
+    expect(loadAllowlist(dir.file)).toEqual({ entries });
+  });
+
+  test("a log entry's match is tested against its example with the timestamp prefix stripped", async () => {
+    const details = await lintProblems({
+      entries: [{ log: { match: "^\\[=ERROR=\\]", example: "[=ERROR=] 0.00 Property lookup failed" }, reason: "r" }],
+    });
+
+    expect(details.problems).toContainEqual({ at: ["entries", 0, "log", "example"], message: expect.stringMatching(/does not match/) });
+  });
+
+  test("a log entry's match must be a valid regex, and its example is required", async () => {
+    const details = await lintProblems({
+      entries: [
+        { log: { match: "(", example: "x" }, reason: "r" },
+        { log: { match: "x" }, reason: "r" },
+      ],
+    });
+
+    expect(details.problems).toContainEqual({ at: ["entries", 0, "log", "match"], message: expect.stringMatching(/regex/) });
+    expect(details.problems.some((p) => p.at[1] === 1)).toBe(true);
+  });
+
+  test("an entry with two matchers is invalid", async () => {
+    const details = await lintProblems({
+      entries: [{ op: { layer: "m", file: "f.xml", outcome: "orphan" }, log: { match: "x", example: "x" }, reason: "r" }],
+    });
+
+    expect(details.problems.length).toBeGreaterThan(0);
+  });
+
   test("a file that isn't JSON is invalid", async () => {
     const details = await lintProblems("{ entries: [");
 
@@ -103,6 +143,31 @@ describe("loadAllowlist", () => {
     });
 
     expect(details.problems.map((p) => p.at[1])).toEqual([0, 1]);
+  });
+
+  test("reads an entry's when: version range, layers and labels", async () => {
+    const entries = [
+      {
+        op: { layer: "mod", file: "md/a.xml", sel: "/r/x", outcome: "no-match" },
+        reason: "r",
+        when: { version: ">=7.60 <9.00 || 9.50", layers: ["swi"], labels: ["release-session-3"] },
+      },
+    ];
+    await using dir = await allowlistFile({ entries });
+
+    expect(loadAllowlist(dir.file)).toEqual({ entries });
+  });
+
+  test.each([
+    ["a version that isn't a range", { version: "nine" }, "version"],
+    ["an empty alternative", { version: "<9.00 ||" }, "version"],
+    ["an unknown when field", { stack: "x" }, undefined],
+    ["an empty layer id", { layers: [""] }, "layers"],
+  ])("%s in when is invalid", async (_, when, field) => {
+    const details = await lintProblems({ entries: [{ op: { layer: "m", file: "f.xml", sel: "/a", outcome: "no-match" }, reason: "r", when }] });
+
+    expect(details.problems.length).toBeGreaterThan(0);
+    expect(details.problems[0]!.at.slice(0, 4)).toEqual(field ? ["entries", 0, "when", field] : ["entries", 0, "when"]);
   });
 });
 

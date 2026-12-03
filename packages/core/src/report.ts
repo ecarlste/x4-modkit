@@ -1,9 +1,11 @@
 import { readFileSync } from "node:fs";
 import { z } from "zod";
-import type { AllowlistEnvelope } from "./allowlist.ts";
+import { isActive, type AllowlistEnvelope, type WhenContext } from "./allowlist.ts";
 import type { ModkitError } from "./errors.ts";
 import { jsonSchemaOf, openEnum, type SameType } from "./json-schema.ts";
-import type { Location, OpOutcome } from "./merge/types.ts";
+import type { LogCheckReport } from "./check-log.ts";
+import type { FileRead, KnownLogMessage, LogHeader, LogLine } from "./log.ts";
+import type { DiffLint, Location, OpOutcome } from "./merge/types.ts";
 import type { StackSummary } from "./stack.ts";
 
 /** Which check made a report. An open enum. */
@@ -18,14 +20,23 @@ export type CheckStatus = "pass" | "fail" | "not-checked";
  */
 export type Verdict = "unallowed" | "allowed" | "info";
 
-/** Why a finding is `info`. An open enum. */
-export type FindingWhy = "not-judged-layer" | "if-false" | "silent" | "identical" | (string & {});
+/** Why a finding is `info`. An open enum. `lint`: a lint that never fails the check (`diff.xsd` conformance). */
+export type FindingWhy = "not-judged-layer" | "if-false" | "silent" | "identical" | "lint" | (string & {});
 
 /** An allowlist entry, by its index in the file. */
 export type EntryRef = { index: number; reason: string; issue?: string };
 
-/** What a finding is about. `kind` is an open enum: more kinds (`log`, `reference`) join this union. */
-export type FindingSubject = { kind: "op"; outcome: OpOutcome };
+/**
+ * What a finding is about. `kind` is an open enum: more kinds (`reference`…)
+ * join this union.
+ * - `op`: a diff op's outcome;
+ * - `lint`: a diff lint (a relative `if`, `diff.xsd` conformance). Never allowlistable.
+ * - `log`: a debug-log line.
+ */
+export type FindingSubject =
+  | { kind: "op"; outcome: OpOutcome }
+  | { kind: "lint"; lint: DiffLint }
+  | { kind: "log"; line: LogLine };
 
 export type Finding = {
   verdict: Verdict;
@@ -120,16 +131,74 @@ const _stackSummary: SameType<z.infer<typeof stackSummary>, StackSummary> = true
 const entryRefSchema = z.object({ index: int, reason: z.string(), issue: z.string().optional() });
 const _entryRef: SameType<z.infer<typeof entryRefSchema>, EntryRef> = true;
 
-const SUBJECT_KINDS = ["op"];
+const knownLogMessage = z.object({
+  kind: openEnum([
+    "no-match",
+    "multi-match",
+    "text-replace",
+    "bad-pos",
+    "duplicate-md-script",
+    "duplicate-definition",
+    "duplicate-attention-action",
+  ]),
+  sel: z.string().optional(),
+  file: z.string().optional(),
+  pos: z.string().optional(),
+  name: z.string().optional(),
+  firstFile: z.string().optional(),
+  id: z.string().optional(),
+});
+const _knownLogMessage: SameType<z.infer<typeof knownLogMessage>, KnownLogMessage> = true;
+
+const logLine = z.object({
+  line: int,
+  channel: z.string(),
+  rawChannel: z.string(),
+  level: openEnum(["error", "warning", "info"]),
+  time: z.number(),
+  text: z.string(),
+  continuation: z.array(z.string()).optional(),
+  known: knownLogMessage.optional(),
+  layer: z.string().optional(),
+});
+const _logLine: SameType<z.infer<typeof logLine>, LogLine> = true;
+
+const DIFF_LINT_KINDS = [
+  "relative-if",
+  "xsd-unknown-element",
+  "xsd-unknown-attribute",
+  "xsd-missing-attribute",
+  "xsd-invalid-value",
+  "xsd-too-many-children",
+  "xsd-text",
+];
+
+const diffLint = z.object({
+  kind: openEnum(DIFF_LINT_KINDS),
+  element: z.string(),
+  attribute: z.string().optional(),
+  value: z.string().optional(),
+  op: z.enum(["add", "replace", "remove"]).optional(),
+  sel: z.string().optional(),
+  opIndex: int.optional(),
+  at: location,
+  target: z.string(),
+  message: z.string(),
+});
+const _diffLint: SameType<z.infer<typeof diffLint>, DiffLint> = true;
+
+const SUBJECT_KINDS = ["op", "lint", "log"];
 const subject = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("op").meta({ "x-open-enum": SUBJECT_KINDS }), outcome: opOutcome }),
+  z.object({ kind: z.literal("lint").meta({ "x-open-enum": SUBJECT_KINDS }), lint: diffLint }),
+  z.object({ kind: z.literal("log").meta({ "x-open-enum": SUBJECT_KINDS }), line: logLine }),
 ]);
 
 const finding = z.object({
   verdict: z.enum(["unallowed", "allowed", "info"]),
   subject,
   entry: entryRefSchema.optional(),
-  why: openEnum(["not-judged-layer", "if-false", "silent", "identical"]).optional(),
+  why: openEnum(["not-judged-layer", "if-false", "silent", "identical", "lint"]).optional(),
   runs: z.array(z.string()),
 });
 const _finding: SameType<z.infer<typeof finding>, Finding> = true;
@@ -158,11 +227,80 @@ export const CHECK_REPORT_SCHEMA: Record<string, unknown> = jsonSchemaOf(
   "output",
 );
 
+const logHeader = z.object({ started: z.string().optional(), gameVersion: z.string().optional(), build: z.string().optional() });
+const _logHeader: SameType<z.infer<typeof logHeader>, LogHeader> = true;
+
+const fileRead = z.object({
+  line: int,
+  path: z.string(),
+  error: int.optional(),
+  truncated: z.literal(true).optional(),
+  layer: z.string().optional(),
+});
+const _fileRead: SameType<z.infer<typeof fileRead>, FileRead> = true;
+
+const logCheckReport = checkReport.extend({
+  log: z.object({ path: z.string(), header: logHeader, trace: z.array(fileRead).optional() }).optional(),
+});
+const _logCheckReport: SameType<z.infer<typeof logCheckReport>, LogCheckReport> = true;
+
+/**
+ * The published JSON Schema of a {@link LogCheckReport}: a check report plus
+ * the log's path, header and optional file-read trace. The `read_log` tool's
+ * `outputSchema`. Contract.
+ */
+export const LOG_CHECK_REPORT_SCHEMA: Record<string, unknown> = jsonSchemaOf(
+  logCheckReport.meta({ title: "x4-modkit log check report" }),
+  "output",
+);
+
 // --- Building reports (internal, shared by every check) ---
 
 /** An entry's {@link EntryRef}. Internal. */
 export function entryRef(entry: AllowlistEnvelope, index: number): EntryRef {
   return entry.issue === undefined ? { index, reason: entry.reason } : { index, reason: entry.reason, issue: entry.issue };
+}
+
+/**
+ * Tracks the allowlist entries one check judges (one matcher kind) across
+ * runs: where each was active (its `when` held) and whether it allowed
+ * anything. Internal, shared by every check.
+ */
+export class EntryUsage<E extends AllowlistEnvelope> {
+  readonly #entries: { entry: E; index: number }[];
+  readonly #active = new Set<number>();
+  readonly #used = new Set<number>();
+
+  /** `entries`: the judged entries with their index in the allowlist file. */
+  constructor(entries: { entry: E; index: number }[]) {
+    this.#entries = entries;
+  }
+
+  /** The entries active in a run, in file order; marks them active. */
+  activeIn(context: WhenContext): { entry: E; index: number }[] {
+    const active = this.#entries.filter((e) => isActive(e.entry, context));
+    for (const e of active) this.#active.add(e.index);
+    return active;
+  }
+
+  /** Marks an entry as having allowed something. */
+  use(index: number): void {
+    this.#used.add(index);
+  }
+
+  /**
+   * The report's entry lists: `inactive` for entries active in no run; an
+   * entry active somewhere that allowed nothing is `stale` (op, ref, def
+   * entries) or, with `stale: false`, `unused` (log entries).
+   */
+  lists(options: { stale: boolean }): CheckReport["entries"] {
+    const idle = this.#entries.filter((e) => this.#active.has(e.index) && !this.#used.has(e.index)).map((e) => entryRef(e.entry, e.index));
+    return {
+      stale: options.stale ? idle : [],
+      unused: options.stale ? [] : idle,
+      inactive: this.#entries.filter((e) => !this.#active.has(e.index)).map((e) => entryRef(e.entry, e.index)),
+    };
+  }
 }
 
 /**
@@ -287,6 +425,16 @@ function describeSubject(subject: FindingSubject): string {
     const where = `${o.at.layer} ${o.at.gamePath}${o.at.line === undefined ? "" : `:${o.at.line}`} (${o.at.source})`;
     const matched = o.matched === undefined ? "" : ` matched ${o.matched}`;
     return `${o.kind}: ${where} op ${o.opIndex} <${o.op} sel="${o.sel}">${matched}${o.silent ? " silent" : ""}`;
+  }
+  if (subject.kind === "log") {
+    const l = subject.line;
+    const continuation = (l.continuation ?? []).map((c) => `\n    ${c}`).join("");
+    return `log line ${l.line}${l.layer === undefined ? "" : ` (${l.layer})`}: [${l.channel}] ${l.time.toFixed(2)} ${l.text}${continuation}`;
+  }
+  if (subject.kind === "lint") {
+    const l = subject.lint;
+    const where = `${l.at.layer} ${l.at.gamePath}${l.at.line === undefined ? "" : `:${l.at.line}`} (${l.at.source})`;
+    return `lint ${l.kind}: ${where}${l.opIndex === undefined ? "" : ` op ${l.opIndex}`} ${l.message}`;
   }
   return JSON.stringify(subject);
 }

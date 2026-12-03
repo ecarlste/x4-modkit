@@ -5,6 +5,7 @@ import { registerCheckPatchesTool } from "./tools/check-patches.ts";
 import { registerConfigTool } from "./tools/config.ts";
 import { registerFindIdTool } from "./tools/find-id.ts";
 import { registerGetMergedFileTool } from "./tools/get-merged-file.ts";
+import { registerReadLogTool } from "./tools/read-log.ts";
 import { registerListFilesTool } from "./tools/list-files.ts";
 import { registerSchemaTool } from "./tools/schema.ts";
 import { registerStackTool } from "./tools/stack.ts";
@@ -48,6 +49,7 @@ export function createServer(options: CreateServerOptions): McpServer {
   registerGetMergedFileTool(server, context);
   registerSchemaTool(server, context);
   registerCheckPatchesTool(server, context);
+  registerReadLogTool(server, context);
   registerFindIdTool(server, context);
   return server;
 }
