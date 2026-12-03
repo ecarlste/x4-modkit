@@ -40,6 +40,13 @@ export const MERGE_RULES = [
     evidence: "#24 M1/M1p/M3 (md: append has no effect); spec Further Notes",
   },
   {
+    id: "4",
+    summary:
+      "t/: for language L, each layer contributes its t/0001-lL.xml if it ships one, else its neutral t/0001.xml (diff or plain). Text is a flat map {language, page, t} -> string written in load order: the last write wins, across layers and within one file.",
+    status: "verified",
+    evidence: "#14 L6, #35 T1/T2a/T2b/T3/T3n/S1; merged-text.test.ts",
+  },
+  {
     id: "empty-file",
     summary: "A 0-byte file (or a BOM alone) holds no tree: it contributes nothing, as if absent.",
     status: "inferred",
