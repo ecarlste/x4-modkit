@@ -16,6 +16,7 @@ const { Extractor, ExtractorConfig, ExtractorLogLevel } = apiExtractor;
 export const API_ENTRY_POINTS = [
   { report: "x4-modkit", pkg: "packages/core", dts: "dist/index.d.ts" },
   { report: "x4-modkit-testing", pkg: "packages/core", dts: "dist/testing.d.ts" },
+  { report: "x4-modkit-zod", pkg: "packages/core", dts: "dist/zod.d.ts" },
   { report: "x4-mod-mcp", pkg: "packages/mcp", dts: "dist/index.d.ts" },
 ] as const;
 

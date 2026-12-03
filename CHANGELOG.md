@@ -283,6 +283,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
   verified rule `md-own-diff`.
 - Both packages and the plugin are MIT-licensed (`LICENSE` at the root and in each package, `license` set in
   each manifest), and each package ships its own README.
+- `x4-modkit/zod` exports `openEnum(known)`: a zod string marked `x-open-enum`, the helper behind core's
+  published schemas and the MCP output schemas (#68). `zod` is an optional peer dependency of `x4-modkit`;
+  only this entry imports it.
 
 ### Changed
 

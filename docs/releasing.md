@@ -9,7 +9,7 @@ Everything lives under `contract/`:
 | Path | What | Made by |
 |---|---|---|
 | `tools.json` | `tools/list` from an in-process server: names, titles, descriptions, annotations, input and output schemas | `npm run contract:update` |
-| `api/*.api.md` | api-extractor reports for `x4-modkit`, `x4-modkit/testing` and `x4-mod-mcp`, read from the built `.d.ts` | `npm run contract:update` |
+| `api/*.api.md` | api-extractor reports for `x4-modkit`, `x4-modkit/testing`, `x4-modkit/zod` and `x4-mod-mcp`, read from the built `.d.ts` | `npm run contract:update` |
 | `schemas/*.json` | core's published JSON Schemas (`x4.env`, allowlist, check reports, tool errors), copied from `packages/core/schemas/` | `npm run schemas -w packages/core`, then `npm run contract:update` |
 | `tests/` | the behavioural contract tests: MCP tools called in-process against fixture installs, and core used the way a mod repo uses it | written by hand |
 
@@ -27,7 +27,7 @@ Keep data tables out of the public types. For example, `MERGE_RULES` and `ID_KIN
 
 The checker can't tell whether a TypeScript type is an input or an output, so it treats a changed declaration as breaking. If a change is really compatible, reshape it (for example, make the new member optional) or declare it as breaking.
 
-**Replay layer** (`npm run contract:replay`, run in CI): copies the last release tag's `contract/tests/` into `contract/.replay/` (gitignored) and runs it against the current code. These tests import only `x4-modkit`, `x4-modkit/testing`, `x4-mod-mcp` and files inside their own folder, so the old tests run against the new code. When you add a test, assert only on contract: shapes, codes, statuses and kinds. Never assert on wording.
+**Replay layer** (`npm run contract:replay`, run in CI): copies the last release tag's `contract/tests/` into `contract/.replay/` (gitignored) and runs it against the current code. These tests import only `x4-modkit`, `x4-modkit/testing`, `x4-modkit/zod`, `x4-mod-mcp`, `zod` and files inside their own folder, so the old tests run against the new code. When you add a test, assert only on contract: shapes, codes, statuses and kinds. Never assert on wording.
 
 Both layers skip their comparison while no `vX.Y.Z` tag exists. Pass `--base <ref>` to compare against another ref.
 

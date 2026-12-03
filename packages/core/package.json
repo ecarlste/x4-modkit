@@ -23,6 +23,11 @@
       "types": "./dist/testing.d.ts",
       "default": "./dist/testing.js"
     },
+    "./zod": {
+      "x4-modkit-source": "./src/zod.ts",
+      "types": "./dist/zod.d.ts",
+      "default": "./dist/zod.js"
+    },
     "./schemas/*": "./schemas/*",
     "./package.json": "./package.json"
   },
@@ -38,6 +43,14 @@
   "dependencies": {
     "saxes": "^6.0.0",
     "xpath": "^0.0.36"
+  },
+  "peerDependencies": {
+    "zod": "^4.6.7"
+  },
+  "peerDependenciesMeta": {
+    "zod": {
+      "optional": true
+    }
   },
   "devDependencies": {
     "zod": "^4.6.7"
