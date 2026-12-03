@@ -130,3 +130,16 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
   it still reads absolute element steps. New error codes `schema-sel-no-match` `{ file, sel }` and
   `schema-ambiguous-sel` `{ file, sel, paths }`; `schema-unsupported-sel` now covers XPath that doesn't parse or
   gives no node-set, a `sel` selecting the document, and unsupported steps against a file kind.
+- `mergedFile` follows the rest of the merge rules. Rule 3: a non-diff file at an existing path appends its
+  root children under the lower root, and a definition whose id is already defined (macro, component, ware,
+  faction, loadout, job) gives a `shadowed` outcome (`op: "append"`, `definition: { kind, id, winner }`);
+  verified for `aiscripts/`, `assets/` macros and id-keyed libraries, inferred elsewhere (`3-inferred-path`).
+  Rule 5: `subst_` files replace the file at their game path whole, from the game root, before every
+  extension's contributions; with `preferLooseFiles` the owner's loose file beats them. Rule 6: unread files
+  give `unread` outcomes (`op: "file"`). A file at `extensions/<folder>/<rel>` patches that extension's own
+  file, keyed by folder name, and `mergedFile(stack, "extensions/<folder>/<rel>")` merges that file alone.
+  Non-XML paths are not parsed. New rule rows: `5`, `5-loose`, `subst-last-wins`, `6`, `ext-folder`,
+  `ext-diff-file`, `ext-multi-copy`, `non-xml`.
+- `listFiles(stack, glob, { limit?, cursor? })` lists the game paths matching a glob with every contributing
+  file (layer, source, path) in merge order and the rule each used, and `x4-mod-mcp` `list_files` pages it
+  (`limit` default 50, `cursor`, `nextCursor`).
