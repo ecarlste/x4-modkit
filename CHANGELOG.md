@@ -67,7 +67,17 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
   gives no node-set or a node the op can't act on), a relative `sel` matches nothing, a root replace with
   several elements inserts them all, op content keeps text and comments, a `text()` target is replaced by the
   content, and a 0-byte file contributes nothing.
-- New error code `install-xml-parse` `{ source, gamePath, line, column }`.
+- `mergedFile` throws `install-xml-parse` `{ source, gamePath, line, column }` for a file that is not well-formed.
 - `x4-mod-mcp` `get_merged_file` tool: the merged XML, op-outcome counts by layer and the non-verified rules
   relied on.
 - `x4-modkit/testing` `diff()` accepts any `pos` and a string `silent`, for invalid-op fixtures.
+- `schema(stack, { file, path } | { file, sel })` answers what attributes (type, required, default, fixed, enum
+  values, documentation) and children (with total occurrence counts) are allowed at an element, read from the
+  base game layer's XSDs (`libraries/md.xsd`, `aiscripts.xsd`, `common.xsd`, `diff.xsd` and the per-library
+  XSDs). It follows `xs:include`, nested and recursive named groups, attribute groups, `complexContent`
+  extensions, simple types (restriction bases and unions) and documentation, and expands `diff.xsd`'s internal
+  DTD entities. `file` is a kind (`md`, `aiscripts`, a library name) or a game path; a diff `sel` is answered
+  at the element it selects through the target file's schema (absolute element steps; predicates ignored).
+  New error codes: `install-xml-parse`, `schema-unknown-file`, `schema-missing-xsd`, `schema-unknown-path` and
+  `schema-unsupported-sel` (for `//`, relative or non-name steps, until the merge engine can select them).
+- `x4-mod-mcp` `schema` tool over `schema`, taking `file` and one of `path` or `sel` (no `stack` argument).
