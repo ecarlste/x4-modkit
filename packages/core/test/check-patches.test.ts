@@ -103,6 +103,101 @@ describe("checkPatches", () => {
     validate(report);
   });
 
+  test("dead content: a differing shadowed copy fails, an identical one is info, an unread file always fails", async () => {
+    await using fixture = await fakeInstall({
+      vanilla: layer({
+        catalogs: [{ "libraries/wares.xml": '<wares><ware id="a" v="1"/><ware id="b" v="1"/></wares>', "md/x.xml": "<mdscript/>" }],
+      }),
+      extensions: {
+        mod: layer({
+          content: contentXml({ id: "mod" }),
+          loose: {
+            "libraries/wares.xml": '<wares>\n<ware id="a" v="2"/>\n<ware v="1" id="b"/>\n<ware id="new"/>\n</wares>',
+            "ui/addons/ego_x/ui.xml": "<addon/>",
+            "md/sub/x.xml": "<mdscript/>",
+          },
+        }),
+      },
+    });
+    await using dir = await mkdtempDisposable(join(tmpdir(), "x4-al-"));
+    const path = join(dir.path, "al.json");
+    await writeFile(path, JSON.stringify({ entries: [{ def: { layer: "mod", kind: "ware", id: "gone" }, reason: "stale" }] }));
+
+    const report = await checkPatches({ cwd: fixture.path, env: { X4_PATH: fixture.path }, stack: { top: "mod" }, allowlist: path });
+
+    expect(report.status).toBe("fail");
+    expect(
+      report.findings.map((f) =>
+        f.subject.kind === "op" ? [f.subject.outcome.kind, f.subject.outcome.at.gamePath, f.subject.outcome.definition?.id, f.verdict, f.why] : [],
+      ),
+    ).toEqual([
+      ["shadowed", "libraries/wares.xml", "a", "unallowed", undefined],
+      ["shadowed", "libraries/wares.xml", "b", "info", "identical"],
+      ["unread", "md/sub/x.xml", undefined, "unallowed", undefined],
+      ["unread", "ui/addons/ego_x/ui.xml", undefined, "unallowed", undefined],
+    ]);
+    expect(report.entries.stale).toEqual([{ index: 0, reason: "stale" }]);
+    validate(report);
+  });
+
+  test("a def entry allows a differing shadowed definition", async () => {
+    const PATH = "assets/props/macros/p_macro.xml";
+    await using fixture = await fakeInstall({
+      vanilla: layer({ catalogs: [{ [PATH]: '<macros><macro name="p_macro"><x/></macro></macros>' }] }),
+      extensions: {
+        mod: layer({ content: contentXml({ id: "mod" }), loose: { [PATH]: '<macros><macro name="p_macro"><y/></macro></macros>' } }),
+      },
+    });
+    const allowlist = { entries: [{ def: { layer: "mod", kind: "macro", id: "p_macro" }, reason: "kept for older saves" }] };
+
+    const report = await checkPatches({ cwd: fixture.path, env: { X4_PATH: fixture.path }, stack: { top: "mod" }, allowlist });
+
+    expect(report.status).toBe("pass");
+    expect(report.findings).toMatchObject([{ verdict: "allowed", entry: { index: 0 }, subject: { outcome: { kind: "shadowed" } } }]);
+  });
+
+  test("text: an earlier write in the judged layer loses to a later one; overriding a lower layer is no finding", async () => {
+    await using fixture = await fakeInstall({
+      vanilla: layer({
+        catalogs: [
+          {
+            "t/0001-l044.xml": '<language id="44"><page id="1"><t id="1">a</t><t id="3">base</t></page></language>',
+            "t/0001-l049.xml": '<language id="49"><page id="1"><t id="1">a</t></page></language>',
+          },
+        ],
+      }),
+      extensions: {
+        mod: layer({
+          content: contentXml({ id: "mod" }),
+          loose: {
+            "t/0001.xml": [
+              '<language><page id="1">',
+              '<t id="1">first</t>',
+              '<t id="2">same</t>',
+              '<t id="3">override</t>',
+              "</page><page id=\"1\">",
+              '<t id="1">second</t>',
+              '<t id="2">same</t>',
+              "</page></language>",
+            ].join("\n"),
+          },
+        }),
+      },
+    });
+
+    const report = await checkPatches({ cwd: fixture.path, env: { X4_PATH: fixture.path }, stack: { top: "mod" } });
+
+    expect(report.status).toBe("fail");
+    expect(report.findings.map((f) => f.subject.kind === "op" && [f.subject.outcome.definition, f.verdict, f.why])).toEqual([
+      [{ kind: "text", id: "{1,1}", winner: { layer: "mod", source: "loose", gamePath: "t/0001.xml", line: 6 }, identical: false }, "unallowed", undefined],
+      [{ kind: "text", id: "{1,2}", winner: { layer: "mod", source: "loose", gamePath: "t/0001.xml", line: 7 }, identical: true }, "info", "identical"],
+    ]);
+    expect(report.findings[0]!.subject).toMatchObject({
+      outcome: { kind: "shadowed", at: { layer: "mod", source: "loose", gamePath: "t/0001.xml", line: 2 }, target: "t/0001-l044.xml" },
+    });
+    validate(report);
+  });
+
   test("a missing config key is not-checked, never a throw", async () => {
     await using dir = await mkdtempDisposable(join(tmpdir(), "x4-empty-"));
 
@@ -299,6 +394,23 @@ describe("formatReport", () => {
     expect(text).toMatch(/unallowed no-match: mod md\/a\.xml:\d+ \(loose\) op 0 <remove sel="\/r\/nope">/);
     expect(text).toContain("(not-judged-layer)");
     expect(text).not.toContain("\u001b[");
+  });
+
+  test("names a shadowed definition, its winner, and an unread file", async () => {
+    await using fixture = await fakeInstall({
+      vanilla: layer({ catalogs: [{ "libraries/jobs.xml": '<jobs><job id="j" a="1"/></jobs>' }] }),
+      extensions: {
+        mod: layer({
+          content: contentXml({ id: "mod" }),
+          loose: { "libraries/jobs.xml": '<jobs><job id="j" a="2"/></jobs>', "ui/addons/ego_x/ui.xml": "<addon/>" },
+        }),
+      },
+    });
+
+    const text = formatReport(await checkPatches({ cwd: fixture.path, env: { X4_PATH: fixture.path }, stack: { top: "mod" } }));
+
+    expect(text).toMatch(/unallowed shadowed: mod libraries\/jobs\.xml:1 \(loose\) job j loses to vanilla libraries\/jobs\.xml:1 \(01\.cat\)/);
+    expect(text).toMatch(/unallowed unread: mod ui\/addons\/ego_x\/ui\.xml \(loose\) is never read/);
   });
 
   test("colours only when asked", async () => {

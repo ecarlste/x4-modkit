@@ -105,6 +105,32 @@
                 "additionalProperties": false
               }
             ]
+          },
+          "def": {
+            "type": "object",
+            "properties": {
+              "layer": {
+                "type": "string",
+                "minLength": 1,
+                "description": "The content id of the layer holding the losing copy."
+              },
+              "kind": {
+                "type": "string",
+                "minLength": 1,
+                "description": "The id kind: macro, component, ware, faction, loadout, job, aiscript or text."
+              },
+              "id": {
+                "type": "string",
+                "minLength": 1,
+                "description": "The id; for text, {page,t}."
+              }
+            },
+            "required": [
+              "layer",
+              "kind",
+              "id"
+            ],
+            "additionalProperties": false
           }
         },
         "required": [
@@ -115,6 +141,11 @@
           {
             "required": [
               "op"
+            ]
+          },
+          {
+            "required": [
+              "def"
             ]
           }
         ]

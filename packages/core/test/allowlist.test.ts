@@ -47,6 +47,24 @@ describe("loadAllowlist", () => {
     expect(loadAllowlist(dir.file)).toEqual({ entries });
   });
 
+  test("reads def entries; a def needs a layer, kind and id, and an entry holds one matcher", async () => {
+    const entries = [{ def: { layer: "mod", kind: "macro", id: "ship_s_macro" }, reason: "deliberate copy" }];
+    await using dir = await allowlistFile({ entries });
+
+    expect(loadAllowlist(dir.file)).toEqual({ entries });
+    expect((await lintProblems({ entries: [{ def: { layer: "mod", kind: "macro" }, reason: "r" }] })).problems).toContainEqual({
+      at: ["entries", 0, "def", "id"],
+      message: expect.any(String),
+    });
+    expect(
+      (
+        await lintProblems({
+          entries: [{ def: { layer: "m", kind: "ware", id: "w" }, op: { layer: "m", file: "f.xml", outcome: "orphan" }, reason: "r" }],
+        })
+      ).problems,
+    ).toHaveLength(1);
+  });
+
   test("an entry without a reason is invalid, naming where", async () => {
     const details = await lintProblems({ entries: [{ op: { layer: "m", file: "f.xml", sel: "/a", outcome: "no-match" } }] });
 

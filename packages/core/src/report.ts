@@ -356,7 +356,12 @@ export function formatReport(report: CheckReport, options: FormatReportOptions =
 function describeSubject(subject: FindingSubject): string {
   if (subject.kind === "op") {
     const o = subject.outcome;
-    const where = `${o.at.layer} ${o.at.gamePath}${o.at.line === undefined ? "" : `:${o.at.line}`} (${o.at.source})`;
+    const place = (at: Location) => `${at.layer} ${at.gamePath}${at.line === undefined ? "" : `:${at.line}`} (${at.source})`;
+    const where = place(o.at);
+    if (o.kind === "shadowed" && o.definition) {
+      return `${o.kind}: ${where} ${o.definition.kind} ${o.definition.id} loses to ${place(o.definition.winner)}`;
+    }
+    if (o.kind === "unread") return `${o.kind}: ${where} is never read`;
     const matched = o.matched === undefined ? "" : ` matched ${o.matched}`;
     return `${o.kind}: ${where} op ${o.opIndex} <${o.op} sel="${o.sel}">${matched}${o.silent ? " silent" : ""}`;
   }

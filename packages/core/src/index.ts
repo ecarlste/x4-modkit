@@ -62,6 +62,7 @@ export {
   type AllowlistEntry,
   type AllowlistEnvelope,
   type AllowlistMatcher,
+  type DefMatcher,
   type AllowlistWhen,
   type OpMatcher,
 } from "./allowlist.ts";

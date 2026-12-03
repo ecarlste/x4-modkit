@@ -107,6 +107,67 @@ describe("judgeOutcomes", () => {
     ]);
   });
 
+  test("a shadowed copy in a judged layer fails when it differs from the winner, and is info when identical", () => {
+    const winner = { layer: "vanilla", source: "01.cat", gamePath: "libraries/wares.xml", line: 1 };
+    const shadowed = (id: string, identical: boolean, layer = "mod") =>
+      outcome("shadowed", { op: "append", sel: "/wares", layer, definition: { kind: "ware", id, winner, identical } });
+
+    const report = judgeOutcomes(run(shadowed("a", false), shadowed("b", true), shadowed("c", false, "swi")), none);
+
+    expect(report.status).toBe("fail");
+    expect(verdicts(report)).toEqual([
+      ["shadowed", "unallowed", undefined],
+      ["shadowed", "info", "identical"],
+      ["shadowed", "info", "not-judged-layer"],
+    ]);
+  });
+
+  test("a def entry allows a differing shadowed definition by layer, kind and id; one that matches nothing is stale", () => {
+    const winner = { layer: "vanilla", source: "01.cat", gamePath: "t/0001-l044.xml", line: 1 };
+    const shadowed = (kind: string, id: string) =>
+      outcome("shadowed", { op: "append", sel: "/x", definition: { kind, id, winner, identical: false } });
+    const allowlist: Allowlist = {
+      entries: [
+        { def: { layer: "mod", kind: "macro", id: "m" }, reason: "kept for 7.x" },
+        { def: { layer: "mod", kind: "text", id: "{1021, 3}" }, reason: "repeat" },
+        { def: { layer: "swi", kind: "macro", id: "m" }, reason: "wrong layer" },
+        { def: { layer: "mod", kind: "ware", id: "m" }, reason: "wrong kind" },
+      ],
+    };
+
+    const report = judgeOutcomes(run(shadowed("macro", "m"), shadowed("text", "{1021,3}"), shadowed("macro", "n")), allowlist);
+
+    expect(verdicts(report)).toEqual([
+      ["shadowed", "allowed", undefined],
+      ["shadowed", "allowed", undefined],
+      ["shadowed", "unallowed", undefined],
+    ]);
+    expect(report.findings[0]!.entry).toEqual({ index: 0, reason: "kept for 7.x" });
+    expect(report.entries.stale.map((e) => e.index)).toEqual([2, 3]);
+  });
+
+  test("unread in a judged layer always fails; no entry allows it", () => {
+    const allowlist: Allowlist = { entries: [{ def: { layer: "mod", kind: "macro", id: "m" }, reason: "r" }] };
+
+    const report = judgeOutcomes(run(outcome("unread", { op: "file", sel: "" })), allowlist);
+
+    expect(verdicts(report)).toEqual([["unread", "unallowed", undefined]]);
+  });
+
+  test("shadowed copies at different lines of one file are distinct findings", () => {
+    const winner = { layer: "mod", source: "loose", gamePath: "t/0001-l044.xml", line: 9 };
+    const at = (line: number) => ({ layer: "mod", source: "loose", gamePath: "t/0001-l044.xml", line });
+    const report = judgeOutcomes(
+      run(
+        outcome("shadowed", { op: "append", at: at(2), definition: { kind: "text", id: "{1,1}", winner, identical: false } }),
+        outcome("shadowed", { op: "append", at: at(3), definition: { kind: "text", id: "{1,2}", winner, identical: false } }),
+      ),
+      none,
+    );
+
+    expect(report.findings).toHaveLength(2);
+  });
+
   test("an op entry allows every op in that file with the same trimmed sel and outcome", () => {
     const allowlist: Allowlist = {
       entries: [

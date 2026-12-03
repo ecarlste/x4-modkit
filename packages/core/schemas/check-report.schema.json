@@ -291,12 +291,16 @@
                               "gamePath"
                             ],
                             "additionalProperties": false
+                          },
+                          "identical": {
+                            "type": "boolean"
                           }
                         },
                         "required": [
                           "kind",
                           "id",
-                          "winner"
+                          "winner",
+                          "identical"
                         ],
                         "additionalProperties": false
                       }

@@ -37,9 +37,9 @@ const opOutcome = z.object({
   target: z.string(),
   opIndex: z.number().int(),
   definition: z
-    .object({ kind: z.string(), id: z.string(), winner: location })
+    .object({ kind: z.string(), id: z.string(), winner: location, identical: z.boolean() })
     .optional()
-    .describe("For shadowed: the id kind and id that lost, and where the winning definition is."),
+    .describe("For shadowed: the id kind and id that lost, where the winning definition is, and whether the loser equals it canonically."),
 }) satisfies z.ZodType<OpOutcome>;
 
 const output = z.object({
