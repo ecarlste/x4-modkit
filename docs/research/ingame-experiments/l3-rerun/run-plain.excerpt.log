@@ -1,0 +1,44 @@
+1940:[=ERROR=] 6.02 [x4mk] autostart: starting gamestart x4mk_test
+3341:[Init   ] 0.00 Starting new game using gamestart 'x4mk_test' in 8.00 (590967)
+3790:[=ERROR=] 0.00 Property lookup failed: readtext.{11513L}.{4L}
+3851:[=ERROR=] 0.00 Skipping MD file extensions\x4mk_r_m2\md\x4mk_m2.xml: Script name 'GS_Fight' already found in file md\gs_fight.xml
+3880:[=ERROR=] 0.00 aiscripts\move.race.xml(9): Multiple action nodes for the same attention level 'unknown'
+3905:[=ERROR=] 0.00 Error in MD cue md.Kuertee_emergent_missions_rescue.FixUnconnectedPassengers_InteractMenu: Property lookup failed: md.Interact_Menu_API
+4249:[Scripts] 1.00 *** Context:md.X4MK_R.Orders: x4mk R begin
+4254:[Scripts] 1.00 *** Context:md.X4MK_R.Orders: x4mk A ships: Gauntlet / Gauntlet
+4255:[Scripts] 1.00 *** Context:md.X4MK_R.Orders: x4mk R orders given
+4263:[Scripts] 1.00 *** aicontext<x4mk_a0,0x9bf5>: x4mk A0 control aiscript ran
+4265:[=ERROR=] 1.00 Error in AI script move.race on entity 0x9c7b: Property lookup failed: $checkpoints.count
+4270:[Scripts] 1.00 *** aicontext<move.race,0x9c7b>: x4mk A1 replaced: extension aiscripts/move.race.xml is live
+4409:[Scripts] 3.01 *** Context:md.X4MK_CHK_M1P_BASE.Run: x4mk CHK m1p_base begin
+4410:[Scripts] 3.01 *** Context:md.X4MK_CHK_M1P_BASE.Run: x4mk CHK m1p_base md.GS_Tutorial.Start.state = disabled
+4411:[Scripts] 3.01 *** Context:md.X4MK_CHK_M1P_NEW.Run: x4mk CHK m1p_new begin
+4413:[=ERROR=] 3.01 Error in MD cue md.X4MK_CHK_M1P_NEW.Run: Property lookup failed: md.GS_Tutorial.X4MK_M1P
+4414:* Expression: 'x4mk CHK m1p_new md.GS_Tutorial.X4MK_M1P.state = ' + md.GS_Tutorial.X4MK_M1P.state
+4417:[Scripts] 3.01 *** Context:md.X4MK_CHK_M1P_NEW.Run: x4mk CHK m1p_new md.GS_Tutorial.X4MK_M1P.state = null
+4418:[Scripts] 3.01 *** Context:md.X4MK_CHK_M1_BASE.Run: x4mk CHK m1_base begin
+4419:[Scripts] 3.01 *** Context:md.X4MK_CHK_M1_BASE.Run: x4mk CHK m1_base md.Plot.Actors.state = complete
+4420:[Scripts] 3.01 *** Context:md.X4MK_CHK_M1_NEW.Run: x4mk CHK m1_new begin
+4422:[=ERROR=] 3.01 Error in MD cue md.X4MK_CHK_M1_NEW.Run: Property lookup failed: md.Plot.X4MK_M1
+4423:* Expression: 'x4mk CHK m1_new md.Plot.X4MK_M1.state = ' + md.Plot.X4MK_M1.state
+4426:[Scripts] 3.01 *** Context:md.X4MK_CHK_M1_NEW.Run: x4mk CHK m1_new md.Plot.X4MK_M1.state = null
+4427:[Scripts] 3.01 *** Context:md.X4MK_CHK_M2_BASE.Run: x4mk CHK m2_base begin
+4428:[Scripts] 3.01 *** Context:md.X4MK_CHK_M2_BASE.Run: x4mk CHK m2_base md.GS_Fight.Start.state = disabled
+4429:[Scripts] 3.01 *** Context:md.X4MK_CHK_M2_NEW.Run: x4mk CHK m2_new begin
+4431:[=ERROR=] 3.01 Error in MD cue md.X4MK_CHK_M2_NEW.Run: Property lookup failed: md.GS_Fight.X4MK_M2
+4432:* Expression: 'x4mk CHK m2_new md.GS_Fight.X4MK_M2.state = ' + md.GS_Fight.X4MK_M2.state
+4435:[Scripts] 3.01 *** Context:md.X4MK_CHK_M2_NEW.Run: x4mk CHK m2_new md.GS_Fight.X4MK_M2.state = null
+4436:[Scripts] 3.01 *** Context:md.X4MK_CHK_M3_BASE.Run: x4mk CHK m3_base begin
+4437:[Scripts] 3.01 *** Context:md.X4MK_CHK_M3_BASE.Run: x4mk CHK m3_base md.GS_Discover.Start.state = disabled
+4438:[Scripts] 3.01 *** Context:md.X4MK_CHK_M3_NEW.Run: x4mk CHK m3_new begin
+4440:[=ERROR=] 3.01 Error in MD cue md.X4MK_CHK_M3_NEW.Run: Property lookup failed: md.X4MK_M3
+4441:* Expression: 'x4mk CHK m3_new md.X4MK_M3.Run.state = ' + md.X4MK_M3.Run.state
+4444:[Scripts] 3.01 *** Context:md.X4MK_CHK_M3_NEW.Run: x4mk CHK m3_new md.X4MK_M3.Run.state = null
+4445:[Scripts] 3.01 *** Context:md.X4MK_R.Report: x4mk A0 order now=Wait A1 order now=Wait
+4447:[Scripts] 15.02 *** Context:md.X4MK_R.Quit: x4mk quit
+3648:[FileIO ] 0.00 File I/O: Failed to verify the file signature for file '.\extensions\x4mk_r_m3\md\gs_discover.xml' (error: 14)
+3649:[FileIO ] 0.00 File I/O: Failed to verify the file signature for file '.\extensions\x4mk_r_m1p\md\gs_tutorial.xml' (error: 14)
+3677:[FileIO ] 0.00 File I/O: Failed to verify the file signature for file '.\extensions\x4mk_r_m1\md\plot.xml' (error: 14)
+3849:[FileIO ] 0.00 File I/O: Failed to verify the file signature for file '.\extensions\x4mk_r_m2\md\x4mk_m2.xml' (error: 14)
+3851:[=ERROR=] 0.00 Skipping MD file extensions\x4mk_r_m2\md\x4mk_m2.xml: Script name 'GS_Fight' already found in file md\gs_fight.xml
+3878:[FileIO ] 0.00 File I/O: Failed to verify the file signature for file '.\extensions\x4mk_r_a1\aiscripts\move.race.xml' (error: 14)
