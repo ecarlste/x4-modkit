@@ -13,6 +13,7 @@ import {
   allowedOrders,
   buildIdIndex,
   judgeLog,
+  listFiles,
   logStack,
   mergedFile,
   mergedText,
@@ -446,10 +447,9 @@ describe("x4-headhunter-swi-patch", () => {
 });
 
 describe("x4-swi-bounty-hunter", () => {
-  test.fails("x4-swi-bounty-hunter#26: a diff in an extension's own md/ over a file only another extension ships patches nothing", async () => {
+  test("x4-swi-bounty-hunter#26: a diff in an extension's own md/ over a file only another extension ships patches nothing", async () => {
     // from x4-swi-bounty-hunter#26 (issue #17). In game: `Error loading MD file extensions\swibh_tests\md\kuertee_emergent_missions.xml:
     // Ignoring root node 'diff'`; SWI's own script is left as is. Patching it takes extensions/starwarsmod_m1/md/….
-    // KNOWN DIVERGENCE (test.fails): the merge treats a path no base file has as shared by every extension, so the diff applies.
     const PATH = "md/kuertee_emergent_missions.xml";
     await using install = await fakeInstall({
       vanilla: layer({ catalogs: [{ "md/other.xml": "<x/>" }] }),
@@ -465,10 +465,16 @@ describe("x4-swi-bounty-hunter", () => {
       },
     });
 
-    const file = await mergedFile(await resolveStack(install.path, "swibh_tests"), PATH);
+    const stack = await resolveStack(install.path, "swibh_tests");
+    const file = await mergedFile(stack, PATH);
 
     expect(kinds(file)).toEqual(["orphan"]);
     expect(mergedXml(file)).toBe('<mdscript name="KEM"><cues><cue name="A"/></cues></mdscript>');
+    const [listed] = (await listFiles(stack, PATH)).files;
+    expect(listed?.contributions.map((c) => [c.at.layer, c.rule])).toEqual([
+      ["SW Interworlds", "2"],
+      ["swibh_tests", "md-own-diff"],
+    ]);
   });
 
   test("x4-swi-bounty-hunter#46: a diff for another extension patches its file wherever it is packed, ext_02.cat included", async () => {

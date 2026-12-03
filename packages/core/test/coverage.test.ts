@@ -73,6 +73,9 @@ const RULES: Record<(typeof MERGE_RULES)[number]["id"], Case[]> = {
   "subst-last-wins": [c(ML, "with several subst_ files on one path the last wins (inferred)")],
   "6": [U1, S35, S35_TEXT, HH_TEXT],
   "ext-folder": [c(ML, "a diff at extensions/<folder>/<rel> patches that extension's own file, keyed by folder name")],
+  "md-own-diff": [
+    c(HV, "x4-swi-bounty-hunter#26: a diff in an extension's own md/ over a file only another extension ships patches nothing"),
+  ],
   "ext-diff-file": [c(ML, "the patched extension file contributes at the extension's place: a diff of a diff (inferred)")],
   "ext-multi-copy": [c(ML, "an extension shipping the path in several of its sources is patched in its top copy (inferred)")],
   "vanilla-top-first": [c(ML, "vanilla follows the same rule (inferred): its top source's copy first, loose on top with preferLooseFiles")],

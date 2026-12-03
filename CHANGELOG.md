@@ -277,6 +277,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
   by default, the loose one with `preferLooseFiles`. A file at `extensions/<folder>/<rel>` patches that copy.
 - Text for another extension (`extensions/<folder>/t/…`) is unread (rule 6): the game reads each
   extension's text only from its own `t/` (x4-headhunter-swi-patch#42).
+- A diff in an extension's own `md/` at a path the base game doesn't ship no longer patches another
+  extension's file there: its ops are `orphan`s, as the game loads it as a script of its own and ignores its
+  `diff` root (x4-swi-bounty-hunter#26, #63). Patching that file takes `extensions/<folder>/md/…`. New
+  verified rule `md-own-diff`.
 
 ### Changed
 

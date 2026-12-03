@@ -76,6 +76,14 @@ const RULE_ROWS = [
     evidence: "#14 (x4mk_diffpatch patches x4mk_difftarget's md files); #8 (SWI's extensions/ diffs, headhunter C1)",
   },
   {
+    id: "md-own-diff",
+    summary:
+      "In md/, where the base game ships no file at the path, a <diff> in an extension's own copy never patches another extension's file there: the game loads it as a script of its own and ignores its root, so each op is an orphan. Patching that file takes extensions/<folder>/md/...",
+    status: "verified",
+    evidence:
+      "x4-swi-bounty-hunter#26 (in-game log: Error loading MD file extensions\\<folder>\\md\\...: Ignoring root node 'diff'); harvest.test.ts",
+  },
+  {
     id: "ext-diff-file",
     summary:
       "A file at extensions/<folder>/<rel> whose target is itself a <diff> patches or appends to that diff document, as the game's file system would.",
