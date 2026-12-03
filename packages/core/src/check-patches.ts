@@ -94,7 +94,7 @@ export function judgeOutcomes(runs: PatchRun[], allowlist: Allowlist, options: J
     if (outcome.kind === "if-false") return { verdict: "info", why: "if-false" };
     if (!ALLOWABLE.has(outcome.kind)) return { verdict: "unallowed" };
     if (outcome.silent) return { verdict: "info", why: "silent" };
-    const match = active.find((e) => opMatches(e.entry.op as OpMatcher, outcome));
+    const match = active.find((e) => opMatches((e.entry as { op: OpMatcher }).op, outcome));
     if (!match) return { verdict: "unallowed" };
     usage.use(match.index);
     return { verdict: "allowed", entry: entryRef(match.entry, match.index) };

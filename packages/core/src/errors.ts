@@ -50,6 +50,8 @@ export interface ModkitErrorDetailsMap {
    * The allowlist file at `path` isn't valid: each problem with where it is
    * (`at`, a JSON path into the file; empty for the whole file).
    */
+  /** The debug log at `path` can't be read (missing, a folder, no permission). */
+  "log-unreadable": { path: string };
   "allowlist-invalid": { path: string; problems: { at: (string | number)[]; message: string }[] };
 }
 

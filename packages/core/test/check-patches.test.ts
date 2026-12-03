@@ -319,7 +319,7 @@ describe("CHECK_REPORT_SCHEMA", () => {
     const text = JSON.stringify(CHECK_REPORT_SCHEMA);
     expect(text).toContain('"x-open-enum":["applied","if-false","no-match"');
     expect(text).toContain('"x-open-enum":["not-judged-layer","if-false","silent","identical","lint"]');
-    expect(text).toContain('"x-open-enum":["op","lint"]');
+    expect(text).toContain('"x-open-enum":["op","lint","log"]');
     expect(text).toContain('"x-open-enum":["relative-if","xsd-unknown-element"');
   });
 });

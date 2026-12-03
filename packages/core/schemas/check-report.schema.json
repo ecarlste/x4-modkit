@@ -182,7 +182,8 @@
                     "const": "op",
                     "x-open-enum": [
                       "op",
-                      "lint"
+                      "lint",
+                      "log"
                     ]
                   },
                   "outcome": {
@@ -327,7 +328,8 @@
                     "const": "lint",
                     "x-open-enum": [
                       "op",
-                      "lint"
+                      "lint",
+                      "log"
                     ]
                   },
                   "lint": {
@@ -415,6 +417,112 @@
                 "required": [
                   "kind",
                   "lint"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "kind": {
+                    "type": "string",
+                    "const": "log",
+                    "x-open-enum": [
+                      "op",
+                      "lint",
+                      "log"
+                    ]
+                  },
+                  "line": {
+                    "type": "object",
+                    "properties": {
+                      "line": {
+                        "type": "integer",
+                        "minimum": -9007199254740991,
+                        "maximum": 9007199254740991
+                      },
+                      "channel": {
+                        "type": "string"
+                      },
+                      "rawChannel": {
+                        "type": "string"
+                      },
+                      "level": {
+                        "type": "string",
+                        "x-open-enum": [
+                          "error",
+                          "warning",
+                          "info"
+                        ]
+                      },
+                      "time": {
+                        "type": "number"
+                      },
+                      "text": {
+                        "type": "string"
+                      },
+                      "continuation": {
+                        "type": "array",
+                        "items": {
+                          "type": "string"
+                        }
+                      },
+                      "known": {
+                        "type": "object",
+                        "properties": {
+                          "kind": {
+                            "type": "string",
+                            "x-open-enum": [
+                              "no-match",
+                              "multi-match",
+                              "text-replace",
+                              "bad-pos",
+                              "duplicate-md-script",
+                              "duplicate-definition",
+                              "duplicate-attention-action"
+                            ]
+                          },
+                          "sel": {
+                            "type": "string"
+                          },
+                          "file": {
+                            "type": "string"
+                          },
+                          "pos": {
+                            "type": "string"
+                          },
+                          "name": {
+                            "type": "string"
+                          },
+                          "firstFile": {
+                            "type": "string"
+                          },
+                          "id": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "kind"
+                        ],
+                        "additionalProperties": false
+                      },
+                      "layer": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "line",
+                      "channel",
+                      "rawChannel",
+                      "level",
+                      "time",
+                      "text"
+                    ],
+                    "additionalProperties": false
+                  }
+                },
+                "required": [
+                  "kind",
+                  "line"
                 ],
                 "additionalProperties": false
               }
