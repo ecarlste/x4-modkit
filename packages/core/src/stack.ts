@@ -2,7 +2,7 @@ import { readdir, readFile } from "node:fs/promises";
 import { basename, join, resolve } from "node:path";
 import { isNotFound } from "./catalog.ts";
 import { parseContentXml } from "./content-xml.ts";
-import { ModkitError } from "./errors.ts";
+import { isModkitError, ModkitError } from "./errors.ts";
 import { discoverSources, listSourceFiles, type Source } from "./sources.ts";
 
 /** A dependency named in a layer's `content.xml`. */
@@ -66,7 +66,8 @@ export type Stack = {
   preferLooseFiles: boolean;
 };
 
-type Candidate = { id: string; version: string; dependencies: LayerDependency[]; folder: string };
+/** A layer found on disk. `parseError`: its `content.xml` isn't well-formed, which fails only a stack that needs it. */
+type Candidate = { id: string; version: string; dependencies: LayerDependency[]; folder: string; parseError?: ModkitError };
 
 /**
  * Builds the layer stack the game would load from `installPath`, up to `top`
@@ -95,6 +96,8 @@ export async function resolveStack(
   );
 
   const chosen = collect(roots, installed, disabled);
+  const broken = chosen.find((c) => c.parseError !== undefined);
+  if (broken) throw broken.parseError;
   const gameOrder = defaultOrder(chosen, byFolderIgnoringCase);
   let orderVerified = sameIds(gameOrder, defaultOrder(chosen, byFolderExact));
   let final = gameOrder;
@@ -169,15 +172,20 @@ async function installedLayers(installPath: string): Promise<Map<string, Candida
 
 /** Reads a layer folder's `content.xml`, or `undefined` when there is none. */
 async function readLayer(folder: string): Promise<Candidate | undefined> {
-  let text;
+  let bytes;
   try {
-    text = await readFile(join(folder, "content.xml"), "utf8");
+    bytes = await readFile(join(folder, "content.xml"));
   } catch (error) {
     if (isNotFound(error) || (error as NodeJS.ErrnoException).code === "ENOTDIR") return undefined;
     throw error;
   }
-  const info = parseContentXml(text);
-  return { id: info.id ?? basename(folder), version: info.version, dependencies: info.dependencies, folder };
+  try {
+    const info = parseContentXml(bytes, { layer: basename(folder), source: "loose", gamePath: "content.xml" });
+    return { id: info.id ?? basename(folder), version: info.version, dependencies: info.dependencies, folder };
+  } catch (error) {
+    if (!isModkitError(error, "install-xml-parse")) throw error;
+    return { id: basename(folder), version: "", dependencies: [], folder, parseError: error };
+  }
 }
 
 /**

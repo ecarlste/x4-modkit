@@ -322,6 +322,33 @@ describe("resolveStack", () => {
     ]);
   });
 
+  test("content.xml is parsed as XML: a > in an attribute value is no tag end", async () => {
+    await using install = await fakeInstall({
+      vanilla,
+      extensions: { mod: layer({ content: '<content id="mod" name="A > B" version="200"><dependency id="dep" optional="true"/></content>' }) },
+    });
+
+    const stack = await resolveStack(install.path, "mod");
+
+    expect(stack.layers.map((l) => [l.id, l.version, l.dependencies])).toEqual([
+      ["vanilla", "800", []],
+      ["mod", "200", [{ id: "dep", optional: true }]],
+    ]);
+  });
+
+  test("a malformed content.xml fails only a stack that needs that layer, with install-xml-parse", async () => {
+    await using install = await fakeInstall({
+      vanilla,
+      extensions: { broken: layer({ content: '<content id="broken" version="1"' }), mod: ext("mod", []) },
+    });
+
+    expect((await resolveStack(install.path, "mod")).layers.map((l) => l.id)).toEqual(["vanilla", "mod"]);
+    await expect(resolveStack(install.path, install.extension("broken"))).rejects.toMatchObject({
+      code: "install-xml-parse",
+      details: { gamePath: "content.xml" },
+    });
+  });
+
   test("extensions without a content.xml are not layers", async () => {
     await using install = await fakeInstall({
       vanilla,

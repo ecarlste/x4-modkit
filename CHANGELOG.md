@@ -293,6 +293,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Vanilla's own copies of a path now merge top source first, as an extension's do (#14 L5): the
   highest-numbered catalog first, the loose file first with `preferLooseFiles`. New inferred rule
   `vanilla-top-first`.
+- `content.xml` is parsed as XML (saxes) instead of read by regex. A malformed one fails only a stack that
+  needs that layer, with `install-xml-parse` (`gamePath: "content.xml"`); other stacks skip it.
 - `buildIdIndex` returns plain JSON: `IdIndex.definitions` lists every definition of the indexed kinds
   eagerly (by kind, language, id; winner first) in place of the async `definitions()` and `ids()` methods.
 - The `schema` tool answers a `sel` through the merged file of the default stack (`X4_MOD_PATH`'s mod on top,
