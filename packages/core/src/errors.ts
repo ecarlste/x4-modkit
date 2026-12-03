@@ -8,6 +8,8 @@ import type { ConfigKey } from "./config.ts";
  */
 export interface ModkitErrorDetailsMap {
   "config-missing-key": { key: ConfigKey; searched: string[] };
+  /** `X4_MOD_PATH` is unset and these `content.xml` files were all found. */
+  "config-ambiguous-mod-path": { candidates: string[] };
 }
 
 export type ModkitErrorCode = keyof ModkitErrorDetailsMap;

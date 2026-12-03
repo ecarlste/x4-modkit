@@ -16,3 +16,15 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - `requireConfigKey` throws `ModkitError` with code `config-missing-key` and details `{ key, searched }`.
 - `x4-mod-mcp` stdio server that starts even with keys missing, with a read-only `config` tool that returns
   each resolved key, its source, the missing keys, the files searched and the server version.
+- `resolveConfig` reads two more sources below the repo's `x4.env`: the main checkout's `x4.env` when in a
+  linked worktree (found from git's `.git` file, `gitdir` and `commondir`, with no subprocess), then a
+  per-user file at `$XDG_CONFIG_HOME/x4-modkit/x4.env` (default `~/.config`). New source kinds:
+  `main-checkout-file` and `user-file`.
+- `X4_MOD_PATH` falls back to the folder of the single `content.xml` at the repo root or one folder down
+  (source kind `content-xml`). `ResolvedConfig.modCandidates` lists the files found; with several,
+  `requireConfigKey` throws `ModkitError` `config-ambiguous-mod-path` with details `{ candidates }`.
+- `toNativePath(path, host?)` converts Windows paths to WSL ones (respecting the automount root in
+  `/etc/wsl.conf`) and WSL mount paths to Windows ones, without calling `wslpath`. `detectPathHost` and
+  `currentPathHost` expose the host. `resolveConfig` runs every value through it (option `pathHost`), and
+  MCP tools get `context.nativePath` for their path arguments.
+- The `config` tool reports the new source kinds and `modCandidates`.
