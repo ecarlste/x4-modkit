@@ -28,6 +28,10 @@ _Avoid_: Catalog path, file path
 What a layer stack makes of one game path: the file the game actually loads there.
 _Avoid_: Patched file, final file
 
+**Provenance**:
+The layer, and the source within it, that last created or changed an element of a merged file.
+_Avoid_: Origin, blame, source (a source is a catalog or loose folder inside a layer)
+
 **Op outcome**:
 What happened to one diff op during a merge: applied, or skipped and why.
 _Avoid_: Patch result, failure (when the game merely skips the op)
@@ -39,6 +43,14 @@ _Avoid_: Known-harmless, KNOWN, exceptions, ignore list
 **Allowlist entry**:
 One item on an allowlist: what it matches, why it is accepted, and optionally the issue that will remove it.
 _Avoid_: Known issue, exception
+
+**Judged layer**:
+A layer whose unflagged op outcomes count against a check. Outcomes in other layers are reported but never fail it.
+_Avoid_: Target layer, checked layer
+
+**File-read trace**:
+The ordered record, in one launch's debug log, of the files the game read, which shows the load order and the active extensions.
+_Avoid_: Signature lines, load trace
 
 **Id kind**:
 A category of named game object that is defined in one place and named from others: a macro, ware, faction, cue or text entry, for example.
