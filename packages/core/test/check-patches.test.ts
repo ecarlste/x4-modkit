@@ -60,7 +60,7 @@ describe("checkPatches", () => {
     const report = await checkPatches({ cwd: join(repo.path, "sub"), env: { X4_PATH: fixture.path }, stack: { top: "mod" } });
 
     expect(report.status).toBe("pass");
-    expect(report.findings.find((f) => f.subject.outcome.at.layer === "mod")).toMatchObject({
+    expect(report.findings.find((f) => f.subject.kind === "op" && f.subject.outcome.at.layer === "mod")).toMatchObject({
       verdict: "allowed",
       entry: { index: 0, reason: "r" },
     });
@@ -86,7 +86,7 @@ describe("checkPatches", () => {
       ["swi", "no-match", "unallowed", undefined],
       ["swi", "no-match", "unallowed", undefined],
     ]);
-    expect(report.findings.map((f) => f.subject.outcome.at.gamePath)).toEqual(["md/a.xml", "md/b.xml"]);
+    expect(report.findings.map((f) => f.subject.kind === "op" && f.subject.outcome.at.gamePath)).toEqual(["md/a.xml", "md/b.xml"]);
   });
 
   test("no diff in the judged layers is nothing-to-check", async () => {
@@ -143,6 +143,148 @@ describe("checkPatches", () => {
     expect(report.stack?.top).toBe("mod");
     expect(report.status).toBe("fail");
   });
+
+  test("a relative if in the top layer is an unallowed lint finding", async () => {
+    await using fixture = await install({ "md/a.xml": diff({ op: "add", sel: "/r", if: "a", content: "<b/>" }) });
+
+    const report = await checkPatches({ cwd: fixture.path, env: { X4_PATH: fixture.path }, stack: { top: "mod" } });
+
+    expect(report.status).toBe("fail");
+    expect(report.findings).toContainEqual(
+      expect.objectContaining({ verdict: "unallowed", subject: expect.objectContaining({ kind: "lint", lint: expect.objectContaining({ kind: "relative-if" }) }) }),
+    );
+    expect(formatReport(report)).toMatch(/unallowed lint relative-if: mod md\/a\.xml:\d+ \(loose\) op 0 /);
+    validate(report);
+  });
+
+  describe("orders", () => {
+    /**
+     * Peers hh and swi: swi adds /r/s and removes /r/a; hh removes both, so
+     * hh's /r/s remove misses when hh loads first (the game's order) and its
+     * /r/a remove misses when swi loads first. /r/nope misses in both.
+     */
+    async function peers() {
+      return fakeInstall({
+        vanilla: layer({ catalogs: [{ "md/a.xml": "<r><a/></r>" }] }),
+        extensions: {
+          hh: layer({
+            content: contentXml({ id: "hh" }),
+            loose: {
+              "md/a.xml": diff({ op: "remove", sel: "/r/s" }, { op: "remove", sel: "/r/a" }, { op: "remove", sel: "/r/nope" }),
+            },
+          }),
+          swi: layer({
+            content: contentXml({ id: "swi" }),
+            loose: { "md/a.xml": diff({ op: "add", sel: "/r", content: "<s/>" }, { op: "remove", sel: "/r/a" }) },
+          }),
+        },
+      });
+    }
+
+    test("default judges the game's order only", async () => {
+      await using fixture = await peers();
+
+      const report = await checkPatches({ cwd: fixture.path, env: { X4_PATH: fixture.path }, stack: { top: "hh", extraLayers: ["swi"] } });
+
+      expect(report.runs).toEqual([{ id: "default", order: ["vanilla", "hh", "swi"] }]);
+    });
+
+    test("all judges every allowed order together, findings naming the runs that hit them", async () => {
+      await using fixture = await peers();
+
+      const report = await checkPatches({
+        cwd: fixture.path,
+        env: { X4_PATH: fixture.path },
+        stack: { top: "hh", extraLayers: ["swi"] },
+        orders: "all",
+      });
+
+      expect(report.runs).toEqual([
+        { id: "default", order: ["vanilla", "hh", "swi"] },
+        { id: "order-2", order: ["vanilla", "swi", "hh"] },
+      ]);
+      const hh = report.findings.filter((f) => f.subject.kind === "op" && f.subject.outcome.at.layer === "hh");
+      expect(hh.map((f) => [f.subject.kind === "op" && f.subject.outcome.sel, f.verdict, f.runs])).toEqual([
+        ["/r/s", "unallowed", ["default"]],
+        ["/r/nope", "unallowed", ["default", "order-2"]],
+        ["/r/a", "unallowed", ["order-2"]],
+      ]);
+      validate(report);
+    });
+
+    test("an entry is stale only when it matched nothing in every order where it was active", async () => {
+      await using fixture = await peers();
+      const allowlist = {
+        entries: [
+          { op: { layer: "hh", file: "md/a.xml", sel: "/r/s", outcome: "no-match" as const }, reason: "needs swi first" },
+          { op: { layer: "hh", file: "md/a.xml", sel: "/r/a", outcome: "no-match" as const }, reason: "swi removes a" },
+          { op: { layer: "hh", file: "md/a.xml", sel: "/r/nope", outcome: "no-match" as const }, reason: "known" },
+          { op: { layer: "hh", file: "md/a.xml", sel: "/r/nope", outcome: "no-match" as const }, reason: "9.00", when: { version: ">=9.00" } },
+        ],
+      };
+      const options = { cwd: fixture.path, env: { X4_PATH: fixture.path }, stack: { top: "hh", extraLayers: ["swi"] }, allowlist };
+
+      const defaultOnly = await checkPatches(options);
+      const all = await checkPatches({ ...options, orders: "all" });
+
+      expect(defaultOnly.status).toBe("fail");
+      expect(defaultOnly.entries.stale).toEqual([{ index: 1, reason: "swi removes a" }]);
+      expect(all.status).toBe("pass");
+      expect(all.entries).toEqual({ stale: [], unused: [], inactive: [{ index: 3, reason: "9.00" }] });
+      expect(all.counts).toMatchObject({ unallowed: 0, allowed: 3, stale: 0, inactive: 1 });
+    });
+  });
+
+  describe("two stacks judged together", () => {
+    /** mod optionally depends on swi; swi adds /r/s, which mod removes: a miss only when swi is disabled. */
+    async function optionalSwi() {
+      return fakeInstall({
+        vanilla: layer({ catalogs: [{ "md/a.xml": "<r><a/></r>" }] }),
+        extensions: {
+          swi: layer({ content: contentXml({ id: "swi" }), loose: { "md/a.xml": diff({ op: "add", sel: "/r", content: "<s/>" }) } }),
+          mod: layer({
+            content: contentXml({ id: "mod", dependencies: [{ id: "swi", optional: true }] }),
+            loose: { "md/a.xml": diff({ op: "remove", sel: "/r/s" }) },
+          }),
+        },
+      });
+    }
+    const swiOnlyMiss = {
+      entries: [{ op: { layer: "mod", file: "md/a.xml", sel: "/r/s", outcome: "no-match" as const }, reason: "s comes from swi" }],
+    };
+
+    test("alone, the full stack makes the entry for a swi-less miss stale", async () => {
+      await using fixture = await optionalSwi();
+
+      const report = await checkPatches({ cwd: fixture.path, env: { X4_PATH: fixture.path }, stack: { top: "mod" }, allowlist: swiOnlyMiss });
+
+      expect(report.status).toBe("fail");
+      expect(report.entries.stale).toEqual([{ index: 0, reason: "s comes from swi" }]);
+    });
+
+    test("with swi disabled vs full, the entry is used in one run and not stale", async () => {
+      await using fixture = await optionalSwi();
+
+      const report = await checkPatches({
+        cwd: fixture.path,
+        env: { X4_PATH: fixture.path },
+        stack: [{ top: "mod" }, { top: "mod", disabled: ["swi"] }],
+        allowlist: swiOnlyMiss,
+      });
+
+      expect(report.status).toBe("pass");
+      expect(report.stack?.order).toEqual(["vanilla", "swi", "mod"]);
+      expect(report.runs).toEqual([
+        { id: "stack-1", order: ["vanilla", "swi", "mod"] },
+        { id: "stack-2", order: ["vanilla", "mod"] },
+      ]);
+      expect(report.findings).toEqual([
+        expect.objectContaining({ verdict: "allowed", entry: { index: 0, reason: "s comes from swi" }, runs: ["stack-2"] }),
+      ]);
+      expect(report.entries.stale).toEqual([]);
+      validate(report);
+    });
+  });
 });
 
 describe("formatReport", () => {
@@ -176,7 +318,8 @@ describe("CHECK_REPORT_SCHEMA", () => {
     expect(props.status!.enum).toEqual(["pass", "fail", "not-checked"]);
     const text = JSON.stringify(CHECK_REPORT_SCHEMA);
     expect(text).toContain('"x-open-enum":["applied","if-false","no-match"');
-    expect(text).toContain('"x-open-enum":["not-judged-layer","if-false","silent","identical"]');
-    expect(text).toContain('"x-open-enum":["op"]');
+    expect(text).toContain('"x-open-enum":["not-judged-layer","if-false","silent","identical","lint"]');
+    expect(text).toContain('"x-open-enum":["op","lint"]');
+    expect(text).toContain('"x-open-enum":["relative-if","xsd-unknown-element"');
   });
 });

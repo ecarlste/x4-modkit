@@ -130,6 +130,19 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
   it still reads absolute element steps. New error codes `schema-sel-no-match` `{ file, sel }` and
   `schema-ambiguous-sel` `{ file, sel, paths }`; `schema-unsupported-sel` now covers XPath that doesn't parse or
   gives no node-set, a `sel` selecting the document, and unsupported steps against a file kind.
+- Allowlist entries take an optional `when` (type `AllowlistWhen`): `version`, a game-version range against
+  `version.dat` (`>=7.60 <9.00`, `<=7.60 || >=8.00`; versions dotted or plain like `800`), `layers` that must
+  all be in the run's stack, and `labels` that must all be among the caller's `labels`. An entry outside its
+  `when` is inactive in that run: it allows nothing there. `loadAllowlist` rejects a range that doesn't parse.
+- `judgeOutcomes` honours `when` per run and labels; an op entry is stale only when it allowed nothing in every
+  run where it was active, and `entries.inactive` lists entries active in no run. `PatchRun.lints` are judged
+  as findings of a new subject kind `{ kind: "lint", lint }`: a `relative-if` in a judged layer is
+  `unallowed`, other lints are `info` with `why: "lint"`, other layers' lints `not-judged-layer`; no entry ever
+  allows a lint.
+- `checkPatches` takes `orders: "default" | "all"` (with `all`, every order `allowedOrders` gives, run ids
+  `default`, `order-2`…) and `stack` as one stack or several judged together (type `PatchStackOptions`; run ids
+  `stack-1`, `stack-1.order-2`…; the report's `stack` is the first), e.g. an optional dependency `disabled` vs
+  the full stack. It judges each merge's diff lints. The `check_patches` tool takes `orders`.
 - `mergedFile` follows the rest of the merge rules. Rule 3: a non-diff file at an existing path appends its
   root children under the lower root, and a definition whose id is already defined (macro, component, ware,
   faction, loadout, job) gives a `shadowed` outcome (`op: "append"`, `definition: { kind, id, winner }`);

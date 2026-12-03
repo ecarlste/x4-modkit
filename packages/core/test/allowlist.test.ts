@@ -104,6 +104,31 @@ describe("loadAllowlist", () => {
 
     expect(details.problems.map((p) => p.at[1])).toEqual([0, 1]);
   });
+
+  test("reads an entry's when: version range, layers and labels", async () => {
+    const entries = [
+      {
+        op: { layer: "mod", file: "md/a.xml", sel: "/r/x", outcome: "no-match" },
+        reason: "r",
+        when: { version: ">=7.60 <9.00 || 9.50", layers: ["swi"], labels: ["release-session-3"] },
+      },
+    ];
+    await using dir = await allowlistFile({ entries });
+
+    expect(loadAllowlist(dir.file)).toEqual({ entries });
+  });
+
+  test.each([
+    ["a version that isn't a range", { version: "nine" }, "version"],
+    ["an empty alternative", { version: "<9.00 ||" }, "version"],
+    ["an unknown when field", { stack: "x" }, undefined],
+    ["an empty layer id", { layers: [""] }, "layers"],
+  ])("%s in when is invalid", async (_, when, field) => {
+    const details = await lintProblems({ entries: [{ op: { layer: "m", file: "f.xml", sel: "/a", outcome: "no-match" }, reason: "r", when }] });
+
+    expect(details.problems.length).toBeGreaterThan(0);
+    expect(details.problems[0]!.at.slice(0, 4)).toEqual(field ? ["entries", 0, "when", field] : ["entries", 0, "when"]);
+  });
 });
 
 describe("ALLOWLIST_SCHEMA", () => {
