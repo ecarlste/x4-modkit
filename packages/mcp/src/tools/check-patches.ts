@@ -25,12 +25,24 @@ export function registerCheckPatchesTool(server: McpServer, context: ToolContext
         "Runs the patch check: merges every game path the judged layers (default: the top layer) patch with a " +
         "diff, and judges every op outcome against the repo's x4-allowlist.json. Unflagged no-match, multi-match " +
         "and orphan ops in a judged layer fail unless allowlisted; text-replace and bad-pos always fail; if-false, " +
-        "silent skips and misses in other layers are info. Returns a check report (status pass, fail or " +
-        "not-checked with a reason); findings are paged.",
+        "silent skips and misses in other layers are info. Diff lints are findings too: a relative if in a judged " +
+        "layer fails, diff.xsd conformance is info; neither is allowlistable. Allowlist entries outside their when " +
+        "are inactive; an entry that matched nothing where active is stale and fails. Returns a check report " +
+        "(status pass, fail or not-checked with a reason); findings are paged.",
       inputSchema: z.object({
         stack: stackInput,
         judge: z.array(z.string()).optional().describe("The judged layers' content ids. Default: the top layer."),
-        labels: z.array(z.string()).optional().describe("Opaque labels matched against allowlist entries' when.labels."),
+        labels: z
+          .array(z.string())
+          .optional()
+          .describe("Opaque labels; an allowlist entry with when.labels is active only when all of them are given here."),
+        orders: z
+          .enum(["default", "all"])
+          .optional()
+          .describe(
+            "default: the stack's own load order. all: also every other order the dependencies allow, judged together " +
+              "(findings name the runs that hit them; an entry is stale only if it matched nothing in every run where it was active).",
+          ),
         allowlist: z.string().optional().describe("The allowlist file. Default: x4-allowlist.json at the repo root."),
         limit: z.number().int().min(1).optional().describe(`Findings per page (default ${DEFAULT_LIMIT}).`),
         cursor: z.string().optional().describe("A nextCursor from an earlier call with the same arguments."),
@@ -38,7 +50,7 @@ export function registerCheckPatchesTool(server: McpServer, context: ToolContext
       outputSchema: fromJsonSchema<CheckReport & { nextCursor?: string }>(pagedReportSchema),
       annotations: { readOnlyHint: true, openWorldHint: false },
     },
-    ({ stack: options, judge, labels, allowlist, limit = DEFAULT_LIMIT, cursor }) =>
+    ({ stack: options, judge, labels, orders, allowlist, limit = DEFAULT_LIMIT, cursor }) =>
       withModkitErrors(async () => {
         const report = await checkPatches({
           cwd: context.cwd,
@@ -52,6 +64,7 @@ export function registerCheckPatchesTool(server: McpServer, context: ToolContext
           },
           judge,
           labels,
+          orders,
           allowlist: allowlist === undefined ? undefined : context.nativePath(allowlist),
         });
         const start = cursor === undefined ? 0 : decodeCursor(cursor, report.findings.length);

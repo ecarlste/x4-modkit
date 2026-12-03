@@ -68,6 +68,33 @@ describe("check_patches tool", () => {
     expect(result.structuredContent).toMatchObject({ status: "pass", counts: { allowed: 1 } });
   });
 
+  test("orders all judges every allowed order; labels activate scoped entries", async () => {
+    await using fixture = await fakeInstall({
+      vanilla: layer({ catalogs: [{ "md/a.xml": "<r/>" }] }),
+      extensions: {
+        mod: layer({ content: contentXml({ id: "mod" }), loose: { "md/a.xml": diff({ op: "remove", sel: "/r/x" }) } }),
+        peer: layer({ content: contentXml({ id: "peer" }) }),
+      },
+    });
+    await using dir = await mkdtempDisposable(join(tmpdir(), "x4-mcp-"));
+    const path = join(dir.path, "al.json");
+    const entry = { op: { layer: "mod", file: "md/a.xml", sel: "/r/x", outcome: "no-match" }, reason: "r", when: { labels: ["ci"] } };
+    await writeFile(path, JSON.stringify({ entries: [entry] }));
+    await using mcp = await connect({ cwd: dir.path, env: { X4_PATH: fixture.path } });
+    const args = { stack: { top: "mod", extraLayers: ["peer"] }, allowlist: path, orders: "all" };
+
+    const unlabelled = await mcp.call("check_patches", args);
+    const labelled = await mcp.call("check_patches", { ...args, labels: ["ci"] });
+
+    expect(unlabelled.structuredContent).toMatchObject({
+      status: "fail",
+      runs: [{ id: "default" }, { id: "order-2" }],
+      findings: [{ verdict: "unallowed", runs: ["default", "order-2"] }],
+      entries: { inactive: [{ index: 0 }] },
+    });
+    expect(labelled.structuredContent).toMatchObject({ status: "pass", counts: { allowed: 1, inactive: 0 } });
+  });
+
   test("the allowlist path goes through toNativePath", async () => {
     await using fixture = await install();
     await using mcp = await connect({

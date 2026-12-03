@@ -57,6 +57,7 @@ export {
   type AllowlistEntry,
   type AllowlistEnvelope,
   type AllowlistMatcher,
+  type AllowlistWhen,
   type OpMatcher,
 } from "./allowlist.ts";
 export {
@@ -80,4 +81,5 @@ export {
   type CheckPatchesOptions,
   type JudgeOptions,
   type PatchRun,
+  type PatchStackOptions,
 } from "./check-patches.ts";
