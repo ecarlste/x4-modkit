@@ -3,6 +3,7 @@ import { McpServer } from "@modelcontextprotocol/server";
 import { currentPathHost, toNativePath, type ResolveConfigOptions } from "x4-modkit";
 import { registerConfigTool } from "./tools/config.ts";
 import { registerGetMergedFileTool } from "./tools/get-merged-file.ts";
+import { registerListFilesTool } from "./tools/list-files.ts";
 import { registerSchemaTool } from "./tools/schema.ts";
 import { registerStackTool } from "./tools/stack.ts";
 
@@ -41,6 +42,7 @@ export function createServer(options: CreateServerOptions): McpServer {
   };
   registerConfigTool(server, context);
   registerStackTool(server, context);
+  registerListFilesTool(server, context);
   registerGetMergedFileTool(server, context);
   registerSchemaTool(server, context);
   return server;

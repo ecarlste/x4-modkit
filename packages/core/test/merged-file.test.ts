@@ -21,7 +21,7 @@ async function patch(base: string | undefined, ...ops: DiffOp[]) {
     extensions: { patch: layer({ content: contentXml({ id: "patch" }), loose: { [PATH]: diff(...ops) } }) },
   });
   const stack = await resolveStack(install.path, "patch");
-  return mergedFile(stack, PATH);
+  return await mergedFile(stack, PATH);
 }
 
 /** The `<actions>` children of a merged {@link script}, as XML. */
