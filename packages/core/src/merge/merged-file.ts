@@ -6,7 +6,7 @@ import { DEFINITIONS, type DefinitionRow } from "../id-kinds.ts";
 import { hasSourceFile, readSourceFile, type Source } from "../sources.ts";
 import { VANILLA_ID, type Layer, type Stack } from "../stack.ts";
 import { CDATA, TEXT, XAttr, XCharData, XElement, XProcessingInstruction, type XDocument, type XNode } from "../xml/dom.ts";
-import { xpathEvaluator, type Evaluator } from "../xml/evaluate.ts";
+import type { Evaluator } from "../xml/evaluate.ts";
 import { createFastEvaluator } from "../xml/fast-path.ts";
 import { parseXml } from "../xml/parse.ts";
 import type { XsdSet } from "../xsd.ts";
@@ -81,7 +81,9 @@ export type MergedFileOptions = {
  * parse or give a node-set.
  */
 export async function mergedFile(stack: Stack, gamePath: string, options: MergedFileOptions = {}): Promise<MergedFile> {
-  const merged = await mergeDocument(stack, gamePath);
+  // The merge's evaluator also slices: its tag index is already built and current.
+  const evaluator = createFastEvaluator();
+  const merged = await mergeDocument(stack, gamePath, { evaluator });
   const rules = unverifiedRules(merged.relied);
   if (options.sel === undefined) {
     return {
@@ -92,15 +94,15 @@ export async function mergedFile(stack: Stack, gamePath: string, options: Merged
       lints: merged.lints,
     };
   }
-  const nodes = merged.doc ? select(merged.doc, options.sel).flatMap(toMergedNode) : [];
+  const nodes = merged.doc ? select(merged.doc, options.sel, evaluator).flatMap(toMergedNode) : [];
   return { gamePath: merged.gamePath, nodes, matched: nodes.length, outcomes: merged.outcomes, rules, lints: merged.lints };
 }
 
 /** The nodes `sel` matches, attributes replaced by their elements, deduplicated and in document order. */
-function select(doc: XDocument, sel: string): XNode[] {
+function select(doc: XDocument, sel: string, evaluator: Evaluator): XNode[] {
   let value;
   try {
-    value = xpathEvaluator.evaluate(sel, doc);
+    value = evaluator.evaluate(sel, doc);
   } catch (error) {
     throw new ModkitError("merge-bad-sel", { sel }, `cannot evaluate sel ${JSON.stringify(sel)}`, { cause: error });
   }

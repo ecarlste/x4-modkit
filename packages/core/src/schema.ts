@@ -2,7 +2,8 @@ import { ModkitError } from "./errors.ts";
 import { toGamePath } from "./game-path.ts";
 import { mergeDocument } from "./merge/merged-file.ts";
 import { XElement, type XNode } from "./xml/dom.ts";
-import { isAttr, xpathEvaluator, XPathSyntaxError, type Selected } from "./xml/evaluate.ts";
+import { isAttr, XPathSyntaxError, type Selected } from "./xml/evaluate.ts";
+import { createFastEvaluator } from "./xml/fast-path.ts";
 import { readSourceFile } from "./sources.ts";
 import { VANILLA_ID, type Stack } from "./stack.ts";
 import { loadXsdSet, type XsdFile, type XsdNode, type XsdSet } from "./xsd.ts";
@@ -177,11 +178,12 @@ async function selPath(stack: Stack, file: string, sel: string): Promise<string[
   const unsupported = (reason: string) =>
     new ModkitError("schema-unsupported-sel", { sel, reason }, `Can't resolve sel ${sel}: ${reason}`);
   const gamePath = toGamePath(file);
-  const doc = /\.xml$/.test(gamePath) ? (await mergeDocument(stack, gamePath)).doc : undefined;
+  const evaluator = createFastEvaluator();
+  const doc = /\.xml$/.test(gamePath) ? (await mergeDocument(stack, gamePath, { evaluator })).doc : undefined;
   if (doc === undefined) return selToPath(sel);
   let nodes: Selected[];
   try {
-    const value = xpathEvaluator.evaluate(sel, doc);
+    const value = evaluator.evaluate(sel, doc);
     if (!("nodes" in value)) throw unsupported("it is not a node-set");
     nodes = value.nodes;
   } catch (error) {
