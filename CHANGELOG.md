@@ -1,0 +1,310 @@
+# Changelog
+
+All notable changes to `x4-modkit` and `x4-mod-mcp` are documented here. Both packages share one version.
+The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow strict
+[Semantic Versioning](https://semver.org/spec/v2.0.0.html) (see `docs/adr/0002-versioning-and-contract.md`).
+
+## Unreleased
+
+### Added
+
+- npm workspace with the `x4-modkit` (core) and `x4-mod-mcp` packages, an MCP-only Claude Code plugin under
+  `plugin/`, and the repo root as its plugin marketplace.
+- `resolveConfig(cwd)` resolves `X4_PATH`, `X4_MOD_PATH` and `X4_LOG`, each with its source: arguments beat
+  the environment, which beats the repo's `x4.env` (found walking up to the repo root). `x4.env.example`
+  documents the keys.
+- `requireConfigKey` throws `ModkitError` with code `config-missing-key` and details `{ key, searched }`.
+- `x4-mod-mcp` stdio server that starts even with keys missing, with a read-only `config` tool that returns
+  each resolved key, its source, the missing keys, the files searched and the server version.
+- `resolveConfig` reads two more sources below the repo's `x4.env`: the main checkout's `x4.env` when in a
+  linked worktree (found from git's `.git` file, `gitdir` and `commondir`, with no subprocess), then a
+  per-user file at `$XDG_CONFIG_HOME/x4-modkit/x4.env` (default `~/.config`). New source kinds:
+  `main-checkout-file` and `user-file`.
+- `X4_MOD_PATH` falls back to the folder of the single `content.xml` at the repo root or one folder down
+  (source kind `content-xml`). `ResolvedConfig.modCandidates` lists the files found; with several,
+  `requireConfigKey` throws `ModkitError` `config-ambiguous-mod-path` with details `{ candidates }`.
+- `toNativePath(path, host?)` converts Windows paths to WSL ones (respecting the automount root in
+  `/etc/wsl.conf`) and WSL mount paths to Windows ones, without calling `wslpath`. `detectPathHost` and
+  `currentPathHost` expose the host. `resolveConfig` runs every value through it (option `pathHost`), and
+  MCP tools get `context.nativePath` for their path arguments.
+- The `config` tool reports the new source kinds and `modCandidates`.
+- Core reads an install through its catalogs and loose files. `resolveStack(installPath, top, opts)` returns
+  vanilla as one layer with its sources in order (loose, then `NN.cat` ascending; loose on top with
+  `preferLooseFiles`) and the game version from `version.dat`. `summarizeStack` gives the summary every result
+  repeats. `readSourceFile` and `listSourceFiles` read and list one source; game paths are lowercase with
+  forward slashes and lookups ignore case on every platform.
+- Catalog lines `path size time md5` are read with cumulative offsets, and every file read is checked against
+  its MD5. `_sig.cat` catalogs are ignored. New error codes: `install-missing-catalog`, `install-md5-mismatch`
+  and `install-unsupported-catalog` (for `subst_v###`/`ext_v###`).
+- `x4-modkit/testing` builds fake installs with real `.cat/.dat` pairs, `content.xml` and `version.dat`:
+  `fakeInstall()`, `layer()`, `diff()`, `contentXml()`, plus `buildCatalog`, `writeCatalog`, `writeLayer` and
+  `writeInstall`.
+- `x4-mod-mcp` `stack` tool: layers, versions, sources, order, whether the order is verified, and the game
+  version. Core errors come back as tool errors with `{ error: { code, message, details } }`.
+- `resolveStack` builds the full stack: `top` is a layer folder (e.g. the mod repo) or content id, and the stack
+  is vanilla plus every transitive `content.xml` dependency (by content id), with optional ones only when
+  installed. Dependencies load first, peers by folder name; `orderVerified` is false when the order rests on
+  ignoring case in folder names (inferred) or was forced. Options `extraLayers`, `disabled` and `order`. Each
+  extension's sources are loose, `subst_NN`, `ext_NN`. The profile's `content.xml` is never read.
+- `Layer.unread` marks, at stack time, the files the game never reads from an extension: its
+  `ui/addons/<addon>/ui.xml` and any file in a subfolder of `md/`, `libraries/` or `t/`.
+- `allowedOrders(stack, cap)` lists every order the dependencies allow, the game's own first, with `truncated`.
+- New error codes: `stack-missing-dependency` `{ dependency, requiredBy }`, `stack-dependency-cycle`
+  `{ cycle }` and `stack-invalid-order` `{ order, layers }`.
+- The `stack` tool's `stack` argument takes `extraLayers`, `disabled` and `order`, and `top` defaults to
+  `X4_MOD_PATH` (vanilla when unset).
+- `mergedFile(stack, gamePath)` merges one game path through the stack the way the game does (rules 1 and 2:
+  diffs, orphans and new files): the final tree as plain JSON (`nodes`), each element's provenance
+  (`Location`: layer, source, game path, line), an `OpOutcome` for every diff op, and the non-verified rules it
+  relied on. `sel`/`if` are full XPath 1.0 (npm `xpath` on an own DOM built from saxes), with the game's
+  missing space in `or.='…'` inserted. Ops: `add` (append, `before`, `after`, `prepend`, `type="@x"`; any other
+  `pos` is `bad-pos`), `replace` (element, attribute, text, root, multi-child; element to text only is
+  `text-replace`) and `remove`. `sel` matching 0 or several nodes is `no-match`/`multi-match`; `silent` is
+  recorded; a false `if` gives `if-false` without evaluating `sel`, and a relative `if` is false. A leading BOM
+  is stripped and comments are kept. `mergedXml(file)` serializes the result.
+- `MERGE_RULES`: the merge rule table as data, each row `verified | documented | inferred` with its evidence.
+  Settled and flagged inferred: `bad-sel`/`bad-if` outcome kinds for XPath that doesn't parse (or a `sel` that
+  gives no node-set or a node the op can't act on), a relative `sel` matches nothing, a root replace with
+  several elements inserts them all, op content keeps text and comments, a `text()` target is replaced by the
+  content, and a 0-byte file contributes nothing.
+- `mergedFile` throws `install-xml-parse` `{ source, gamePath, line, column }` for a file that is not well-formed.
+- `mergedText(stack, language)` resolves one language's text by merge rule 4 (verified): each layer contributes
+  its `t/0001-lL.xml` if it ships one (any case, so `L007` counts), else its neutral `t/0001.xml`, diff or
+  plain, and the last write of each `{page,t}` wins across layers and within one file. Returns `entries` (the
+  winners, with the `<t>`'s provenance), `overwritten` (earlier writes, in write order), `outcomes` and
+  non-verified `rules`. `mergedFile` of a `t/0001-lL.xml` path applies the same per-layer choice. A language
+  that isn't up to 3 digits throws `ModkitError` `text-invalid-language` `{ language }`.
+- `x4-mod-mcp` `get_merged_file` tool: the merged XML, op-outcome counts by layer and the non-verified rules
+  relied on.
+- `mergedFile(stack, gamePath, { sel })` slices the result: `nodes` are the subtrees `sel` matches in document
+  order (a selected attribute gives its element), with `matched`; outcomes and rules stay those of the whole
+  file. A `sel` that doesn't parse or give a node-set throws `merge-bad-sel` `{ sel }`.
+- `mergedXml(file, { provenance: true })` annotates provenance inline: `xmlns:mk` (`PROVENANCE_NAMESPACE`),
+  `mk:layer` and `mk:src` (`<source>/<game path>:<line>`) on each top-level element, and `mk:layer`/`mk:src`
+  below only where the layer differs from the parent element's.
+- `get_merged_file` takes `sel`, `provenance`, `outcomes`, `limit` (default 50) and `cursor`. The XML comes in
+  pieces of about 40k characters, cut after a `>`, with `offset`, `totalLength` and `nextCursor`; `outcomes:
+  true` adds the op-outcome list, paged on the same cursor. A bad cursor is error `invalid-cursor` `{ cursor }`.
+- `x4-modkit/testing` `diff()` accepts any `pos` and a string `silent`, for invalid-op fixtures.
+- `schema(stack, { file, path } | { file, sel })` answers what attributes (type, required, default, fixed, enum
+  values, documentation) and children (with total occurrence counts) are allowed at an element, read from the
+  base game layer's XSDs (`libraries/md.xsd`, `aiscripts.xsd`, `common.xsd`, `diff.xsd` and the per-library
+  XSDs). It follows `xs:include`, nested and recursive named groups, attribute groups, `complexContent`
+  extensions, simple types (restriction bases and unions) and documentation, and expands `diff.xsd`'s internal
+  DTD entities. `file` is a kind (`md`, `aiscripts`, a library name) or a game path; a diff `sel` is answered
+  at the element it selects through the target file's schema (absolute element steps; predicates ignored).
+  New error codes: `install-xml-parse`, `schema-unknown-file`, `schema-missing-xsd`, `schema-unknown-path` and
+  `schema-unsupported-sel` (for `//`, relative or non-name steps, until the merge engine can select them).
+- `x4-mod-mcp` `schema` tool over `schema`, taking `file` and one of `path` or `sel` (no `stack` argument).
+- The merge evaluates simple `sel`/`if` paths on its own fast path (absolute child paths and a leading
+  `//name` through a tag index; `[@a]`, `[@a='v']`, `[n]`, `and`; trailing `/@x` or `/text()`) and hands
+  everything else to npm `xpath`, which now sorts node-sets by lazily assigned float gap labels instead of
+  walking the tree. Results are unchanged; the fast path is diff-tested against the fallback on the fixture
+  corpus.
+- Reading through a stack checks each catalog and lists each loose folder once per `resolveStack`, not once
+  per file read (a stat or `readdir` per read dominated a full merge on a WSL-mounted install). A new stack
+  still sees changed files.
+- `npm run bench [-- <top>]` reports merge timings on the real install (`X4_PATH`) against the speed target
+  (full merge ≤ 15 s, any file ≤ 2 s, p90 ≤ 50 ms, cold), with fast-path coverage. It never fails.
+- An `if` or `sel` giving a number, string or boolean (`count(…)`, `… = 2`) no longer crashes the merge under
+  plain Node with `Right-hand side of 'instanceof' is not an object` (only Vitest's module interop hid it).
+- Patch check. `loadAllowlist(path)` reads `x4-allowlist.json` (`ALLOWLIST_FILE`; a missing file is an empty
+  allowlist) and lints it: schema, a non-empty `reason` on every entry, an optional `issue` URL. It throws
+  `allowlist-invalid` `{ path, problems: { at, message }[] }` with every problem. The `op` matcher
+  `{ layer, file, sel, outcome }` accepts every op in that diff file with the same trimmed `sel` and outcome
+  (`no-match`, `multi-match`, or `orphan` without a `sel`).
+- `judgeOutcomes(runs, allowlist, { judge, labels })` judges op outcomes purely into a `CheckReport`: judged
+  layers default to the top layer; misses elsewhere are `info` (`why: "not-judged-layer"`), as are `if-false`
+  and silent skips; `text-replace`, `bad-pos` and the other authoring errors always fail in a judged layer and
+  are never allowlistable; an `op` entry that allows nothing is stale and fails the check. Findings are
+  deduplicated across runs by (subject, verdict).
+- `checkPatches(opts)` resolves config, the stack and the allowlist (default: `x4-allowlist.json` at the repo
+  root), merges every game path a judged layer patches with a diff and judges it. Any `ModkitError` becomes
+  `status: "not-checked"` with `reason: { code, details }`; `nothing-to-check` when no judged layer ships a diff.
+  `formatReport(report, { color? })` renders a report as text; core sets no exit codes.
+- `CheckReport`, `Finding`, `Verdict`, `EntryRef` and related types, all plain JSON. JSON Schemas generated from
+  the TS types are exported (`CHECK_REPORT_SCHEMA`, `ALLOWLIST_SCHEMA`) and published as
+  `x4-modkit/schemas/check-report.schema.json` and `x4-modkit/schemas/allowlist.schema.json`, with open enums
+  marked `x-open-enum` (listing the values known today).
+- `x4-mod-mcp` `check_patches` tool: `stack`, `judge`, `labels`, `allowlist` (made native), findings paged with
+  `limit`/`cursor`/`nextCursor` (`invalid-cursor` for a bad cursor). `structuredContent` is the report and the
+  text is `formatReport`; a broken install or missing key is `not-checked`, not a tool error.
+- Debug log reader: `readLog(path)` parses the `Logfile started` header (`started` as a zoneless ISO time) and
+  the game version and build, then each line's channel (padded `rawChannel` kept), `level` (`error`,
+  `warning` for warnings carried on `[=ERROR=]`, `info`), game time and text; `*` continuation lines join their
+  parent; known skip and duplicate messages are recognised as `known: { kind, … }`. An unreadable log throws
+  `ModkitError` `log-unreadable` with details `{ path }`. `scopeLog(lines, scope)` takes the whole launch,
+  `{ marker, occurrence? }` or `{ from?, to? }`; `fileReadTrace(lines, stack?)` lists the file signature lines
+  in order with error codes raw; `logStack(stack)` collects each layer's names (folder, content id, MD script and
+  aiscript names) for ownership.
+- `log` allowlist matcher `{ match, example }`: a regex tested against the line without its `[channel] time `
+  prefix, any severity; `example` must match when the allowlist loads. A log entry is never stale, only unused.
+- `judgeLog(lines, allowlist, { stack, labels, levels })` (levels default `["error"]`) and `checkLog(opts)`,
+  which reads `path` or `X4_LOG` (never guessed), scopes, tags each judged line with its layer and returns a
+  `LogCheckReport` (the check report plus `log: { path, header, trace? }`); an empty scope is
+  `nothing-to-check`. New finding subject kind `log`; `LOG_CHECK_REPORT_SCHEMA` is published as
+  `x4-modkit/schemas/log-check-report.schema.json`.
+- `x4-mod-mcp` `read_log` tool: `path` (made native), `stack`, `scope`, `labels`, `levels`, `trace`,
+  `allowlist`, findings paged with `limit`/`cursor`.
+- Diff lint: `MergedFile.lints` lists `DiffLint`s for every diff at the path, beside its outcomes and never
+  changing the merge. A relative `if` (one with a path from the context node, such as `cues` or `not(cues)`) is
+  `relative-if` and still evaluates as the game does. When the base game ships `libraries/diff.xsd`, diffs are
+  checked against it: `xsd-unknown-element`, `xsd-unknown-attribute`, `xsd-missing-attribute`,
+  `xsd-invalid-value` (a `sel`/`if` off the path grammar, a `pos` outside the enumeration, a non-boolean
+  `silent`), `xsd-too-many-children` (a `replace` with several elements) and `xsd-text`. XSD patterns are
+  translated from `diff.xsd`'s nested internal DTD entities (`\i`/`\c` name classes, anchored). Types
+  `DiffLint`, `DiffLintKind` (open enum).
+- `schema(stack, { file, sel })` with a game path the stack has evaluates any XPath `sel` on the merged file and
+  answers at the selected element's path (an attribute or text node answers for its element); with a file kind
+  it still reads absolute element steps. New error codes `schema-sel-no-match` `{ file, sel }` and
+  `schema-ambiguous-sel` `{ file, sel, paths }`; `schema-unsupported-sel` now covers XPath that doesn't parse or
+  gives no node-set, a `sel` selecting the document, and unsupported steps against a file kind.
+- Allowlist entries take an optional `when` (type `AllowlistWhen`): `version`, a game-version range against
+  `version.dat` (`>=7.60 <9.00`, `<=7.60 || >=8.00`; versions dotted or plain like `800`), `layers` that must
+  all be in the run's stack, and `labels` that must all be among the caller's `labels`. An entry outside its
+  `when` is inactive in that run: it allows nothing there. `loadAllowlist` rejects a range that doesn't parse.
+- `judgeOutcomes` honours `when` per run and labels; an op entry is stale only when it allowed nothing in every
+  run where it was active, and `entries.inactive` lists entries active in no run. `PatchRun.lints` are judged
+  as findings of a new subject kind `{ kind: "lint", lint }`: a `relative-if` in a judged layer is
+  `unallowed`, other lints are `info` with `why: "lint"`, other layers' lints `not-judged-layer`; no entry ever
+  allows a lint.
+- `checkPatches` takes `orders: "default" | "all"` (with `all`, every order `allowedOrders` gives, run ids
+  `default`, `order-2`…) and `stack` as one stack or several judged together (type `CheckStackOptions`; run ids
+  `stack-1`, `stack-1.order-2`…; the report's `stack` is the first), e.g. an optional dependency `disabled` vs
+  the full stack. It judges each merge's diff lints. The `check_patches` tool takes `orders`.
+- `mergedFile` follows the rest of the merge rules. Rule 3: a non-diff file at an existing path appends its
+  root children under the lower root, and a definition whose id is already defined (macro, component, ware,
+  faction, loadout, job) gives a `shadowed` outcome (`op: "append"`, `definition: { kind, id, winner }`);
+  verified for `aiscripts/`, `assets/` macros and id-keyed libraries, inferred elsewhere (`3-inferred-path`).
+  Rule 5: `subst_` files replace the file at their game path whole, from the game root, before every
+  extension's contributions; with `preferLooseFiles` the owner's loose file beats them. Rule 6: unread files
+  give `unread` outcomes (`op: "file"`). A file at `extensions/<folder>/<rel>` patches that extension's own
+  file, keyed by folder name, and `mergedFile(stack, "extensions/<folder>/<rel>")` merges that file alone.
+  Non-XML paths are not parsed. New rule rows: `5`, `5-loose`, `subst-last-wins`, `6`, `ext-folder`,
+  `ext-diff-file`, `ext-multi-copy`, `non-xml`.
+- `listFiles(stack, glob, { limit?, cursor? })` lists the game paths matching a glob with every contributing
+  file (layer, source, path) in merge order and the rule each used, and `x4-mod-mcp` `list_files` pages it
+  (`limit` default 50, `cursor`, `nextCursor`).
+- Id index: `ID_KINDS`, the id-kind table held as data (macro, component, ware, faction, loadout, job,
+  `md-script`, `md-cue` keyed `Script.Cue`, aiscript), each row with its definition location, reference shapes
+  (attribute names, list attributes, expression prefixes), "not a reference" keywords (faction `player`,
+  `ownerless`), status and evidence. `buildIdIndex(stack, { kinds?, scope? })` reads definitions and references
+  from merged files (layer from provenance; default scope `md`, `aiscripts`, `libraries`, `index`, `maps`
+  opt-in), cached per stack. Macros and components resolve through the merged `index/macros.xml` and
+  `index/components.xml` (inferred): exact entry beats glob, the catch-all `*` counts only if its file defines
+  the id, and an entry whose file is missing or lacks the id is a `broken` definition. `findId(stack, id,
+  { kind?, scope? })` returns per kind the winner, shadowed duplicates and references (`via: attribute |
+  expression`), with up to 5 near matches on a miss. New error code `id-unknown-kind { kind, kinds }`.
+  `x4-mod-mcp` `find_id` pages references (`limit` default 50, `cursor`, `nextCursor`, `invalid-cursor`).
+- `checkPatches` judges dead content. A `shadowed` copy in a judged layer is `unallowed` when it differs
+  canonically from the winner (attribute order, whitespace between elements and comments ignored,
+  descendants compared) and `info` with `why: "identical"` otherwise. `ShadowedDefinition` gains
+  `identical`. Covered: macro, component, ware, faction, loadout, job, aiscript (an aiscript file at an
+  existing path with the same `name` as the lower root; its children still append) and text (the earlier of
+  two writes in a judged layer loses; overriding a lower layer's text is no finding). MD is left out.
+  `checkPatches` now also merges a judged layer's non-diff definition files and unread files, and reads its
+  text. `unread` in a judged layer is always `unallowed`, never allowlistable.
+- Allowlist `def: { layer, kind, id }` entries allow a differing shadowed definition (text ids `{page,t}`,
+  spaces ignored); one that allows nothing where it is active is stale. Type `DefMatcher`.
+- Text id kind (`ID_KINDS` row `text`, `DefinitionSpec.perLanguage`): ids `{page,t}`, defined per language
+  by merge rule 4 (last write wins; earlier writes are its shadowed copies). `buildIdIndex` takes
+  `languages` (default: every language a layer ships, plus `044` for a neutral `t/0001.xml`) and exposes
+  `IdIndex.languages`; `definitions(kind, id, language?)` and `ids(kind, language?)`. `findId` returns one
+  text group per language (`IdKindMatch.language`) and accepts `{1001, 2}`. `t` joins the default scope.
+  Counted text references: literal `{p,t}` in attribute values and element text, fully literal
+  `readtext.{p}.{t}`, literal `page=` + `line=` on one element, and refs nested in text entries (`{,N}`,
+  spaces allowed) owned by the layer that provided the entry. Skipped silently: `line=` without `page=`,
+  variable forms, malformed tokens, XML comments, `comment=` attributes and `(…)` author comments in text
+  entries (inferred). `Reference.attribute` is now optional (absent for element and entry text), `via` gains
+  `text`, and `Reference.language`/`Definition.language` are new. `textId`, `parseTextId` exported.
+  `find_id` takes `languages`. `checkReferences` reads text definitions per language from the index (built in
+  its `languages` only) and judges a nested text ref in its own language only.
+- `checkReferences(opts)` is the reference check: it builds the id index in every run (stack and, with
+  `orders: "all"`, every allowed order) and judges each reference that nothing in the stack defines, built on
+  the pure `judgeReferences(runs, allowlist, { judge, labels, languages })` (`languages` default `["044"]`).
+  A dangling reference in a judged layer (by provenance, so a reference a diff adds to a base file is the
+  diff's layer) is `unallowed` unless allowed, elsewhere `info` (`not-judged-layer`). A reference to a broken
+  definition dangles; references built from variables are skipped. A per-language kind (text) gives one
+  finding naming the judged languages it dangles in. `nothing-to-check` when no judged layer holds a
+  reference. New subject kind `{ kind: "reference", reference, idKind, languages? }`; types `ReferenceRun`,
+  `ResolvedReference`, `JudgeReferencesOptions`, `CheckReferencesOptions`.
+- Allowlist `ref: { layer, kind, id }` entries allow every dangling reference to that id from that layer, in
+  every language for text (spaces in a text id ignored); one that allows nothing where it is active is
+  stale. Type `RefMatcher`.
+- `x4-mod-mcp` `check_references` runs `checkReferences` with the same `stack`, `judge`, `labels`, `orders`,
+  `allowlist` and paging (`limit`, `cursor`) arguments as `check_patches`, plus `languages`.
+- `x4-mod-mcp` keeps an in-memory cache for the life of the process: resolved stacks, merged files (with their
+  serialized XML) and schema answers, plus what core caches per stack object (catalog indexes, folder
+  listings, id indexes, XSDs). It is keyed by `stackFingerprint(stack)` (each source's path, size and mtime,
+  `version.dat` and every installed `content.xml`), re-checked on every call, so editing one mod's file
+  re-resolves only that stack. LRU-capped (`createServer({ cache: { stacks, results } })`, defaults 8 and 32).
+  Nothing is written to disk. The check tools still resolve their own stacks.
+- Catalog `.dat` files stay open between reads (one handle per catalog source; idle ones close after 10 s).
+  `closeCatalogs(under?)` closes them at once; `fakeInstall` and the MCP server's `close()` call it, so a
+  folder can be removed on Windows. XSDs (`schema`, the `diff.xsd` lint) are parsed once per stack.
+- An empty catalog entry with an all-zero MD5 (as the base game ships them) reads as empty instead of throwing
+  `install-md5-mismatch`.
+- Contract gate (ADR 0002) under `contract/`: a `tools/list` snapshot, api-extractor reports for `x4-modkit`,
+  `x4-modkit/testing` and `x4-mod-mcp`, and the published JSON Schemas. `npm run contract` fails on stale
+  lockfiles and classifies each change since the last release tag as breaking, additive or cosmetic, by
+  direction (inputs may only accept more, outputs may only return less; widening an `x-open-enum` is additive).
+  A breaking change needs `### Breaking` under `## Unreleased`. `npm run contract:update` refreshes the
+  lockfiles; `npm run contract:replay` runs the last release tag's behavioural contract tests
+  (`contract/tests/`) against the current code. CI runs both.
+- `npm run release` works out the bump from `## Unreleased` (Breaking → major, Added → minor, else patch; the
+  first release is 1.0.0), sets every version, the internal dependency, the plugin version, the `.mcp.json` pin
+  and the marketplace `ref`, cuts the changelog, commits and tags. `release.yml` verifies and publishes both
+  packages on the tag via npm trusted publishing with provenance. See `docs/releasing.md`.
+- The marketplace entry fetches the plugin folder at the release tag (`git-subdir` source with `ref`), not
+  `main`'s.
+- Published schemas `x4-modkit/schemas/x4-env.schema.json` (keys and `x-precedence`) and
+  `modkit-error.schema.json` (a tool error's `structuredContent`). `MODKIT_ERROR_CODES` and `OP_OUTCOME_KINDS`
+  list the values of those open enums known to this version. `MERGE_RULES` and `ID_KINDS` are typed as plain
+  rows (`readonly MergeRule[]`, `readonly IdKind[]`), so editing a row's summary or evidence is not a type change.
+- Every open enum in the published schemas and MCP output schemas is marked `x-open-enum`: error and
+  `reason` codes, id kinds (in findings, `get_merged_file` and `find_id`), and `get_merged_file`'s outcome
+  kinds and `outcomeCounts` keys.
+- README (install through npm, the plugin marketplace or `npx -y x4-mod-mcp`) and `docs/repo-mapping.md`
+  (the four mod repos' tools mapped to core, with the tests that cover each).
+- Structural coverage test (`packages/core/test/coverage.test.ts`): every merge rule, op kind, op-outcome kind,
+  id kind and in-game experiment (#14, #24, #29, #35) must have a named fixture case, and every rule and id
+  kind must point at evidence that exists. New fixture cases for L5, M2, A0, C, and the component, loadout
+  and job id kinds.
+- Regression harvest (`packages/core/test/harvest.test.ts`): real bugs from the headhunter, bounty-hunter,
+  pirates and ship-builder repos as minimal fixture cases named `// from <repo>#<n>`, including every
+  selector form ship-builder's patcher rejected as a must-pass case.
+- Within one extension, the copy from its top source is now merged first and wins (#14 L5): the packed copy
+  by default, the loose one with `preferLooseFiles`. A file at `extensions/<folder>/<rel>` patches that copy.
+- Text for another extension (`extensions/<folder>/t/…`) is unread (rule 6): the game reads each
+  extension's text only from its own `t/` (x4-headhunter-swi-patch#42).
+
+### Changed
+
+- `x4-modkit`'s runtime dependencies are now only `saxes` and `xpath`: the published JSON Schemas are
+  generated at dev time (zod is a devDependency) and `ALLOWLIST_SCHEMA`, `CHECK_REPORT_SCHEMA` and
+  `LOG_CHECK_REPORT_SCHEMA` are read from the shipped `schemas/` files. `loadAllowlist` validates with a
+  hand-written checker; problem messages are reworded.
+- `JudgeOptions` is renamed `JudgeOutcomesOptions`, after `judgeOutcomes`.
+- `PatchStackOptions` is gone: `checkPatches`, `checkReferences` and `checkLog` all take `CheckStackOptions`.
+- `checkPatches`, `checkReferences` and `checkLog` take `resolveStack` (a `StackResolver`), so a long-lived
+  caller can reuse stacks. The MCP `check_patches`, `check_references` and `read_log` tools now resolve their
+  stacks through the server's cache, and `list_files` and `find_id` results are memoized per stack.
+- `read_log` pages the file-read trace with the findings: each page holds up to `limit` of each.
+- Vanilla's own copies of a path now merge top source first, as an extension's do (#14 L5): the
+  highest-numbered catalog first, the loose file first with `preferLooseFiles`. New inferred rule
+  `vanilla-top-first`.
+- With `orders: "all"`, a check that found more allowed orders than it judges (100 per stack) says so:
+  `CheckReport.ordersTruncated: true`, and a line in `formatReport`.
+- A file that isn't well-formed no longer stops whole-stack operations (real installs ship some, e.g. SWI's
+  `deathstar_01.xml`): `listFiles` lists its path with `unparsed` (type `UnparsedFile`) and no contributions;
+  the id index skips it and lists it in `IdIndex.unparsed` and `FindIdResult.unparsed` (a macro or component
+  whose file it is is `broken: "unparsed-file"`); `checkReferences` skips it unless it is in a judged layer,
+  where the check is `not-checked` with `install-xml-parse`. That error's details gain `layer`. The
+  `list_files` and `find_id` tools report it too.
+- `content.xml` is parsed as XML (saxes) instead of read by regex. A malformed one fails only a stack that
+  needs that layer, with `install-xml-parse` (`gamePath: "content.xml"`); other stacks skip it.
+- `buildIdIndex` returns plain JSON: `IdIndex.definitions` lists every definition of the indexed kinds
+  eagerly (by kind, language, id; winner first) in place of the async `definitions()` and `ids()` methods.
+- The `schema` tool answers a `sel` through the merged file of the default stack (`X4_MOD_PATH`'s mod on top,
+  else vanilla), so a sel can select what the mod adds; XSDs still come from vanilla. A query with both or
+  neither of `path` and `sel` is the new error `schema-invalid-query` `{ given }`, from `schema()` and the tool.

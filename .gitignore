@@ -1,2 +1,12 @@
 # Claude Code agent worktrees
 .claude/worktrees/
+
+node_modules/
+dist/
+*.tgz
+
+# Per-repo X4 config; copy x4.env.example
+x4.env
+
+# Contract replay: the last release tag's contract tests, extracted by npm run contract:replay
+contract/.replay/

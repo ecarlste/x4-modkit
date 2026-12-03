@@ -1,0 +1,214 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "$schema": {
+      "type": "string"
+    },
+    "entries": {
+      "default": [],
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "reason": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Why this exception is accepted."
+          },
+          "issue": {
+            "description": "The issue that will remove this entry; its presence marks the entry as temporary.",
+            "type": "string",
+            "format": "uri"
+          },
+          "when": {
+            "description": "Where the entry applies; outside it the entry is inactive: it allows nothing and can't go stale.",
+            "type": "object",
+            "properties": {
+              "version": {
+                "description": "A game-version range against version.dat: comparators (<, <=, >, >=, =) joined by spaces, || between alternatives. Versions dotted (8.00) or plain (800).",
+                "type": "string"
+              },
+              "layers": {
+                "description": "Content ids that must all be in the stack.",
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "minLength": 1
+                }
+              },
+              "labels": {
+                "description": "Opaque labels that must all be among the caller's labels.",
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "minLength": 1
+                }
+              }
+            },
+            "additionalProperties": false
+          },
+          "op": {
+            "oneOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "layer": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "file": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "sel": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "outcome": {
+                    "type": "string",
+                    "enum": [
+                      "no-match",
+                      "multi-match"
+                    ]
+                  }
+                },
+                "required": [
+                  "layer",
+                  "file",
+                  "sel",
+                  "outcome"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "layer": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "file": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "outcome": {
+                    "type": "string",
+                    "const": "orphan"
+                  }
+                },
+                "required": [
+                  "layer",
+                  "file",
+                  "outcome"
+                ],
+                "additionalProperties": false
+              }
+            ]
+          },
+          "log": {
+            "type": "object",
+            "properties": {
+              "match": {
+                "type": "string",
+                "minLength": 1,
+                "description": "A JavaScript regex, tested against the line with its [channel] time prefix stripped."
+              },
+              "example": {
+                "type": "string",
+                "minLength": 1,
+                "description": "A real log line the regex must match."
+              }
+            },
+            "required": [
+              "match",
+              "example"
+            ],
+            "additionalProperties": false
+          },
+          "def": {
+            "type": "object",
+            "properties": {
+              "layer": {
+                "type": "string",
+                "minLength": 1,
+                "description": "The content id of the layer holding the losing copy."
+              },
+              "kind": {
+                "type": "string",
+                "minLength": 1,
+                "description": "The id kind: macro, component, ware, faction, loadout, job, aiscript or text."
+              },
+              "id": {
+                "type": "string",
+                "minLength": 1,
+                "description": "The id; for text, {page,t}."
+              }
+            },
+            "required": [
+              "layer",
+              "kind",
+              "id"
+            ],
+            "additionalProperties": false
+          },
+          "ref": {
+            "type": "object",
+            "properties": {
+              "layer": {
+                "type": "string",
+                "minLength": 1,
+                "description": "The content id of the layer the reference is in (by provenance)."
+              },
+              "kind": {
+                "type": "string",
+                "minLength": 1,
+                "description": "The id kind: macro, component, ware, faction, loadout, job, md-script, md-cue, aiscript or text."
+              },
+              "id": {
+                "type": "string",
+                "minLength": 1,
+                "description": "The id; for text, {page,t}. Covers every language."
+              }
+            },
+            "required": [
+              "layer",
+              "kind",
+              "id"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "required": [
+          "reason"
+        ],
+        "additionalProperties": false,
+        "oneOf": [
+          {
+            "required": [
+              "op"
+            ]
+          },
+          {
+            "required": [
+              "log"
+            ]
+          },
+          {
+            "required": [
+              "def"
+            ]
+          },
+          {
+            "required": [
+              "ref"
+            ]
+          }
+        ]
+      }
+    }
+  },
+  "additionalProperties": false,
+  "title": "x4-modkit allowlist",
+  "description": "The x4-allowlist.json at a mod repo's root."
+}

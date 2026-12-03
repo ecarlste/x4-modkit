@@ -1,0 +1,28 @@
+{
+  "name": "x4-modkit-workspace",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=26"
+  },
+  "workspaces": [
+    "packages/core",
+    "packages/mcp"
+  ],
+  "scripts": {
+    "build": "npm run build --workspaces",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "vitest",
+    "bench": "node packages/core/bench/merge.ts",
+    "contract": "npm run build && node --conditions=x4-modkit-source scripts/contract/gate.ts",
+    "contract:update": "npm run build && node --conditions=x4-modkit-source scripts/contract/gate.ts --update",
+    "contract:replay": "node scripts/contract/replay.ts",
+    "release": "node scripts/release.ts"
+  },
+  "devDependencies": {
+    "@microsoft/api-extractor": "7.60.2",
+    "@types/node": "^26.6.11",
+    "typescript": "^7.0.2",
+    "vitest": "^5.1.2"
+  }
+}

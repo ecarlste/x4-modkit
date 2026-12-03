@@ -1,0 +1,44 @@
+{
+  "name": "x4-modkit",
+  "version": "1.0.0",
+  "description": "Build and check X4: Foundations mods against the game, its DLC and total conversions.",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/ecarlste/x4-modkit.git",
+    "directory": "packages/core"
+  },
+  "type": "module",
+  "engines": {
+    "node": ">=26"
+  },
+  "exports": {
+    ".": {
+      "x4-modkit-source": "./src/index.ts",
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./testing": {
+      "x4-modkit-source": "./src/testing.ts",
+      "types": "./dist/testing.d.ts",
+      "default": "./dist/testing.js"
+    },
+    "./schemas/*": "./schemas/*",
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "dist",
+    "schemas"
+  ],
+  "scripts": {
+    "build": "node -e \"fs.rmSync('dist', { recursive: true, force: true })\" && tsc -p tsconfig.build.json",
+    "schemas": "node scripts/write-schemas.ts",
+    "prepack": "npm run build"
+  },
+  "dependencies": {
+    "saxes": "^6.0.0",
+    "xpath": "^0.0.36"
+  },
+  "devDependencies": {
+    "zod": "^4.6.7"
+  }
+}

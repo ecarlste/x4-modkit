@@ -1,0 +1,204 @@
+import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
+import { basename, dirname, join, resolve } from "node:path";
+import { parseEnv } from "node:util";
+import { ModkitError } from "./errors.ts";
+import { currentPathHost, toNativePath, type PathHost } from "./paths.ts";
+
+/** The keys of `x4.env`. Their names and precedence are contract. */
+export const CONFIG_KEYS = ["X4_PATH", "X4_MOD_PATH", "X4_LOG"] as const;
+export type ConfigKey = (typeof CONFIG_KEYS)[number];
+
+/** The config file name looked for in the repo. */
+export const CONFIG_FILE = "x4.env";
+
+const CONTENT_XML = "content.xml";
+
+/** Where a resolved key came from, highest precedence first. */
+export type ConfigSource =
+  | { kind: "argument" }
+  | { kind: "environment" }
+  | { kind: "repo-file"; path: string }
+  | { kind: "main-checkout-file"; path: string }
+  | { kind: "user-file"; path: string }
+  /** `X4_MOD_PATH` only: the folder of the single `content.xml` at the repo root or one folder down. */
+  | { kind: "content-xml"; path: string };
+
+export type ResolvedKey = { value: string; source: ConfigSource };
+
+export type ResolvedConfig = {
+  /** Each key that was found. A missing key is absent. */
+  keys: Partial<Record<ConfigKey, ResolvedKey>>;
+  /** Every config file path looked at, in the order searched, whether or not it existed. */
+  searched: string[];
+  /**
+   * The `content.xml` files found when looking for the mod folder, which happens
+   * only when no other source sets `X4_MOD_PATH`. Two or more leave it unset.
+   */
+  modCandidates: string[];
+};
+
+export type ResolveConfigOptions = {
+  /** Explicit values. They beat every other source. Empty strings count as unset. */
+  args?: Partial<Record<ConfigKey, string>>;
+  /** The environment to read. Defaults to `process.env`. */
+  env?: Record<string, string | undefined>;
+  /** The system values are made native for (see {@link toNativePath}). Defaults to the running system's. */
+  pathHost?: PathHost;
+};
+
+/**
+ * Resolves the `x4.env` keys for a working folder. Precedence, highest first:
+ * explicit arguments; the environment; the repo's `x4.env` (the nearest one
+ * found walking up from `cwd` to the repo root); the main checkout's `x4.env`
+ * when the repo is a linked worktree; the per-user file
+ * `$XDG_CONFIG_HOME/x4-modkit/x4.env` (default `~/.config`). An `X4_MOD_PATH`
+ * set by none of these falls back to the folder of the single `content.xml`
+ * at the repo root or one folder down. Every value goes through
+ * {@link toNativePath}.
+ *
+ * It never throws for a missing key; see {@link requireConfigKey}.
+ */
+export function resolveConfig(cwd: string, options: ResolveConfigOptions = {}): ResolvedConfig {
+  const env = options.env ?? process.env;
+  const searched: string[] = [];
+  const { file: repoFile, root } = findRepoFile(resolve(cwd), searched);
+  const files: ConfigFile[] = [];
+  if (repoFile) files.push(repoFile);
+  const mainCheckout = root && findMainCheckout(root);
+  if (mainCheckout) {
+    const mainFile = readConfigFile(join(mainCheckout, CONFIG_FILE), "main-checkout-file", searched);
+    if (mainFile) files.push(mainFile);
+  }
+  const userPath = userConfigPath(env);
+  if (userPath) {
+    const userFile = readConfigFile(userPath, "user-file", searched);
+    if (userFile) files.push(userFile);
+  }
+
+  const keys: ResolvedConfig["keys"] = {};
+  for (const key of CONFIG_KEYS) {
+    const fromArgs = options.args?.[key];
+    const fromEnv = env[key];
+    const fromFile = files.find((file) => file.values[key]);
+    if (fromArgs) keys[key] = { value: fromArgs, source: { kind: "argument" } };
+    else if (fromEnv) keys[key] = { value: fromEnv, source: { kind: "environment" } };
+    else if (fromFile) keys[key] = { value: fromFile.values[key]!, source: fromFile.source };
+  }
+
+  let modCandidates: string[] = [];
+  if (!keys.X4_MOD_PATH && root) {
+    modCandidates = findContentXml(root);
+    const [only] = modCandidates;
+    if (only && modCandidates.length === 1) {
+      keys.X4_MOD_PATH = { value: dirname(only), source: { kind: "content-xml", path: only } };
+    }
+  }
+  const host = options.pathHost ?? currentPathHost();
+  for (const resolved of Object.values(keys)) resolved.value = toNativePath(resolved.value, host);
+  return { keys, searched, modCandidates };
+}
+
+/**
+ * Returns a resolved key's value, or throws `ModkitError` `config-missing-key`,
+ * or `config-ambiguous-mod-path` when `X4_MOD_PATH` is unset and several
+ * `content.xml` files were found.
+ */
+export function requireConfigKey(config: ResolvedConfig, key: ConfigKey): string {
+  const resolved = config.keys[key];
+  if (resolved) return resolved.value;
+  if (key === "X4_MOD_PATH" && config.modCandidates.length > 1) {
+    throw new ModkitError(
+      "config-ambiguous-mod-path",
+      { candidates: [...config.modCandidates] },
+      `X4_MOD_PATH is not set and several content.xml files were found (${config.modCandidates.join(", ")}). ` +
+        `Set X4_MOD_PATH to the mod folder.`,
+    );
+  }
+  throw new ModkitError(
+    "config-missing-key",
+    { key, searched: [...config.searched] },
+    `${key} is not set. Pass it as an argument, set it in the environment, or add it to ${CONFIG_FILE} ` +
+      `(searched: ${config.searched.join(", ")}).`,
+  );
+}
+
+type FileSourceKind = "repo-file" | "main-checkout-file" | "user-file";
+type ConfigFile = {
+  source: Extract<ConfigSource, { kind: FileSourceKind }>;
+  values: Record<string, string | undefined>;
+};
+
+function readConfigFile(path: string, kind: FileSourceKind, searched: string[]): ConfigFile | undefined {
+  searched.push(path);
+  if (!existsSync(path)) return undefined;
+  return { source: { kind, path }, values: parseEnv(readFileSync(path, "utf8")) };
+}
+
+/**
+ * Walks up from `start` to the repo root (the folder holding `.git`), or the
+ * filesystem root, stopping at the first `x4.env`. Also returns the repo root,
+ * if there is one.
+ */
+function findRepoFile(start: string, searched: string[]): { file?: ConfigFile; root?: string } {
+  let file: ConfigFile | undefined;
+  for (let dir = start; ; dir = dirname(dir)) {
+    file ??= readConfigFile(join(dir, CONFIG_FILE), "repo-file", searched);
+    if (existsSync(join(dir, ".git"))) return { file, root: dir };
+    if (dirname(dir) === dir) return { file };
+  }
+}
+
+/** The repo root (the nearest folder holding `.git`) at or above `cwd`, if any. Internal. */
+export function findRepoRoot(cwd: string): string | undefined {
+  return findRepoFile(resolve(cwd), []).root;
+}
+
+/** `content.xml` at the repo root and in each folder directly under it, sorted. */
+function findContentXml(root: string): string[] {
+  const found: string[] = [];
+  const atRoot = join(root, CONTENT_XML);
+  if (existsSync(atRoot)) found.push(atRoot);
+  const folders = readdirSync(root, { withFileTypes: true })
+    .filter((entry) => entry.isDirectory() && entry.name !== ".git")
+    .map((entry) => entry.name)
+    .sort();
+  for (const folder of folders) {
+    const path = join(root, folder, CONTENT_XML);
+    if (existsSync(path)) found.push(path);
+  }
+  return found;
+}
+
+/**
+ * The per-user file: `$XDG_CONFIG_HOME/x4-modkit/x4.env`, defaulting to
+ * `~/.config`. Home is read from the given environment (`HOME`, then
+ * `USERPROFILE`), so a caller passing its own `env` is never shown the real
+ * user's file. `undefined` when neither is set.
+ */
+function userConfigPath(env: Record<string, string | undefined>): string | undefined {
+  const home = env.HOME || env.USERPROFILE;
+  const configHome = env.XDG_CONFIG_HOME || (home && join(home, ".config"));
+  return configHome ? join(configHome, "x4-modkit", CONFIG_FILE) : undefined;
+}
+
+/**
+ * For a linked worktree, the main checkout's folder: its `.git` file names a
+ * `gitdir`, whose `commondir` names the main `.git` folder. Reads git's files
+ * directly, with no subprocess. `undefined` for a main checkout, a submodule
+ * or a bare repo.
+ */
+function findMainCheckout(root: string): string | undefined {
+  try {
+    const dotGit = join(root, ".git");
+    if (!statSync(dotGit).isFile()) return undefined;
+    const match = /^gitdir:\s*(.+?)\s*$/m.exec(readFileSync(dotGit, "utf8"));
+    if (!match) return undefined;
+    const gitdir = resolve(root, match[1]!);
+    const commondirFile = join(gitdir, "commondir");
+    if (!existsSync(commondirFile)) return undefined;
+    const commondir = resolve(gitdir, readFileSync(commondirFile, "utf8").trim());
+    return basename(commondir) === ".git" ? dirname(commondir) : undefined;
+  } catch {
+    return undefined;
+  }
+}

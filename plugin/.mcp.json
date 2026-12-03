@@ -1,0 +1,11 @@
+{
+  "mcpServers": {
+    "x4-modkit": {
+      "command": "npx",
+      "args": [
+        "-y",
+        "x4-mod-mcp@1.0.0"
+      ]
+    }
+  }
+}

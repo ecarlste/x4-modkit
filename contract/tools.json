@@ -1,0 +1,5011 @@
+[
+  {
+    "name": "check_patches",
+    "title": "Check patches",
+    "description": "Runs the patch check: merges every game path the judged layers (default: the top layer) patch with a diff, and judges every op outcome against the repo's x4-allowlist.json. Unflagged no-match, multi-match and orphan ops in a judged layer fail unless allowlisted; text-replace and bad-pos always fail; if-false, silent skips and misses in other layers are info. Diff lints are findings too: a relative if in a judged layer fails, diff.xsd conformance is info; neither is allowlistable. Allowlist entries outside their when are inactive; an entry that matched nothing where active is stale and fails. Returns a check report (status pass, fail or not-checked with a reason); findings are paged.",
+    "annotations": {
+      "readOnlyHint": true,
+      "openWorldHint": false
+    },
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "stack": {
+          "type": "object",
+          "properties": {
+            "top": {
+              "description": "The top layer: a layer folder or content id. Default X4_MOD_PATH, else \"vanilla\".",
+              "type": "string"
+            },
+            "extraLayers": {
+              "description": "Peers to add beside top (layer folders or content ids); their dependencies come too.",
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "disabled": {
+              "description": "Content ids to leave out, with any dependency only they bring in.",
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "order": {
+              "description": "An explicit load order: every non-vanilla layer's content id, lowest first, respecting dependencies.",
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "preferLooseFiles": {
+              "description": "Mirror -prefersinglefiles: loose files beat each layer's catalogs.",
+              "type": "boolean"
+            }
+          }
+        },
+        "labels": {
+          "description": "Opaque labels; an allowlist entry with when.labels is active only when all of them are given here.",
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "allowlist": {
+          "description": "The allowlist file. Default: x4-allowlist.json at the repo root.",
+          "type": "string"
+        },
+        "limit": {
+          "description": "Findings per page (default 50).",
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 9007199254740991
+        },
+        "cursor": {
+          "description": "A nextCursor from an earlier call with the same arguments.",
+          "type": "string"
+        },
+        "judge": {
+          "description": "The judged layers' content ids. Default: the top layer.",
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "orders": {
+          "description": "default: the stack's own load order. all: also every other order the dependencies allow, judged together (findings name the runs that hit them; an entry is stale only if it matched nothing in every run where it was active).",
+          "type": "string",
+          "enum": [
+            "default",
+            "all"
+          ]
+        }
+      },
+      "$schema": "https://json-schema.org/draft/2020-12/schema"
+    },
+    "outputSchema": {
+      "type": "object",
+      "properties": {
+        "check": {
+          "type": "string",
+          "x-open-enum": [
+            "patches",
+            "log",
+            "references"
+          ]
+        },
+        "status": {
+          "type": "string",
+          "enum": [
+            "pass",
+            "fail",
+            "not-checked"
+          ]
+        },
+        "reason": {
+          "type": "object",
+          "properties": {
+            "code": {
+              "type": "string",
+              "x-open-enum": [
+                "config-missing-key",
+                "config-ambiguous-mod-path",
+                "install-missing-catalog",
+                "install-md5-mismatch",
+                "install-unsupported-catalog",
+                "install-xml-parse",
+                "invalid-cursor",
+                "merge-bad-sel",
+                "schema-invalid-query",
+                "schema-unknown-file",
+                "schema-missing-xsd",
+                "schema-unknown-path",
+                "schema-unsupported-sel",
+                "schema-sel-no-match",
+                "schema-ambiguous-sel",
+                "id-unknown-kind",
+                "text-invalid-language",
+                "stack-missing-dependency",
+                "stack-dependency-cycle",
+                "stack-invalid-order",
+                "log-unreadable",
+                "allowlist-invalid",
+                "nothing-to-check"
+              ]
+            },
+            "details": {
+              "type": "object",
+              "propertyNames": {
+                "type": "string"
+              },
+              "additionalProperties": {}
+            }
+          },
+          "required": [
+            "code",
+            "details"
+          ],
+          "additionalProperties": false
+        },
+        "modkit": {
+          "type": "object",
+          "properties": {
+            "version": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "version"
+          ],
+          "additionalProperties": false
+        },
+        "stack": {
+          "type": "object",
+          "properties": {
+            "install": {
+              "type": "string"
+            },
+            "top": {
+              "type": "string"
+            },
+            "gameVersion": {
+              "type": "string"
+            },
+            "order": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "orderVerified": {
+              "type": "boolean"
+            },
+            "preferLooseFiles": {
+              "type": "boolean"
+            },
+            "layers": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string"
+                  },
+                  "version": {
+                    "type": "string"
+                  },
+                  "folder": {
+                    "type": "string"
+                  },
+                  "dependencies": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string"
+                        },
+                        "optional": {
+                          "type": "boolean"
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "optional"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "sources": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    }
+                  }
+                },
+                "required": [
+                  "id",
+                  "version",
+                  "folder",
+                  "dependencies",
+                  "sources"
+                ],
+                "additionalProperties": false
+              }
+            }
+          },
+          "required": [
+            "install",
+            "top",
+            "gameVersion",
+            "order",
+            "orderVerified",
+            "preferLooseFiles",
+            "layers"
+          ],
+          "additionalProperties": false
+        },
+        "runs": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "order": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              }
+            },
+            "required": [
+              "id",
+              "order"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "ordersTruncated": {
+          "type": "boolean",
+          "const": true
+        },
+        "findings": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "verdict": {
+                "type": "string",
+                "enum": [
+                  "unallowed",
+                  "allowed",
+                  "info"
+                ]
+              },
+              "subject": {
+                "oneOf": [
+                  {
+                    "type": "object",
+                    "properties": {
+                      "kind": {
+                        "type": "string",
+                        "const": "op",
+                        "x-open-enum": [
+                          "op",
+                          "lint",
+                          "log",
+                          "reference"
+                        ]
+                      },
+                      "outcome": {
+                        "type": "object",
+                        "properties": {
+                          "kind": {
+                            "type": "string",
+                            "x-open-enum": [
+                              "applied",
+                              "if-false",
+                              "no-match",
+                              "multi-match",
+                              "orphan",
+                              "text-replace",
+                              "bad-pos",
+                              "bad-sel",
+                              "bad-if",
+                              "shadowed",
+                              "unread"
+                            ]
+                          },
+                          "op": {
+                            "type": "string",
+                            "enum": [
+                              "add",
+                              "replace",
+                              "remove",
+                              "append",
+                              "file"
+                            ]
+                          },
+                          "sel": {
+                            "type": "string"
+                          },
+                          "silent": {
+                            "type": "boolean"
+                          },
+                          "matched": {
+                            "type": "integer",
+                            "minimum": -9007199254740991,
+                            "maximum": 9007199254740991
+                          },
+                          "at": {
+                            "type": "object",
+                            "properties": {
+                              "layer": {
+                                "type": "string"
+                              },
+                              "source": {
+                                "type": "string"
+                              },
+                              "gamePath": {
+                                "type": "string"
+                              },
+                              "line": {
+                                "type": "integer",
+                                "minimum": -9007199254740991,
+                                "maximum": 9007199254740991
+                              }
+                            },
+                            "required": [
+                              "layer",
+                              "source",
+                              "gamePath"
+                            ],
+                            "additionalProperties": false
+                          },
+                          "target": {
+                            "type": "string"
+                          },
+                          "opIndex": {
+                            "type": "integer",
+                            "minimum": -9007199254740991,
+                            "maximum": 9007199254740991
+                          },
+                          "definition": {
+                            "type": "object",
+                            "properties": {
+                              "kind": {
+                                "type": "string",
+                                "x-open-enum": [
+                                  "macro",
+                                  "component",
+                                  "ware",
+                                  "faction",
+                                  "loadout",
+                                  "job",
+                                  "md-script",
+                                  "md-cue",
+                                  "aiscript",
+                                  "text"
+                                ]
+                              },
+                              "id": {
+                                "type": "string"
+                              },
+                              "winner": {
+                                "type": "object",
+                                "properties": {
+                                  "layer": {
+                                    "type": "string"
+                                  },
+                                  "source": {
+                                    "type": "string"
+                                  },
+                                  "gamePath": {
+                                    "type": "string"
+                                  },
+                                  "line": {
+                                    "type": "integer",
+                                    "minimum": -9007199254740991,
+                                    "maximum": 9007199254740991
+                                  }
+                                },
+                                "required": [
+                                  "layer",
+                                  "source",
+                                  "gamePath"
+                                ],
+                                "additionalProperties": false
+                              },
+                              "identical": {
+                                "type": "boolean"
+                              }
+                            },
+                            "required": [
+                              "kind",
+                              "id",
+                              "winner",
+                              "identical"
+                            ],
+                            "additionalProperties": false
+                          }
+                        },
+                        "required": [
+                          "kind",
+                          "op",
+                          "sel",
+                          "silent",
+                          "at",
+                          "target",
+                          "opIndex"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "required": [
+                      "kind",
+                      "outcome"
+                    ],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "kind": {
+                        "type": "string",
+                        "const": "lint",
+                        "x-open-enum": [
+                          "op",
+                          "lint",
+                          "log",
+                          "reference"
+                        ]
+                      },
+                      "lint": {
+                        "type": "object",
+                        "properties": {
+                          "kind": {
+                            "type": "string",
+                            "x-open-enum": [
+                              "relative-if",
+                              "xsd-unknown-element",
+                              "xsd-unknown-attribute",
+                              "xsd-missing-attribute",
+                              "xsd-invalid-value",
+                              "xsd-too-many-children",
+                              "xsd-text"
+                            ]
+                          },
+                          "element": {
+                            "type": "string"
+                          },
+                          "attribute": {
+                            "type": "string"
+                          },
+                          "value": {
+                            "type": "string"
+                          },
+                          "op": {
+                            "type": "string",
+                            "enum": [
+                              "add",
+                              "replace",
+                              "remove"
+                            ]
+                          },
+                          "sel": {
+                            "type": "string"
+                          },
+                          "opIndex": {
+                            "type": "integer",
+                            "minimum": -9007199254740991,
+                            "maximum": 9007199254740991
+                          },
+                          "at": {
+                            "type": "object",
+                            "properties": {
+                              "layer": {
+                                "type": "string"
+                              },
+                              "source": {
+                                "type": "string"
+                              },
+                              "gamePath": {
+                                "type": "string"
+                              },
+                              "line": {
+                                "type": "integer",
+                                "minimum": -9007199254740991,
+                                "maximum": 9007199254740991
+                              }
+                            },
+                            "required": [
+                              "layer",
+                              "source",
+                              "gamePath"
+                            ],
+                            "additionalProperties": false
+                          },
+                          "target": {
+                            "type": "string"
+                          },
+                          "message": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "kind",
+                          "element",
+                          "at",
+                          "target",
+                          "message"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "required": [
+                      "kind",
+                      "lint"
+                    ],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "kind": {
+                        "type": "string",
+                        "const": "log",
+                        "x-open-enum": [
+                          "op",
+                          "lint",
+                          "log",
+                          "reference"
+                        ]
+                      },
+                      "line": {
+                        "type": "object",
+                        "properties": {
+                          "line": {
+                            "type": "integer",
+                            "minimum": -9007199254740991,
+                            "maximum": 9007199254740991
+                          },
+                          "channel": {
+                            "type": "string"
+                          },
+                          "rawChannel": {
+                            "type": "string"
+                          },
+                          "level": {
+                            "type": "string",
+                            "x-open-enum": [
+                              "error",
+                              "warning",
+                              "info"
+                            ]
+                          },
+                          "time": {
+                            "type": "number"
+                          },
+                          "text": {
+                            "type": "string"
+                          },
+                          "continuation": {
+                            "type": "array",
+                            "items": {
+                              "type": "string"
+                            }
+                          },
+                          "known": {
+                            "type": "object",
+                            "properties": {
+                              "kind": {
+                                "type": "string",
+                                "x-open-enum": [
+                                  "no-match",
+                                  "multi-match",
+                                  "text-replace",
+                                  "bad-pos",
+                                  "duplicate-md-script",
+                                  "duplicate-definition",
+                                  "duplicate-attention-action"
+                                ]
+                              },
+                              "sel": {
+                                "type": "string"
+                              },
+                              "file": {
+                                "type": "string"
+                              },
+                              "pos": {
+                                "type": "string"
+                              },
+                              "name": {
+                                "type": "string"
+                              },
+                              "firstFile": {
+                                "type": "string"
+                              },
+                              "id": {
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "kind"
+                            ],
+                            "additionalProperties": false
+                          },
+                          "layer": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "line",
+                          "channel",
+                          "rawChannel",
+                          "level",
+                          "time",
+                          "text"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "required": [
+                      "kind",
+                      "line"
+                    ],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "kind": {
+                        "type": "string",
+                        "const": "reference",
+                        "x-open-enum": [
+                          "op",
+                          "lint",
+                          "log",
+                          "reference"
+                        ]
+                      },
+                      "reference": {
+                        "type": "object",
+                        "properties": {
+                          "kind": {
+                            "type": "string",
+                            "x-open-enum": [
+                              "macro",
+                              "component",
+                              "ware",
+                              "faction",
+                              "loadout",
+                              "job",
+                              "md-script",
+                              "md-cue",
+                              "aiscript",
+                              "text"
+                            ]
+                          },
+                          "id": {
+                            "type": "string"
+                          },
+                          "at": {
+                            "type": "object",
+                            "properties": {
+                              "layer": {
+                                "type": "string"
+                              },
+                              "source": {
+                                "type": "string"
+                              },
+                              "gamePath": {
+                                "type": "string"
+                              },
+                              "line": {
+                                "type": "integer",
+                                "minimum": -9007199254740991,
+                                "maximum": 9007199254740991
+                              }
+                            },
+                            "required": [
+                              "layer",
+                              "source",
+                              "gamePath"
+                            ],
+                            "additionalProperties": false
+                          },
+                          "path": {
+                            "type": "string"
+                          },
+                          "attribute": {
+                            "type": "string"
+                          },
+                          "value": {
+                            "type": "string"
+                          },
+                          "via": {
+                            "type": "string",
+                            "enum": [
+                              "attribute",
+                              "expression",
+                              "text"
+                            ]
+                          },
+                          "language": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "kind",
+                          "id",
+                          "at",
+                          "path",
+                          "value",
+                          "via"
+                        ],
+                        "additionalProperties": false
+                      },
+                      "idKind": {
+                        "type": "string",
+                        "x-open-enum": [
+                          "macro",
+                          "component",
+                          "ware",
+                          "faction",
+                          "loadout",
+                          "job",
+                          "md-script",
+                          "md-cue",
+                          "aiscript",
+                          "text"
+                        ]
+                      },
+                      "languages": {
+                        "type": "array",
+                        "items": {
+                          "type": "string"
+                        }
+                      }
+                    },
+                    "required": [
+                      "kind",
+                      "reference",
+                      "idKind"
+                    ],
+                    "additionalProperties": false
+                  }
+                ]
+              },
+              "entry": {
+                "type": "object",
+                "properties": {
+                  "index": {
+                    "type": "integer",
+                    "minimum": -9007199254740991,
+                    "maximum": 9007199254740991
+                  },
+                  "reason": {
+                    "type": "string"
+                  },
+                  "issue": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "index",
+                  "reason"
+                ],
+                "additionalProperties": false
+              },
+              "why": {
+                "type": "string",
+                "x-open-enum": [
+                  "not-judged-layer",
+                  "if-false",
+                  "silent",
+                  "identical",
+                  "lint"
+                ]
+              },
+              "runs": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              }
+            },
+            "required": [
+              "verdict",
+              "subject",
+              "runs"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "entries": {
+          "type": "object",
+          "properties": {
+            "stale": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "index": {
+                    "type": "integer",
+                    "minimum": -9007199254740991,
+                    "maximum": 9007199254740991
+                  },
+                  "reason": {
+                    "type": "string"
+                  },
+                  "issue": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "index",
+                  "reason"
+                ],
+                "additionalProperties": false
+              }
+            },
+            "unused": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "index": {
+                    "type": "integer",
+                    "minimum": -9007199254740991,
+                    "maximum": 9007199254740991
+                  },
+                  "reason": {
+                    "type": "string"
+                  },
+                  "issue": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "index",
+                  "reason"
+                ],
+                "additionalProperties": false
+              }
+            },
+            "inactive": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "index": {
+                    "type": "integer",
+                    "minimum": -9007199254740991,
+                    "maximum": 9007199254740991
+                  },
+                  "reason": {
+                    "type": "string"
+                  },
+                  "issue": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "index",
+                  "reason"
+                ],
+                "additionalProperties": false
+              }
+            }
+          },
+          "required": [
+            "stale",
+            "unused",
+            "inactive"
+          ],
+          "additionalProperties": false
+        },
+        "counts": {
+          "type": "object",
+          "properties": {
+            "unallowed": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991
+            },
+            "allowed": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991
+            },
+            "info": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991
+            },
+            "stale": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991
+            },
+            "unused": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991
+            },
+            "inactive": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991
+            }
+          },
+          "required": [
+            "unallowed",
+            "allowed",
+            "info",
+            "stale",
+            "unused",
+            "inactive"
+          ],
+          "additionalProperties": false
+        },
+        "nextCursor": {
+          "type": "string",
+          "description": "Pass as cursor for the next page of findings; absent at the end."
+        }
+      },
+      "required": [
+        "check",
+        "status",
+        "modkit",
+        "runs",
+        "findings",
+        "entries",
+        "counts"
+      ],
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "additionalProperties": false,
+      "title": "x4-modkit check report"
+    }
+  },
+  {
+    "name": "check_references",
+    "title": "Check references",
+    "description": "Runs the reference check: builds the id index over the merged files and finds every id (macro, component, ware, faction, loadout, job, MD script and cue, aiscript, text) that a reference names but nothing in the stack defines. A dangling reference in a judged layer (default: the top layer; a reference a diff adds to a base file is the diff's layer) fails unless an x4-allowlist.json ref entry {layer, kind, id} allows it; in other layers it is info. References built from variables are skipped. Text references are judged per language, one finding naming the languages they dangle in. An entry that matched nothing where active is stale and fails. Returns a check report (status pass, fail or not-checked with a reason); findings are paged.",
+    "annotations": {
+      "readOnlyHint": true,
+      "openWorldHint": false
+    },
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "stack": {
+          "type": "object",
+          "properties": {
+            "top": {
+              "description": "The top layer: a layer folder or content id. Default X4_MOD_PATH, else \"vanilla\".",
+              "type": "string"
+            },
+            "extraLayers": {
+              "description": "Peers to add beside top (layer folders or content ids); their dependencies come too.",
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "disabled": {
+              "description": "Content ids to leave out, with any dependency only they bring in.",
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "order": {
+              "description": "An explicit load order: every non-vanilla layer's content id, lowest first, respecting dependencies.",
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "preferLooseFiles": {
+              "description": "Mirror -prefersinglefiles: loose files beat each layer's catalogs.",
+              "type": "boolean"
+            }
+          }
+        },
+        "labels": {
+          "description": "Opaque labels; an allowlist entry with when.labels is active only when all of them are given here.",
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "allowlist": {
+          "description": "The allowlist file. Default: x4-allowlist.json at the repo root.",
+          "type": "string"
+        },
+        "limit": {
+          "description": "Findings per page (default 50).",
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 9007199254740991
+        },
+        "cursor": {
+          "description": "A nextCursor from an earlier call with the same arguments.",
+          "type": "string"
+        },
+        "judge": {
+          "description": "The judged layers' content ids. Default: the top layer.",
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "orders": {
+          "description": "default: the stack's own load order. all: also every other order the dependencies allow, judged together (findings name the runs that hit them; an entry is stale only if it matched nothing in every run where it was active).",
+          "type": "string",
+          "enum": [
+            "default",
+            "all"
+          ]
+        },
+        "languages": {
+          "description": "The languages text references are judged in, as language file codes. Default [\"044\"] (English).",
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      },
+      "$schema": "https://json-schema.org/draft/2020-12/schema"
+    },
+    "outputSchema": {
+      "type": "object",
+      "properties": {
+        "check": {
+          "type": "string",
+          "x-open-enum": [
+            "patches",
+            "log",
+            "references"
+          ]
+        },
+        "status": {
+          "type": "string",
+          "enum": [
+            "pass",
+            "fail",
+            "not-checked"
+          ]
+        },
+        "reason": {
+          "type": "object",
+          "properties": {
+            "code": {
+              "type": "string",
+              "x-open-enum": [
+                "config-missing-key",
+                "config-ambiguous-mod-path",
+                "install-missing-catalog",
+                "install-md5-mismatch",
+                "install-unsupported-catalog",
+                "install-xml-parse",
+                "invalid-cursor",
+                "merge-bad-sel",
+                "schema-invalid-query",
+                "schema-unknown-file",
+                "schema-missing-xsd",
+                "schema-unknown-path",
+                "schema-unsupported-sel",
+                "schema-sel-no-match",
+                "schema-ambiguous-sel",
+                "id-unknown-kind",
+                "text-invalid-language",
+                "stack-missing-dependency",
+                "stack-dependency-cycle",
+                "stack-invalid-order",
+                "log-unreadable",
+                "allowlist-invalid",
+                "nothing-to-check"
+              ]
+            },
+            "details": {
+              "type": "object",
+              "propertyNames": {
+                "type": "string"
+              },
+              "additionalProperties": {}
+            }
+          },
+          "required": [
+            "code",
+            "details"
+          ],
+          "additionalProperties": false
+        },
+        "modkit": {
+          "type": "object",
+          "properties": {
+            "version": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "version"
+          ],
+          "additionalProperties": false
+        },
+        "stack": {
+          "type": "object",
+          "properties": {
+            "install": {
+              "type": "string"
+            },
+            "top": {
+              "type": "string"
+            },
+            "gameVersion": {
+              "type": "string"
+            },
+            "order": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "orderVerified": {
+              "type": "boolean"
+            },
+            "preferLooseFiles": {
+              "type": "boolean"
+            },
+            "layers": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string"
+                  },
+                  "version": {
+                    "type": "string"
+                  },
+                  "folder": {
+                    "type": "string"
+                  },
+                  "dependencies": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string"
+                        },
+                        "optional": {
+                          "type": "boolean"
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "optional"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "sources": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    }
+                  }
+                },
+                "required": [
+                  "id",
+                  "version",
+                  "folder",
+                  "dependencies",
+                  "sources"
+                ],
+                "additionalProperties": false
+              }
+            }
+          },
+          "required": [
+            "install",
+            "top",
+            "gameVersion",
+            "order",
+            "orderVerified",
+            "preferLooseFiles",
+            "layers"
+          ],
+          "additionalProperties": false
+        },
+        "runs": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "order": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              }
+            },
+            "required": [
+              "id",
+              "order"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "ordersTruncated": {
+          "type": "boolean",
+          "const": true
+        },
+        "findings": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "verdict": {
+                "type": "string",
+                "enum": [
+                  "unallowed",
+                  "allowed",
+                  "info"
+                ]
+              },
+              "subject": {
+                "oneOf": [
+                  {
+                    "type": "object",
+                    "properties": {
+                      "kind": {
+                        "type": "string",
+                        "const": "op",
+                        "x-open-enum": [
+                          "op",
+                          "lint",
+                          "log",
+                          "reference"
+                        ]
+                      },
+                      "outcome": {
+                        "type": "object",
+                        "properties": {
+                          "kind": {
+                            "type": "string",
+                            "x-open-enum": [
+                              "applied",
+                              "if-false",
+                              "no-match",
+                              "multi-match",
+                              "orphan",
+                              "text-replace",
+                              "bad-pos",
+                              "bad-sel",
+                              "bad-if",
+                              "shadowed",
+                              "unread"
+                            ]
+                          },
+                          "op": {
+                            "type": "string",
+                            "enum": [
+                              "add",
+                              "replace",
+                              "remove",
+                              "append",
+                              "file"
+                            ]
+                          },
+                          "sel": {
+                            "type": "string"
+                          },
+                          "silent": {
+                            "type": "boolean"
+                          },
+                          "matched": {
+                            "type": "integer",
+                            "minimum": -9007199254740991,
+                            "maximum": 9007199254740991
+                          },
+                          "at": {
+                            "type": "object",
+                            "properties": {
+                              "layer": {
+                                "type": "string"
+                              },
+                              "source": {
+                                "type": "string"
+                              },
+                              "gamePath": {
+                                "type": "string"
+                              },
+                              "line": {
+                                "type": "integer",
+                                "minimum": -9007199254740991,
+                                "maximum": 9007199254740991
+                              }
+                            },
+                            "required": [
+                              "layer",
+                              "source",
+                              "gamePath"
+                            ],
+                            "additionalProperties": false
+                          },
+                          "target": {
+                            "type": "string"
+                          },
+                          "opIndex": {
+                            "type": "integer",
+                            "minimum": -9007199254740991,
+                            "maximum": 9007199254740991
+                          },
+                          "definition": {
+                            "type": "object",
+                            "properties": {
+                              "kind": {
+                                "type": "string",
+                                "x-open-enum": [
+                                  "macro",
+                                  "component",
+                                  "ware",
+                                  "faction",
+                                  "loadout",
+                                  "job",
+                                  "md-script",
+                                  "md-cue",
+                                  "aiscript",
+                                  "text"
+                                ]
+                              },
+                              "id": {
+                                "type": "string"
+                              },
+                              "winner": {
+                                "type": "object",
+                                "properties": {
+                                  "layer": {
+                                    "type": "string"
+                                  },
+                                  "source": {
+                                    "type": "string"
+                                  },
+                                  "gamePath": {
+                                    "type": "string"
+                                  },
+                                  "line": {
+                                    "type": "integer",
+                                    "minimum": -9007199254740991,
+                                    "maximum": 9007199254740991
+                                  }
+                                },
+                                "required": [
+                                  "layer",
+                                  "source",
+                                  "gamePath"
+                                ],
+                                "additionalProperties": false
+                              },
+                              "identical": {
+                                "type": "boolean"
+                              }
+                            },
+                            "required": [
+                              "kind",
+                              "id",
+                              "winner",
+                              "identical"
+                            ],
+                            "additionalProperties": false
+                          }
+                        },
+                        "required": [
+                          "kind",
+                          "op",
+                          "sel",
+                          "silent",
+                          "at",
+                          "target",
+                          "opIndex"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "required": [
+                      "kind",
+                      "outcome"
+                    ],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "kind": {
+                        "type": "string",
+                        "const": "lint",
+                        "x-open-enum": [
+                          "op",
+                          "lint",
+                          "log",
+                          "reference"
+                        ]
+                      },
+                      "lint": {
+                        "type": "object",
+                        "properties": {
+                          "kind": {
+                            "type": "string",
+                            "x-open-enum": [
+                              "relative-if",
+                              "xsd-unknown-element",
+                              "xsd-unknown-attribute",
+                              "xsd-missing-attribute",
+                              "xsd-invalid-value",
+                              "xsd-too-many-children",
+                              "xsd-text"
+                            ]
+                          },
+                          "element": {
+                            "type": "string"
+                          },
+                          "attribute": {
+                            "type": "string"
+                          },
+                          "value": {
+                            "type": "string"
+                          },
+                          "op": {
+                            "type": "string",
+                            "enum": [
+                              "add",
+                              "replace",
+                              "remove"
+                            ]
+                          },
+                          "sel": {
+                            "type": "string"
+                          },
+                          "opIndex": {
+                            "type": "integer",
+                            "minimum": -9007199254740991,
+                            "maximum": 9007199254740991
+                          },
+                          "at": {
+                            "type": "object",
+                            "properties": {
+                              "layer": {
+                                "type": "string"
+                              },
+                              "source": {
+                                "type": "string"
+                              },
+                              "gamePath": {
+                                "type": "string"
+                              },
+                              "line": {
+                                "type": "integer",
+                                "minimum": -9007199254740991,
+                                "maximum": 9007199254740991
+                              }
+                            },
+                            "required": [
+                              "layer",
+                              "source",
+                              "gamePath"
+                            ],
+                            "additionalProperties": false
+                          },
+                          "target": {
+                            "type": "string"
+                          },
+                          "message": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "kind",
+                          "element",
+                          "at",
+                          "target",
+                          "message"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "required": [
+                      "kind",
+                      "lint"
+                    ],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "kind": {
+                        "type": "string",
+                        "const": "log",
+                        "x-open-enum": [
+                          "op",
+                          "lint",
+                          "log",
+                          "reference"
+                        ]
+                      },
+                      "line": {
+                        "type": "object",
+                        "properties": {
+                          "line": {
+                            "type": "integer",
+                            "minimum": -9007199254740991,
+                            "maximum": 9007199254740991
+                          },
+                          "channel": {
+                            "type": "string"
+                          },
+                          "rawChannel": {
+                            "type": "string"
+                          },
+                          "level": {
+                            "type": "string",
+                            "x-open-enum": [
+                              "error",
+                              "warning",
+                              "info"
+                            ]
+                          },
+                          "time": {
+                            "type": "number"
+                          },
+                          "text": {
+                            "type": "string"
+                          },
+                          "continuation": {
+                            "type": "array",
+                            "items": {
+                              "type": "string"
+                            }
+                          },
+                          "known": {
+                            "type": "object",
+                            "properties": {
+                              "kind": {
+                                "type": "string",
+                                "x-open-enum": [
+                                  "no-match",
+                                  "multi-match",
+                                  "text-replace",
+                                  "bad-pos",
+                                  "duplicate-md-script",
+                                  "duplicate-definition",
+                                  "duplicate-attention-action"
+                                ]
+                              },
+                              "sel": {
+                                "type": "string"
+                              },
+                              "file": {
+                                "type": "string"
+                              },
+                              "pos": {
+                                "type": "string"
+                              },
+                              "name": {
+                                "type": "string"
+                              },
+                              "firstFile": {
+                                "type": "string"
+                              },
+                              "id": {
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "kind"
+                            ],
+                            "additionalProperties": false
+                          },
+                          "layer": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "line",
+                          "channel",
+                          "rawChannel",
+                          "level",
+                          "time",
+                          "text"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "required": [
+                      "kind",
+                      "line"
+                    ],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "kind": {
+                        "type": "string",
+                        "const": "reference",
+                        "x-open-enum": [
+                          "op",
+                          "lint",
+                          "log",
+                          "reference"
+                        ]
+                      },
+                      "reference": {
+                        "type": "object",
+                        "properties": {
+                          "kind": {
+                            "type": "string",
+                            "x-open-enum": [
+                              "macro",
+                              "component",
+                              "ware",
+                              "faction",
+                              "loadout",
+                              "job",
+                              "md-script",
+                              "md-cue",
+                              "aiscript",
+                              "text"
+                            ]
+                          },
+                          "id": {
+                            "type": "string"
+                          },
+                          "at": {
+                            "type": "object",
+                            "properties": {
+                              "layer": {
+                                "type": "string"
+                              },
+                              "source": {
+                                "type": "string"
+                              },
+                              "gamePath": {
+                                "type": "string"
+                              },
+                              "line": {
+                                "type": "integer",
+                                "minimum": -9007199254740991,
+                                "maximum": 9007199254740991
+                              }
+                            },
+                            "required": [
+                              "layer",
+                              "source",
+                              "gamePath"
+                            ],
+                            "additionalProperties": false
+                          },
+                          "path": {
+                            "type": "string"
+                          },
+                          "attribute": {
+                            "type": "string"
+                          },
+                          "value": {
+                            "type": "string"
+                          },
+                          "via": {
+                            "type": "string",
+                            "enum": [
+                              "attribute",
+                              "expression",
+                              "text"
+                            ]
+                          },
+                          "language": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "kind",
+                          "id",
+                          "at",
+                          "path",
+                          "value",
+                          "via"
+                        ],
+                        "additionalProperties": false
+                      },
+                      "idKind": {
+                        "type": "string",
+                        "x-open-enum": [
+                          "macro",
+                          "component",
+                          "ware",
+                          "faction",
+                          "loadout",
+                          "job",
+                          "md-script",
+                          "md-cue",
+                          "aiscript",
+                          "text"
+                        ]
+                      },
+                      "languages": {
+                        "type": "array",
+                        "items": {
+                          "type": "string"
+                        }
+                      }
+                    },
+                    "required": [
+                      "kind",
+                      "reference",
+                      "idKind"
+                    ],
+                    "additionalProperties": false
+                  }
+                ]
+              },
+              "entry": {
+                "type": "object",
+                "properties": {
+                  "index": {
+                    "type": "integer",
+                    "minimum": -9007199254740991,
+                    "maximum": 9007199254740991
+                  },
+                  "reason": {
+                    "type": "string"
+                  },
+                  "issue": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "index",
+                  "reason"
+                ],
+                "additionalProperties": false
+              },
+              "why": {
+                "type": "string",
+                "x-open-enum": [
+                  "not-judged-layer",
+                  "if-false",
+                  "silent",
+                  "identical",
+                  "lint"
+                ]
+              },
+              "runs": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              }
+            },
+            "required": [
+              "verdict",
+              "subject",
+              "runs"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "entries": {
+          "type": "object",
+          "properties": {
+            "stale": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "index": {
+                    "type": "integer",
+                    "minimum": -9007199254740991,
+                    "maximum": 9007199254740991
+                  },
+                  "reason": {
+                    "type": "string"
+                  },
+                  "issue": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "index",
+                  "reason"
+                ],
+                "additionalProperties": false
+              }
+            },
+            "unused": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "index": {
+                    "type": "integer",
+                    "minimum": -9007199254740991,
+                    "maximum": 9007199254740991
+                  },
+                  "reason": {
+                    "type": "string"
+                  },
+                  "issue": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "index",
+                  "reason"
+                ],
+                "additionalProperties": false
+              }
+            },
+            "inactive": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "index": {
+                    "type": "integer",
+                    "minimum": -9007199254740991,
+                    "maximum": 9007199254740991
+                  },
+                  "reason": {
+                    "type": "string"
+                  },
+                  "issue": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "index",
+                  "reason"
+                ],
+                "additionalProperties": false
+              }
+            }
+          },
+          "required": [
+            "stale",
+            "unused",
+            "inactive"
+          ],
+          "additionalProperties": false
+        },
+        "counts": {
+          "type": "object",
+          "properties": {
+            "unallowed": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991
+            },
+            "allowed": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991
+            },
+            "info": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991
+            },
+            "stale": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991
+            },
+            "unused": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991
+            },
+            "inactive": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991
+            }
+          },
+          "required": [
+            "unallowed",
+            "allowed",
+            "info",
+            "stale",
+            "unused",
+            "inactive"
+          ],
+          "additionalProperties": false
+        },
+        "nextCursor": {
+          "type": "string",
+          "description": "Pass as cursor for the next page of findings; absent at the end."
+        }
+      },
+      "required": [
+        "check",
+        "status",
+        "modkit",
+        "runs",
+        "findings",
+        "entries",
+        "counts"
+      ],
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "additionalProperties": false,
+      "title": "x4-modkit check report"
+    }
+  },
+  {
+    "name": "config",
+    "title": "Config",
+    "description": "Shows each x4.env key (X4_PATH, X4_MOD_PATH, X4_LOG) as resolved for the server's working folder, where each came from (argument, environment, an x4.env file, the per-user file, or the mod's content.xml), which are missing, the config files searched, any content.xml files found when looking for the mod folder, and the server version. Use it to diagnose setup.",
+    "annotations": {
+      "readOnlyHint": true,
+      "openWorldHint": false
+    },
+    "inputSchema": {
+      "type": "object",
+      "properties": {}
+    },
+    "outputSchema": {
+      "type": "object",
+      "properties": {
+        "server": {
+          "type": "object",
+          "properties": {
+            "name": {
+              "type": "string"
+            },
+            "version": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "name",
+            "version"
+          ],
+          "additionalProperties": false
+        },
+        "keys": {
+          "type": "object",
+          "properties": {
+            "X4_PATH": {
+              "type": "object",
+              "properties": {
+                "value": {
+                  "type": "string"
+                },
+                "source": {
+                  "oneOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "kind": {
+                          "type": "string",
+                          "const": "argument"
+                        }
+                      },
+                      "required": [
+                        "kind"
+                      ],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "kind": {
+                          "type": "string",
+                          "const": "environment"
+                        }
+                      },
+                      "required": [
+                        "kind"
+                      ],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "kind": {
+                          "type": "string",
+                          "const": "repo-file"
+                        },
+                        "path": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "kind",
+                        "path"
+                      ],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "kind": {
+                          "type": "string",
+                          "const": "main-checkout-file"
+                        },
+                        "path": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "kind",
+                        "path"
+                      ],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "kind": {
+                          "type": "string",
+                          "const": "user-file"
+                        },
+                        "path": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "kind",
+                        "path"
+                      ],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "kind": {
+                          "type": "string",
+                          "const": "content-xml"
+                        },
+                        "path": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "kind",
+                        "path"
+                      ],
+                      "additionalProperties": false
+                    }
+                  ]
+                }
+              },
+              "required": [
+                "value",
+                "source"
+              ],
+              "additionalProperties": false
+            },
+            "X4_MOD_PATH": {
+              "type": "object",
+              "properties": {
+                "value": {
+                  "type": "string"
+                },
+                "source": {
+                  "oneOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "kind": {
+                          "type": "string",
+                          "const": "argument"
+                        }
+                      },
+                      "required": [
+                        "kind"
+                      ],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "kind": {
+                          "type": "string",
+                          "const": "environment"
+                        }
+                      },
+                      "required": [
+                        "kind"
+                      ],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "kind": {
+                          "type": "string",
+                          "const": "repo-file"
+                        },
+                        "path": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "kind",
+                        "path"
+                      ],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "kind": {
+                          "type": "string",
+                          "const": "main-checkout-file"
+                        },
+                        "path": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "kind",
+                        "path"
+                      ],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "kind": {
+                          "type": "string",
+                          "const": "user-file"
+                        },
+                        "path": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "kind",
+                        "path"
+                      ],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "kind": {
+                          "type": "string",
+                          "const": "content-xml"
+                        },
+                        "path": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "kind",
+                        "path"
+                      ],
+                      "additionalProperties": false
+                    }
+                  ]
+                }
+              },
+              "required": [
+                "value",
+                "source"
+              ],
+              "additionalProperties": false
+            },
+            "X4_LOG": {
+              "type": "object",
+              "properties": {
+                "value": {
+                  "type": "string"
+                },
+                "source": {
+                  "oneOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "kind": {
+                          "type": "string",
+                          "const": "argument"
+                        }
+                      },
+                      "required": [
+                        "kind"
+                      ],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "kind": {
+                          "type": "string",
+                          "const": "environment"
+                        }
+                      },
+                      "required": [
+                        "kind"
+                      ],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "kind": {
+                          "type": "string",
+                          "const": "repo-file"
+                        },
+                        "path": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "kind",
+                        "path"
+                      ],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "kind": {
+                          "type": "string",
+                          "const": "main-checkout-file"
+                        },
+                        "path": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "kind",
+                        "path"
+                      ],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "kind": {
+                          "type": "string",
+                          "const": "user-file"
+                        },
+                        "path": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "kind",
+                        "path"
+                      ],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "kind": {
+                          "type": "string",
+                          "const": "content-xml"
+                        },
+                        "path": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "kind",
+                        "path"
+                      ],
+                      "additionalProperties": false
+                    }
+                  ]
+                }
+              },
+              "required": [
+                "value",
+                "source"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "additionalProperties": false
+        },
+        "missing": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "enum": [
+              "X4_PATH",
+              "X4_MOD_PATH",
+              "X4_LOG"
+            ]
+          }
+        },
+        "searched": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "modCandidates": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      },
+      "required": [
+        "server",
+        "keys",
+        "missing",
+        "searched",
+        "modCandidates"
+      ],
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "additionalProperties": false
+    }
+  },
+  {
+    "name": "find_id",
+    "title": "Find id",
+    "description": "Finds where an id is defined and who references it across the layer stack, grouped by id kind (macro, component, ware, faction, loadout, job, md-script, md-cue, aiscript, text): the winning definition with its layer and location, shadowed duplicates, and paged references (attribute values and literal expression tokens such as faction.argon or md.Script.Cue, and literal text refs: {page,t}, readtext.{p}.{t}, page=+line=, and refs nested in text entries). Macros resolve through the merged index/macros.xml. Text ids resolve per language (rule 4) and come grouped by language. A miss returns up to 5 near matches per kind.",
+    "annotations": {
+      "readOnlyHint": true,
+      "openWorldHint": false
+    },
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "The id, e.g. energycells, argon, ship_arg_s_fighter_01_a_macro, Script.Cue for a cue, or {1001,2} for text."
+        },
+        "kind": {
+          "description": "Only this id kind.",
+          "type": "string"
+        },
+        "scope": {
+          "description": "Top-level folders to read references from (default md, aiscripts, libraries, index, t; add maps). t reads the text entries' nested refs.",
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "languages": {
+          "description": "Text languages, e.g. [\"044\"] (default: every language the stack ships).",
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "limit": {
+          "description": "References per page (default 50).",
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 9007199254740991
+        },
+        "cursor": {
+          "description": "A nextCursor from an earlier call with the same arguments.",
+          "type": "string"
+        },
+        "stack": {
+          "type": "object",
+          "properties": {
+            "top": {
+              "description": "The top layer: a layer folder or content id. Default X4_MOD_PATH, else \"vanilla\".",
+              "type": "string"
+            },
+            "extraLayers": {
+              "description": "Peers to add beside top (layer folders or content ids); their dependencies come too.",
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "disabled": {
+              "description": "Content ids to leave out, with any dependency only they bring in.",
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "order": {
+              "description": "An explicit load order: every non-vanilla layer's content id, lowest first, respecting dependencies.",
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "preferLooseFiles": {
+              "description": "Mirror -prefersinglefiles: loose files beat each layer's catalogs.",
+              "type": "boolean"
+            }
+          }
+        }
+      },
+      "required": [
+        "id"
+      ],
+      "$schema": "https://json-schema.org/draft/2020-12/schema"
+    },
+    "outputSchema": {
+      "type": "object",
+      "properties": {
+        "stack": {
+          "type": "object",
+          "properties": {
+            "install": {
+              "type": "string"
+            },
+            "top": {
+              "type": "string"
+            },
+            "gameVersion": {
+              "type": "string"
+            },
+            "order": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "orderVerified": {
+              "type": "boolean"
+            },
+            "preferLooseFiles": {
+              "type": "boolean"
+            },
+            "layers": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string"
+                  },
+                  "version": {
+                    "type": "string"
+                  },
+                  "folder": {
+                    "type": "string"
+                  },
+                  "dependencies": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string"
+                        },
+                        "optional": {
+                          "type": "boolean"
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "optional"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "sources": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    }
+                  }
+                },
+                "required": [
+                  "id",
+                  "version",
+                  "folder",
+                  "dependencies",
+                  "sources"
+                ],
+                "additionalProperties": false
+              }
+            }
+          },
+          "required": [
+            "install",
+            "top",
+            "gameVersion",
+            "order",
+            "orderVerified",
+            "preferLooseFiles",
+            "layers"
+          ],
+          "additionalProperties": false
+        },
+        "id": {
+          "type": "string"
+        },
+        "kinds": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "kind": {
+                "type": "string",
+                "x-open-enum": [
+                  "macro",
+                  "component",
+                  "ware",
+                  "faction",
+                  "loadout",
+                  "job",
+                  "md-script",
+                  "md-cue",
+                  "aiscript",
+                  "text"
+                ],
+                "description": "The id kind (an open enum): macro, component, ware, faction, loadout, job, md-script, md-cue, aiscript, text, …"
+              },
+              "language": {
+                "description": "Text: the language of this group (one group per language); references outside text entries appear in each.",
+                "type": "string"
+              },
+              "definition": {
+                "description": "The winning definition; absent when the id is not defined.",
+                "type": "object",
+                "properties": {
+                  "kind": {
+                    "type": "string",
+                    "x-open-enum": [
+                      "macro",
+                      "component",
+                      "ware",
+                      "faction",
+                      "loadout",
+                      "job",
+                      "md-script",
+                      "md-cue",
+                      "aiscript",
+                      "text"
+                    ]
+                  },
+                  "id": {
+                    "type": "string"
+                  },
+                  "at": {
+                    "type": "object",
+                    "properties": {
+                      "layer": {
+                        "type": "string"
+                      },
+                      "source": {
+                        "type": "string"
+                      },
+                      "gamePath": {
+                        "type": "string"
+                      },
+                      "line": {
+                        "type": "integer",
+                        "minimum": -9007199254740991,
+                        "maximum": 9007199254740991
+                      }
+                    },
+                    "required": [
+                      "layer",
+                      "source",
+                      "gamePath"
+                    ],
+                    "additionalProperties": false,
+                    "description": "The defining element's provenance."
+                  },
+                  "path": {
+                    "type": "string",
+                    "description": "The defining element's XPath in the merged file."
+                  },
+                  "entry": {
+                    "description": "Macro and component: the index entry naming the file (name is the id, a glob or *).",
+                    "type": "object",
+                    "properties": {
+                      "at": {
+                        "type": "object",
+                        "properties": {
+                          "layer": {
+                            "type": "string"
+                          },
+                          "source": {
+                            "type": "string"
+                          },
+                          "gamePath": {
+                            "type": "string"
+                          },
+                          "line": {
+                            "type": "integer",
+                            "minimum": -9007199254740991,
+                            "maximum": 9007199254740991
+                          }
+                        },
+                        "required": [
+                          "layer",
+                          "source",
+                          "gamePath"
+                        ],
+                        "additionalProperties": false
+                      },
+                      "path": {
+                        "type": "string"
+                      },
+                      "name": {
+                        "type": "string"
+                      },
+                      "value": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "at",
+                      "path",
+                      "name",
+                      "value"
+                    ],
+                    "additionalProperties": false
+                  },
+                  "broken": {
+                    "description": "The index entry's file is missing, doesn't define the id, or isn't well-formed; at and path are the entry's.",
+                    "type": "string",
+                    "enum": [
+                      "missing-file",
+                      "not-in-file",
+                      "unparsed-file"
+                    ]
+                  },
+                  "language": {
+                    "description": "Text: the language of this definition.",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "kind",
+                  "id",
+                  "at",
+                  "path"
+                ],
+                "additionalProperties": false
+              },
+              "shadowed": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "kind": {
+                      "type": "string",
+                      "x-open-enum": [
+                        "macro",
+                        "component",
+                        "ware",
+                        "faction",
+                        "loadout",
+                        "job",
+                        "md-script",
+                        "md-cue",
+                        "aiscript",
+                        "text"
+                      ]
+                    },
+                    "id": {
+                      "type": "string"
+                    },
+                    "at": {
+                      "type": "object",
+                      "properties": {
+                        "layer": {
+                          "type": "string"
+                        },
+                        "source": {
+                          "type": "string"
+                        },
+                        "gamePath": {
+                          "type": "string"
+                        },
+                        "line": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        }
+                      },
+                      "required": [
+                        "layer",
+                        "source",
+                        "gamePath"
+                      ],
+                      "additionalProperties": false,
+                      "description": "The defining element's provenance."
+                    },
+                    "path": {
+                      "type": "string",
+                      "description": "The defining element's XPath in the merged file."
+                    },
+                    "entry": {
+                      "description": "Macro and component: the index entry naming the file (name is the id, a glob or *).",
+                      "type": "object",
+                      "properties": {
+                        "at": {
+                          "type": "object",
+                          "properties": {
+                            "layer": {
+                              "type": "string"
+                            },
+                            "source": {
+                              "type": "string"
+                            },
+                            "gamePath": {
+                              "type": "string"
+                            },
+                            "line": {
+                              "type": "integer",
+                              "minimum": -9007199254740991,
+                              "maximum": 9007199254740991
+                            }
+                          },
+                          "required": [
+                            "layer",
+                            "source",
+                            "gamePath"
+                          ],
+                          "additionalProperties": false
+                        },
+                        "path": {
+                          "type": "string"
+                        },
+                        "name": {
+                          "type": "string"
+                        },
+                        "value": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "at",
+                        "path",
+                        "name",
+                        "value"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "broken": {
+                      "description": "The index entry's file is missing, doesn't define the id, or isn't well-formed; at and path are the entry's.",
+                      "type": "string",
+                      "enum": [
+                        "missing-file",
+                        "not-in-file",
+                        "unparsed-file"
+                      ]
+                    },
+                    "language": {
+                      "description": "Text: the language of this definition.",
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "kind",
+                    "id",
+                    "at",
+                    "path"
+                  ],
+                  "additionalProperties": false
+                },
+                "description": "Definitions that lost to the winner (first wins; for text the last write wins)."
+              },
+              "references": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "kind": {
+                      "type": "string",
+                      "x-open-enum": [
+                        "macro",
+                        "component",
+                        "ware",
+                        "faction",
+                        "loadout",
+                        "job",
+                        "md-script",
+                        "md-cue",
+                        "aiscript",
+                        "text"
+                      ]
+                    },
+                    "id": {
+                      "type": "string"
+                    },
+                    "at": {
+                      "type": "object",
+                      "properties": {
+                        "layer": {
+                          "type": "string"
+                        },
+                        "source": {
+                          "type": "string"
+                        },
+                        "gamePath": {
+                          "type": "string"
+                        },
+                        "line": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        }
+                      },
+                      "required": [
+                        "layer",
+                        "source",
+                        "gamePath"
+                      ],
+                      "additionalProperties": false,
+                      "description": "The referencing element's provenance."
+                    },
+                    "path": {
+                      "type": "string",
+                      "description": "The referencing element's XPath in the merged file."
+                    },
+                    "attribute": {
+                      "description": "The attribute; absent for a reference in element or text-entry text.",
+                      "type": "string"
+                    },
+                    "value": {
+                      "type": "string",
+                      "description": "The attribute's raw value, or the element's or text entry's raw text."
+                    },
+                    "via": {
+                      "type": "string",
+                      "enum": [
+                        "attribute",
+                        "expression",
+                        "text"
+                      ],
+                      "description": "attribute: the value (or a list item) is the id; expression: a literal token in a value; text: in element text or nested in a text entry."
+                    },
+                    "language": {
+                      "description": "A ref nested in a text entry: the entry's language.",
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "kind",
+                    "id",
+                    "at",
+                    "path",
+                    "value",
+                    "via"
+                  ],
+                  "additionalProperties": false
+                },
+                "description": "This kind's part of the current reference page."
+              },
+              "referenceCount": {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991,
+                "description": "Every reference of this kind, across all pages."
+              },
+              "nearMatches": {
+                "description": "With no definition: up to 5 defined ids close to this one.",
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              }
+            },
+            "required": [
+              "kind",
+              "shadowed",
+              "references",
+              "referenceCount"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "unparsed": {
+          "description": "Files skipped as not well-formed: the answer may miss what they define or reference.",
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "layer": {
+                "type": "string"
+              },
+              "source": {
+                "type": "string"
+              },
+              "gamePath": {
+                "type": "string"
+              },
+              "line": {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+              },
+              "column": {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+              }
+            },
+            "required": [
+              "layer",
+              "source",
+              "gamePath",
+              "line",
+              "column"
+            ],
+            "additionalProperties": false,
+            "description": "A file that isn't well-formed XML (where parsing stopped); skipped."
+          }
+        },
+        "nextCursor": {
+          "description": "Pass as cursor for the next page of references; absent at the end.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "stack",
+        "id",
+        "kinds"
+      ],
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "additionalProperties": false
+    }
+  },
+  {
+    "name": "get_merged_file",
+    "title": "Get merged file",
+    "description": "Merges one game path through the layer stack the way the game does and returns the merged XML in pieces of about 40k characters (follow nextCursor), or only the subtrees a sel matches; the count of diff-op outcomes by layer (applied, if-false, no-match, multi-match, orphan, text-replace, bad-pos, …); optionally the paged outcome list and inline provenance; and the rules relied on that are not verified in game.",
+    "annotations": {
+      "readOnlyHint": true,
+      "openWorldHint": false
+    },
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "gamePath": {
+          "type": "string",
+          "description": "The game path, e.g. libraries/wares.xml (case and slashes don't matter)."
+        },
+        "sel": {
+          "description": "An XPath: return only the subtrees it matches, in document order.",
+          "type": "string"
+        },
+        "provenance": {
+          "description": "Add mk:layer and mk:src (source/gamePath:line) on the root and wherever the layer changes.",
+          "type": "boolean"
+        },
+        "outcomes": {
+          "description": "Add the list of op outcomes, paged with limit and cursor.",
+          "type": "boolean"
+        },
+        "limit": {
+          "description": "Outcomes per page (default 50).",
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 9007199254740991
+        },
+        "cursor": {
+          "description": "A nextCursor from an earlier call with the same arguments.",
+          "type": "string"
+        },
+        "stack": {
+          "type": "object",
+          "properties": {
+            "top": {
+              "description": "The top layer: a layer folder or content id. Default X4_MOD_PATH, else \"vanilla\".",
+              "type": "string"
+            },
+            "extraLayers": {
+              "description": "Peers to add beside top (layer folders or content ids); their dependencies come too.",
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "disabled": {
+              "description": "Content ids to leave out, with any dependency only they bring in.",
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "order": {
+              "description": "An explicit load order: every non-vanilla layer's content id, lowest first, respecting dependencies.",
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "preferLooseFiles": {
+              "description": "Mirror -prefersinglefiles: loose files beat each layer's catalogs.",
+              "type": "boolean"
+            }
+          }
+        }
+      },
+      "required": [
+        "gamePath"
+      ],
+      "$schema": "https://json-schema.org/draft/2020-12/schema"
+    },
+    "outputSchema": {
+      "type": "object",
+      "properties": {
+        "stack": {
+          "type": "object",
+          "properties": {
+            "install": {
+              "type": "string"
+            },
+            "top": {
+              "type": "string"
+            },
+            "gameVersion": {
+              "type": "string"
+            },
+            "order": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "orderVerified": {
+              "type": "boolean"
+            },
+            "preferLooseFiles": {
+              "type": "boolean"
+            },
+            "layers": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string"
+                  },
+                  "version": {
+                    "type": "string"
+                  },
+                  "folder": {
+                    "type": "string"
+                  },
+                  "dependencies": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string"
+                        },
+                        "optional": {
+                          "type": "boolean"
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "optional"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "sources": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    }
+                  }
+                },
+                "required": [
+                  "id",
+                  "version",
+                  "folder",
+                  "dependencies",
+                  "sources"
+                ],
+                "additionalProperties": false
+              }
+            }
+          },
+          "required": [
+            "install",
+            "top",
+            "gameVersion",
+            "order",
+            "orderVerified",
+            "preferLooseFiles",
+            "layers"
+          ],
+          "additionalProperties": false
+        },
+        "gamePath": {
+          "type": "string"
+        },
+        "xml": {
+          "type": "string",
+          "description": "This piece of the merged XML (or of the sel slice), starting at offset."
+        },
+        "offset": {
+          "type": "integer",
+          "minimum": -9007199254740991,
+          "maximum": 9007199254740991,
+          "description": "Where this piece starts in the whole XML, in characters."
+        },
+        "totalLength": {
+          "type": "integer",
+          "minimum": -9007199254740991,
+          "maximum": 9007199254740991,
+          "description": "The length of the whole XML (or sel slice), in characters."
+        },
+        "matched": {
+          "description": "With sel: how many subtrees it matched.",
+          "type": "integer",
+          "minimum": -9007199254740991,
+          "maximum": 9007199254740991
+        },
+        "outcomeCounts": {
+          "type": "object",
+          "propertyNames": {
+            "type": "string"
+          },
+          "additionalProperties": {
+            "type": "object",
+            "propertyNames": {
+              "type": "string",
+              "x-open-enum": [
+                "applied",
+                "if-false",
+                "no-match",
+                "multi-match",
+                "orphan",
+                "text-replace",
+                "bad-pos",
+                "bad-sel",
+                "bad-if",
+                "shadowed",
+                "unread"
+              ]
+            },
+            "additionalProperties": {
+              "type": "integer",
+              "minimum": -9007199254740991,
+              "maximum": 9007199254740991
+            }
+          },
+          "description": "Op outcomes by layer id, then by kind (an open enum), for every diff op at this path."
+        },
+        "outcomes": {
+          "description": "With outcomes: true, this page of the op outcomes in the order they ran.",
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "kind": {
+                "type": "string",
+                "x-open-enum": [
+                  "applied",
+                  "if-false",
+                  "no-match",
+                  "multi-match",
+                  "orphan",
+                  "text-replace",
+                  "bad-pos",
+                  "bad-sel",
+                  "bad-if",
+                  "shadowed",
+                  "unread"
+                ],
+                "description": "An open enum: applied, if-false, no-match, multi-match, orphan, text-replace, bad-pos, …"
+              },
+              "op": {
+                "type": "string",
+                "enum": [
+                  "add",
+                  "replace",
+                  "remove",
+                  "append",
+                  "file"
+                ],
+                "description": "The diff op; \"append\" for a rule-3 shadowed definition, \"file\" for an unread file."
+              },
+              "sel": {
+                "type": "string"
+              },
+              "silent": {
+                "type": "boolean"
+              },
+              "matched": {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+              },
+              "at": {
+                "type": "object",
+                "properties": {
+                  "layer": {
+                    "type": "string"
+                  },
+                  "source": {
+                    "type": "string"
+                  },
+                  "gamePath": {
+                    "type": "string"
+                  },
+                  "line": {
+                    "type": "integer",
+                    "minimum": -9007199254740991,
+                    "maximum": 9007199254740991
+                  }
+                },
+                "required": [
+                  "layer",
+                  "source",
+                  "gamePath"
+                ],
+                "additionalProperties": false,
+                "description": "The op: its layer, source, the diff file's game path and line."
+              },
+              "target": {
+                "type": "string"
+              },
+              "opIndex": {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+              },
+              "definition": {
+                "description": "For shadowed: the id kind and id that lost, where the winning definition is, and whether the loser equals it canonically.",
+                "type": "object",
+                "properties": {
+                  "kind": {
+                    "type": "string",
+                    "x-open-enum": [
+                      "macro",
+                      "component",
+                      "ware",
+                      "faction",
+                      "loadout",
+                      "job",
+                      "md-script",
+                      "md-cue",
+                      "aiscript",
+                      "text"
+                    ]
+                  },
+                  "id": {
+                    "type": "string"
+                  },
+                  "winner": {
+                    "type": "object",
+                    "properties": {
+                      "layer": {
+                        "type": "string"
+                      },
+                      "source": {
+                        "type": "string"
+                      },
+                      "gamePath": {
+                        "type": "string"
+                      },
+                      "line": {
+                        "type": "integer",
+                        "minimum": -9007199254740991,
+                        "maximum": 9007199254740991
+                      }
+                    },
+                    "required": [
+                      "layer",
+                      "source",
+                      "gamePath"
+                    ],
+                    "additionalProperties": false
+                  },
+                  "identical": {
+                    "type": "boolean"
+                  }
+                },
+                "required": [
+                  "kind",
+                  "id",
+                  "winner",
+                  "identical"
+                ],
+                "additionalProperties": false
+              }
+            },
+            "required": [
+              "kind",
+              "op",
+              "sel",
+              "silent",
+              "at",
+              "target",
+              "opIndex"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "rules": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "summary": {
+                "type": "string"
+              },
+              "status": {
+                "type": "string",
+                "enum": [
+                  "verified",
+                  "documented",
+                  "inferred"
+                ]
+              },
+              "evidence": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "id",
+              "summary",
+              "status",
+              "evidence"
+            ],
+            "additionalProperties": false
+          },
+          "description": "The merge rules this file relied on that are not verified in game."
+        },
+        "nextCursor": {
+          "description": "Pass as cursor for the next XML piece and outcome page; absent at the end.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "stack",
+        "gamePath",
+        "xml",
+        "offset",
+        "totalLength",
+        "outcomeCounts",
+        "rules"
+      ],
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "additionalProperties": false
+    }
+  },
+  {
+    "name": "list_files",
+    "title": "List files",
+    "description": "Lists the game paths matching a glob that any layer in the stack touches, each with every file that contributes to it (layer, source, path) in merge order and the merge rule it used: 1 diff, 2 new file, 3 non-diff append, 5 subst_ replace, 6 unread, and the finer rows such as non-xml or empty-file. Paged.",
+    "annotations": {
+      "readOnlyHint": true,
+      "openWorldHint": false
+    },
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "glob": {
+          "type": "string",
+          "description": "A glob over game paths, e.g. libraries/*.xml or md/** (case doesn't matter)."
+        },
+        "limit": {
+          "default": 50,
+          "description": "Paths per page (default 50).",
+          "type": "integer",
+          "exclusiveMinimum": 0,
+          "maximum": 9007199254740991
+        },
+        "cursor": {
+          "description": "The nextCursor of the previous page.",
+          "type": "string"
+        },
+        "stack": {
+          "type": "object",
+          "properties": {
+            "top": {
+              "description": "The top layer: a layer folder or content id. Default X4_MOD_PATH, else \"vanilla\".",
+              "type": "string"
+            },
+            "extraLayers": {
+              "description": "Peers to add beside top (layer folders or content ids); their dependencies come too.",
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "disabled": {
+              "description": "Content ids to leave out, with any dependency only they bring in.",
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "order": {
+              "description": "An explicit load order: every non-vanilla layer's content id, lowest first, respecting dependencies.",
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "preferLooseFiles": {
+              "description": "Mirror -prefersinglefiles: loose files beat each layer's catalogs.",
+              "type": "boolean"
+            }
+          }
+        }
+      },
+      "required": [
+        "glob"
+      ],
+      "$schema": "https://json-schema.org/draft/2020-12/schema"
+    },
+    "outputSchema": {
+      "type": "object",
+      "properties": {
+        "files": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "gamePath": {
+                "type": "string"
+              },
+              "contributions": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "at": {
+                      "type": "object",
+                      "properties": {
+                        "layer": {
+                          "type": "string"
+                        },
+                        "source": {
+                          "type": "string"
+                        },
+                        "gamePath": {
+                          "type": "string"
+                        },
+                        "line": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        }
+                      },
+                      "required": [
+                        "layer",
+                        "source",
+                        "gamePath"
+                      ],
+                      "additionalProperties": false,
+                      "description": "The contributing file: its layer, source and game path within that layer."
+                    },
+                    "rule": {
+                      "type": "string",
+                      "description": "The merge rule id it fell under (1, 2, 3, 5, 6, …); see get_merged_file's rules."
+                    }
+                  },
+                  "required": [
+                    "at",
+                    "rule"
+                  ],
+                  "additionalProperties": false
+                }
+              },
+              "unparsed": {
+                "description": "A file at this path isn't well-formed, so it couldn't be merged.",
+                "type": "object",
+                "properties": {
+                  "layer": {
+                    "type": "string"
+                  },
+                  "source": {
+                    "type": "string"
+                  },
+                  "gamePath": {
+                    "type": "string"
+                  },
+                  "line": {
+                    "type": "integer",
+                    "minimum": -9007199254740991,
+                    "maximum": 9007199254740991
+                  },
+                  "column": {
+                    "type": "integer",
+                    "minimum": -9007199254740991,
+                    "maximum": 9007199254740991
+                  }
+                },
+                "required": [
+                  "layer",
+                  "source",
+                  "gamePath",
+                  "line",
+                  "column"
+                ],
+                "additionalProperties": false
+              }
+            },
+            "required": [
+              "gamePath",
+              "contributions"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "nextCursor": {
+          "description": "Pass as cursor to get the next page; absent on the last page.",
+          "type": "string"
+        },
+        "stack": {
+          "type": "object",
+          "properties": {
+            "install": {
+              "type": "string"
+            },
+            "top": {
+              "type": "string"
+            },
+            "gameVersion": {
+              "type": "string"
+            },
+            "order": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "orderVerified": {
+              "type": "boolean"
+            },
+            "preferLooseFiles": {
+              "type": "boolean"
+            },
+            "layers": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string"
+                  },
+                  "version": {
+                    "type": "string"
+                  },
+                  "folder": {
+                    "type": "string"
+                  },
+                  "dependencies": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string"
+                        },
+                        "optional": {
+                          "type": "boolean"
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "optional"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "sources": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    }
+                  }
+                },
+                "required": [
+                  "id",
+                  "version",
+                  "folder",
+                  "dependencies",
+                  "sources"
+                ],
+                "additionalProperties": false
+              }
+            }
+          },
+          "required": [
+            "install",
+            "top",
+            "gameVersion",
+            "order",
+            "orderVerified",
+            "preferLooseFiles",
+            "layers"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "required": [
+        "files",
+        "stack"
+      ],
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "additionalProperties": false
+    }
+  },
+  {
+    "name": "read_log",
+    "title": "Read log",
+    "description": "Reads one launch's X4 debug log (path, else X4_LOG; never guessed) and runs the log check: every line at a judged level (default error; warnings come on the ERROR channel but are level warning) is unallowed unless a log entry in the repo's x4-allowlist.json matches it. Each judged line is tagged with the layer it names (folder, content id, MD script or aiscript name from the stack). Returns the check report with the log header (start time, game version) and, with trace, the file-read trace; findings are paged.",
+    "annotations": {
+      "readOnlyHint": true,
+      "openWorldHint": false
+    },
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "stack": {
+          "type": "object",
+          "properties": {
+            "top": {
+              "description": "The top layer: a layer folder or content id. Default X4_MOD_PATH, else \"vanilla\".",
+              "type": "string"
+            },
+            "extraLayers": {
+              "description": "Peers to add beside top (layer folders or content ids); their dependencies come too.",
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "disabled": {
+              "description": "Content ids to leave out, with any dependency only they bring in.",
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "order": {
+              "description": "An explicit load order: every non-vanilla layer's content id, lowest first, respecting dependencies.",
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "preferLooseFiles": {
+              "description": "Mirror -prefersinglefiles: loose files beat each layer's catalogs.",
+              "type": "boolean"
+            }
+          }
+        },
+        "labels": {
+          "description": "Opaque labels; an allowlist entry with when.labels is active only when all of them are given here.",
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "allowlist": {
+          "description": "The allowlist file. Default: x4-allowlist.json at the repo root.",
+          "type": "string"
+        },
+        "limit": {
+          "description": "Findings per page (default 50).",
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 9007199254740991
+        },
+        "cursor": {
+          "description": "A nextCursor from an earlier call with the same arguments.",
+          "type": "string"
+        },
+        "path": {
+          "description": "The debug log. Default X4_LOG.",
+          "type": "string"
+        },
+        "scope": {
+          "description": "Default the whole launch. Game time restarts at 0 on a new game or load, so a window can match several stretches.",
+          "anyOf": [
+            {
+              "type": "object",
+              "properties": {
+                "marker": {
+                  "type": "string",
+                  "minLength": 1,
+                  "description": "Text that starts a run; the run ends before the next line containing it."
+                },
+                "occurrence": {
+                  "description": "Which run: 1-based, negative from the end. Default -1, the last.",
+                  "type": "integer",
+                  "minimum": -9007199254740991,
+                  "maximum": 9007199254740991
+                }
+              },
+              "required": [
+                "marker"
+              ],
+              "additionalProperties": false
+            },
+            {
+              "type": "object",
+              "properties": {
+                "from": {
+                  "description": "Earliest game time, seconds.",
+                  "type": "number"
+                },
+                "to": {
+                  "description": "Latest game time, seconds.",
+                  "type": "number"
+                }
+              },
+              "additionalProperties": false
+            }
+          ]
+        },
+        "levels": {
+          "description": "The levels judged: \"error\", \"warning\", \"info\". Default [\"error\"].",
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "trace": {
+          "description": "Add the file-read trace of the scope: every file signature line, in order, paged with the findings.",
+          "type": "boolean"
+        }
+      },
+      "$schema": "https://json-schema.org/draft/2020-12/schema"
+    },
+    "outputSchema": {
+      "type": "object",
+      "properties": {
+        "check": {
+          "type": "string",
+          "x-open-enum": [
+            "patches",
+            "log",
+            "references"
+          ]
+        },
+        "status": {
+          "type": "string",
+          "enum": [
+            "pass",
+            "fail",
+            "not-checked"
+          ]
+        },
+        "reason": {
+          "type": "object",
+          "properties": {
+            "code": {
+              "type": "string",
+              "x-open-enum": [
+                "config-missing-key",
+                "config-ambiguous-mod-path",
+                "install-missing-catalog",
+                "install-md5-mismatch",
+                "install-unsupported-catalog",
+                "install-xml-parse",
+                "invalid-cursor",
+                "merge-bad-sel",
+                "schema-invalid-query",
+                "schema-unknown-file",
+                "schema-missing-xsd",
+                "schema-unknown-path",
+                "schema-unsupported-sel",
+                "schema-sel-no-match",
+                "schema-ambiguous-sel",
+                "id-unknown-kind",
+                "text-invalid-language",
+                "stack-missing-dependency",
+                "stack-dependency-cycle",
+                "stack-invalid-order",
+                "log-unreadable",
+                "allowlist-invalid",
+                "nothing-to-check"
+              ]
+            },
+            "details": {
+              "type": "object",
+              "propertyNames": {
+                "type": "string"
+              },
+              "additionalProperties": {}
+            }
+          },
+          "required": [
+            "code",
+            "details"
+          ],
+          "additionalProperties": false
+        },
+        "modkit": {
+          "type": "object",
+          "properties": {
+            "version": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "version"
+          ],
+          "additionalProperties": false
+        },
+        "stack": {
+          "type": "object",
+          "properties": {
+            "install": {
+              "type": "string"
+            },
+            "top": {
+              "type": "string"
+            },
+            "gameVersion": {
+              "type": "string"
+            },
+            "order": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "orderVerified": {
+              "type": "boolean"
+            },
+            "preferLooseFiles": {
+              "type": "boolean"
+            },
+            "layers": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string"
+                  },
+                  "version": {
+                    "type": "string"
+                  },
+                  "folder": {
+                    "type": "string"
+                  },
+                  "dependencies": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string"
+                        },
+                        "optional": {
+                          "type": "boolean"
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "optional"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "sources": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    }
+                  }
+                },
+                "required": [
+                  "id",
+                  "version",
+                  "folder",
+                  "dependencies",
+                  "sources"
+                ],
+                "additionalProperties": false
+              }
+            }
+          },
+          "required": [
+            "install",
+            "top",
+            "gameVersion",
+            "order",
+            "orderVerified",
+            "preferLooseFiles",
+            "layers"
+          ],
+          "additionalProperties": false
+        },
+        "runs": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "order": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              }
+            },
+            "required": [
+              "id",
+              "order"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "ordersTruncated": {
+          "type": "boolean",
+          "const": true
+        },
+        "findings": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "verdict": {
+                "type": "string",
+                "enum": [
+                  "unallowed",
+                  "allowed",
+                  "info"
+                ]
+              },
+              "subject": {
+                "oneOf": [
+                  {
+                    "type": "object",
+                    "properties": {
+                      "kind": {
+                        "type": "string",
+                        "const": "op",
+                        "x-open-enum": [
+                          "op",
+                          "lint",
+                          "log",
+                          "reference"
+                        ]
+                      },
+                      "outcome": {
+                        "type": "object",
+                        "properties": {
+                          "kind": {
+                            "type": "string",
+                            "x-open-enum": [
+                              "applied",
+                              "if-false",
+                              "no-match",
+                              "multi-match",
+                              "orphan",
+                              "text-replace",
+                              "bad-pos",
+                              "bad-sel",
+                              "bad-if",
+                              "shadowed",
+                              "unread"
+                            ]
+                          },
+                          "op": {
+                            "type": "string",
+                            "enum": [
+                              "add",
+                              "replace",
+                              "remove",
+                              "append",
+                              "file"
+                            ]
+                          },
+                          "sel": {
+                            "type": "string"
+                          },
+                          "silent": {
+                            "type": "boolean"
+                          },
+                          "matched": {
+                            "type": "integer",
+                            "minimum": -9007199254740991,
+                            "maximum": 9007199254740991
+                          },
+                          "at": {
+                            "type": "object",
+                            "properties": {
+                              "layer": {
+                                "type": "string"
+                              },
+                              "source": {
+                                "type": "string"
+                              },
+                              "gamePath": {
+                                "type": "string"
+                              },
+                              "line": {
+                                "type": "integer",
+                                "minimum": -9007199254740991,
+                                "maximum": 9007199254740991
+                              }
+                            },
+                            "required": [
+                              "layer",
+                              "source",
+                              "gamePath"
+                            ],
+                            "additionalProperties": false
+                          },
+                          "target": {
+                            "type": "string"
+                          },
+                          "opIndex": {
+                            "type": "integer",
+                            "minimum": -9007199254740991,
+                            "maximum": 9007199254740991
+                          },
+                          "definition": {
+                            "type": "object",
+                            "properties": {
+                              "kind": {
+                                "type": "string",
+                                "x-open-enum": [
+                                  "macro",
+                                  "component",
+                                  "ware",
+                                  "faction",
+                                  "loadout",
+                                  "job",
+                                  "md-script",
+                                  "md-cue",
+                                  "aiscript",
+                                  "text"
+                                ]
+                              },
+                              "id": {
+                                "type": "string"
+                              },
+                              "winner": {
+                                "type": "object",
+                                "properties": {
+                                  "layer": {
+                                    "type": "string"
+                                  },
+                                  "source": {
+                                    "type": "string"
+                                  },
+                                  "gamePath": {
+                                    "type": "string"
+                                  },
+                                  "line": {
+                                    "type": "integer",
+                                    "minimum": -9007199254740991,
+                                    "maximum": 9007199254740991
+                                  }
+                                },
+                                "required": [
+                                  "layer",
+                                  "source",
+                                  "gamePath"
+                                ],
+                                "additionalProperties": false
+                              },
+                              "identical": {
+                                "type": "boolean"
+                              }
+                            },
+                            "required": [
+                              "kind",
+                              "id",
+                              "winner",
+                              "identical"
+                            ],
+                            "additionalProperties": false
+                          }
+                        },
+                        "required": [
+                          "kind",
+                          "op",
+                          "sel",
+                          "silent",
+                          "at",
+                          "target",
+                          "opIndex"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "required": [
+                      "kind",
+                      "outcome"
+                    ],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "kind": {
+                        "type": "string",
+                        "const": "lint",
+                        "x-open-enum": [
+                          "op",
+                          "lint",
+                          "log",
+                          "reference"
+                        ]
+                      },
+                      "lint": {
+                        "type": "object",
+                        "properties": {
+                          "kind": {
+                            "type": "string",
+                            "x-open-enum": [
+                              "relative-if",
+                              "xsd-unknown-element",
+                              "xsd-unknown-attribute",
+                              "xsd-missing-attribute",
+                              "xsd-invalid-value",
+                              "xsd-too-many-children",
+                              "xsd-text"
+                            ]
+                          },
+                          "element": {
+                            "type": "string"
+                          },
+                          "attribute": {
+                            "type": "string"
+                          },
+                          "value": {
+                            "type": "string"
+                          },
+                          "op": {
+                            "type": "string",
+                            "enum": [
+                              "add",
+                              "replace",
+                              "remove"
+                            ]
+                          },
+                          "sel": {
+                            "type": "string"
+                          },
+                          "opIndex": {
+                            "type": "integer",
+                            "minimum": -9007199254740991,
+                            "maximum": 9007199254740991
+                          },
+                          "at": {
+                            "type": "object",
+                            "properties": {
+                              "layer": {
+                                "type": "string"
+                              },
+                              "source": {
+                                "type": "string"
+                              },
+                              "gamePath": {
+                                "type": "string"
+                              },
+                              "line": {
+                                "type": "integer",
+                                "minimum": -9007199254740991,
+                                "maximum": 9007199254740991
+                              }
+                            },
+                            "required": [
+                              "layer",
+                              "source",
+                              "gamePath"
+                            ],
+                            "additionalProperties": false
+                          },
+                          "target": {
+                            "type": "string"
+                          },
+                          "message": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "kind",
+                          "element",
+                          "at",
+                          "target",
+                          "message"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "required": [
+                      "kind",
+                      "lint"
+                    ],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "kind": {
+                        "type": "string",
+                        "const": "log",
+                        "x-open-enum": [
+                          "op",
+                          "lint",
+                          "log",
+                          "reference"
+                        ]
+                      },
+                      "line": {
+                        "type": "object",
+                        "properties": {
+                          "line": {
+                            "type": "integer",
+                            "minimum": -9007199254740991,
+                            "maximum": 9007199254740991
+                          },
+                          "channel": {
+                            "type": "string"
+                          },
+                          "rawChannel": {
+                            "type": "string"
+                          },
+                          "level": {
+                            "type": "string",
+                            "x-open-enum": [
+                              "error",
+                              "warning",
+                              "info"
+                            ]
+                          },
+                          "time": {
+                            "type": "number"
+                          },
+                          "text": {
+                            "type": "string"
+                          },
+                          "continuation": {
+                            "type": "array",
+                            "items": {
+                              "type": "string"
+                            }
+                          },
+                          "known": {
+                            "type": "object",
+                            "properties": {
+                              "kind": {
+                                "type": "string",
+                                "x-open-enum": [
+                                  "no-match",
+                                  "multi-match",
+                                  "text-replace",
+                                  "bad-pos",
+                                  "duplicate-md-script",
+                                  "duplicate-definition",
+                                  "duplicate-attention-action"
+                                ]
+                              },
+                              "sel": {
+                                "type": "string"
+                              },
+                              "file": {
+                                "type": "string"
+                              },
+                              "pos": {
+                                "type": "string"
+                              },
+                              "name": {
+                                "type": "string"
+                              },
+                              "firstFile": {
+                                "type": "string"
+                              },
+                              "id": {
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "kind"
+                            ],
+                            "additionalProperties": false
+                          },
+                          "layer": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "line",
+                          "channel",
+                          "rawChannel",
+                          "level",
+                          "time",
+                          "text"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "required": [
+                      "kind",
+                      "line"
+                    ],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "kind": {
+                        "type": "string",
+                        "const": "reference",
+                        "x-open-enum": [
+                          "op",
+                          "lint",
+                          "log",
+                          "reference"
+                        ]
+                      },
+                      "reference": {
+                        "type": "object",
+                        "properties": {
+                          "kind": {
+                            "type": "string",
+                            "x-open-enum": [
+                              "macro",
+                              "component",
+                              "ware",
+                              "faction",
+                              "loadout",
+                              "job",
+                              "md-script",
+                              "md-cue",
+                              "aiscript",
+                              "text"
+                            ]
+                          },
+                          "id": {
+                            "type": "string"
+                          },
+                          "at": {
+                            "type": "object",
+                            "properties": {
+                              "layer": {
+                                "type": "string"
+                              },
+                              "source": {
+                                "type": "string"
+                              },
+                              "gamePath": {
+                                "type": "string"
+                              },
+                              "line": {
+                                "type": "integer",
+                                "minimum": -9007199254740991,
+                                "maximum": 9007199254740991
+                              }
+                            },
+                            "required": [
+                              "layer",
+                              "source",
+                              "gamePath"
+                            ],
+                            "additionalProperties": false
+                          },
+                          "path": {
+                            "type": "string"
+                          },
+                          "attribute": {
+                            "type": "string"
+                          },
+                          "value": {
+                            "type": "string"
+                          },
+                          "via": {
+                            "type": "string",
+                            "enum": [
+                              "attribute",
+                              "expression",
+                              "text"
+                            ]
+                          },
+                          "language": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "kind",
+                          "id",
+                          "at",
+                          "path",
+                          "value",
+                          "via"
+                        ],
+                        "additionalProperties": false
+                      },
+                      "idKind": {
+                        "type": "string",
+                        "x-open-enum": [
+                          "macro",
+                          "component",
+                          "ware",
+                          "faction",
+                          "loadout",
+                          "job",
+                          "md-script",
+                          "md-cue",
+                          "aiscript",
+                          "text"
+                        ]
+                      },
+                      "languages": {
+                        "type": "array",
+                        "items": {
+                          "type": "string"
+                        }
+                      }
+                    },
+                    "required": [
+                      "kind",
+                      "reference",
+                      "idKind"
+                    ],
+                    "additionalProperties": false
+                  }
+                ]
+              },
+              "entry": {
+                "type": "object",
+                "properties": {
+                  "index": {
+                    "type": "integer",
+                    "minimum": -9007199254740991,
+                    "maximum": 9007199254740991
+                  },
+                  "reason": {
+                    "type": "string"
+                  },
+                  "issue": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "index",
+                  "reason"
+                ],
+                "additionalProperties": false
+              },
+              "why": {
+                "type": "string",
+                "x-open-enum": [
+                  "not-judged-layer",
+                  "if-false",
+                  "silent",
+                  "identical",
+                  "lint"
+                ]
+              },
+              "runs": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              }
+            },
+            "required": [
+              "verdict",
+              "subject",
+              "runs"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "entries": {
+          "type": "object",
+          "properties": {
+            "stale": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "index": {
+                    "type": "integer",
+                    "minimum": -9007199254740991,
+                    "maximum": 9007199254740991
+                  },
+                  "reason": {
+                    "type": "string"
+                  },
+                  "issue": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "index",
+                  "reason"
+                ],
+                "additionalProperties": false
+              }
+            },
+            "unused": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "index": {
+                    "type": "integer",
+                    "minimum": -9007199254740991,
+                    "maximum": 9007199254740991
+                  },
+                  "reason": {
+                    "type": "string"
+                  },
+                  "issue": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "index",
+                  "reason"
+                ],
+                "additionalProperties": false
+              }
+            },
+            "inactive": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "index": {
+                    "type": "integer",
+                    "minimum": -9007199254740991,
+                    "maximum": 9007199254740991
+                  },
+                  "reason": {
+                    "type": "string"
+                  },
+                  "issue": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "index",
+                  "reason"
+                ],
+                "additionalProperties": false
+              }
+            }
+          },
+          "required": [
+            "stale",
+            "unused",
+            "inactive"
+          ],
+          "additionalProperties": false
+        },
+        "counts": {
+          "type": "object",
+          "properties": {
+            "unallowed": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991
+            },
+            "allowed": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991
+            },
+            "info": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991
+            },
+            "stale": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991
+            },
+            "unused": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991
+            },
+            "inactive": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991
+            }
+          },
+          "required": [
+            "unallowed",
+            "allowed",
+            "info",
+            "stale",
+            "unused",
+            "inactive"
+          ],
+          "additionalProperties": false
+        },
+        "log": {
+          "type": "object",
+          "properties": {
+            "path": {
+              "type": "string"
+            },
+            "header": {
+              "type": "object",
+              "properties": {
+                "started": {
+                  "type": "string"
+                },
+                "gameVersion": {
+                  "type": "string"
+                },
+                "build": {
+                  "type": "string"
+                }
+              },
+              "additionalProperties": false
+            },
+            "trace": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "line": {
+                    "type": "integer",
+                    "minimum": -9007199254740991,
+                    "maximum": 9007199254740991
+                  },
+                  "path": {
+                    "type": "string"
+                  },
+                  "error": {
+                    "type": "integer",
+                    "minimum": -9007199254740991,
+                    "maximum": 9007199254740991
+                  },
+                  "truncated": {
+                    "type": "boolean",
+                    "const": true
+                  },
+                  "layer": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "line",
+                  "path"
+                ],
+                "additionalProperties": false
+              }
+            }
+          },
+          "required": [
+            "path",
+            "header"
+          ],
+          "additionalProperties": false
+        },
+        "nextCursor": {
+          "type": "string",
+          "description": "Pass as cursor for the next page of findings; absent at the end."
+        }
+      },
+      "required": [
+        "check",
+        "status",
+        "modkit",
+        "runs",
+        "findings",
+        "entries",
+        "counts"
+      ],
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "additionalProperties": false,
+      "title": "x4-modkit log check report"
+    }
+  },
+  {
+    "name": "schema",
+    "title": "Schema",
+    "description": "Answers what attributes (type, required, default, enum values, documentation) and child elements (with occurrence counts) are allowed at an element, read from the XSDs in the install at X4_PATH. Give `file` (a kind such as \"md\", \"aiscripts\" or a library name, or a game path such as \"md/my_script.xml\" or \"libraries/wares.xml\") and exactly one of `path` (the element path from the root, e.g. \"/mdscript/cues/cue/actions\") or `sel` (a diff sel against that file, answered at the element it selects; what a diff add may contain there). With a game path the install has, any XPath sel is evaluated on the merged file of the default stack (X4_MOD_PATH on top, else vanilla; XSDs always come from vanilla); with a file kind, only absolute element steps are read.",
+    "annotations": {
+      "readOnlyHint": true,
+      "openWorldHint": false
+    },
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "file": {
+          "type": "string",
+          "description": "A file kind (\"md\", \"aiscripts\", \"wares\") or a game path of that kind."
+        },
+        "path": {
+          "description": "The element path from the root, e.g. \"/mdscript/cues/cue\".",
+          "type": "string"
+        },
+        "sel": {
+          "description": "A diff sel against `file`: any XPath for a game path the install has, else absolute element steps.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "file"
+      ],
+      "$schema": "https://json-schema.org/draft/2020-12/schema"
+    },
+    "outputSchema": {
+      "type": "object",
+      "properties": {
+        "file": {
+          "type": "string"
+        },
+        "xsd": {
+          "type": "string"
+        },
+        "gameVersion": {
+          "type": "string"
+        },
+        "path": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "sel": {
+          "type": "string"
+        },
+        "documentation": {
+          "type": "string"
+        },
+        "attributes": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "name": {
+                "type": "string"
+              },
+              "type": {
+                "type": "string"
+              },
+              "required": {
+                "type": "boolean"
+              },
+              "default": {
+                "type": "string"
+              },
+              "fixed": {
+                "type": "string"
+              },
+              "values": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "value": {
+                      "type": "string"
+                    },
+                    "documentation": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "value"
+                  ],
+                  "additionalProperties": false
+                }
+              },
+              "documentation": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "name",
+              "type",
+              "required"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "children": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "name": {
+                "type": "string"
+              },
+              "minOccurs": {
+                "type": "number"
+              },
+              "maxOccurs": {
+                "anyOf": [
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "type": "string",
+                    "const": "unbounded"
+                  }
+                ]
+              },
+              "documentation": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "name",
+              "minOccurs",
+              "maxOccurs"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "anyChildren": {
+          "type": "boolean"
+        },
+        "text": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "file",
+        "xsd",
+        "gameVersion",
+        "path",
+        "attributes",
+        "children",
+        "anyChildren",
+        "text"
+      ],
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "additionalProperties": false
+    }
+  },
+  {
+    "name": "stack",
+    "title": "Stack",
+    "description": "Shows the layer stack the game would load from the install at X4_PATH, built from the top layer's content.xml dependencies: each layer with its version, dependencies, folder and sources (loose files and catalogs, lowest first), the load order, whether that order is verified, and the game version from version.dat.",
+    "annotations": {
+      "readOnlyHint": true,
+      "openWorldHint": false
+    },
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "stack": {
+          "type": "object",
+          "properties": {
+            "top": {
+              "description": "The top layer: a layer folder or content id. Default X4_MOD_PATH, else \"vanilla\".",
+              "type": "string"
+            },
+            "extraLayers": {
+              "description": "Peers to add beside top (layer folders or content ids); their dependencies come too.",
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "disabled": {
+              "description": "Content ids to leave out, with any dependency only they bring in.",
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "order": {
+              "description": "An explicit load order: every non-vanilla layer's content id, lowest first, respecting dependencies.",
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "preferLooseFiles": {
+              "description": "Mirror -prefersinglefiles: loose files beat each layer's catalogs.",
+              "type": "boolean"
+            }
+          }
+        }
+      },
+      "$schema": "https://json-schema.org/draft/2020-12/schema"
+    },
+    "outputSchema": {
+      "type": "object",
+      "properties": {
+        "install": {
+          "type": "string"
+        },
+        "top": {
+          "type": "string"
+        },
+        "gameVersion": {
+          "type": "string"
+        },
+        "order": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "orderVerified": {
+          "type": "boolean"
+        },
+        "preferLooseFiles": {
+          "type": "boolean"
+        },
+        "layers": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "version": {
+                "type": "string"
+              },
+              "folder": {
+                "type": "string"
+              },
+              "dependencies": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    },
+                    "optional": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "optional"
+                  ],
+                  "additionalProperties": false
+                }
+              },
+              "sources": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              }
+            },
+            "required": [
+              "id",
+              "version",
+              "folder",
+              "dependencies",
+              "sources"
+            ],
+            "additionalProperties": false
+          }
+        }
+      },
+      "required": [
+        "install",
+        "top",
+        "gameVersion",
+        "order",
+        "orderVerified",
+        "preferLooseFiles",
+        "layers"
+      ],
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "additionalProperties": false
+    }
+  }
+]
