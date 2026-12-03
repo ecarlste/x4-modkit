@@ -34,6 +34,8 @@ export interface ModkitErrorDetailsMap {
   "schema-sel-no-match": { file: string; sel: string };
   /** A diff `sel` that selects elements at different element paths in the merged `file` (each root first). */
   "schema-ambiguous-sel": { file: string; sel: string; paths: string[][] };
+  /** `findId` or `buildIdIndex` was given a kind that is not a row of `ID_KINDS`. */
+  "id-unknown-kind": { kind: string; kinds: string[] };
   /** `mergedText` was given a language that isn't a number of up to 3 digits (`"044"`). */
   "text-invalid-language": { language: string };
   /**

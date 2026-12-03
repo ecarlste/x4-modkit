@@ -1,9 +1,276 @@
+import type { RuleStatus } from "./merge/rules.ts";
+
 /**
- * The definition side of the id-kind table, held as data: where each
- * first-wins kind is defined (a game-path glob), and the root-child element
- * and attribute that key a definition. Rule 3 uses it to mark the losing
- * copies `shadowed`. The reference side and the remaining kinds (MD script
- * and cue, aiscript, text) come with the id index.
+ * The id kinds, held as data. Each row says where an id of that kind is
+ * defined and how references to it look. New in-game evidence changes one row
+ * (and its fixture case).
+ *
+ * An open enum: consumers must handle kinds they don't know.
+ */
+export type IdKindName =
+  | "macro"
+  | "component"
+  | "ware"
+  | "faction"
+  | "loadout"
+  | "job"
+  | "md-script"
+  | "md-cue"
+  | "aiscript"
+  | (string & {});
+
+/**
+ * Where definitions of a kind live: files matching `glob` (game paths,
+ * without any `extensions/<folder>/` prefix), the defining `elements` at
+ * `depth` (the file's root, a child of the root, or anywhere), keyed by `key`.
+ */
+export type DefinitionSpec = {
+  glob: string;
+  elements: readonly string[];
+  key: string;
+  depth: "root" | "child" | "any";
+  /**
+   * The merged index that decides which file defines an id
+   * (`index/macros.xml`): an id is defined only through an entry there.
+   */
+  index?: string;
+  /** The id is qualified by the enclosing `<mdscript>`'s name: `Script.Cue`. */
+  qualified?: "mdscript";
+};
+
+/**
+ * One way a reference to a kind is written in an attribute:
+ *
+ * - `id`: the whole value is the id;
+ * - `list`: the value is a list (`[a, b]` or `a b`), each item an id;
+ * - `literal`: the value is one quoted string literal (`'move.generic'`);
+ * - `local-cue`: a bare cue name in the same `<mdscript>` (`md.` forms are expressions).
+ */
+export type ReferenceShape = {
+  attribute: string;
+  /** Only on these elements; any element when absent. */
+  elements?: readonly string[];
+  /** Only in files matching this glob. */
+  in: string;
+  form: "id" | "list" | "literal" | "local-cue";
+};
+
+export type IdKind = {
+  kind: IdKindName;
+  definition: DefinitionSpec;
+  /** Attribute references. */
+  attributes: readonly ReferenceShape[];
+  /**
+   * Expression references: the literal token `<prefix>.<id>` in an attribute
+   * value of an {@link EXPRESSION_FILES} file. `md` takes two segments (`md.Script.Cue`).
+   */
+  prefixes: readonly string[];
+  /** Ids that are keywords, never references (faction `player`). */
+  notReferences: readonly string[];
+  status: RuleStatus;
+  evidence: string;
+};
+
+/** The files whose attribute values are expressions: references there come from expression tokens. */
+export const EXPRESSION_FILES = "{md,aiscripts}/**";
+
+/** The files whose attribute values are plain data: references there come from {@link ReferenceShape}s. */
+const DATA_FILES = "{libraries,index,maps,assets}/**";
+
+export const ID_KINDS = [
+  {
+    kind: "macro",
+    definition: {
+      glob: "assets/**/*.xml",
+      elements: ["macro"],
+      key: "name",
+      depth: "child",
+      index: "index/macros.xml",
+    },
+    attributes: [
+      { attribute: "macro", in: DATA_FILES, form: "id" },
+      { attribute: "ship_macro", in: DATA_FILES, form: "id" },
+      {
+        attribute: "ref",
+        elements: ["component"],
+        in: "libraries/wares.xml",
+        form: "id",
+      },
+      {
+        attribute: "ref",
+        elements: ["macro"],
+        in: "{assets,maps}/**",
+        form: "id",
+      },
+    ],
+    prefixes: ["macro"],
+    notReferences: [],
+    status: "inferred",
+    evidence:
+      "#32 (macro index scale: exact, glob and catch-all entries); not verified in game that macros resolve only through the index",
+  },
+  {
+    kind: "component",
+    definition: {
+      glob: "assets/**/*.xml",
+      elements: ["component"],
+      key: "name",
+      depth: "child",
+      index: "index/components.xml",
+    },
+    attributes: [
+      {
+        attribute: "ref",
+        elements: ["component"],
+        in: "assets/**",
+        form: "id",
+      },
+    ],
+    prefixes: [],
+    notReferences: [],
+    status: "inferred",
+    evidence: "#10 (component: index/components.xml); resolved like macros",
+  },
+  {
+    kind: "ware",
+    definition: {
+      glob: "libraries/wares.xml",
+      elements: ["ware"],
+      key: "id",
+      depth: "child",
+    },
+    attributes: [
+      { attribute: "ware", in: DATA_FILES, form: "id" },
+      { attribute: "wares", in: DATA_FILES, form: "list" },
+    ],
+    prefixes: ["ware"],
+    notReferences: [],
+    status: "verified",
+    evidence:
+      "#14 L2 (wares keyed by id, first wins); #10 (bounty-hunter wares= list gap)",
+  },
+  {
+    kind: "faction",
+    definition: {
+      glob: "libraries/factions.xml",
+      elements: ["faction"],
+      key: "id",
+      depth: "child",
+    },
+    attributes: [
+      { attribute: "faction", in: DATA_FILES, form: "list" },
+      { attribute: "factions", in: DATA_FILES, form: "list" },
+      { attribute: "exact", elements: ["owner"], in: DATA_FILES, form: "id" },
+    ],
+    prefixes: ["faction"],
+    notReferences: ["player", "ownerless"],
+    status: "inferred",
+    evidence:
+      '#10, #32 (faction row, factions="[a,b]" lists, keywords player and ownerless)',
+  },
+  {
+    kind: "loadout",
+    definition: {
+      glob: "libraries/loadouts.xml",
+      elements: ["loadout"],
+      key: "id",
+      depth: "child",
+    },
+    attributes: [
+      { attribute: "loadout", in: DATA_FILES, form: "id" },
+      { attribute: "ref", elements: ["loadout"], in: DATA_FILES, form: "id" },
+    ],
+    prefixes: [],
+    notReferences: [],
+    status: "inferred",
+    evidence: "#10 (bounty-hunter <loadout ref> gap)",
+  },
+  {
+    kind: "job",
+    definition: {
+      glob: "libraries/jobs.xml",
+      elements: ["job"],
+      key: "id",
+      depth: "child",
+    },
+    attributes: [{ attribute: "job", in: DATA_FILES, form: "id" }],
+    prefixes: [],
+    notReferences: [],
+    status: "inferred",
+    evidence: "#10 (job: libraries/*.xml by id)",
+  },
+  {
+    kind: "md-script",
+    definition: {
+      glob: "md/*.xml",
+      elements: ["mdscript"],
+      key: "name",
+      depth: "root",
+    },
+    attributes: [],
+    prefixes: [],
+    notReferences: [],
+    status: "inferred",
+    evidence:
+      "#10 (MD script by name); a reused name is logged, which checkLog covers",
+  },
+  {
+    kind: "md-cue",
+    definition: {
+      glob: "md/*.xml",
+      elements: ["cue", "library"],
+      key: "name",
+      depth: "any",
+      qualified: "mdscript",
+    },
+    attributes: [
+      {
+        attribute: "ref",
+        elements: ["cue", "library"],
+        in: "md/**",
+        form: "local-cue",
+      },
+    ],
+    prefixes: ["md"],
+    notReferences: [],
+    status: "inferred",
+    evidence: "#10 (cues keyed by script and cue name; md.Script.Cue)",
+  },
+  {
+    kind: "aiscript",
+    definition: {
+      glob: "aiscripts/*.xml",
+      elements: ["aiscript"],
+      key: "name",
+      depth: "root",
+    },
+    attributes: [
+      {
+        attribute: "name",
+        elements: ["run_script", "run_interrupt_script"],
+        in: "aiscripts/**",
+        form: "literal",
+      },
+    ],
+    prefixes: [],
+    notReferences: [],
+    status: "inferred",
+    evidence: "#10 (aiscript by name); #24 A1 (aiscripts append, first wins)",
+  },
+  // text: the `{page,t}` kind, defined per language by merge rule 4, is added by #52.
+] as const satisfies readonly IdKind[];
+
+/** The folders `buildIdIndex` reads references from by default. `maps` is opt-in. */
+export const DEFAULT_ID_SCOPE: readonly string[] = [
+  "md",
+  "aiscripts",
+  "libraries",
+  "index",
+];
+
+/**
+ * The definition side used by merge rule 3 to mark losing copies `shadowed`:
+ * the first-wins kinds defined by a child of the file's root.
  */
 export type DefinitionRow = {
   kind: string;
@@ -15,11 +282,13 @@ export type DefinitionRow = {
   key: string;
 };
 
-export const DEFINITIONS = [
-  { kind: "macro", glob: "assets/**/*.xml", element: "macro", key: "name" },
-  { kind: "component", glob: "assets/**/*.xml", element: "component", key: "name" },
-  { kind: "ware", glob: "libraries/wares.xml", element: "ware", key: "id" },
-  { kind: "faction", glob: "libraries/factions.xml", element: "faction", key: "id" },
-  { kind: "loadout", glob: "libraries/loadouts.xml", element: "loadout", key: "id" },
-  { kind: "job", glob: "libraries/jobs.xml", element: "job", key: "id" },
-] as const satisfies readonly DefinitionRow[];
+export const DEFINITIONS: readonly DefinitionRow[] = ID_KINDS.flatMap((k) =>
+  k.definition.depth === "child"
+    ? k.definition.elements.map((element) => ({
+        kind: k.kind,
+        glob: k.definition.glob,
+        element,
+        key: k.definition.key,
+      }))
+    : [],
+);

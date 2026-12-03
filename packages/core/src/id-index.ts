@@ -1,0 +1,613 @@
+import { matchesGlob } from "node:path/posix";
+import { ModkitError } from "./errors.ts";
+import { toGamePath } from "./game-path.ts";
+import {
+  DEFAULT_ID_SCOPE,
+  EXPRESSION_FILES,
+  ID_KINDS,
+  type IdKind,
+  type IdKindName,
+} from "./id-kinds.ts";
+import { gamePathOf } from "./merge/list-files.ts";
+import { mergeDocument } from "./merge/merged-file.ts";
+import type { Location } from "./merge/types.ts";
+import { listSourceFiles } from "./sources.ts";
+import type { Stack } from "./stack.ts";
+import { XElement, type XDocument } from "./xml/dom.ts";
+
+/**
+ * The element in a merged file that defines an id. `at` is the element's
+ * provenance, `path` its XPath in the merged file.
+ */
+export type Definition = {
+  kind: IdKindName;
+  id: string;
+  at: Location;
+  path: string;
+  /**
+   * For an index kind (macro, component), the index entry that names the file:
+   * its provenance, XPath, `name` (the id, a glob or `*`) and `value`.
+   */
+  entry?: { at: Location; path: string; name: string; value: string };
+  /**
+   * A broken definition: the index entry names a file no layer has
+   * (`missing-file`), or one that doesn't define the id (`not-in-file`).
+   * `at` and `path` are then the entry's.
+   */
+  broken?: "missing-file" | "not-in-file";
+};
+
+/**
+ * A place in a merged file that names an id: the element's provenance and
+ * XPath, the attribute, its raw value, and whether the id is the attribute's
+ * value (or an item of it) or a literal token in an expression.
+ */
+export type Reference = {
+  kind: IdKindName;
+  id: string;
+  at: Location;
+  path: string;
+  attribute: string;
+  value: string;
+  via: "attribute" | "expression";
+};
+
+export type BuildIdIndexOptions = {
+  /** The id kinds to index. Default: every row of `ID_KINDS`. */
+  kinds?: string[];
+  /** Top-level folders references are read from. Default `md`, `aiscripts`, `libraries`, `index`; add `maps` to read it. */
+  scope?: string[];
+};
+
+/** Where every id of the indexed kinds is defined, and every reference to one. Cached per stack. */
+export type IdIndex = {
+  kinds: IdKindName[];
+  scope: string[];
+  /** Every reference found, by game path, then document order. */
+  references: Reference[];
+  /**
+   * The definitions of one id: the winner first, then the shadowed
+   * duplicates. A broken definition (macro, component) comes alone. Empty when
+   * the id is not defined.
+   */
+  definitions(kind: string, id: string): Promise<Definition[]>;
+  /** Every id of a kind that has a definition (broken ones included), sorted. */
+  ids(kind: string): Promise<string[]>;
+};
+
+export type FindIdOptions = {
+  /** Only this id kind. Default: every kind. */
+  kind?: string;
+  /** As for {@link buildIdIndex}. */
+  scope?: string[];
+};
+
+/** What `findId` found for one id kind. Plain JSON. */
+export type IdKindMatch = {
+  kind: IdKindName;
+  /** The winning definition, absent when the id is not defined. */
+  definition?: Definition;
+  /** Definitions that lost to the winner (first definition wins). */
+  shadowed: Definition[];
+  references: Reference[];
+  /** When the id has no definition of this kind: up to 5 defined ids close to it. */
+  nearMatches?: string[];
+};
+
+/** The result of `findId`, grouped by id kind because ids collide across kinds. Plain JSON. */
+export type FindIdResult = { id: string; kinds: IdKindMatch[] };
+
+const NEAR_MATCHES = 5;
+const indexes = new WeakMap<Stack, Map<string, Promise<IdIndex>>>();
+
+/**
+ * Builds the id index over the requested kinds: every definition from the
+ * merged files each kind row names, and every reference in the merged files
+ * under `scope`. Built on first use and cached per stack. Throws
+ * `id-unknown-kind`, `install-xml-parse` and the install read errors.
+ */
+export function buildIdIndex(
+  stack: Stack,
+  options: BuildIdIndexOptions = {},
+): Promise<IdIndex> {
+  const kinds =
+    options.kinds === undefined ? ID_KINDS : options.kinds.map(kindRow);
+  const scope = [
+    ...new Set(
+      (options.scope ?? DEFAULT_ID_SCOPE).map((s) =>
+        toGamePath(s).replace(/\/+$/, ""),
+      ),
+    ),
+  ].sort();
+  const key = JSON.stringify([kinds.map((k) => k.kind).sort(), scope]);
+  let cache = indexes.get(stack);
+  if (!cache) indexes.set(stack, (cache = new Map()));
+  let index = cache.get(key);
+  if (!index) {
+    index = build(stack, kinds, scope);
+    cache.set(key, index);
+    index.catch(() => cache.delete(key));
+  }
+  return index;
+}
+
+/**
+ * Where `id` is defined and who references it, grouped by id kind: the
+ * winning definition, its shadowed duplicates and every reference. A kind
+ * without a definition gets up to 5 near matches; with no `kind` and no match
+ * in any kind, each kind with near matches is listed. Throws `id-unknown-kind`
+ * and the errors of {@link buildIdIndex}.
+ */
+export async function findId(
+  stack: Stack,
+  id: string,
+  options: FindIdOptions = {},
+): Promise<FindIdResult> {
+  const rows = options.kind === undefined ? ID_KINDS : [kindRow(options.kind)];
+  const index = await buildIdIndex(
+    stack,
+    options.scope === undefined ? {} : { scope: options.scope },
+  );
+  const matches: IdKindMatch[] = [];
+  const near = async (match: IdKindMatch) => {
+    if (!match.definition)
+      match.nearMatches = nearMatches(id, await index.ids(match.kind));
+    return match;
+  };
+  for (const row of rows) {
+    const [definition, ...shadowed] = await index.definitions(row.kind, id);
+    const references = index.references.filter(
+      (r) => r.kind === row.kind && r.id === id,
+    );
+    if (definition || references.length > 0 || options.kind !== undefined) {
+      matches.push(
+        await near({
+          kind: row.kind,
+          ...(definition ? { definition } : {}),
+          shadowed,
+          references,
+        }),
+      );
+    }
+  }
+  if (matches.length === 0) {
+    // A miss in every kind: list the kinds that have something close.
+    for (const row of rows) {
+      const match = await near({
+        kind: row.kind,
+        shadowed: [],
+        references: [],
+      });
+      if (match.nearMatches!.length > 0) matches.push(match);
+    }
+  }
+  return { id, kinds: matches };
+}
+
+function kindRow(kind: string): IdKind {
+  const row = ID_KINDS.find((k) => k.kind === kind);
+  if (!row) {
+    throw new ModkitError(
+      "id-unknown-kind",
+      { kind, kinds: ID_KINDS.map((k) => k.kind) },
+      `unknown id kind ${JSON.stringify(kind)}`,
+    );
+  }
+  return row;
+}
+
+/** Up to 5 ids within an edit distance of about a third of `id`'s length, or starting with it; closest first. */
+function nearMatches(id: string, ids: string[]): string[] {
+  const wanted = id.toLowerCase();
+  const limit = Math.max(2, Math.ceil(wanted.length / 3));
+  const scored: [string, number][] = [];
+  for (const candidate of ids) {
+    const lower = candidate.toLowerCase();
+    if (candidate === id) continue;
+    const distance = editDistance(wanted, lower, limit);
+    if (distance <= limit) scored.push([candidate, distance]);
+    else if (wanted.length >= 3 && lower.startsWith(wanted))
+      scored.push([candidate, limit + 1]);
+  }
+  return scored
+    .sort((a, b) => a[1] - b[1] || (a[0] < b[0] ? -1 : 1))
+    .slice(0, NEAR_MATCHES)
+    .map(([c]) => c);
+}
+
+/** Levenshtein distance, or anything above `limit` once it is certain to exceed it. */
+function editDistance(a: string, b: string, limit: number): number {
+  if (Math.abs(a.length - b.length) > limit) return limit + 1;
+  let previous = Array.from({ length: b.length + 1 }, (_, j) => j);
+  for (let i = 1; i <= a.length; i++) {
+    const current = [i];
+    let best = i;
+    for (let j = 1; j <= b.length; j++) {
+      current[j] = Math.min(
+        previous[j]! + 1,
+        current[j - 1]! + 1,
+        previous[j - 1]! + (a[i - 1] === b[j - 1] ? 0 : 1),
+      );
+      best = Math.min(best, current[j]!);
+    }
+    if (best > limit) return limit + 1;
+    previous = current;
+  }
+  return previous[b.length]!;
+}
+
+/** One entry of a merged index (`index/macros.xml`). */
+type IndexEntry = {
+  name: string;
+  file: string;
+  pattern?: RegExp;
+  entry: NonNullable<Definition["entry"]>;
+};
+
+async function build(
+  stack: Stack,
+  kinds: readonly IdKind[],
+  scope: string[],
+): Promise<IdIndex> {
+  const plain = kinds.filter((k) => !("index" in k.definition));
+  const indexed = kinds.filter((k) => "index" in k.definition);
+
+  // Every game path any layer touches, sorted; then the ones we read.
+  const all = new Set<string>();
+  for (const layer of stack.layers) {
+    for (const source of layer.sources) {
+      for (const file of await listSourceFiles(source))
+        all.add(gamePathOf(stack, file));
+    }
+  }
+  const inScope = (path: string) => scope.some((s) => path.startsWith(`${s}/`));
+  const defines = (path: string) =>
+    plain.filter((k) => matchesGlob(path, k.definition.glob));
+  const paths = [...all]
+    .filter((p) => p.endsWith(".xml") && (inScope(p) || defines(p).length > 0))
+    .sort();
+
+  const definitions = new Map<string, Map<string, Definition[]>>(
+    kinds.map((k) => [k.kind, new Map()]),
+  );
+  const references: Reference[] = [];
+  for (const gamePath of paths) {
+    const { doc } = await mergeDocument(stack, gamePath);
+    if (!doc) continue;
+    for (const row of defines(gamePath))
+      collectDefinitions(doc, row, definitions.get(row.kind)!);
+    if (inScope(gamePath)) collectReferences(doc, gamePath, kinds, references);
+  }
+
+  // Index kinds: entries from the merged index; files read when first needed.
+  const entries = new Map<string, IndexEntry[]>();
+  for (const row of indexed)
+    entries.set(row.kind, await readIndex(stack, row.definition.index!));
+  const files = new Map<
+    string,
+    Promise<Map<string, Definition[]> | undefined>
+  >();
+  const fileDefinitions = (row: IdKind, file: string) => {
+    const key = `${row.kind}\0${file}`;
+    let found = files.get(key);
+    if (!found) {
+      found = mergeDocument(stack, file).then(({ doc }) => {
+        if (!doc) return undefined;
+        const map = new Map<string, Definition[]>();
+        collectDefinitions(doc, row, map);
+        return map;
+      });
+      files.set(key, found);
+    }
+    return found;
+  };
+
+  const indexedDefinitions = async (
+    row: IdKind,
+    id: string,
+  ): Promise<Definition[]> => {
+    const list = entries.get(row.kind) ?? [];
+    const withEntry = (defs: Definition[], e: IndexEntry) =>
+      defs.map((d) => ({ ...d, entry: e.entry }));
+    const brokenAt = (
+      e: IndexEntry,
+      broken: Definition["broken"],
+    ): Definition[] => [
+      {
+        kind: row.kind,
+        id,
+        at: e.entry.at,
+        path: e.entry.path,
+        entry: e.entry,
+        broken,
+      },
+    ];
+    const exact = list.find((e) => !e.pattern && e.name === id);
+    if (exact) {
+      const defs = await fileDefinitions(row, exact.file);
+      if (!defs) return brokenAt(exact, "missing-file");
+      return defs.has(id)
+        ? withEntry(defs.get(id)!, exact)
+        : brokenAt(exact, "not-in-file");
+    }
+    // An exact entry wins over a glob; the catch-all `*` counts only if its file defines the id.
+    const globs = list.filter((e) => e.pattern?.test(id));
+    for (const e of [
+      ...globs.filter((g) => g.name !== "*"),
+      ...globs.filter((g) => g.name === "*"),
+    ]) {
+      const defs = await fileDefinitions(row, e.file);
+      if (defs?.has(id)) return withEntry(defs.get(id)!, e);
+    }
+    const glob = globs.find((g) => g.name !== "*");
+    if (!glob) return [];
+    return brokenAt(
+      glob,
+      (await fileDefinitions(row, glob.file)) ? "not-in-file" : "missing-file",
+    );
+  };
+
+  const idLists = new Map<string, Promise<string[]>>();
+  return {
+    kinds: kinds.map((k) => k.kind),
+    scope,
+    references,
+    async definitions(kind, id) {
+      const row = kinds.find((k) => k.kind === kind);
+      if (!row) return [];
+      if ("index" in row.definition) return indexedDefinitions(row, id);
+      return definitions.get(kind)?.get(id) ?? [];
+    },
+    ids(kind) {
+      let list = idLists.get(kind);
+      if (!list) {
+        const row = kinds.find((k) => k.kind === kind);
+        list = (async () => {
+          if (!row) return [];
+          if (!("index" in row.definition))
+            return [...(definitions.get(kind)?.keys() ?? [])].sort();
+          const ids = new Set<string>();
+          for (const e of entries.get(kind) ?? []) {
+            if (!e.pattern) ids.add(e.name);
+            else
+              for (const name of (await fileDefinitions(row, e.file))?.keys() ??
+                [])
+                if (e.pattern.test(name)) ids.add(name);
+          }
+          return [...ids].sort();
+        })();
+        idLists.set(kind, list);
+      }
+      return list;
+    },
+  };
+}
+
+/** The entries of a merged index file: `<entry name value>` children of its root, value made a game path. */
+async function readIndex(
+  stack: Stack,
+  gamePath: string,
+): Promise<IndexEntry[]> {
+  const { doc } = await mergeDocument(stack, gamePath);
+  const entries: IndexEntry[] = [];
+  walk(doc, (el, path) => {
+    if (el.parentNode !== doc?.documentElement || el.tagName !== "entry")
+      return;
+    const name = el.getAttribute("name");
+    const value = el.getAttribute("value");
+    if (name === null || value === null) return;
+    let file = toGamePath(value);
+    if (!file.endsWith(".xml")) file += ".xml";
+    const isGlob = /[*?]/.test(name);
+    entries.push({
+      name,
+      file,
+      ...(isGlob ? { pattern: globPattern(name) } : {}),
+      entry: { at: { ...el.at }, path, name, value },
+    });
+  });
+  return entries;
+}
+
+function globPattern(glob: string): RegExp {
+  const source = glob
+    .replace(/[.+^${}()|[\]\\]/g, "\\$&")
+    .replaceAll("*", ".*")
+    .replaceAll("?", ".");
+  return new RegExp(`^${source}$`);
+}
+
+/** Adds the definitions a row finds in one merged file, in document order. */
+function collectDefinitions(
+  doc: XDocument,
+  row: IdKind,
+  into: Map<string, Definition[]>,
+): void {
+  const { elements, key, depth } = row.definition;
+  const script =
+    doc.documentElement?.tagName === "mdscript"
+      ? doc.documentElement.getAttribute("name")
+      : null;
+  walk(doc, (el, path, level) => {
+    if (!(elements as readonly string[]).includes(el.tagName)) return;
+    if (
+      depth === "root"
+        ? level !== 0
+        : depth === "child"
+          ? level !== 1
+          : level === 0
+    )
+      return;
+    const name = el.getAttribute(key);
+    if (name === null || name === "") return;
+    let id = name;
+    if ("qualified" in row.definition) {
+      if (script === null) return;
+      id = `${script}.${name}`;
+    }
+    const list = into.get(id) ?? [];
+    list.push({ kind: row.kind, id, at: { ...el.at }, path });
+    into.set(id, list);
+  });
+}
+
+/** Adds every reference of the requested kinds in one merged file. */
+function collectReferences(
+  doc: XDocument,
+  gamePath: string,
+  kinds: readonly IdKind[],
+  into: Reference[],
+): void {
+  const expressions = matchesGlob(gamePath, EXPRESSION_FILES);
+  const shapes = kinds.flatMap((row) =>
+    row.attributes
+      .filter((s) => matchesGlob(gamePath, s.in))
+      .map((shape) => ({ row, shape })),
+  );
+  const prefixes = new Map<string, IdKind>();
+  if (expressions)
+    for (const row of kinds) for (const p of row.prefixes) prefixes.set(p, row);
+  const script =
+    doc.documentElement?.tagName === "mdscript"
+      ? doc.documentElement.getAttribute("name")
+      : null;
+
+  walk(doc, (el, path) => {
+    for (const attr of el.attributes) {
+      const add = (row: IdKind, id: string, via: Reference["via"]) => {
+        if (id === "" || (row.notReferences as readonly string[]).includes(id))
+          return;
+        into.push({
+          kind: row.kind,
+          id,
+          at: { ...el.at },
+          path,
+          attribute: attr.name,
+          value: attr.value,
+          via,
+        });
+      };
+      for (const { row, shape } of shapes) {
+        if (
+          shape.attribute !== attr.name ||
+          (shape.elements && !shape.elements.includes(el.tagName))
+        )
+          continue;
+        for (const id of attributeIds(attr.value, shape.form, script))
+          add(row, id, "attribute");
+      }
+      if (expressions && prefixes.size > 0 && attr.name !== "comment") {
+        for (const [prefix, id] of expressionTokens(attr.value)) {
+          const row = prefixes.get(prefix);
+          if (row) add(row, id, "expression");
+        }
+      }
+    }
+  });
+}
+
+const IDENTIFIER = /^[A-Za-z_]\w*$/;
+
+/** The ids an attribute value names in one reference form. */
+function attributeIds(
+  value: string,
+  form: IdKind["attributes"][number]["form"],
+  script: string | null,
+): string[] {
+  const trimmed = value.trim();
+  switch (form) {
+    case "id":
+      return /^[\w.-]+$/.test(trimmed) ? [trimmed] : [];
+    case "list":
+      return trimmed
+        .replace(/^\[(.*)\]$/s, "$1")
+        .split(/[\s,]+/)
+        .filter((item) => /^[\w.-]+$/.test(item));
+    case "literal": {
+      const m = /^'([^'{}$]+)'$/.exec(trimmed);
+      return m ? [m[1]!] : [];
+    }
+    case "local-cue":
+      return script !== null && IDENTIFIER.test(trimmed)
+        ? [`${script}.${trimmed}`]
+        : [];
+  }
+}
+
+/**
+ * The literal `prefix.id` tokens of an expression: `faction.argon` gives
+ * `["faction", "argon"]`, `md.Script.Cue` gives `["md", "Script.Cue"]`.
+ * String literals are skipped, as are property access (`$ship.macro`), a
+ * trailing property (`ware.x.name` still names `x`) aside, and ids built from
+ * variables (`macro.{$x}`, `macro.ship_{$x}`).
+ */
+export function expressionTokens(
+  expression: string,
+): [prefix: string, id: string][] {
+  const tokens: [string, string][] = [];
+  let i = 0;
+  while (i < expression.length) {
+    const ch = expression[i]!;
+    if (ch === "'") {
+      const end = expression.indexOf("'", i + 1);
+      i = end === -1 ? expression.length : end + 1;
+      continue;
+    }
+    if (!/[\w]/.test(ch)) {
+      i++;
+      continue;
+    }
+    // A chain of word segments joined by dots; a segment followed by `{` is spliced from a variable.
+    const start = i;
+    const segments: { word: string; spliced: boolean }[] = [];
+    for (;;) {
+      const word = /^\w*/.exec(expression.slice(i))![0];
+      i += word.length;
+      segments.push({ word, spliced: word === "" || expression[i] === "{" });
+      if (expression[i] !== "." || word === "") break;
+      i++;
+    }
+    while (i < expression.length && /[\w.{}$@]/.test(expression[i]!)) i++;
+    const before = expression[start - 1];
+    if (before !== undefined && /[\w.$@]/.test(before)) continue;
+    const [prefix, ...rest] = segments;
+    const need = prefix!.word === "md" ? 2 : 1;
+    const id = rest.slice(0, need);
+    if (
+      id.length < need ||
+      id.some((s) => s.spliced || !IDENTIFIER.test(s.word))
+    )
+      continue;
+    tokens.push([prefix!.word, id.map((s) => s.word).join(".")]);
+  }
+  return tokens;
+}
+
+/** Visits every element in document order with its XPath (`[n]` only among same-named siblings) and depth (root 0). */
+function walk(
+  doc: XDocument | undefined,
+  visit: (el: XElement, path: string, level: number) => void,
+): void {
+  if (!doc) return;
+  const children = (
+    parent: XDocument | XElement,
+    prefix: string,
+    level: number,
+  ) => {
+    const counts = new Map<string, number>();
+    for (let c = parent.firstChild; c; c = c.nextSibling) {
+      if (c instanceof XElement)
+        counts.set(c.tagName, (counts.get(c.tagName) ?? 0) + 1);
+    }
+    const seen = new Map<string, number>();
+    for (let c = parent.firstChild; c; c = c.nextSibling) {
+      if (!(c instanceof XElement)) continue;
+      const n = (seen.get(c.tagName) ?? 0) + 1;
+      seen.set(c.tagName, n);
+      const path = `${prefix}/${c.tagName}${counts.get(c.tagName)! > 1 ? `[${n}]` : ""}`;
+      visit(c, path, level);
+      children(c, path, level + 1);
+    }
+  };
+  children(doc, "", 0);
+}
