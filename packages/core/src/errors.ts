@@ -18,6 +18,10 @@ export interface ModkitErrorDetailsMap {
   "install-unsupported-catalog": { path: string };
   /** A file read from the install isn't well-formed XML. `source` is the catalog or loose folder it came from. */
   "install-xml-parse": { source: string; gamePath: string; line: number; column: number };
+  /** A paging `cursor` that no earlier result of this query returned, or that the data has since outgrown. */
+  "invalid-cursor": { cursor: string };
+  /** A `sel` for slicing a merged file that doesn't parse, or doesn't give a node-set. */
+  "merge-bad-sel": { sel: string };
   /** `schema` has no XSD for this file: it isn't MD, an aiscript, a library or an XSD. */
   "schema-unknown-file": { file: string };
   /** An XSD `schema` needs, or one it includes, is not in the install. */
@@ -30,6 +34,8 @@ export interface ModkitErrorDetailsMap {
   "schema-sel-no-match": { file: string; sel: string };
   /** A diff `sel` that selects elements at different element paths in the merged `file` (each root first). */
   "schema-ambiguous-sel": { file: string; sel: string; paths: string[][] };
+  /** `mergedText` was given a language that isn't a number of up to 3 digits (`"044"`). */
+  "text-invalid-language": { language: string };
   /**
    * A layer the stack needs is not installed. `dependency` is the content id
    * (or the `top`/`extraLayers` argument); `requiredBy` is the content id that

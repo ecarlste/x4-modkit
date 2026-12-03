@@ -128,8 +128,11 @@ export type MergedFile = {
   /**
    * The document's top-level nodes: the root element, with any comments or
    * processing instructions around it. Empty when no layer has the file.
+   * With a `sel`, the subtrees it matched instead, in document order.
    */
   nodes: MergedNode[];
+  /** With a `sel`: how many subtrees it matched (the length of `nodes`). */
+  matched?: number;
   /** One for every diff op in the stack at this path, in the order they ran. */
   outcomes: OpOutcome[];
   /** The rules this merge relied on that are not `verified`. */
