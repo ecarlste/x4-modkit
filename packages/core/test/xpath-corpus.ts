@@ -106,6 +106,8 @@ export const CORPUS_EXPRESSIONS: string[] = [
   ...FAST_PATH_SHAPES,
   ...FALLBACK_SHAPES,
   // from the merged-file and MCP fixture tests
+  "//faction[@id='xenon']",
+  "/jobs/job[@id='j1']",
   "//debug_text[@comment='m4']",
   "//debug_text[@comment='missing']",
   "count(//debug_text[@comment='m4']) = 2",

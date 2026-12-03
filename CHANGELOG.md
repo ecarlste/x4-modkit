@@ -185,6 +185,19 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - `listFiles(stack, glob, { limit?, cursor? })` lists the game paths matching a glob with every contributing
   file (layer, source, path) in merge order and the rule each used, and `x4-mod-mcp` `list_files` pages it
   (`limit` default 50, `cursor`, `nextCursor`).
+<<<<<<< HEAD
+- Id index: `ID_KINDS`, the id-kind table held as data (macro, component, ware, faction, loadout, job,
+  `md-script`, `md-cue` keyed `Script.Cue`, aiscript), each row with its definition location, reference shapes
+  (attribute names, list attributes, expression prefixes), "not a reference" keywords (faction `player`,
+  `ownerless`), status and evidence. `buildIdIndex(stack, { kinds?, scope? })` reads definitions and references
+  from merged files (layer from provenance; default scope `md`, `aiscripts`, `libraries`, `index`, `maps`
+  opt-in), cached per stack. Macros and components resolve through the merged `index/macros.xml` and
+  `index/components.xml` (inferred): exact entry beats glob, the catch-all `*` counts only if its file defines
+  the id, and an entry whose file is missing or lacks the id is a `broken` definition. `findId(stack, id,
+  { kind?, scope? })` returns per kind the winner, shadowed duplicates and references (`via: attribute |
+  expression`), with up to 5 near matches on a miss. New error code `id-unknown-kind { kind, kinds }`.
+  `x4-mod-mcp` `find_id` pages references (`limit` default 50, `cursor`, `nextCursor`, `invalid-cursor`).
+=======
 - `checkPatches` judges dead content. A `shadowed` copy in a judged layer is `unallowed` when it differs
   canonically from the winner (attribute order, whitespace between elements and comments ignored,
   descendants compared) and `info` with `why: "identical"` otherwise. `ShadowedDefinition` gains
@@ -195,3 +208,4 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
   text. `unread` in a judged layer is always `unallowed`, never allowlistable.
 - Allowlist `def: { layer, kind, id }` entries allow a differing shadowed definition (text ids `{page,t}`,
   spaces ignored); one that allows nothing where it is active is stale. Type `DefMatcher`.
+>>>>>>> origin/feat/core-and-mcp

@@ -44,7 +44,7 @@ export async function listFiles(stack: Stack, glob: string, options: ListFilesOp
 }
 
 /** The game path a source file contributes to: `<rel>` for `extensions/<folder>/<rel>` when that folder is in the stack. */
-function gamePathOf(stack: Stack, file: string): string {
+export function gamePathOf(stack: Stack, file: string): string {
   const m = /^extensions\/([^/]+)\/(.+)$/.exec(file);
   return m && extensionLayer(stack, m[1]!) ? m[2]! : file;
 }

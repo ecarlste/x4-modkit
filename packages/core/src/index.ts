@@ -33,6 +33,25 @@ export {
   type SchemaValue,
 } from "./schema.ts";
 export { isModkitError, ModkitError, type ModkitErrorCode, type ModkitErrorDetailsMap } from "./errors.ts";
+export {
+  buildIdIndex,
+  findId,
+  type BuildIdIndexOptions,
+  type Definition,
+  type FindIdOptions,
+  type FindIdResult,
+  type IdIndex,
+  type IdKindMatch,
+  type Reference,
+} from "./id-index.ts";
+export {
+  DEFAULT_ID_SCOPE,
+  ID_KINDS,
+  type DefinitionSpec,
+  type IdKind,
+  type IdKindName,
+  type ReferenceShape,
+} from "./id-kinds.ts";
 export { mergedFile, type MergedFileOptions } from "./merge/merged-file.ts";
 export { listFiles, type ListFilesOptions } from "./merge/list-files.ts";
 export { mergedText, type MergedText, type TextEntry } from "./merge/text.ts";
