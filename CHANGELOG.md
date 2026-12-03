@@ -53,6 +53,24 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
   `{ cycle }` and `stack-invalid-order` `{ order, layers }`.
 - The `stack` tool's `stack` argument takes `extraLayers`, `disabled` and `order`, and `top` defaults to
   `X4_MOD_PATH` (vanilla when unset).
+- `mergedFile(stack, gamePath)` merges one game path through the stack the way the game does (rules 1 and 2:
+  diffs, orphans and new files): the final tree as plain JSON (`nodes`), each element's provenance
+  (`Location`: layer, source, game path, line), an `OpOutcome` for every diff op, and the non-verified rules it
+  relied on. `sel`/`if` are full XPath 1.0 (npm `xpath` on an own DOM built from saxes), with the game's
+  missing space in `or.='…'` inserted. Ops: `add` (append, `before`, `after`, `prepend`, `type="@x"`; any other
+  `pos` is `bad-pos`), `replace` (element, attribute, text, root, multi-child; element to text only is
+  `text-replace`) and `remove`. `sel` matching 0 or several nodes is `no-match`/`multi-match`; `silent` is
+  recorded; a false `if` gives `if-false` without evaluating `sel`, and a relative `if` is false. A leading BOM
+  is stripped and comments are kept. `mergedXml(file)` serializes the result.
+- `MERGE_RULES`: the merge rule table as data, each row `verified | documented | inferred` with its evidence.
+  Settled and flagged inferred: `bad-sel`/`bad-if` outcome kinds for XPath that doesn't parse (or a `sel` that
+  gives no node-set or a node the op can't act on), a relative `sel` matches nothing, a root replace with
+  several elements inserts them all, op content keeps text and comments, a `text()` target is replaced by the
+  content, and a 0-byte file contributes nothing.
+- `mergedFile` throws `install-xml-parse` `{ source, gamePath, line, column }` for a file that is not well-formed.
+- `x4-mod-mcp` `get_merged_file` tool: the merged XML, op-outcome counts by layer and the non-verified rules
+  relied on.
+- `x4-modkit/testing` `diff()` accepts any `pos` and a string `silent`, for invalid-op fixtures.
 - `schema(stack, { file, path } | { file, sel })` answers what attributes (type, required, default, fixed, enum
   values, documentation) and children (with total occurrence counts) are allowed at an element, read from the
   base game layer's XSDs (`libraries/md.xsd`, `aiscripts.xsd`, `common.xsd`, `diff.xsd` and the per-library

@@ -32,6 +32,7 @@
     "prepack": "npm run build"
   },
   "dependencies": {
-    "saxes": "^6.0.0"
+    "saxes": "^6.0.0",
+    "xpath": "^0.0.36"
   }
 }

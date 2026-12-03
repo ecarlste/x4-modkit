@@ -33,3 +33,15 @@ export {
   type SchemaValue,
 } from "./schema.ts";
 export { isModkitError, ModkitError, type ModkitErrorCode, type ModkitErrorDetailsMap } from "./errors.ts";
+export { mergedFile } from "./merge/merged-file.ts";
+export { mergedXml } from "./merge/serialize.ts";
+export { MERGE_RULES, type MergeRule, type RuleStatus } from "./merge/rules.ts";
+export type {
+  Location,
+  MergedElement,
+  MergedFile,
+  MergedNode,
+  OpKind,
+  OpOutcome,
+  OpOutcomeKind,
+} from "./merge/types.ts";
