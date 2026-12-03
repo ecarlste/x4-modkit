@@ -103,22 +103,17 @@ describe("text id kind: definitions per language (rule 4)", () => {
     const index = await buildIdIndex(await resolveStack(install.path, "mod"));
 
     expect(index.languages).toEqual(["044", "049"]);
-    expect(await index.ids("text", "044")).toEqual(["{1001,1}", "{1001,2}"]);
-    expect(await index.ids("text", "049")).toEqual(["{1001,1}"]);
+    // Plain JSON: every definition listed, by kind, language, id; the winner (last write) first.
+    expect(JSON.parse(JSON.stringify(index))).toEqual(index);
     expect(
-      (await index.definitions("text", "{1001,1}", "049")).map(
-        (d) => d.at.layer,
-      ),
-    ).toEqual(["vanilla"]);
-    expect(
-      (await index.definitions("text", "{1001,1}")).map((d) => [
-        d.language,
-        d.at.layer,
-      ]),
+      index.definitions
+        .filter((d) => d.kind === "text")
+        .map((d) => [d.language, d.id, d.at.layer]),
     ).toEqual([
-      ["044", "mod"],
-      ["044", "vanilla"],
-      ["049", "vanilla"],
+      ["044", "{1001,1}", "mod"],
+      ["044", "{1001,1}", "vanilla"],
+      ["044", "{1001,2}", "vanilla"],
+      ["049", "{1001,1}", "vanilla"],
     ]);
   });
 

@@ -93,8 +93,31 @@ export type BuildIdIndexOptions = {
   languages?: string[];
 };
 
-/** Where every id of the indexed kinds is defined, and every reference to one. Cached per stack. */
+/**
+ * Where every id of the indexed kinds is defined, and every reference to one.
+ * Plain JSON. Cached per stack and options.
+ */
 export type IdIndex = {
+  kinds: IdKindName[];
+  scope: string[];
+  /** The text languages indexed, sorted. */
+  languages: string[];
+  /** Every reference found, by game path, then document order. */
+  references: Reference[];
+  /**
+   * Every definition of every indexed id (broken ones included): by kind in
+   * `kinds` order, then (text) language, then id sorted as {@link findId}
+   * lists near matches; each id's winner first, then its shadowed duplicates.
+   * Text: the last write first, earlier writes after it in write order.
+   */
+  definitions: Definition[];
+};
+
+/**
+ * The id index as {@link findId} and the reference check use it: definitions
+ * looked up per id, index kinds' files read when first needed. Internal.
+ */
+export type LazyIdIndex = {
   kinds: IdKindName[];
   scope: string[];
   /** The text languages indexed, sorted. */
@@ -150,7 +173,8 @@ export type IdKindMatch = {
 export type FindIdResult = { id: string; kinds: IdKindMatch[] };
 
 const NEAR_MATCHES = 5;
-const indexes = new WeakMap<Stack, Map<string, Promise<IdIndex>>>();
+const indexes = new WeakMap<Stack, Map<string, Promise<LazyIdIndex>>>();
+const plainIndexes = new WeakMap<LazyIdIndex, Promise<IdIndex>>();
 
 /**
  * Builds the id index over the requested kinds: every definition from the
@@ -160,10 +184,31 @@ const indexes = new WeakMap<Stack, Map<string, Promise<IdIndex>>>();
  * Built on first use and cached per stack. Throws `id-unknown-kind`,
  * `text-invalid-language`, `install-xml-parse` and the install read errors.
  */
-export function buildIdIndex(
+export async function buildIdIndex(stack: Stack, options: BuildIdIndexOptions = {}): Promise<IdIndex> {
+  const index = await idIndex(stack, options);
+  let plain = plainIndexes.get(index);
+  if (!plain) plainIndexes.set(index, (plain = listDefinitions(index)));
+  return plain;
+}
+
+/** Every definition of a lazy index, eagerly, as plain data. */
+async function listDefinitions(index: LazyIdIndex): Promise<IdIndex> {
+  const definitions: Definition[] = [];
+  for (const kind of index.kinds) {
+    const languages = "perLanguage" in kindRow(kind).definition ? index.languages : [undefined];
+    for (const language of languages) {
+      for (const id of await index.ids(kind, language)) definitions.push(...(await index.definitions(kind, id, language)));
+    }
+  }
+  const { kinds, scope, languages, references } = index;
+  return { kinds, scope, languages, references, definitions };
+}
+
+/** The lazy id index {@link buildIdIndex} lists, cached per stack and options. Internal. */
+export function idIndex(
   stack: Stack,
   options: BuildIdIndexOptions = {},
-): Promise<IdIndex> {
+): Promise<LazyIdIndex> {
   const kinds =
     options.kinds === undefined ? ID_KINDS : options.kinds.map(kindRow);
   const scope = [
@@ -219,7 +264,7 @@ export async function findId(
 ): Promise<FindIdResult> {
   const rows: readonly IdKind[] =
     options.kind === undefined ? ID_KINDS : [kindRow(options.kind)];
-  const index = await buildIdIndex(stack, {
+  const index = await idIndex(stack, {
     ...(options.scope === undefined ? {} : { scope: options.scope }),
     ...(options.languages === undefined
       ? {}
@@ -353,7 +398,7 @@ async function build(
   kinds: readonly IdKind[],
   scope: string[],
   requestedLanguages: string[] | undefined,
-): Promise<IdIndex> {
+): Promise<LazyIdIndex> {
   const text = kinds.find((k) => "perLanguage" in k.definition);
   const plain = kinds.filter(
     (k) => !("index" in k.definition) && !("perLanguage" in k.definition),

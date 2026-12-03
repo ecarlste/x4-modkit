@@ -339,8 +339,7 @@ export type IdIndex = {
     scope: string[];
     languages: string[];
     references: Reference[];
-    definitions(kind: string, id: string, language?: string): Promise<Definition[]>;
-    ids(kind: string, language?: string): Promise<string[]>;
+    definitions: Definition[];
 };
 
 // @public (undocumented)

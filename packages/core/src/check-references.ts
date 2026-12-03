@@ -1,7 +1,7 @@
 import { hasMatcher, refMatches, type Allowlist, type AllowlistEntry } from "./allowlist.ts";
 import { checkAllowlist, resolveCheckStacks, stackRuns, type CheckRunsOptions, type CheckStackOptions, type StackResolver } from "./check-runs.ts";
 import { isModkitError } from "./errors.ts";
-import { buildIdIndex, type IdIndex, type Reference } from "./id-index.ts";
+import { idIndex, type LazyIdIndex, type Reference } from "./id-index.ts";
 import { ID_KINDS } from "./id-kinds.ts";
 import { buildReport, entryRef, EntryUsage, FindingSet, notCheckedReport, type CheckReport, type Finding } from "./report.ts";
 import { summarizeStack, type StackSummary } from "./stack.ts";
@@ -129,7 +129,7 @@ export async function checkReferences(options: CheckReferencesOptions): Promise<
     let anyJudged = false;
     for (const [s, checked] of stacks.entries()) {
       for (const { id, stack: run } of await stackRuns(install, checked, s, stacks.length, options.orders, options.resolveStack)) {
-        const index = await buildIdIndex(run, { languages, ...(options.scope === undefined ? {} : { scope: options.scope }) });
+        const index = await idIndex(run, { languages, ...(options.scope === undefined ? {} : { scope: options.scope }) });
         const references: ResolvedReference[] = [];
         for (const reference of index.references) {
           if (judge.includes(reference.at.layer)) anyJudged = true;
@@ -156,7 +156,7 @@ const PER_LANGUAGE_KINDS = new Set<string>(ID_KINDS.filter((k) => "perLanguage" 
  * `languages`, or only in its own language when the reference is nested in a
  * text entry (`reference.language`).
  */
-async function resolve(index: IdIndex, reference: Reference, languages: string[]): Promise<ResolvedReference["defined"]> {
+async function resolve(index: LazyIdIndex, reference: Reference, languages: string[]): Promise<ResolvedReference["defined"]> {
   const defined = async (language?: string) =>
     (await index.definitions(reference.kind, reference.id, language)).some((d) => d.broken === undefined);
   if (!PER_LANGUAGE_KINDS.has(reference.kind)) return defined();
