@@ -65,6 +65,17 @@ describe("loadAllowlist", () => {
     ).toHaveLength(1);
   });
 
+  test("reads ref entries; a ref needs a layer, kind and id", async () => {
+    const entries = [{ ref: { layer: "mod", kind: "text", id: "{1001, 2}" }, reason: "page added by a later patch" }];
+    await using dir = await allowlistFile({ entries });
+
+    expect(loadAllowlist(dir.file)).toEqual({ entries });
+    expect((await lintProblems({ entries: [{ ref: { layer: "mod", id: "x" }, reason: "r" }] })).problems).toContainEqual({
+      at: ["entries", 0, "ref", "kind"],
+      message: expect.any(String),
+    });
+  });
+
   test("an entry without a reason is invalid, naming where", async () => {
     const details = await lintProblems({ entries: [{ op: { layer: "m", file: "f.xml", sel: "/a", outcome: "no-match" } }] });
 
