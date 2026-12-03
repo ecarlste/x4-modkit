@@ -30,6 +30,13 @@ export type OpMatcher =
 export type DefMatcher = { layer: string; kind: string; id: string };
 
 /**
+ * Accepts a dangling reference: every reference from `layer` to that `kind`
+ * (`macro`, `ware`, `md-cue`, `text`…) and `id`, in every language for text.
+ * A text id is `{page,t}`; spaces in it are ignored.
+ */
+export type RefMatcher = { layer: string; kind: string; id: string };
+
+/**
  * Accepts every debug-log line whose text (the line with its
  * `[channel] time ` prefix stripped) the regex `match` finds a match in,
  * whatever its level. `example` is a real line `match` must match (checked
@@ -68,10 +75,10 @@ export type AllowlistEnvelope = {
 };
 
 /**
- * Exactly one matcher per entry. More matcher kinds (`log`, `ref`, `def`)
+ * Exactly one matcher per entry: `op`, `log`, `def` or `ref`. More matcher kinds
  * join this union; each check reads only the kinds it judges.
  */
-export type AllowlistMatcher = { op: OpMatcher } | { log: LogMatcher } | { def: DefMatcher };
+export type AllowlistMatcher = { op: OpMatcher } | { log: LogMatcher } | { def: DefMatcher } | { ref: RefMatcher };
 
 export type AllowlistEntry = AllowlistEnvelope & AllowlistMatcher;
 
@@ -117,6 +124,13 @@ const defMatcher = z.strictObject({
 });
 const _defMatcher: SameType<z.infer<typeof defMatcher>, DefMatcher> = true;
 
+const refMatcher = z.strictObject({
+  layer: nonEmpty.describe("The content id of the layer the reference is in (by provenance)."),
+  kind: nonEmpty.describe("The id kind: macro, component, ware, faction, loadout, job, md-script, md-cue, aiscript or text."),
+  id: nonEmpty.describe("The id; for text, {page,t}. Covers every language."),
+});
+const _refMatcher: SameType<z.infer<typeof refMatcher>, RefMatcher> = true;
+
 const envelope = {
   reason: nonEmpty.refine((s) => s.trim() !== "", "reason must not be blank").describe("Why this exception is accepted."),
   issue: z
@@ -139,7 +153,7 @@ const envelope = {
 const _envelope: SameType<z.infer<z.ZodObject<typeof envelope>>, AllowlistEnvelope> = true;
 
 /** The matcher kinds, by key. Add a kind here and to {@link AllowlistMatcher}. */
-const matchers = { op: opMatcher, log: logMatcher, def: defMatcher };
+const matchers = { op: opMatcher, log: logMatcher, def: defMatcher, ref: refMatcher };
 const MATCHER_KEYS = Object.keys(matchers);
 
 const entry = z
@@ -290,5 +304,15 @@ export function defMatches(
 ): boolean {
   const d = outcome.definition;
   if (!d || matcher.layer !== outcome.at.layer || matcher.kind !== d.kind) return false;
-  return d.kind === "text" ? matcher.id.replace(/\s+/g, "") === d.id.replace(/\s+/g, "") : matcher.id === d.id;
+  return sameId(d.kind, matcher.id, d.id);
+}
+
+/** Whether a ref matcher accepts a reference: same layer (by provenance), kind and id. Internal. */
+export function refMatches(matcher: RefMatcher, reference: { kind: string; id: string; at: { layer: string } }): boolean {
+  return matcher.layer === reference.at.layer && matcher.kind === reference.kind && sameId(reference.kind, matcher.id, reference.id);
+}
+
+/** Ids compare exactly, except that spaces in a text id `{page,t}` are ignored. */
+function sameId(kind: string, a: string, b: string): boolean {
+  return kind === "text" ? a.replace(/\s+/g, "") === b.replace(/\s+/g, "") : a === b;
 }
