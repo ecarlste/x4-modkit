@@ -3,6 +3,7 @@ import { mergedFile, mergedXml, ModkitError, summarizeStack, type MergeRule, typ
 import { z } from "zod";
 import type { ToolContext } from "../server.ts";
 import { withModkitErrors } from "./errors.ts";
+import { idKind, opOutcomeKind } from "./open-enum.ts";
 import { stackFromInput, stackInput, stackSummary } from "./stack.ts";
 
 /** The XML piece size: pieces end after the last `>` within it. */
@@ -26,7 +27,7 @@ const location = z.object({
 });
 
 const opOutcome = z.object({
-  kind: z.string().describe("An open enum: applied, if-false, no-match, multi-match, orphan, text-replace, bad-pos, …"),
+  kind: opOutcomeKind().describe("An open enum: applied, if-false, no-match, multi-match, orphan, text-replace, bad-pos, …"),
   op: z
     .enum(["add", "replace", "remove", "append", "file"])
     .describe('The diff op; "append" for a rule-3 shadowed definition, "file" for an unread file.'),
@@ -37,7 +38,7 @@ const opOutcome = z.object({
   target: z.string(),
   opIndex: z.number().int(),
   definition: z
-    .object({ kind: z.string(), id: z.string(), winner: location, identical: z.boolean() })
+    .object({ kind: idKind(), id: z.string(), winner: location, identical: z.boolean() })
     .optional()
     .describe("For shadowed: the id kind and id that lost, where the winning definition is, and whether the loser equals it canonically."),
 }) satisfies z.ZodType<OpOutcome>;
@@ -51,7 +52,7 @@ const output = z.object({
   totalLength: z.number().int().describe("The length of the whole XML (or sel slice), in characters."),
   matched: z.number().int().optional().describe("With sel: how many subtrees it matched."),
   outcomeCounts: z
-    .record(z.string(), z.record(z.string(), z.number().int()))
+    .record(z.string(), z.record(opOutcomeKind(), z.number().int()))
     .describe("Op outcomes by layer id, then by kind (an open enum), for every diff op at this path."),
   outcomes: z.array(opOutcome).optional().describe("With outcomes: true, this page of the op outcomes in the order they ran."),
   rules: z.array(mergeRule).describe("The merge rules this file relied on that are not verified in game."),

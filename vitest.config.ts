@@ -17,6 +17,19 @@ export default defineConfig({
         extends: true,
         test: { name: "mcp", root: "./packages/mcp", include: ["test/**/*.test.ts"] },
       },
+      {
+        // The behavioural contract tests: the release tag's copy is replayed against later code.
+        extends: true,
+        test: { name: "contract", root: "./contract/tests", include: ["**/*.test.ts"] },
+      },
+      {
+        extends: true,
+        test: { name: "scripts", root: "./scripts", include: ["test/**/*.test.ts"] },
+      },
+      // `npm run contract:replay` extracts the last release tag's contract tests here.
+      ...(process.env.X4_MODKIT_REPLAY
+        ? [{ extends: true, test: { name: "replay", root: "./contract/.replay", include: ["**/*.test.ts"] } }]
+        : []),
     ],
   },
 });

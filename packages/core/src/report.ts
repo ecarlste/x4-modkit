@@ -1,13 +1,13 @@
 import { readFileSync } from "node:fs";
 import { z } from "zod";
 import { isActive, type AllowlistEnvelope, type WhenContext } from "./allowlist.ts";
-import type { ModkitError } from "./errors.ts";
+import { MODKIT_ERROR_CODES, type ModkitError } from "./errors.ts";
 import { jsonSchemaOf, openEnum, type SameType } from "./json-schema.ts";
 import type { LogCheckReport } from "./check-log.ts";
 import type { FileRead, KnownLogMessage, LogHeader, LogLine } from "./log.ts";
-import type { IdKindName } from "./id-kinds.ts";
+import { ID_KINDS, type IdKindName } from "./id-kinds.ts";
 import type { Reference } from "./id-index.ts";
-import type { DiffLint, Location, OpOutcome } from "./merge/types.ts";
+import type { DiffLint, Location, OpOutcome, OpOutcomeKind } from "./merge/types.ts";
 import type { StackSummary } from "./stack.ts";
 
 /** Which check made a report. An open enum. */
@@ -85,10 +85,14 @@ const modkitVersion = (
 
 const int = z.number().int();
 
+/** The id kinds known to this version, an open enum. */
+const ID_KIND_NAMES = ID_KINDS.map((k) => k.kind);
+
 const location = z.object({ layer: z.string(), source: z.string(), gamePath: z.string(), line: int.optional() });
 const _location: SameType<z.infer<typeof location>, Location> = true;
 
-const OP_OUTCOME_KINDS = [
+/** The op-outcome kinds known to this version. {@link OpOutcomeKind} is an open enum: a later minor release may add kinds. */
+export const OP_OUTCOME_KINDS: readonly OpOutcomeKind[] = [
   "applied",
   "if-false",
   "no-match",
@@ -111,7 +115,7 @@ const opOutcome = z.object({
   at: location,
   target: z.string(),
   opIndex: int,
-  definition: z.object({ kind: z.string(), id: z.string(), winner: location, identical: z.boolean() }).optional(),
+  definition: z.object({ kind: openEnum(ID_KIND_NAMES), id: z.string(), winner: location, identical: z.boolean() }).optional(),
 });
 const _opOutcome: SameType<z.infer<typeof opOutcome>, OpOutcome> = true;
 
@@ -194,7 +198,7 @@ const diffLint = z.object({
 const _diffLint: SameType<z.infer<typeof diffLint>, DiffLint> = true;
 
 const reference = z.object({
-  kind: z.string(),
+  kind: openEnum(ID_KIND_NAMES),
   id: z.string(),
   at: location,
   path: z.string(),
@@ -213,7 +217,7 @@ const subject = z.discriminatedUnion("kind", [
   z.object({
     kind: z.literal("reference").meta({ "x-open-enum": SUBJECT_KINDS }),
     reference,
-    idKind: z.string(),
+    idKind: openEnum(ID_KIND_NAMES),
     languages: z.array(z.string()).optional(),
   }),
 ]);
@@ -231,7 +235,7 @@ const count = int.nonnegative();
 const checkReport = z.object({
   check: openEnum(["patches", "log", "references"]),
   status: z.enum(["pass", "fail", "not-checked"]),
-  reason: z.object({ code: openEnum([]), details: z.record(z.string(), z.unknown()) }).optional(),
+  reason: z.object({ code: openEnum([...MODKIT_ERROR_CODES, "nothing-to-check"]), details: z.record(z.string(), z.unknown()) }).optional(),
   modkit: z.object({ version: z.string() }),
   stack: stackSummary.optional(),
   runs: z.array(z.object({ id: z.string(), order: z.array(z.string()) })),

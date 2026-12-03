@@ -10,6 +10,7 @@ import {
 import { z } from "zod";
 import type { ToolContext } from "../server.ts";
 import { withModkitErrors } from "./errors.ts";
+import { idKind } from "./open-enum.ts";
 import { stackFromInput, stackInput, stackSummary } from "./stack.ts";
 
 const DEFAULT_LIMIT = 50;
@@ -22,7 +23,7 @@ const location = z.object({
 });
 
 const definition = z.object({
-  kind: z.string(),
+  kind: idKind(),
   id: z.string(),
   at: location.describe("The defining element's provenance."),
   path: z.string().describe("The defining element's XPath in the merged file."),
@@ -50,7 +51,7 @@ const definition = z.object({
 }) satisfies z.ZodType<Definition>;
 
 const reference = z.object({
-  kind: z.string(),
+  kind: idKind(),
   id: z.string(),
   at: location.describe("The referencing element's provenance."),
   path: z
@@ -79,9 +80,7 @@ const output = z.object({
   id: z.string(),
   kinds: z.array(
     z.object({
-      kind: z
-        .string()
-        .describe(
+      kind: idKind().describe(
           "The id kind (an open enum): macro, component, ware, faction, loadout, job, md-script, md-cue, aiscript, text, …",
         ),
       language: z

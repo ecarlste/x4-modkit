@@ -59,6 +59,34 @@ export interface ModkitErrorDetailsMap {
 
 export type ModkitErrorCode = keyof ModkitErrorDetailsMap;
 
+/**
+ * The error codes known to this version, in no particular order. `ModkitError.code`
+ * is an open enum: a later minor release may add codes.
+ */
+export const MODKIT_ERROR_CODES: readonly ModkitErrorCode[] = Object.keys({
+  "config-missing-key": true,
+  "config-ambiguous-mod-path": true,
+  "install-missing-catalog": true,
+  "install-md5-mismatch": true,
+  "install-unsupported-catalog": true,
+  "install-xml-parse": true,
+  "invalid-cursor": true,
+  "merge-bad-sel": true,
+  "schema-unknown-file": true,
+  "schema-missing-xsd": true,
+  "schema-unknown-path": true,
+  "schema-unsupported-sel": true,
+  "schema-sel-no-match": true,
+  "schema-ambiguous-sel": true,
+  "id-unknown-kind": true,
+  "text-invalid-language": true,
+  "stack-missing-dependency": true,
+  "stack-dependency-cycle": true,
+  "stack-invalid-order": true,
+  "log-unreadable": true,
+  "allowlist-invalid": true,
+} satisfies Record<ModkitErrorCode, true>) as ModkitErrorCode[];
+
 /** An expected failure with a stable `code` and typed `details`. Any other throw is a bug. */
 export class ModkitError<C extends ModkitErrorCode = ModkitErrorCode> extends Error {
   override readonly name = "ModkitError";
