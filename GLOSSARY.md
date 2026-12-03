@@ -63,3 +63,11 @@ _Avoid_: Declaration
 **Reference**:
 A place in a merged file that names an id of some kind and expects it to be defined elsewhere.
 _Avoid_: Usage, link
+
+**Contract**:
+The surface of x4-modkit and its MCP server that consumers depend on and that a minor or patch release never breaks.
+_Avoid_: API (when meaning the whole surface), interface
+
+**Breaking change**:
+A change after which some consumer that relied on the contract no longer works. It always means a new major version.
+_Avoid_: Incompatible change, API change

@@ -1,6 +1,6 @@
 # 0001: Toolchain and distribution
 
-**Status:** Accepted, 2026-12-01
+**Status:** Accepted, 2026-12-01. Versioning superseded by [ADR 0002](0002-versioning-and-contract.md)
 **Ticket:** [Package shape, runtime and distribution](https://github.com/ecarlste/x4-modkit/issues/2)
 
 ## Context
@@ -26,7 +26,7 @@ Facts that constrained the choice:
 - **Runtime:** ESM only, `engines.node: ">=26"`, with `.nvmrc` set to `26` and read by CI. Source is TypeScript limited to erasable syntax, so it runs directly under Node 26 in development.
 - **TypeScript:** TS 7 and `@types/node@^26`. The tsconfig uses `module: "nodenext"`, `target`/`lib: "esnext"`, `strict`, `erasableSyntaxOnly`, `verbatimModuleSyntax` and `rewriteRelativeImportExtensions` (imports are written as `./x.ts`), and emits declarations. `tsc --noEmit` runs as its own `typecheck` script.
 - **Tests:** Vitest, with `"test": "vitest"`. It watches in a terminal and runs once in CI. A single root config covers both packages through `test.projects`.
-- **Distribution:** both packages are published to npm from CI when a tag is pushed, as compiled JS + `.d.ts`. Versions stay `0.x`, and each README says the API may change in any minor release before 1.0. Mod repos depend on `x4-modkit` with a `^0.x` range.
+- **Distribution:** both packages are published to npm from CI when a tag is pushed, as compiled JS + `.d.ts`. _(Superseded by ADR 0002: lockstep strict semver from 1.0.0.)_
 - **Plugin:** an MCP-only plugin whose `.mcp.json` runs `npx -y x4-mod-mcp@<pinned version>`. Users install it with `claude plugin marketplace add ecarlste/x4-modkit` and then `claude plugin install x4-modkit`. Later efforts add skills, agents and hooks to this same plugin.
 
 ## Considered and rejected
@@ -41,7 +41,7 @@ Facts that constrained the choice:
 
 ## Consequences
 
-- npm publishing moves into scope. A stable API for outside users stays out of scope until 1.0.
+- npm publishing moves into scope. (ADR 0002 also brings a stable API into scope.)
 - Release CI has to publish both packages and bump the version pinned in `plugin/.mcp.json` and the plugin manifest in the same release.
 - `enum`, `namespace` and constructor parameter properties are off-limits in source.
 - This ADR is the reference when the four repos are converted.
