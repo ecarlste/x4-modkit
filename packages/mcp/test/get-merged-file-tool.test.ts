@@ -8,7 +8,7 @@ import { connect } from "./helpers.ts";
 const PATH = "md/a.xml";
 
 async function install() {
-  return fakeInstall({
+  return await fakeInstall({
     vanilla: layer({ catalogs: [{ [PATH]: "<r><a/><a/></r>" }] }),
     extensions: {
       dlc: layer({

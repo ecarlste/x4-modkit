@@ -14,7 +14,7 @@ const script = (name: string, ...exacts: string[]) =>
  * (one in md/, which the id index reads), and the judged `mod` doesn't touch them.
  */
 async function install() {
-  return fakeInstall({
+  return await fakeInstall({
     vanilla: layer({ catalogs: [{ "libraries/wares.xml": '<wares><ware id="energycells"/></wares>' }] }),
     extensions: {
       swi: layer({

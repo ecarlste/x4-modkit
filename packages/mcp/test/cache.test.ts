@@ -8,7 +8,7 @@ const PATH = "libraries/wares.xml";
 
 /** Vanilla wares plus two independent mods, each adding one ware. */
 async function install() {
-  return fakeInstall({
+  return await fakeInstall({
     vanilla: layer({ catalogs: [{ [PATH]: '<wares><ware id="v"/></wares>' }] }),
     extensions: {
       moda: layer({

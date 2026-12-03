@@ -194,7 +194,7 @@ describe("findId: library kinds", () => {
 
 describe("findId: macros resolve through the merged index (inferred)", () => {
   async function macroInstall() {
-    return fakeInstall({
+    return await fakeInstall({
       vanilla: layer({
         catalogs: [
           {
@@ -320,7 +320,7 @@ describe("findId: macros resolve through the merged index (inferred)", () => {
 
 describe("findId: MD, aiscripts and expression references", () => {
   async function scriptInstall() {
-    return fakeInstall({
+    return await fakeInstall({
       vanilla: layer({
         catalogs: [
           {
@@ -401,7 +401,7 @@ describe("findId: MD, aiscripts and expression references", () => {
 
 describe("findId: near matches, kinds and scope", () => {
   async function waresInstall() {
-    return fakeInstall({
+    return await fakeInstall({
       vanilla: layer({
         catalogs: [
           {

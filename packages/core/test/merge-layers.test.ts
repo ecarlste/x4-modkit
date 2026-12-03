@@ -319,7 +319,7 @@ describe("source order within a layer", () => {
 describe("extension patching: extensions/<folder>/<rel>", () => {
   /** #14's setup: T (folder x4mk_difftarget) ships an md script; P patches it at extensions/x4mk_difftarget/…. */
   async function targetAndPatch(patchFiles: Record<string, string>) {
-    return fakeInstall({
+    return await fakeInstall({
       vanilla: layer({ catalogs: [{ "md/other.xml": "<x/>" }] }),
       extensions: {
         x4mk_difftarget: layer({
@@ -414,7 +414,7 @@ describe("rule 5: subst_ replaces whole, before every ext_ diff", () => {
   /** #14 L4: T < d1 < s < d2. s substitutes T's file; d1, s and d2 each diff it. */
   async function l4() {
     const target = `extensions/x4mk_difftarget/${L4}`;
-    return fakeInstall({
+    return await fakeInstall({
       vanilla: layer({ catalogs: [{ "md/other.xml": "<x/>" }] }),
       extensions: {
         x4mk_difftarget: layer({ content: contentXml({ id: "t" }), loose: { [L4]: "<mdscript><base/></mdscript>" } }),
@@ -539,7 +539,7 @@ describe("rule 6: unread paths contribute nothing", () => {
 
 describe("listFiles", () => {
   async function install() {
-    return fakeInstall({
+    return await fakeInstall({
       vanilla: layer({ catalogs: [{ "libraries/wares.xml": "<wares/>", "md/a.xml": "<mdscript/>", "ui/x.lua": "" }] }),
       extensions: {
         dlc: layer({

@@ -7,7 +7,7 @@ import { connect, farSide } from "./helpers.ts";
 
 async function install(missing = ["ware.nosuch0"]) {
   const exacts = missing.map((e) => `<set_value name="$x" exact="${e}"/>`).join("");
-  return fakeInstall({
+  return await fakeInstall({
     vanilla: layer({ catalogs: [{ "libraries/wares.xml": '<wares><ware id="food"/></wares>' }] }),
     extensions: {
       mod: layer({

@@ -7,7 +7,7 @@ async function install(references: number) {
     { length: references },
     (_, i) => `<job id="j${i}"><owner exact="argon"/></job>`,
   ).join("");
-  return fakeInstall({
+  return await fakeInstall({
     vanilla: layer({
       catalogs: [
         {

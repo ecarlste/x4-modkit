@@ -8,7 +8,7 @@ import { fromJSONSchema } from "zod";
 
 /** Vanilla ships md/a.xml; `swi` patches it (one miss); `mod` on top of swi patches it too. */
 async function install(modFiles: Record<string, string>) {
-  return fakeInstall({
+  return await fakeInstall({
     vanilla: layer({ catalogs: [{ "md/a.xml": "<r><a/></r>", "md/b.xml": "<r/>" }] }),
     extensions: {
       swi: layer({
@@ -259,7 +259,7 @@ describe("checkPatches", () => {
      * /r/a remove misses when swi loads first. /r/nope misses in both.
      */
     async function peers() {
-      return fakeInstall({
+      return await fakeInstall({
         vanilla: layer({ catalogs: [{ "md/a.xml": "<r><a/></r>" }] }),
         extensions: {
           hh: layer({
@@ -351,7 +351,7 @@ describe("checkPatches", () => {
   describe("two stacks judged together", () => {
     /** mod optionally depends on swi; swi adds /r/s, which mod removes: a miss only when swi is disabled. */
     async function optionalSwi() {
-      return fakeInstall({
+      return await fakeInstall({
         vanilla: layer({ catalogs: [{ "md/a.xml": "<r><a/></r>" }] }),
         extensions: {
           swi: layer({ content: contentXml({ id: "swi" }), loose: { "md/a.xml": diff({ op: "add", sel: "/r", content: "<s/>" }) } }),

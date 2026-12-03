@@ -312,3 +312,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - The `schema` tool answers a `sel` through the merged file of the default stack (`X4_MOD_PATH`'s mod on top,
   else vanilla), so a sel can select what the mod adds; XSDs still come from vanilla. A query with both or
   neither of `path` and `sel` is the new error `schema-invalid-query` `{ given }`, from `schema()` and the tool.
+
+### Fixed
+
+- `readCatalogEntry` called without a `.dat` handle now waits for the read to finish before it closes the
+  file it opened (#71).

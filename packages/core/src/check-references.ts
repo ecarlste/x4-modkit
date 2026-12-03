@@ -170,7 +170,7 @@ const PER_LANGUAGE_KINDS = new Set<string>(ID_KINDS.filter((k) => "perLanguage" 
 async function resolve(index: LazyIdIndex, reference: Reference, languages: string[]): Promise<ResolvedReference["defined"]> {
   const defined = async (language?: string) =>
     (await index.definitions(reference.kind, reference.id, language)).some((d) => d.broken === undefined);
-  if (!PER_LANGUAGE_KINDS.has(reference.kind)) return defined();
+  if (!PER_LANGUAGE_KINDS.has(reference.kind)) return await defined();
   const lookIn = reference.language === undefined ? languages : languages.filter((l) => l === reference.language);
   const result: Record<string, boolean> = {};
   for (const l of lookIn) result[l] = await defined(l);

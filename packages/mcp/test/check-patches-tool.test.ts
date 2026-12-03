@@ -6,7 +6,7 @@ import { contentXml, diff, fakeInstall, layer } from "x4-modkit/testing";
 import { connect, farSide } from "./helpers.ts";
 
 async function install(ops = 1) {
-  return fakeInstall({
+  return await fakeInstall({
     vanilla: layer({ catalogs: [{ "md/a.xml": "<r/>" }] }),
     extensions: {
       mod: layer({

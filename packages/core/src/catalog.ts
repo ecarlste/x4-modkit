@@ -44,7 +44,7 @@ export async function catalogIndex(catPath: string): Promise<Map<string, Catalog
 export async function readCatalogEntry(catPath: string, entry: CatalogEntry, dat?: FileHandle): Promise<Uint8Array> {
   if (dat === undefined) {
     await using file = await openDat(catPath);
-    return readCatalogEntry(catPath, entry, file);
+    return await readCatalogEntry(catPath, entry, file);
   }
   const buffer = Buffer.alloc(entry.size);
   const { bytesRead } = entry.size === 0 ? { bytesRead: 0 } : await dat.read(buffer, 0, entry.size, entry.offset);

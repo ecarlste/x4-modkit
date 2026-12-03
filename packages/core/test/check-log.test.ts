@@ -8,7 +8,7 @@ import { contentXml, diff, fakeInstall, layer } from "x4-modkit/testing";
 const HEADER = "Logfile started, time Wed Dec 02 22:18:32 2026";
 
 async function install() {
-  return fakeInstall({
+  return await fakeInstall({
     vanilla: layer({ catalogs: [{ "md/notifications.xml": '<mdscript name="Notifications"/>', "aiscripts/move.race.xml": '<aiscript name="move.race"/>' }] }),
     extensions: {
       swi_folder: layer({

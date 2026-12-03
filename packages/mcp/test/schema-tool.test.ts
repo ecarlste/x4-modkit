@@ -27,7 +27,7 @@ const mdXsd = `<?xml version="1.0" encoding="utf-8"?>
 </xs:schema>`;
 
 async function installWithMdXsd() {
-  return fakeInstall({ version: "800", vanilla: layer({ catalogs: [{ "libraries/md.xsd": mdXsd }] }) });
+  return await fakeInstall({ version: "800", vanilla: layer({ catalogs: [{ "libraries/md.xsd": mdXsd }] }) });
 }
 
 describe("schema tool", () => {

@@ -199,7 +199,7 @@ export async function buildIdIndex(stack: Stack, options: BuildIdIndexOptions = 
   const index = await idIndex(stack, options);
   let plain = plainIndexes.get(index);
   if (!plain) plainIndexes.set(index, (plain = listDefinitions(index)));
-  return plain;
+  return await plain;
 }
 
 /** Every definition of a lazy index, eagerly, as plain data. */
@@ -564,7 +564,7 @@ async function build(
     async definitions(kind, id, language) {
       const row = kinds.find((k) => k.kind === kind);
       if (!row) return [];
-      if ("index" in row.definition) return indexedDefinitions(row, id);
+      if ("index" in row.definition) return await indexedDefinitions(row, id);
       if ("perLanguage" in row.definition) {
         const found: Definition[] = [];
         for (const l of textLanguages(language))
