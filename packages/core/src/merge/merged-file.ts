@@ -2,7 +2,7 @@ import { basename } from "node:path";
 import { matchesGlob } from "node:path/posix";
 import { ModkitError } from "../errors.ts";
 import { toGamePath } from "../game-path.ts";
-import { DEFINITIONS } from "../id-kinds.ts";
+import { DEFINITIONS, type DefinitionRow } from "../id-kinds.ts";
 import { hasSourceFile, readSourceFile, type Source } from "../sources.ts";
 import { VANILLA_ID, type Layer, type Stack } from "../stack.ts";
 import { CDATA, TEXT, XAttr, XCharData, XElement, XProcessingInstruction, type XDocument, type XNode } from "../xml/dom.ts";
@@ -10,9 +10,10 @@ import { xpathEvaluator, type Evaluator } from "../xml/evaluate.ts";
 import { parseXml } from "../xml/parse.ts";
 import type { XsdSet } from "../xsd.ts";
 import { applyDiff } from "./apply.ts";
+import { canonicallyEqual } from "./canonical.ts";
 import { lintDiff, loadDiffXsd } from "./lint.ts";
 import { MERGE_RULES, type MergeRuleId } from "./rules.ts";
-import type { DiffLint, FileContribution, Location, MergedFile, MergedNode, OpOutcome } from "./types.ts";
+import type { DiffLint, FileContribution, MergedFile, MergedNode, OpOutcome } from "./types.ts";
 
 export type MergeOptions = {
   /** Internal seam: how `sel` and `if` are evaluated (the #46 fast path plugs in here). */
@@ -335,8 +336,10 @@ class Merge {
     if (!lower) return;
     const rel = target.replace(EXTENSION_PATH, "$2");
     if (!rule3Verified(rel, lower, root)) this.relied.add("3-inferred-path");
-    const rows = DEFINITIONS.filter((d) => matchesGlob(rel, d.glob));
-    const defined = new Map<string, Location>();
+    const matching: readonly DefinitionRow[] = DEFINITIONS.filter((d) => matchesGlob(rel, d.glob));
+    this.shadowRoot(matching, lower, root, target);
+    const rows = matching.filter((d) => !d.root);
+    const defined = new Map<string, XElement>();
     const keyOf = (el: XElement) => {
       const row = rows.find((r) => r.element === el.tagName);
       const id = row && el.getAttribute(row.key);
@@ -345,7 +348,7 @@ class Merge {
     if (rows.length > 0) {
       for (let c = lower.firstChild; c; c = c.nextSibling) {
         const key = c instanceof XElement ? keyOf(c) : undefined;
-        if (key && !defined.has(key.key)) defined.set(key.key, { ...(c as XElement).at });
+        if (key && !defined.has(key.key)) defined.set(key.key, c as XElement);
       }
     }
     let opIndex = -1;
@@ -364,16 +367,38 @@ class Merge {
             at: { ...c.at },
             target,
             opIndex,
-            definition: { kind: key.row.kind, id: key.id, winner },
+            definition: { kind: key.row.kind, id: key.id, winner: { ...winner.at }, identical: canonicallyEqual(c, winner) },
           });
         } else if (key) {
-          defined.set(key.key, { ...c.at });
+          defined.set(key.key, c);
         }
       }
       lower.appendChild(c);
       this.evaluator.inserted?.(doc, c);
       c = next;
     }
+  }
+
+  /**
+   * A kind defined by a whole file (aiscript): an upper root defining the
+   * same id as the lower root is `shadowed`. Its children still append (A1);
+   * only the definition itself, the root and its attributes, loses. Compared
+   * before the append.
+   */
+  private shadowRoot(rows: readonly DefinitionRow[], lower: XElement, upper: XElement, target: string): void {
+    const row = rows.find((r) => r.root && r.element === lower.tagName && r.element === upper.tagName);
+    const id = row && upper.getAttribute(row.key);
+    if (!row || id === null || id === undefined || lower.getAttribute(row.key) !== id) return;
+    this.outcomes.push({
+      kind: "shadowed",
+      op: "append",
+      sel: `/${lower.tagName}`,
+      silent: false,
+      at: { ...upper.at },
+      target,
+      opIndex: 0,
+      definition: { kind: row.kind, id, winner: { ...lower.at }, identical: canonicallyEqual(upper, lower) },
+    });
   }
 }
 

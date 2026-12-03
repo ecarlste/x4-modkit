@@ -94,7 +94,7 @@ const opOutcome = z.object({
   at: location,
   target: z.string(),
   opIndex: int,
-  definition: z.object({ kind: z.string(), id: z.string(), winner: location }).optional(),
+  definition: z.object({ kind: z.string(), id: z.string(), winner: location, identical: z.boolean() }).optional(),
 });
 const _opOutcome: SameType<z.infer<typeof opOutcome>, OpOutcome> = true;
 

@@ -3,7 +3,7 @@
  * first-wins kind is defined (a game-path glob), and the root-child element
  * and attribute that key a definition. Rule 3 uses it to mark the losing
  * copies `shadowed`. The reference side and the remaining kinds (MD script
- * and cue, aiscript, text) come with the id index.
+ * and cue, text) come with the id index.
  */
 export type DefinitionRow = {
   kind: string;
@@ -13,6 +13,8 @@ export type DefinitionRow = {
   element: string;
   /** The attribute holding the id. */
   key: string;
+  /** The file's root element is the definition (one id per file), not its children. */
+  root?: boolean;
 };
 
 export const DEFINITIONS = [
@@ -22,4 +24,5 @@ export const DEFINITIONS = [
   { kind: "faction", glob: "libraries/factions.xml", element: "faction", key: "id" },
   { kind: "loadout", glob: "libraries/loadouts.xml", element: "loadout", key: "id" },
   { kind: "job", glob: "libraries/jobs.xml", element: "job", key: "id" },
+  { kind: "aiscript", glob: "aiscripts/*.xml", element: "aiscript", key: "name", root: true },
 ] as const satisfies readonly DefinitionRow[];
