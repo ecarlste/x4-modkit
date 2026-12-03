@@ -96,6 +96,18 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
   New error codes: `install-xml-parse`, `schema-unknown-file`, `schema-missing-xsd`, `schema-unknown-path` and
   `schema-unsupported-sel` (for `//`, relative or non-name steps, until the merge engine can select them).
 - `x4-mod-mcp` `schema` tool over `schema`, taking `file` and one of `path` or `sel` (no `stack` argument).
+- The merge evaluates simple `sel`/`if` paths on its own fast path (absolute child paths and a leading
+  `//name` through a tag index; `[@a]`, `[@a='v']`, `[n]`, `and`; trailing `/@x` or `/text()`) and hands
+  everything else to npm `xpath`, which now sorts node-sets by lazily assigned float gap labels instead of
+  walking the tree. Results are unchanged; the fast path is diff-tested against the fallback on the fixture
+  corpus.
+- Reading through a stack checks each catalog and lists each loose folder once per `resolveStack`, not once
+  per file read (a stat or `readdir` per read dominated a full merge on a WSL-mounted install). A new stack
+  still sees changed files.
+- `npm run bench [-- <top>]` reports merge timings on the real install (`X4_PATH`) against the speed target
+  (full merge ≤ 15 s, any file ≤ 2 s, p90 ≤ 50 ms, cold), with fast-path coverage. It never fails.
+- An `if` or `sel` giving a number, string or boolean (`count(…)`, `… = 2`) no longer crashes the merge under
+  plain Node with `Right-hand side of 'instanceof' is not an object` (only Vitest's module interop hid it).
 - Patch check. `loadAllowlist(path)` reads `x4-allowlist.json` (`ALLOWLIST_FILE`; a missing file is an empty
   allowlist) and lints it: schema, a non-empty `reason` on every entry, an optional `issue` URL. It throws
   `allowlist-invalid` `{ path, problems: { at, message }[] }` with every problem. The `op` matcher

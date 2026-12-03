@@ -1,7 +1,7 @@
 /**
  * The merge engine's own minimal DOM. Internal, not contract.
  *
- * It implements exactly the members npm `xpath`, the op applier and (later)
+ * It implements exactly the members npm `xpath`, the op applier and the
  * the XPath fast path use. Children are a linked list, not live arrays.
  * `implementation.hasFeature()` returns `false`: otherwise npm `xpath` treats
  * the DOM as HTML and matches names case-insensitively. An insert adopts a
@@ -16,6 +16,8 @@ export const CDATA = 4;
 export const PI = 7;
 export const COMMENT = 8;
 export const DOCUMENT = 9;
+
+import { clearLabels, compareDocumentPosition } from "./order.ts";
 
 const NS_XMLNS = "http://www.w3.org/2000/xmlns/";
 const NS_XML = "http://www.w3.org/XML/1998/namespace";
@@ -35,6 +37,8 @@ export abstract class XNode {
   lastChild: XNode | null = null;
   previousSibling: XNode | null = null;
   nextSibling: XNode | null = null;
+  /** Document-order label, assigned lazily by `order.ts`. */
+  orderLabel: number | undefined = undefined;
 
   constructor(doc: XDocument | null) {
     this.ownerDocument = doc;
@@ -69,8 +73,14 @@ export abstract class XNode {
     return s;
   }
 
+  /** For npm `xpath`'s node-set sorting: document order from gap labels. */
+  compareDocumentPosition(other: XNode | XAttr): number {
+    return compareDocumentPosition(this, other);
+  }
+
   insertBefore<N extends XNode>(node: N, ref: XNode | null): N {
     node.parentNode?.removeChild(node);
+    clearLabels(node);
     const doc = this instanceof XDocument ? this : this.ownerDocument;
     if (node.ownerDocument !== doc && doc) adopt(node, doc);
     node.parentNode = this;
@@ -147,6 +157,10 @@ export class XAttr {
 
   get childNodes(): never[] {
     return [];
+  }
+
+  compareDocumentPosition(other: XNode | XAttr): number {
+    return compareDocumentPosition(this, other);
   }
 }
 

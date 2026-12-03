@@ -12,7 +12,8 @@
   "scripts": {
     "build": "npm run build --workspaces",
     "typecheck": "tsc -p tsconfig.json --noEmit",
-    "test": "vitest"
+    "test": "vitest",
+    "bench": "node packages/core/bench/merge.ts"
   },
   "devDependencies": {
     "@types/node": "^26.6.11",
