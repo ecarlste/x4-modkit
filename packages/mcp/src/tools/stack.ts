@@ -1,5 +1,12 @@
 import type { McpServer } from "@modelcontextprotocol/server";
-import { requireConfigKey, resolveConfig, resolveStack, summarizeStack, type StackSummary } from "x4-modkit";
+import {
+  requireConfigKey,
+  resolveConfig,
+  resolveStack,
+  summarizeStack,
+  VANILLA_ID,
+  type StackSummary,
+} from "x4-modkit";
 import { z } from "zod";
 import type { ToolContext } from "../server.ts";
 import { withModkitErrors } from "./errors.ts";
@@ -10,7 +17,19 @@ export const stackInput = z
     top: z
       .string()
       .optional()
-      .describe('The top layer: a layer folder or content id. Default "vanilla" (only vanilla is supported so far).'),
+      .describe('The top layer: a layer folder or content id. Default X4_MOD_PATH, else "vanilla".'),
+    extraLayers: z
+      .array(z.string())
+      .optional()
+      .describe("Peers to add beside top (layer folders or content ids); their dependencies come too."),
+    disabled: z
+      .array(z.string())
+      .optional()
+      .describe("Content ids to leave out, with any dependency only they bring in."),
+    order: z
+      .array(z.string())
+      .optional()
+      .describe("An explicit load order: every non-vanilla layer's content id, lowest first, respecting dependencies."),
     preferLooseFiles: z.boolean().optional().describe("Mirror -prefersinglefiles: loose files beat each layer's catalogs."),
   })
   .optional();
@@ -42,21 +61,33 @@ export function registerStackTool(server: McpServer, context: ToolContext): void
     {
       title: "Stack",
       description:
-        "Shows the layer stack the game would load from the install at X4_PATH: each layer with its version, " +
-        "dependencies, folder and sources (loose files and catalogs, lowest first), the load order, whether " +
-        "that order is verified, and the game version from version.dat.",
+        "Shows the layer stack the game would load from the install at X4_PATH, built from the top layer's " +
+        "content.xml dependencies: each layer with its version, dependencies, folder and sources (loose files " +
+        "and catalogs, lowest first), the load order, whether that order is verified, and the game version " +
+        "from version.dat.",
       inputSchema: z.object({ stack: stackInput }),
       outputSchema: stackSummary,
       annotations: { readOnlyHint: true, openWorldHint: false },
     },
     ({ stack: options }) =>
       withModkitErrors(async () => {
-        const install = requireConfigKey(resolveConfig(context.cwd, context), "X4_PATH");
-        const top = options?.top === undefined ? undefined : context.nativePath(options.top);
-        const preferLooseFiles = options?.preferLooseFiles;
-        const summary = summarizeStack(await resolveStack(install, top, { preferLooseFiles }));
+        const config = resolveConfig(context.cwd, context);
+        const install = requireConfigKey(config, "X4_PATH");
+        const top =
+          options?.top === undefined
+            ? config.keys.X4_MOD_PATH || config.modCandidates.length > 1
+              ? requireConfigKey(config, "X4_MOD_PATH")
+              : VANILLA_ID
+            : context.nativePath(options.top);
+        const stack = await resolveStack(install, top, {
+          extraLayers: options?.extraLayers?.map(context.nativePath),
+          disabled: options?.disabled,
+          order: options?.order,
+          preferLooseFiles: options?.preferLooseFiles,
+        });
+        const summary = summarizeStack(stack);
         const text = [
-          `X4 ${summary.gameVersion} at ${summary.install}`,
+          `X4 ${summary.gameVersion} at ${summary.install}; order ${summary.orderVerified ? "verified" : "unverified"}`,
           ...summary.layers.map((l, i) => `${i + 1}. ${l.id} ${l.version}: ${l.sources.join(", ")}`),
         ].join("\n");
         return { content: [{ type: "text", text }], structuredContent: summary };

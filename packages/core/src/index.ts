@@ -13,6 +13,7 @@ export { currentPathHost, detectPathHost, toNativePath, type PathHost, type Path
 export { toGamePath } from "./game-path.ts";
 export { listSourceFiles, readSourceFile, type Source } from "./sources.ts";
 export {
+  allowedOrders,
   resolveStack,
   summarizeStack,
   VANILLA_ID,
@@ -21,6 +22,7 @@ export {
   type LayerDependency,
   type ResolveStackOptions,
   type Stack,
+  type UnreadFile,
 } from "./stack.ts";
 export {
   schema,

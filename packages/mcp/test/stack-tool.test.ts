@@ -2,7 +2,7 @@ import { mkdtempDisposable } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, test } from "vitest";
-import { fakeInstall, layer, writeInstall } from "x4-modkit/testing";
+import { contentXml, fakeInstall, layer, writeInstall, writeLayer } from "x4-modkit/testing";
 import { connect } from "./helpers.ts";
 
 describe("stack tool", () => {
@@ -92,6 +92,77 @@ describe("stack tool", () => {
 
     expect(result.structuredContent).toMatchObject({
       error: { code: "install-missing-catalog", details: { path: "/mnt/q/x4-modkit-no-such-install/01.cat" } },
+    });
+  });
+
+  test("top defaults to X4_MOD_PATH and the stack follows its content.xml dependencies", async () => {
+    await using install = await fakeInstall({
+      vanilla: layer({ catalogs: [{ "a.xml": "<a/>" }] }),
+      extensions: { dlc: layer({ content: contentXml({ id: "dlc", version: "300" }), catalogs: [{ "b.xml": "<b/>" }] }) },
+    });
+    await using repo = await mkdtempDisposable(join(tmpdir(), "x4-mod-"));
+    await writeLayer(repo.path, layer({ content: contentXml({ id: "mod", version: "120", dependencies: ["dlc"] }) }));
+    await using mcp = await connect({ cwd: repo.path, env: { X4_PATH: install.path, X4_MOD_PATH: repo.path } });
+
+    const result = await mcp.call("stack");
+
+    expect(result.isError).toBeFalsy();
+    expect(result.structuredContent).toMatchObject({
+      top: "mod",
+      order: ["vanilla", "dlc", "mod"],
+      orderVerified: true,
+      layers: [
+        { id: "vanilla" },
+        { id: "dlc", version: "300", folder: install.extension("dlc"), sources: ["loose", "ext_01.cat"] },
+        { id: "mod", version: "120", folder: repo.path, dependencies: [{ id: "dlc", optional: false }] },
+      ],
+    });
+  });
+
+  test("extraLayers, disabled and order shape the stack; a forced order is reported unverified", async () => {
+    const content = (id: string, dependencies: string[] = []) => layer({ content: contentXml({ id, dependencies }) });
+    await using install = await fakeInstall({
+      vanilla: layer({ catalogs: [{ "a.xml": "<a/>" }] }),
+      extensions: { a: content("a"), b: content("b"), c: content("c"), top: content("top", ["a", "c"]) },
+    });
+    await using mcp = await connect({ cwd: install.path, env: { X4_PATH: install.path } });
+
+    const result = await mcp.call("stack", {
+      stack: { top: "top", extraLayers: ["b"], disabled: ["c"], order: ["b", "a", "top"] },
+    });
+
+    expect(result.structuredContent).toMatchObject({ order: ["vanilla", "b", "a", "top"], orderVerified: false });
+    expect(result.content).toContainEqual({ type: "text", text: expect.stringContaining("unverified") });
+  });
+
+  test("on WSL, Windows paths in extraLayers are made native", async () => {
+    await using tmp = await mkdtempDisposable(join(tmpdir(), "x4-mcp-"));
+    const install = join(tmp.path, "e", "X4");
+    await writeInstall(install, { vanilla: layer({ catalogs: [{ "a.xml": "<a/>" }] }) });
+    await writeLayer(join(tmp.path, "d", "peer"), layer({ content: contentXml({ id: "peer" }) }));
+    await using mcp = await connect({
+      cwd: tmp.path,
+      env: { X4_PATH: "E:\\X4" },
+      pathHost: { kind: "wsl", automountRoot: `${tmp.path}/` },
+    });
+
+    const result = await mcp.call("stack", { stack: { extraLayers: ["D:\\peer"] } });
+
+    expect(result.structuredContent).toMatchObject({ order: ["vanilla", "peer"] });
+  });
+
+  test("a missing dependency is a tool error with the stack code", async () => {
+    await using install = await fakeInstall({
+      vanilla: layer({ catalogs: [{ "a.xml": "<a/>" }] }),
+      extensions: { mod: layer({ content: contentXml({ id: "mod", dependencies: ["gone"] }) }) },
+    });
+    await using mcp = await connect({ cwd: install.path, env: { X4_PATH: install.path } });
+
+    const result = await mcp.call("stack", { stack: { top: "mod" } });
+
+    expect(result.isError).toBe(true);
+    expect(result.structuredContent).toMatchObject({
+      error: { code: "stack-missing-dependency", details: { dependency: "gone", requiredBy: "mod" } },
     });
   });
 

@@ -26,6 +26,16 @@ export interface ModkitErrorDetailsMap {
   "schema-unknown-path": { xsd: string; path: string[]; at: number };
   /** A diff `sel` that `schema` can't resolve to an element path (see `reason`). */
   "schema-unsupported-sel": { sel: string; reason: string };
+  /**
+   * A layer the stack needs is not installed. `dependency` is the content id
+   * (or the `top`/`extraLayers` argument); `requiredBy` is the content id that
+   * names it, or `null` for an argument.
+   */
+  "stack-missing-dependency": { dependency: string; requiredBy: string | null };
+  /** Layers that depend on each other in a loop, by content id; the first is repeated at the end. */
+  "stack-dependency-cycle": { cycle: string[] };
+  /** An explicit `order` that doesn't name every layer of the stack once, or puts a layer before a dependency. */
+  "stack-invalid-order": { order: string[]; layers: string[] };
 }
 
 export type ModkitErrorCode = keyof ModkitErrorDetailsMap;
