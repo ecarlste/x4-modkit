@@ -84,5 +84,3 @@ npm trusted publishing can only be configured for a package that already exists.
 2. For each package on npmjs.com, go to **Settings → Trusted publishing** and add a GitHub Actions publisher with repository `ecarlste/x4-modkit`, workflow `release.yml` and environment `npm`.
 3. In the GitHub repo settings, create the `npm` environment. Optionally, restrict it to `v*` tags and add required reviewers.
 4. Within 2 days, run `npm run release` on `main` and push the tag, so the first tagged release follows the bootstrap.
-
-**Before the first publish:** the repo has no `LICENSE` file, and neither package sets `license`. npm will list both packages as unlicensed. The owner needs to choose a license before 1.0.0 ships.
