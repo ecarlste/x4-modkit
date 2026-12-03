@@ -209,3 +209,15 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Allowlist `def: { layer, kind, id }` entries allow a differing shadowed definition (text ids `{page,t}`,
   spaces ignored); one that allows nothing where it is active is stale. Type `DefMatcher`.
 >>>>>>> origin/feat/core-and-mcp
+- Text id kind (`ID_KINDS` row `text`, `DefinitionSpec.perLanguage`): ids `{page,t}`, defined per language
+  by merge rule 4 (last write wins; earlier writes are its shadowed copies). `buildIdIndex` takes
+  `languages` (default: every language a layer ships, plus `044` for a neutral `t/0001.xml`) and exposes
+  `IdIndex.languages`; `definitions(kind, id, language?)` and `ids(kind, language?)`. `findId` returns one
+  text group per language (`IdKindMatch.language`) and accepts `{1001, 2}`. `t` joins the default scope.
+  Counted text references: literal `{p,t}` in attribute values and element text, fully literal
+  `readtext.{p}.{t}`, literal `page=` + `line=` on one element, and refs nested in text entries (`{,N}`,
+  spaces allowed) owned by the layer that provided the entry. Skipped silently: `line=` without `page=`,
+  variable forms, malformed tokens, XML comments, `comment=` attributes and `(…)` author comments in text
+  entries (inferred). `Reference.attribute` is now optional (absent for element and entry text), `via` gains
+  `text`, and `Reference.language`/`Definition.language` are new. `textId`, `parseTextId` exported.
+  `find_id` takes `languages`.

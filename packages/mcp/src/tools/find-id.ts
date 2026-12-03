@@ -43,6 +43,10 @@ const definition = z.object({
     .describe(
       "The index entry's file is missing or doesn't define the id; at and path are the entry's.",
     ),
+  language: z
+    .string()
+    .optional()
+    .describe("Text: the language of this definition."),
 }) satisfies z.ZodType<Definition>;
 
 const reference = z.object({
@@ -52,9 +56,22 @@ const reference = z.object({
   path: z
     .string()
     .describe("The referencing element's XPath in the merged file."),
-  attribute: z.string(),
-  value: z.string().describe("The attribute's raw value."),
-  via: z.enum(["attribute", "expression"]),
+  attribute: z
+    .string()
+    .optional()
+    .describe("The attribute; absent for a reference in element or text-entry text."),
+  value: z
+    .string()
+    .describe("The attribute's raw value, or the element's or text entry's raw text."),
+  via: z
+    .enum(["attribute", "expression", "text"])
+    .describe(
+      "attribute: the value (or a list item) is the id; expression: a literal token in a value; text: in element text or nested in a text entry.",
+    ),
+  language: z
+    .string()
+    .optional()
+    .describe("A ref nested in a text entry: the entry's language."),
 }) satisfies z.ZodType<Reference>;
 
 const output = z.object({
@@ -65,14 +82,22 @@ const output = z.object({
       kind: z
         .string()
         .describe(
-          "The id kind (an open enum): macro, component, ware, faction, loadout, job, md-script, md-cue, aiscript, …",
+          "The id kind (an open enum): macro, component, ware, faction, loadout, job, md-script, md-cue, aiscript, text, …",
+        ),
+      language: z
+        .string()
+        .optional()
+        .describe(
+          "Text: the language of this group (one group per language); references outside text entries appear in each.",
         ),
       definition: definition
         .optional()
         .describe("The winning definition; absent when the id is not defined."),
       shadowed: z
         .array(definition)
-        .describe("Definitions that lost to the winner (first wins)."),
+        .describe(
+          "Definitions that lost to the winner (first wins; for text the last write wins).",
+        ),
       references: z
         .array(reference)
         .describe("This kind's part of the current reference page."),
@@ -109,20 +134,27 @@ export function registerFindIdTool(
         "Finds where an id is defined and who references it across the layer stack, grouped by id kind " +
         `(${ID_KINDS.map((k) => k.kind).join(", ")}): the winning definition with its layer and location, ` +
         "shadowed duplicates, and paged references (attribute values and literal expression tokens such as " +
-        "faction.argon or md.Script.Cue). Macros resolve through the merged index/macros.xml. A miss returns up " +
-        "to 5 near matches per kind.",
+        "faction.argon or md.Script.Cue, and literal text refs: {page,t}, readtext.{p}.{t}, page=+line=, and refs " +
+        "nested in text entries). Macros resolve through the merged index/macros.xml. Text ids resolve per " +
+        "language (rule 4) and come grouped by language. A miss returns up to 5 near matches per kind.",
       inputSchema: z.object({
         id: z
           .string()
           .describe(
-            "The id, e.g. energycells, argon, ship_arg_s_fighter_01_a_macro, or Script.Cue for a cue.",
+            "The id, e.g. energycells, argon, ship_arg_s_fighter_01_a_macro, Script.Cue for a cue, or {1001,2} for text.",
           ),
         kind: z.string().optional().describe("Only this id kind."),
         scope: z
           .array(z.string())
           .optional()
           .describe(
-            "Top-level folders to read references from (default md, aiscripts, libraries, index; add maps).",
+            "Top-level folders to read references from (default md, aiscripts, libraries, index, t; add maps). t reads the text entries' nested refs.",
+          ),
+        languages: z
+          .array(z.string())
+          .optional()
+          .describe(
+            'Text languages, e.g. ["044"] (default: every language the stack ships).',
           ),
         limit: z
           .number()
@@ -141,12 +173,21 @@ export function registerFindIdTool(
       outputSchema: output,
       annotations: { readOnlyHint: true, openWorldHint: false },
     },
-    ({ id, kind, scope, limit = DEFAULT_LIMIT, cursor, stack: options }) =>
+    ({
+      id,
+      kind,
+      scope,
+      languages,
+      limit = DEFAULT_LIMIT,
+      cursor,
+      stack: options,
+    }) =>
       withModkitErrors(async () => {
         const stack = await stackFromInput(context, options);
         const found = await findId(stack, id, {
           ...(kind === undefined ? {} : { kind }),
           ...(scope === undefined ? {} : { scope }),
+          ...(languages === undefined ? {} : { languages }),
         });
         const total = found.kinds.reduce((n, k) => n + k.references.length, 0);
         const start = cursor === undefined ? 0 : decodeCursor(cursor, total);
@@ -177,7 +218,7 @@ export function registerFindIdTool(
         const text = [
           kinds.length === 0 ? `${id}: not found` : `${id}:`,
           ...kinds.flatMap((k) => [
-            `${k.kind}: ${
+            `${k.kind}${k.language === undefined ? "" : ` (${k.language})`}: ${
               k.definition
                 ? `${k.definition.broken ? `broken definition (${k.definition.broken})` : "defined"} in ${k.definition.at.layer} ${k.definition.at.gamePath} ${k.definition.path}`
                 : "not defined"
@@ -187,7 +228,7 @@ export function registerFindIdTool(
                 : ""),
             ...k.references.map(
               (r) =>
-                `  ${r.at.layer} ${r.at.gamePath} ${r.path} @${r.attribute}="${r.value}" (${r.via})`,
+                `  ${r.at.layer} ${r.at.gamePath} ${r.path} ${r.attribute === undefined ? "text" : `@${r.attribute}`}="${r.value}" (${r.via})`,
             ),
           ]),
           ...(result.nextCursor

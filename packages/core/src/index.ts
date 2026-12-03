@@ -52,6 +52,7 @@ export {
   type IdKindName,
   type ReferenceShape,
 } from "./id-kinds.ts";
+export { parseTextId, textId } from "./text-references.ts";
 export { mergedFile, type MergedFileOptions } from "./merge/merged-file.ts";
 export { listFiles, type ListFilesOptions } from "./merge/list-files.ts";
 export { mergedText, type MergedText, type TextEntry } from "./merge/text.ts";
