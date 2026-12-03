@@ -3,7 +3,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, test } from "vitest";
 import { contentXml, fakeInstall, layer, writeInstall, writeLayer } from "x4-modkit/testing";
-import { connect } from "./helpers.ts";
+import { connect, farSide } from "./helpers.ts";
 
 describe("stack tool", () => {
   test("is listed as read-only with an output schema", async () => {
@@ -64,34 +64,29 @@ describe("stack tool", () => {
     });
   });
 
-  test("on WSL, Windows paths in X4_PATH and stack.top are made native", async () => {
+  test("paths from the far side of WSL in X4_PATH and stack.top are made native", async () => {
     await using tmp = await mkdtempDisposable(join(tmpdir(), "x4-mcp-"));
+    const side = farSide(tmp.path);
     const install = join(tmp.path, "e", "Games", "X4");
     await writeInstall(install, { vanilla: layer({ catalogs: [{ "a.xml": "<a/>" }] }) });
-    await using mcp = await connect({
-      cwd: tmp.path,
-      env: { X4_PATH: "E:\\Games\\X4" },
-      pathHost: { kind: "wsl", automountRoot: `${tmp.path}/` },
-    });
+    await using mcp = await connect({ cwd: tmp.path, env: { X4_PATH: side.foreign(install) }, pathHost: side.pathHost });
 
-    const result = await mcp.call("stack", { stack: { top: "E:\\Games\\X4" } });
+    const result = await mcp.call("stack", { stack: { top: side.foreign(install) } });
 
     expect(result.isError).toBeFalsy();
     expect(result.structuredContent).toMatchObject({ install, top: "vanilla", order: ["vanilla"] });
   });
 
-  test("on WSL with the default automount root, a missing Windows install names its /mnt path", async () => {
+  test("with the default automount root, a missing far-side install names its native path", async () => {
     await using tmp = await mkdtempDisposable(join(tmpdir(), "x4-mcp-"));
-    await using mcp = await connect({
-      cwd: tmp.path,
-      env: { X4_PATH: "Q:\\x4-modkit-no-such-install" },
-      pathHost: { kind: "wsl", automountRoot: "/mnt/" },
-    });
+    const side = farSide();
+    const install = join(side.drive("q"), "x4-modkit-no-such-install");
+    await using mcp = await connect({ cwd: tmp.path, env: { X4_PATH: side.foreign(install) }, pathHost: side.pathHost });
 
     const result = await mcp.call("stack");
 
     expect(result.structuredContent).toMatchObject({
-      error: { code: "install-missing-catalog", details: { path: "/mnt/q/x4-modkit-no-such-install/01.cat" } },
+      error: { code: "install-missing-catalog", details: { path: join(install, "01.cat") } },
     });
   });
 
@@ -135,18 +130,16 @@ describe("stack tool", () => {
     expect(result.content).toContainEqual({ type: "text", text: expect.stringContaining("unverified") });
   });
 
-  test("on WSL, Windows paths in extraLayers are made native", async () => {
+  test("paths from the far side of WSL in extraLayers are made native", async () => {
     await using tmp = await mkdtempDisposable(join(tmpdir(), "x4-mcp-"));
+    const side = farSide(tmp.path);
     const install = join(tmp.path, "e", "X4");
+    const peer = join(tmp.path, "d", "peer");
     await writeInstall(install, { vanilla: layer({ catalogs: [{ "a.xml": "<a/>" }] }) });
-    await writeLayer(join(tmp.path, "d", "peer"), layer({ content: contentXml({ id: "peer" }) }));
-    await using mcp = await connect({
-      cwd: tmp.path,
-      env: { X4_PATH: "E:\\X4" },
-      pathHost: { kind: "wsl", automountRoot: `${tmp.path}/` },
-    });
+    await writeLayer(peer, layer({ content: contentXml({ id: "peer" }) }));
+    await using mcp = await connect({ cwd: tmp.path, env: { X4_PATH: side.foreign(install) }, pathHost: side.pathHost });
 
-    const result = await mcp.call("stack", { stack: { extraLayers: ["D:\\peer"] } });
+    const result = await mcp.call("stack", { stack: { extraLayers: [side.foreign(peer)] } });
 
     expect(result.structuredContent).toMatchObject({ order: ["vanilla", "peer"] });
   });

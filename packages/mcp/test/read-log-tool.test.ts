@@ -1,9 +1,9 @@
-import { mkdtempDisposable, writeFile } from "node:fs/promises";
+import { mkdir, mkdtempDisposable, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, test } from "vitest";
 import { contentXml, fakeInstall, layer } from "x4-modkit/testing";
-import { connect } from "./helpers.ts";
+import { connect, farSide } from "./helpers.ts";
 
 async function install() {
   return fakeInstall({
@@ -62,15 +62,16 @@ describe("read_log tool", () => {
 
   test("the path goes through toNativePath", async () => {
     await using fixture = await install();
-    await using mcp = await connect({
-      cwd: fixture.path,
-      env: { X4_PATH: fixture.path },
-      pathHost: { kind: "wsl", automountRoot: "/mnt/" },
-    });
+    await using dir = await mkdtempDisposable(join(tmpdir(), "x4-mcp-"));
+    const side = farSide(dir.path);
+    await mkdir(join(dir.path, "c"));
+    const path = await log(join(dir.path, "c"), []);
+    await using mcp = await connect({ cwd: dir.path, env: { X4_PATH: fixture.path }, pathHost: side.pathHost });
 
-    const result = await mcp.call("read_log", { path: "C:\\nowhere\\debuglog.txt" });
+    const result = await mcp.call("read_log", { path: side.foreign(path) });
 
-    expect(result.structuredContent).toMatchObject({ reason: { code: "log-unreadable", details: { path: "/mnt/c/nowhere/debuglog.txt" } } });
+    expect(result.isError).toBeFalsy();
+    expect(result.structuredContent).toMatchObject({ log: { path } });
   });
 
   test("scope, levels and trace", async () => {

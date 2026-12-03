@@ -1,9 +1,9 @@
-import { mkdtempDisposable, writeFile } from "node:fs/promises";
+import { mkdir, mkdtempDisposable, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, test } from "vitest";
 import { contentXml, diff, fakeInstall, layer } from "x4-modkit/testing";
-import { connect } from "./helpers.ts";
+import { connect, farSide } from "./helpers.ts";
 
 async function install(ops = 1) {
   return fakeInstall({
@@ -97,16 +97,16 @@ describe("check_patches tool", () => {
 
   test("the allowlist path goes through toNativePath", async () => {
     await using fixture = await install();
-    await using mcp = await connect({
-      cwd: fixture.path,
-      env: { X4_PATH: fixture.path },
-      pathHost: { kind: "wsl", automountRoot: "/mnt/" },
-    });
+    await using dir = await mkdtempDisposable(join(tmpdir(), "x4-mcp-"));
+    const side = farSide(dir.path);
+    const path = join(dir.path, "c", "al.json");
+    await mkdir(join(dir.path, "c"));
+    await writeFile(path, JSON.stringify({ entries: [{ op: { layer: "mod", file: "md/a.xml", sel: "/r/x0", outcome: "no-match" }, reason: "r" }] }));
+    await using mcp = await connect({ cwd: dir.path, env: { X4_PATH: fixture.path }, pathHost: side.pathHost });
 
-    const result = await mcp.call("check_patches", { stack: { top: "mod" }, allowlist: "C:\\nowhere\\al.json" });
+    const result = await mcp.call("check_patches", { stack: { top: "mod" }, allowlist: side.foreign(path) });
 
-    // The Windows path became /mnt/c/nowhere/al.json, which is missing: an empty allowlist.
-    expect(result.structuredContent).toMatchObject({ status: "fail" });
+    expect(result.structuredContent).toMatchObject({ status: "pass", counts: { allowed: 1 } });
   });
 
   test("findings page with limit, cursor and nextCursor; counts cover every finding", async () => {
