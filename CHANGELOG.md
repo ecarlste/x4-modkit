@@ -86,5 +86,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
   everything else to npm `xpath`, which now sorts node-sets by lazily assigned float gap labels instead of
   walking the tree. Results are unchanged; the fast path is diff-tested against the fallback on the fixture
   corpus.
+- Reading through a stack checks each catalog and lists each loose folder once per `resolveStack`, not once
+  per file read (a stat or `readdir` per read dominated a full merge on a WSL-mounted install). A new stack
+  still sees changed files.
 - `npm run bench [-- <top>]` reports merge timings on the real install (`X4_PATH`) against the speed target
   (full merge ≤ 15 s, any file ≤ 2 s, p90 ≤ 50 ms, cold), with fast-path coverage. It never fails.

@@ -1,3 +1,4 @@
+import type { Dirent } from "node:fs";
 import { readdir, readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { assertDatExists, catalogIndex, isNotFound, readCatalogEntry } from "./catalog.ts";
@@ -61,16 +62,33 @@ export async function discoverSources(
 export async function readSourceFile(source: Source, gamePath: string): Promise<Uint8Array | undefined> {
   const path = toGamePath(gamePath);
   if (source.kind === "catalog") {
-    const entry = (await catalogIndex(source.path)).get(path);
+    const entry = (await indexOf(source)).get(path);
     return entry && readCatalogEntry(source.path, entry);
   }
   const native = await findLoose(source, path);
   return native === undefined ? undefined : readFile(native);
 }
 
+/**
+ * A catalog source's index, checked against the `.cat` (stat) once per
+ * `Source` object rather than on every read: a stat per file per catalog
+ * dominated a full merge on a drvfs install. A new `resolveStack` re-checks.
+ */
+const indexes = new WeakMap<Source, ReturnType<typeof catalogIndex>>();
+
+function indexOf(source: Extract<Source, { kind: "catalog" }>): ReturnType<typeof catalogIndex> {
+  let index = indexes.get(source);
+  if (!index) {
+    index = catalogIndex(source.path);
+    index.catch(() => indexes.delete(source));
+    indexes.set(source, index);
+  }
+  return index;
+}
+
 /** Lists the game paths one source holds. */
 export async function listSourceFiles(source: Source): Promise<string[]> {
-  if (source.kind === "catalog") return [...(await catalogIndex(source.path)).keys()];
+  if (source.kind === "catalog") return [...(await indexOf(source)).keys()];
   const found: string[] = [];
   const walk = async (dir: string, prefix: string) => {
     for (const entry of await readdir(dir, { withFileTypes: true })) {
@@ -89,18 +107,29 @@ function isRootExcluded(source: Extract<Source, { kind: "loose" }>, name: string
   return source.exclude.includes(lower) || /\.(cat|dat)$/.test(lower);
 }
 
+/**
+ * Directory listings per loose source object, so a stack reads each folder
+ * once (one `readdir` per segment per lookup took minutes on a drvfs install).
+ * The cache lives as long as the `Source`: a new `resolveStack` sees changes.
+ */
+const listings = new WeakMap<Source, Map<string, Promise<Dirent[] | undefined>>>();
+
+function listDir(source: Source, dir: string): Promise<Dirent[] | undefined> {
+  let cache = listings.get(source);
+  if (!cache) listings.set(source, (cache = new Map()));
+  let entries = cache.get(dir);
+  if (!entries) cache.set(dir, (entries = readdir(dir, { withFileTypes: true }).catch(() => undefined)));
+  return entries;
+}
+
 /** Resolves a game path to a real file under a loose folder, matching each segment case-insensitively. */
 async function findLoose(source: Extract<Source, { kind: "loose" }>, gamePath: string): Promise<string | undefined> {
   const segments = gamePath.split("/");
   if (isRootExcluded(source, segments[0]!)) return undefined;
   let dir = source.path;
   for (const [i, segment] of segments.entries()) {
-    let entries;
-    try {
-      entries = await readdir(dir, { withFileTypes: true });
-    } catch {
-      return undefined;
-    }
+    const entries = await listDir(source, dir);
+    if (!entries) return undefined;
     const last = i === segments.length - 1;
     const match = entries.find((e) => e.name.toLowerCase() === segment && (last ? e.isFile() : e.isDirectory()));
     if (!match) return undefined;
