@@ -176,8 +176,18 @@ export type FileContribution = {
   rule: string;
 };
 
-/** A game path and every file that touches it, in the order the merge takes them. */
-export type ListedFile = { gamePath: string; contributions: FileContribution[] };
+/**
+ * A file that isn't well-formed XML: its layer, source and game path, and
+ * where parsing stopped. Operations over a whole stack skip it and list it.
+ */
+export type UnparsedFile = { layer: string; source: string; gamePath: string; line: number; column: number };
+
+/**
+ * A game path and every file that touches it, in the order the merge takes
+ * them. `unparsed`: a file there isn't well-formed, so the path couldn't be
+ * merged and `contributions` is empty.
+ */
+export type ListedFile = { gamePath: string; contributions: FileContribution[]; unparsed?: UnparsedFile };
 
 /** A page of `listFiles` results. `nextCursor` is set when more paths follow. */
 export type FileList = { files: ListedFile[]; nextCursor?: string };

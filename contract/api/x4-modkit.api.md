@@ -205,7 +205,7 @@ export type Definition = {
         name: string;
         value: string;
     };
-    broken?: "missing-file" | "not-in-file";
+    broken?: "missing-file" | "not-in-file" | "unparsed-file";
     language?: string;
 };
 
@@ -292,6 +292,7 @@ export type FindIdOptions = {
 export type FindIdResult = {
     id: string;
     kinds: IdKindMatch[];
+    unparsed?: UnparsedFile[];
 };
 
 // @public (undocumented)
@@ -341,6 +342,7 @@ export type IdIndex = {
     languages: string[];
     references: Reference[];
     definitions: Definition[];
+    unparsed: UnparsedFile[];
 };
 
 // @public (undocumented)
@@ -434,6 +436,7 @@ export type LayerDependency = {
 export type ListedFile = {
     gamePath: string;
     contributions: FileContribution[];
+    unparsed?: UnparsedFile;
 };
 
 // @public
@@ -657,6 +660,7 @@ export interface ModkitErrorDetailsMap {
         path: string;
     };
     "install-xml-parse": {
+        layer?: string;
         source: string;
         gamePath: string;
         line: number;
@@ -992,6 +996,15 @@ export function toGamePath(path: string): string;
 
 // @public
 export function toNativePath(path: string, host?: PathHost): string;
+
+// @public
+export type UnparsedFile = {
+    layer: string;
+    source: string;
+    gamePath: string;
+    line: number;
+    column: number;
+};
 
 // @public
 export type UnreadFile = {

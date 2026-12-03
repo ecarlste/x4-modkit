@@ -2653,11 +2653,12 @@
                     "additionalProperties": false
                   },
                   "broken": {
-                    "description": "The index entry's file is missing or doesn't define the id; at and path are the entry's.",
+                    "description": "The index entry's file is missing, doesn't define the id, or isn't well-formed; at and path are the entry's.",
                     "type": "string",
                     "enum": [
                       "missing-file",
-                      "not-in-file"
+                      "not-in-file",
+                      "unparsed-file"
                     ]
                   },
                   "language": {
@@ -2774,11 +2775,12 @@
                       "additionalProperties": false
                     },
                     "broken": {
-                      "description": "The index entry's file is missing or doesn't define the id; at and path are the entry's.",
+                      "description": "The index entry's file is missing, doesn't define the id, or isn't well-formed; at and path are the entry's.",
                       "type": "string",
                       "enum": [
                         "missing-file",
-                        "not-in-file"
+                        "not-in-file",
+                        "unparsed-file"
                       ]
                     },
                     "language": {
@@ -2904,6 +2906,43 @@
               "referenceCount"
             ],
             "additionalProperties": false
+          }
+        },
+        "unparsed": {
+          "description": "Files skipped as not well-formed: the answer may miss what they define or reference.",
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "layer": {
+                "type": "string"
+              },
+              "source": {
+                "type": "string"
+              },
+              "gamePath": {
+                "type": "string"
+              },
+              "line": {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+              },
+              "column": {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+              }
+            },
+            "required": [
+              "layer",
+              "source",
+              "gamePath",
+              "line",
+              "column"
+            ],
+            "additionalProperties": false,
+            "description": "A file that isn't well-formed XML (where parsing stopped); skipped."
           }
         },
         "nextCursor": {
@@ -3463,6 +3502,39 @@
                   ],
                   "additionalProperties": false
                 }
+              },
+              "unparsed": {
+                "description": "A file at this path isn't well-formed, so it couldn't be merged.",
+                "type": "object",
+                "properties": {
+                  "layer": {
+                    "type": "string"
+                  },
+                  "source": {
+                    "type": "string"
+                  },
+                  "gamePath": {
+                    "type": "string"
+                  },
+                  "line": {
+                    "type": "integer",
+                    "minimum": -9007199254740991,
+                    "maximum": 9007199254740991
+                  },
+                  "column": {
+                    "type": "integer",
+                    "minimum": -9007199254740991,
+                    "maximum": 9007199254740991
+                  }
+                },
+                "required": [
+                  "layer",
+                  "source",
+                  "gamePath",
+                  "line",
+                  "column"
+                ],
+                "additionalProperties": false
               }
             },
             "required": [

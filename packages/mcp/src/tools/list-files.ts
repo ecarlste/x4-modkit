@@ -1,5 +1,5 @@
 import type { McpServer } from "@modelcontextprotocol/server";
-import { listFiles, summarizeStack, type FileList } from "x4-modkit";
+import { listFiles, summarizeStack, type FileList, type UnparsedFile } from "x4-modkit";
 import { z } from "zod";
 import type { ToolContext } from "../server.ts";
 import { withModkitErrors } from "./errors.ts";
@@ -12,6 +12,11 @@ const location = z.object({
   line: z.number().int().optional(),
 });
 
+/** A file that isn't well-formed XML: skipped by whole-stack tools, and listed. */
+export const unparsedFile = z
+  .object({ layer: z.string(), source: z.string(), gamePath: z.string(), line: z.number().int(), column: z.number().int() })
+  .describe("A file that isn't well-formed XML (where parsing stopped); skipped.") satisfies z.ZodType<UnparsedFile>;
+
 const fileList = z.object({
   files: z.array(
     z.object({
@@ -22,6 +27,7 @@ const fileList = z.object({
           rule: z.string().describe("The merge rule id it fell under (1, 2, 3, 5, 6, …); see get_merged_file's rules."),
         }),
       ),
+      unparsed: unparsedFile.optional().describe("A file at this path isn't well-formed, so it couldn't be merged."),
     }),
   ),
   nextCursor: z.string().optional().describe("Pass as cursor to get the next page; absent on the last page."),
@@ -57,7 +63,12 @@ export function registerListFilesTool(server: McpServer, context: ToolContext): 
         const text = [
           `${list.files.length} path(s) matching ${glob}${list.nextCursor ? ` (more: cursor ${list.nextCursor})` : ""}`,
           ...list.files.map(
-            (f) => `${f.gamePath}: ${f.contributions.map((c) => `${c.at.layer}/${c.at.source} rule ${c.rule}`).join(", ")}`,
+            (f) =>
+              `${f.gamePath}: ${
+                f.unparsed
+                  ? `not well-formed (${f.unparsed.layer}/${f.unparsed.source} line ${f.unparsed.line})`
+                  : f.contributions.map((c) => `${c.at.layer}/${c.at.source} rule ${c.rule}`).join(", ")
+              }`,
           ),
         ].join("\n");
         return { content: [{ type: "text", text }], structuredContent: result };

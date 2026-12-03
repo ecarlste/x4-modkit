@@ -16,8 +16,11 @@ export interface ModkitErrorDetailsMap {
   "install-md5-mismatch": { catalog: string; gamePath: string; expected: string; actual: string };
   /** A `subst_v###` or `ext_v###` catalog: none ships, and its version rule is unknown. */
   "install-unsupported-catalog": { path: string };
-  /** A file read from the install isn't well-formed XML. `source` is the catalog or loose folder it came from. */
-  "install-xml-parse": { source: string; gamePath: string; line: number; column: number };
+  /**
+   * A file read from the install isn't well-formed XML. `source` is the catalog or loose folder it came from;
+   * `layer` its layer's content id, when known.
+   */
+  "install-xml-parse": { layer?: string; source: string; gamePath: string; line: number; column: number };
   /** A paging `cursor` that no earlier result of this query returned, or that the data has since outgrown. */
   "invalid-cursor": { cursor: string };
   /** A `sel` for slicing a merged file that doesn't parse, or doesn't give a node-set. */

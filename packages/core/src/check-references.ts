@@ -1,6 +1,6 @@
 import { hasMatcher, refMatches, type Allowlist, type AllowlistEntry } from "./allowlist.ts";
 import { checkAllowlist, resolveCheckStacks, stackRuns, type CheckRunsOptions, type CheckStackOptions, type StackResolver } from "./check-runs.ts";
-import { isModkitError } from "./errors.ts";
+import { isModkitError, ModkitError } from "./errors.ts";
 import { idIndex, type LazyIdIndex, type Reference } from "./id-index.ts";
 import { ID_KINDS } from "./id-kinds.ts";
 import { buildReport, entryRef, EntryUsage, FindingSet, notCheckedReport, type CheckReport, type Finding } from "./report.ts";
@@ -111,7 +111,9 @@ export type CheckReferencesOptions = CheckRunsOptions &
  * the run's definitions, and judges the dangling ones ({@link judgeReferences}).
  * References are read from merged files, so a reference a judged layer's diff
  * adds to a base file is that layer's, and one built from a variable is no
- * reference. Run ids as for `checkPatches`. Never throws an expected failure:
+ * reference. A file that isn't well-formed is skipped, unless it is in a
+ * judged layer: then the check is `not-checked` with `install-xml-parse`.
+ * Run ids as for `checkPatches`. Never throws an expected failure:
  * a `ModkitError` becomes `not-checked` with its code and details as
  * `reason`, and `nothing-to-check` when no judged layer holds a reference in
  * any run.
@@ -137,6 +139,11 @@ export async function checkReferences(options: CheckReferencesOptions): Promise<
         for (const reference of index.references) {
           if (judge.includes(reference.at.layer)) anyJudged = true;
           references.push({ reference, defined: await resolve(index, reference, languages) });
+        }
+        // A judged layer's file that isn't well-formed can't be judged; other layers' are skipped.
+        const broken = index.unparsed.find((u) => judge.includes(u.layer));
+        if (broken) {
+          throw new ModkitError("install-xml-parse", broken, `${broken.gamePath} (${broken.layer}, ${broken.source}) is not well-formed`);
         }
         runs.push({ id, stack: summarizeStack(run), references });
       }

@@ -46,7 +46,7 @@ export function parseXml(bytes: Uint8Array, file: FileProvenance): XDocument {
     const { line, column } = parser;
     throw new ModkitError(
       "install-xml-parse",
-      { source: file.source, gamePath: file.gamePath, line, column },
+      { layer: file.layer, source: file.source, gamePath: file.gamePath, line, column },
       `${file.gamePath} (${file.layer}, ${file.source}) is not well-formed: ${(error as Error).message}`,
       { cause: error },
     );

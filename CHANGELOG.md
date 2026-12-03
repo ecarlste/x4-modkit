@@ -295,6 +295,12 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
   `vanilla-top-first`.
 - With `orders: "all"`, a check that found more allowed orders than it judges (100 per stack) says so:
   `CheckReport.ordersTruncated: true`, and a line in `formatReport`.
+- A file that isn't well-formed no longer stops whole-stack operations (real installs ship some, e.g. SWI's
+  `deathstar_01.xml`): `listFiles` lists its path with `unparsed` (type `UnparsedFile`) and no contributions;
+  the id index skips it and lists it in `IdIndex.unparsed` and `FindIdResult.unparsed` (a macro or component
+  whose file it is is `broken: "unparsed-file"`); `checkReferences` skips it unless it is in a judged layer,
+  where the check is `not-checked` with `install-xml-parse`. That error's details gain `layer`. The
+  `list_files` and `find_id` tools report it too.
 - `content.xml` is parsed as XML (saxes) instead of read by regex. A malformed one fails only a stack that
   needs that layer, with `install-xml-parse` (`gamePath: "content.xml"`); other stacks skip it.
 - `buildIdIndex` returns plain JSON: `IdIndex.definitions` lists every definition of the indexed kinds

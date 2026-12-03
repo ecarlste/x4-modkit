@@ -1,6 +1,6 @@
 import { basename } from "node:path";
 import { matchesGlob } from "node:path/posix";
-import { ModkitError } from "../errors.ts";
+import { isModkitError, ModkitError } from "../errors.ts";
 import { toGamePath } from "../game-path.ts";
 import { DEFINITIONS, type DefinitionRow } from "../id-kinds.ts";
 import { hasSourceFile, readSourceFile, type Source } from "../sources.ts";
@@ -14,7 +14,7 @@ import { applyDiff } from "./apply.ts";
 import { canonicallyEqual } from "./canonical.ts";
 import { lintDiff, loadDiffXsd } from "./lint.ts";
 import { unverifiedRules, type MergeRuleId } from "./rules.ts";
-import type { DiffLint, FileContribution, MergedFile, MergedNode, OpOutcome } from "./types.ts";
+import type { DiffLint, FileContribution, MergedFile, MergedNode, OpOutcome, UnparsedFile } from "./types.ts";
 
 export type MergeOptions = {
   /** Internal seam: how `sel` and `if` are evaluated. Default: the fast path over npm `xpath`. */
@@ -121,6 +121,16 @@ function select(doc: XDocument, sel: string, evaluator: Evaluator): XNode[] {
   };
   walk(doc);
   return ordered;
+}
+
+/**
+ * The {@link UnparsedFile} an `install-xml-parse` error names, or `undefined`
+ * for any other error. Internal: whole-stack operations skip such a file.
+ */
+export function unparsedFile(error: unknown): UnparsedFile | undefined {
+  if (!isModkitError(error, "install-xml-parse")) return undefined;
+  const { layer = "", source, gamePath, line, column } = error.details;
+  return { layer, source, gamePath, line, column };
 }
 
 const NEUTRAL_TEXT_FILE = "t/0001.xml";

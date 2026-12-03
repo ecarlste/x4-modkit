@@ -65,6 +65,7 @@ export type {
   FileContribution,
   FileList,
   ListedFile,
+  UnparsedFile,
   ShadowedDefinition,
   Location,
   MergedElement,

@@ -9,6 +9,7 @@ import {
 import { z } from "zod";
 import type { ToolContext } from "../server.ts";
 import { withModkitErrors } from "./errors.ts";
+import { unparsedFile } from "./list-files.ts";
 import { idKind } from "./open-enum.ts";
 import { cursorInput, decodeCursor, DEFAULT_LIMIT, encodeCursor, limitInput } from "./paging.ts";
 import { stackFromInput, stackInput, stackSummary } from "./stack.ts";
@@ -38,10 +39,10 @@ const definition = z.object({
       "Macro and component: the index entry naming the file (name is the id, a glob or *).",
     ),
   broken: z
-    .enum(["missing-file", "not-in-file"])
+    .enum(["missing-file", "not-in-file", "unparsed-file"])
     .optional()
     .describe(
-      "The index entry's file is missing or doesn't define the id; at and path are the entry's.",
+      "The index entry's file is missing, doesn't define the id, or isn't well-formed; at and path are the entry's.",
     ),
   language: z
     .string()
@@ -109,6 +110,10 @@ const output = z.object({
         .describe("With no definition: up to 5 defined ids close to this one."),
     }),
   ),
+  unparsed: z
+    .array(unparsedFile)
+    .optional()
+    .describe("Files skipped as not well-formed: the answer may miss what they define or reference."),
   nextCursor: z
     .string()
     .optional()
@@ -199,6 +204,7 @@ export function registerFindIdTool(
           stack: summarizeStack(stack),
           id,
           kinds,
+          ...(found.unparsed ? { unparsed: found.unparsed } : {}),
           ...(end < total
             ? { nextCursor: encodeCursor({ r: end, n: total }) }
             : {}),
@@ -219,6 +225,9 @@ export function registerFindIdTool(
                 `  ${r.at.layer} ${r.at.gamePath} ${r.path} ${r.attribute === undefined ? "text" : `@${r.attribute}`}="${r.value}" (${r.via})`,
             ),
           ]),
+          ...(found.unparsed ?? []).map(
+            (u) => `skipped, not well-formed: ${u.layer} ${u.source} ${u.gamePath} line ${u.line}`,
+          ),
           ...(result.nextCursor
             ? [`more references: pass cursor ${result.nextCursor}`]
             : []),
