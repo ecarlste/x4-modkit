@@ -1,0 +1,100 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "$schema": {
+      "type": "string"
+    },
+    "entries": {
+      "default": [],
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "reason": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Why this exception is accepted."
+          },
+          "issue": {
+            "description": "The issue that will remove this entry; its presence marks the entry as temporary.",
+            "type": "string",
+            "format": "uri"
+          },
+          "op": {
+            "oneOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "layer": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "file": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "sel": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "outcome": {
+                    "type": "string",
+                    "enum": [
+                      "no-match",
+                      "multi-match"
+                    ]
+                  }
+                },
+                "required": [
+                  "layer",
+                  "file",
+                  "sel",
+                  "outcome"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "layer": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "file": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "outcome": {
+                    "type": "string",
+                    "const": "orphan"
+                  }
+                },
+                "required": [
+                  "layer",
+                  "file",
+                  "outcome"
+                ],
+                "additionalProperties": false
+              }
+            ]
+          }
+        },
+        "required": [
+          "reason"
+        ],
+        "additionalProperties": false,
+        "oneOf": [
+          {
+            "required": [
+              "op"
+            ]
+          }
+        ]
+      }
+    }
+  },
+  "additionalProperties": false,
+  "title": "x4-modkit allowlist",
+  "description": "The x4-allowlist.json at a mod repo's root."
+}

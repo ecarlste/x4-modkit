@@ -96,3 +96,24 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
   New error codes: `install-xml-parse`, `schema-unknown-file`, `schema-missing-xsd`, `schema-unknown-path` and
   `schema-unsupported-sel` (for `//`, relative or non-name steps, until the merge engine can select them).
 - `x4-mod-mcp` `schema` tool over `schema`, taking `file` and one of `path` or `sel` (no `stack` argument).
+- Patch check. `loadAllowlist(path)` reads `x4-allowlist.json` (`ALLOWLIST_FILE`; a missing file is an empty
+  allowlist) and lints it: schema, a non-empty `reason` on every entry, an optional `issue` URL. It throws
+  `allowlist-invalid` `{ path, problems: { at, message }[] }` with every problem. The `op` matcher
+  `{ layer, file, sel, outcome }` accepts every op in that diff file with the same trimmed `sel` and outcome
+  (`no-match`, `multi-match`, or `orphan` without a `sel`).
+- `judgeOutcomes(runs, allowlist, { judge, labels })` judges op outcomes purely into a `CheckReport`: judged
+  layers default to the top layer; misses elsewhere are `info` (`why: "not-judged-layer"`), as are `if-false`
+  and silent skips; `text-replace`, `bad-pos` and the other authoring errors always fail in a judged layer and
+  are never allowlistable; an `op` entry that allows nothing is stale and fails the check. Findings are
+  deduplicated across runs by (subject, verdict).
+- `checkPatches(opts)` resolves config, the stack and the allowlist (default: `x4-allowlist.json` at the repo
+  root), merges every game path a judged layer patches with a diff and judges it. Any `ModkitError` becomes
+  `status: "not-checked"` with `reason: { code, details }`; `nothing-to-check` when no judged layer ships a diff.
+  `formatReport(report, { color? })` renders a report as text; core sets no exit codes.
+- `CheckReport`, `Finding`, `Verdict`, `EntryRef` and related types, all plain JSON. JSON Schemas generated from
+  the TS types are exported (`CHECK_REPORT_SCHEMA`, `ALLOWLIST_SCHEMA`) and published as
+  `x4-modkit/schemas/check-report.schema.json` and `x4-modkit/schemas/allowlist.schema.json`, with open enums
+  marked `x-open-enum` (listing the values known today).
+- `x4-mod-mcp` `check_patches` tool: `stack`, `judge`, `labels`, `allowlist` (made native), findings paged with
+  `limit`/`cursor`/`nextCursor` (`invalid-cursor` for a bad cursor). `structuredContent` is the report and the
+  text is `formatReport`; a broken install or missing key is `not-checked`, not a tool error.

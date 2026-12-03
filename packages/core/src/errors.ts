@@ -42,6 +42,11 @@ export interface ModkitErrorDetailsMap {
   "stack-dependency-cycle": { cycle: string[] };
   /** An explicit `order` that doesn't name every layer of the stack once, or puts a layer before a dependency. */
   "stack-invalid-order": { order: string[]; layers: string[] };
+  /**
+   * The allowlist file at `path` isn't valid: each problem with where it is
+   * (`at`, a JSON path into the file; empty for the whole file).
+   */
+  "allowlist-invalid": { path: string; problems: { at: (string | number)[]; message: string }[] };
 }
 
 export type ModkitErrorCode = keyof ModkitErrorDetailsMap;
