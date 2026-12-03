@@ -4,5 +4,5 @@
     "noEmit": true,
     "customConditions": ["x4-modkit-source"]
   },
-  "include": ["packages/*/src", "packages/*/test", "packages/*/bench", "scripts", "contract/tests", "vitest.config.ts"]
+  "include": ["packages/*/src", "packages/*/test", "packages/*/bench", "packages/*/scripts", "scripts", "contract/tests", "vitest.config.ts"]
 }

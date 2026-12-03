@@ -277,3 +277,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
   by default, the loose one with `preferLooseFiles`. A file at `extensions/<folder>/<rel>` patches that copy.
 - Text for another extension (`extensions/<folder>/t/…`) is unread (rule 6): the game reads each
   extension's text only from its own `t/` (x4-headhunter-swi-patch#42).
+
+### Changed
+
+- `x4-modkit`'s runtime dependencies are now only `saxes` and `xpath`: the published JSON Schemas are
+  generated at dev time (zod is a devDependency) and `ALLOWLIST_SCHEMA`, `CHECK_REPORT_SCHEMA` and
+  `LOG_CHECK_REPORT_SCHEMA` are read from the shipped `schemas/` files. `loadAllowlist` validates with a
+  hand-written checker; problem messages are reworded.

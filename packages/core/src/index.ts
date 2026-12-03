@@ -76,7 +76,6 @@ export type {
 } from "./merge/types.ts";
 export {
   ALLOWLIST_FILE,
-  ALLOWLIST_SCHEMA,
   loadAllowlist,
   type AllowableOpOutcome,
   type Allowlist,
@@ -89,10 +88,9 @@ export {
   type OpMatcher,
   type RefMatcher,
 } from "./allowlist.ts";
+export { ALLOWLIST_SCHEMA, CHECK_REPORT_SCHEMA, LOG_CHECK_REPORT_SCHEMA } from "./published-schemas.ts";
 export {
-  CHECK_REPORT_SCHEMA,
   formatReport,
-  LOG_CHECK_REPORT_SCHEMA,
   OP_OUTCOME_KINDS,
   type CheckName,
   type CheckReason,

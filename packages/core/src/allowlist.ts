@@ -1,9 +1,7 @@
 import { readFileSync } from "node:fs";
-import { z } from "zod";
 import { isNotFound } from "./catalog.ts";
 import { ModkitError } from "./errors.ts";
 import { toGamePath } from "./game-path.ts";
-import { jsonSchemaOf, type SameType } from "./json-schema.ts";
 import { stripLogPrefix } from "./log.ts";
 
 /** The allowlist file looked for at the mod repo's root. */
@@ -85,101 +83,139 @@ export type AllowlistEntry = AllowlistEnvelope & AllowlistMatcher;
 /** A loaded allowlist. Entries keep their file order; an entry's index is its identity in reports. */
 export type Allowlist = { entries: AllowlistEntry[] };
 
-const nonEmpty = z.string().min(1);
+// --- Validation: hand-written, as core has no schema library at runtime (scripts/schemas.ts generates the JSON Schema) ---
 
-const opMatcher = z.discriminatedUnion("outcome", [
-  z.strictObject({
-    layer: nonEmpty,
-    file: nonEmpty,
-    sel: nonEmpty.refine((s) => s.trim() !== "", "sel must not be blank"),
-    outcome: z.enum(["no-match", "multi-match"]),
-  }),
-  z.strictObject({ layer: nonEmpty, file: nonEmpty, outcome: z.literal("orphan") }),
-]);
-const _opMatcher: SameType<z.infer<typeof opMatcher>, OpMatcher> = true;
+type Problem = { at: (string | number)[]; message: string };
+type Path = (string | number)[];
+type Json = Record<string, unknown>;
 
-const logMatcher = z
-  .strictObject({
-    match: nonEmpty.describe("A JavaScript regex, tested against the line with its [channel] time prefix stripped."),
-    example: nonEmpty.describe("A real log line the regex must match."),
-  })
-  .check((ctx) => {
-    let regex: RegExp;
-    try {
-      regex = new RegExp(ctx.value.match);
-    } catch (error) {
-      ctx.issues.push({ code: "custom", input: ctx.value.match, path: ["match"], message: `not a valid regex: ${(error as Error).message}` });
-      return;
-    }
-    if (!regex.test(stripLogPrefix(ctx.value.example))) {
-      ctx.issues.push({ code: "custom", input: ctx.value.example, path: ["example"], message: "match does not match example" });
-    }
-  });
-const _logMatcher: SameType<z.infer<typeof logMatcher>, LogMatcher> = true;
-
-const defMatcher = z.strictObject({
-  layer: nonEmpty.describe("The content id of the layer holding the losing copy."),
-  kind: nonEmpty.describe("The id kind: macro, component, ware, faction, loadout, job, aiscript or text."),
-  id: nonEmpty.describe("The id; for text, {page,t}."),
-});
-const _defMatcher: SameType<z.infer<typeof defMatcher>, DefMatcher> = true;
-
-const refMatcher = z.strictObject({
-  layer: nonEmpty.describe("The content id of the layer the reference is in (by provenance)."),
-  kind: nonEmpty.describe("The id kind: macro, component, ware, faction, loadout, job, md-script, md-cue, aiscript or text."),
-  id: nonEmpty.describe("The id; for text, {page,t}. Covers every language."),
-});
-const _refMatcher: SameType<z.infer<typeof refMatcher>, RefMatcher> = true;
-
-const envelope = {
-  reason: nonEmpty.refine((s) => s.trim() !== "", "reason must not be blank").describe("Why this exception is accepted."),
-  issue: z
-    .url({ protocol: /^https?$/ })
-    .optional()
-    .describe("The issue that will remove this entry; its presence marks the entry as temporary."),
-  when: z
-    .strictObject({
-      version: z
-        .string()
-        .refine((s) => parseVersionRange(s) !== undefined, "version must be a range such as \">=7.60 <9.00\" or \"<=7.60 || >=8.00\"")
-        .optional()
-        .describe("A game-version range against version.dat: comparators (<, <=, >, >=, =) joined by spaces, || between alternatives. Versions dotted (8.00) or plain (800)."),
-      layers: z.array(nonEmpty).optional().describe("Content ids that must all be in the stack."),
-      labels: z.array(nonEmpty).optional().describe("Opaque labels that must all be among the caller's labels."),
-    })
-    .optional()
-    .describe("Where the entry applies; outside it the entry is inactive: it allows nothing and can't go stale."),
-};
-const _envelope: SameType<z.infer<z.ZodObject<typeof envelope>>, AllowlistEnvelope> = true;
+/** A field check: pushes any problem at `at` and says whether the value is valid. */
+type Check = (value: unknown, at: Path, problems: Problem[]) => boolean;
 
 /** The matcher kinds, by key. Add a kind here and to {@link AllowlistMatcher}. */
-const matchers = { op: opMatcher, log: logMatcher, def: defMatcher, ref: refMatcher };
-const MATCHER_KEYS = Object.keys(matchers);
+const MATCHERS: Record<string, Check> = {
+  op: object(validateOpMatcher),
+  log: object(validateLogMatcher),
+  def: object((def, at, problems) => fields(def, at, problems, { layer: nonEmpty, kind: nonEmpty, id: nonEmpty })),
+  ref: object((ref, at, problems) => fields(ref, at, problems, { layer: nonEmpty, kind: nonEmpty, id: nonEmpty })),
+};
+const MATCHER_KEYS = Object.keys(MATCHERS);
 
-const entry = z
-  .strictObject({ ...envelope, ...Object.fromEntries(MATCHER_KEYS.map((k) => [k, matchers[k as keyof typeof matchers].optional()])) })
-  .check((ctx) => {
-    const present = MATCHER_KEYS.filter((k) => (ctx.value as Record<string, unknown>)[k] !== undefined);
-    if (present.length !== 1) {
-      ctx.issues.push({
-        code: "custom",
-        input: ctx.value,
-        message: `an entry needs exactly one matcher (${MATCHER_KEYS.join(", ")}), found ${present.length}`,
-      });
-    }
-  })
-  .meta({ oneOf: MATCHER_KEYS.map((k) => ({ required: [k] })) });
+/** Checks a parsed allowlist file, pushing every problem; returns its entries (meaningful only without problems). */
+function validateAllowlist(json: unknown, problems: Problem[]): AllowlistEntry[] {
+  if (!isObject(json)) return (fail([], problems, "expected an object"), []);
+  fields(json, [], problems, { $schema: optional(string), entries: optional(arrayOf(object(validateEntry))) });
+  return (Array.isArray(json.entries) ? json.entries : []) as AllowlistEntry[];
+}
 
-const allowlistFile = z
-  .strictObject({
-    $schema: z.string().optional(),
-    entries: z.array(entry).default([]),
-  })
-  .meta({ title: "x4-modkit allowlist", description: `The ${ALLOWLIST_FILE} at a mod repo's root.` });
+function validateEntry(entry: Json, at: Path, problems: Problem[]): void {
+  fields(entry, at, problems, {
+    reason: (value, a, p) => nonEmpty(value, a, p) && notBlank(value as string, a, p, "reason"),
+    issue: optional(httpUrl),
+    when: optional(object(validateWhen)),
+    ...Object.fromEntries(MATCHER_KEYS.map((k) => [k, optional(MATCHERS[k]!)])),
+  });
+  const present = MATCHER_KEYS.filter((k) => entry[k] !== undefined);
+  if (present.length !== 1) {
+    fail(at, problems, `an entry needs exactly one matcher (${MATCHER_KEYS.join(", ")}), found ${present.length}`);
+  }
+}
 
-/** The published JSON Schema of the allowlist file. Contract. */
-export const ALLOWLIST_SCHEMA: Record<string, unknown> = jsonSchemaOf(allowlistFile, "input");
+function validateWhen(when: Json, at: Path, problems: Problem[]): void {
+  fields(when, at, problems, {
+    version: optional(
+      (value, a, p) =>
+        string(value, a, p) &&
+        (parseVersionRange(value as string) !== undefined ||
+          fail(a, p, 'version must be a range such as ">=7.60 <9.00" or "<=7.60 || >=8.00"')),
+    ),
+    layers: optional(arrayOf(nonEmpty)),
+    labels: optional(arrayOf(nonEmpty)),
+  });
+}
 
+function validateOpMatcher(op: Json, at: Path, problems: Problem[]): void {
+  if (op.outcome === "orphan") {
+    fields(op, at, problems, { layer: nonEmpty, file: nonEmpty, outcome: string });
+  } else if (op.outcome === "no-match" || op.outcome === "multi-match") {
+    fields(op, at, problems, {
+      layer: nonEmpty,
+      file: nonEmpty,
+      sel: (value, a, p) => nonEmpty(value, a, p) && notBlank(value as string, a, p, "sel"),
+      outcome: string,
+    });
+  } else {
+    fail([...at, "outcome"], problems, 'outcome must be "no-match", "multi-match" or "orphan"');
+  }
+}
+
+function validateLogMatcher(log: Json, at: Path, problems: Problem[]): void {
+  if (!fields(log, at, problems, { match: nonEmpty, example: nonEmpty })) return;
+  let regex: RegExp;
+  try {
+    regex = new RegExp(log.match as string);
+  } catch (error) {
+    fail([...at, "match"], problems, `not a valid regex: ${(error as Error).message}`);
+    return;
+  }
+  if (!regex.test(stripLogPrefix(log.example as string))) fail([...at, "example"], problems, "match does not match example");
+}
+
+/** Checks a strict object's fields; an unknown key is a problem at the object. Returns whether all are valid. */
+function fields(value: Json, at: Path, problems: Problem[], checks: Record<string, Check>): boolean {
+  const before = problems.length;
+  const unknown = Object.keys(value).filter((k) => !Object.hasOwn(checks, k));
+  if (unknown.length > 0) fail(at, problems, `unknown field(s): ${unknown.join(", ")}`);
+  for (const [key, check] of Object.entries(checks)) check(value[key], [...at, key], problems);
+  return problems.length === before;
+}
+
+function optional(check: Check): Check {
+  return (value, at, problems) => value === undefined || check(value, at, problems);
+}
+
+function object(validate: (value: Json, at: Path, problems: Problem[]) => void): Check {
+  return (value, at, problems) => {
+    if (!isObject(value)) return fail(at, problems, value === undefined ? "required" : "expected an object");
+    const before = problems.length;
+    validate(value, at, problems);
+    return problems.length === before;
+  };
+}
+
+function arrayOf(check: Check): Check {
+  return (value, at, problems) => {
+    if (!Array.isArray(value)) return fail(at, problems, "expected an array");
+    return value.map((v, i) => check(v, [...at, i], problems)).every(Boolean);
+  };
+}
+
+function string(value: unknown, at: Path, problems: Problem[]): boolean {
+  return typeof value === "string" || fail(at, problems, value === undefined ? "required" : "expected a string");
+}
+
+function nonEmpty(value: unknown, at: Path, problems: Problem[]): boolean {
+  return string(value, at, problems) && (value !== "" || fail(at, problems, "must not be empty"));
+}
+
+function notBlank(value: string, at: Path, problems: Problem[], name: string): boolean {
+  return value.trim() !== "" || fail(at, problems, `${name} must not be blank`);
+}
+
+function httpUrl(value: unknown, at: Path, problems: Problem[]): boolean {
+  if (!string(value, at, problems)) return false;
+  const url = URL.parse(value as string);
+  return (url !== null && (url.protocol === "http:" || url.protocol === "https:")) || fail(at, problems, "expected an http(s) URL");
+}
+
+function fail(at: Path, problems: Problem[], message: string): false {
+  problems.push({ at, message });
+  return false;
+}
+
+function isObject(value: unknown): value is Json {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
 /**
  * Loads and lints an allowlist file: its schema, a non-empty `reason` on
  * every entry, an `issue` that is a URL. A missing file is an empty
@@ -199,17 +235,10 @@ export function loadAllowlist(path: string): Allowlist {
   } catch (error) {
     throw invalid(path, [{ at: [], message: `not valid JSON: ${(error as Error).message}` }]);
   }
-  const parsed = allowlistFile.safeParse(json);
-  if (!parsed.success) {
-    throw invalid(
-      path,
-      parsed.error.issues.map((i) => ({
-        at: i.path.map((p) => (typeof p === "number" ? p : String(p))),
-        message: i.message,
-      })),
-    );
-  }
-  return { entries: parsed.data.entries as AllowlistEntry[] };
+  const problems: Problem[] = [];
+  const entries = validateAllowlist(json, problems);
+  if (problems.length > 0) throw invalid(path, problems);
+  return { entries };
 }
 
 function invalid(path: string, problems: ModkitError<"allowlist-invalid">["details"]["problems"]) {
