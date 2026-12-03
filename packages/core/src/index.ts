@@ -38,6 +38,8 @@ export { mergedText, type MergedText, type TextEntry } from "./merge/text.ts";
 export { mergedXml, PROVENANCE_NAMESPACE, type MergedXmlOptions } from "./merge/serialize.ts";
 export { MERGE_RULES, type MergeRule, type RuleStatus } from "./merge/rules.ts";
 export type {
+  DiffLint,
+  DiffLintKind,
   Location,
   MergedElement,
   MergedFile,
