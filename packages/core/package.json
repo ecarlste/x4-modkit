@@ -2,6 +2,7 @@
   "name": "x4-modkit",
   "version": "1.0.0",
   "description": "Build and check X4: Foundations mods against the game, its DLC and total conversions.",
+  "license": "MIT",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/ecarlste/x4-modkit.git",
