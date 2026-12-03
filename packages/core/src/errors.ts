@@ -16,6 +16,16 @@ export interface ModkitErrorDetailsMap {
   "install-md5-mismatch": { catalog: string; gamePath: string; expected: string; actual: string };
   /** A `subst_v###` or `ext_v###` catalog: none ships, and its version rule is unknown. */
   "install-unsupported-catalog": { path: string };
+  /** A file read from the install isn't well-formed XML. `source` is the catalog or loose folder it came from. */
+  "install-xml-parse": { source: string; gamePath: string; line: number; column: number };
+  /** `schema` has no XSD for this file: it isn't MD, an aiscript, a library or an XSD. */
+  "schema-unknown-file": { file: string };
+  /** An XSD `schema` needs, or one it includes, is not in the install. */
+  "schema-missing-xsd": { xsd: string; includedFrom?: string };
+  /** The element at `path[at]` is not allowed where the path puts it (or, at 0, is no root element). */
+  "schema-unknown-path": { xsd: string; path: string[]; at: number };
+  /** A diff `sel` that `schema` can't resolve to an element path (see `reason`). */
+  "schema-unsupported-sel": { sel: string; reason: string };
   /**
    * A layer the stack needs is not installed. `dependency` is the content id
    * (or the `top`/`extraLayers` argument); `requiredBy` is the content id that

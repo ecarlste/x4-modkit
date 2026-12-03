@@ -24,4 +24,12 @@ export {
   type Stack,
   type UnreadFile,
 } from "./stack.ts";
+export {
+  schema,
+  type SchemaAttribute,
+  type SchemaChild,
+  type SchemaQuery,
+  type SchemaResult,
+  type SchemaValue,
+} from "./schema.ts";
 export { isModkitError, ModkitError, type ModkitErrorCode, type ModkitErrorDetailsMap } from "./errors.ts";
