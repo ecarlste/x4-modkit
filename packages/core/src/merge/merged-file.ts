@@ -1,6 +1,6 @@
 import { toGamePath } from "../game-path.ts";
-import { readSourceFile } from "../sources.ts";
-import type { Stack } from "../stack.ts";
+import { hasSourceFile, readSourceFile } from "../sources.ts";
+import type { Layer, Stack } from "../stack.ts";
 import { CDATA, TEXT, XCharData, XElement, XProcessingInstruction, type XDocument, type XNode } from "../xml/dom.ts";
 import { xpathEvaluator, type Evaluator } from "../xml/evaluate.ts";
 import { parseXml } from "../xml/parse.ts";
@@ -22,7 +22,8 @@ const RULE_3_VERIFIED = /^(libraries|assets|aiscripts)\//;
 /**
  * Merges one game path through the stack into the own DOM: every layer's
  * sources, lowest first, each by the merge rule its file falls under. Files
- * the layer marks unread are skipped. Throws `install-xml-parse` and the
+ * the layer marks unread are skipped. For a language file (`t/0001-lL.xml`),
+ * a layer that doesn't ship one contributes its neutral `t/0001.xml` (rule 4). Throws `install-xml-parse` and the
  * install read errors.
  */
 export async function mergeDocument(stack: Stack, gamePathArg: string, options: MergeOptions = {}): Promise<MergedDocument> {
@@ -31,16 +32,19 @@ export async function mergeDocument(stack: Stack, gamePathArg: string, options: 
   const outcomes: OpOutcome[] = [];
   const relied = new Set<MergeRuleId>();
   let doc: XDocument | undefined;
+  const textLanguage = languageFileLanguage(gamePath);
   for (const layer of stack.layers) {
+    // Rule 4: a layer without the language file contributes its neutral text file instead.
+    const path = textLanguage !== undefined && !(await shipsFile(layer, gamePath)) ? NEUTRAL_TEXT_FILE : gamePath;
     for (const source of layer.sources) {
-      if (layer.unread.some((u) => u.source === source.name && u.gamePath === gamePath)) continue;
-      const bytes = await readSourceFile(source, gamePath);
+      if (layer.unread.some((u) => u.source === source.name && u.gamePath === path)) continue;
+      const bytes = await readSourceFile(source, path);
       if (bytes === undefined) continue;
       if (isEmpty(bytes)) {
         relied.add("empty-file");
         continue;
       }
-      const at = { layer: layer.id, source: source.name, gamePath };
+      const at = { layer: layer.id, source: source.name, gamePath: path };
       const file = parseXml(bytes, at);
       const root = file.documentElement!;
       if (root.tagName === "diff") {
@@ -77,6 +81,21 @@ export async function mergedFile(stack: Stack, gamePath: string): Promise<Merged
     outcomes: merged.outcomes,
     rules: MERGE_RULES.filter((r) => r.status !== "verified" && merged.relied.has(r.id)),
   };
+}
+
+const NEUTRAL_TEXT_FILE = "t/0001.xml";
+
+/** The language of a language file (`t/0001-l044.xml` → `"044"`), or `undefined` for any other game path. */
+export function languageFileLanguage(gamePath: string): string | undefined {
+  return /^t\/0001-l(\d+)\.xml$/.exec(gamePath)?.[1];
+}
+
+async function shipsFile(layer: Layer, gamePath: string): Promise<boolean> {
+  for (const source of layer.sources) {
+    if (layer.unread.some((u) => u.source === source.name && u.gamePath === gamePath)) continue;
+    if (await hasSourceFile(source, gamePath)) return true;
+  }
+  return false;
 }
 
 /** Rule 3: the upper root's children go under the lower root; the lower root's attributes stay. */
