@@ -23,7 +23,30 @@
       "properties": {
         "code": {
           "type": "string",
-          "x-open-enum": []
+          "x-open-enum": [
+            "config-missing-key",
+            "config-ambiguous-mod-path",
+            "install-missing-catalog",
+            "install-md5-mismatch",
+            "install-unsupported-catalog",
+            "install-xml-parse",
+            "invalid-cursor",
+            "merge-bad-sel",
+            "schema-unknown-file",
+            "schema-missing-xsd",
+            "schema-unknown-path",
+            "schema-unsupported-sel",
+            "schema-sel-no-match",
+            "schema-ambiguous-sel",
+            "id-unknown-kind",
+            "text-invalid-language",
+            "stack-missing-dependency",
+            "stack-dependency-cycle",
+            "stack-invalid-order",
+            "log-unreadable",
+            "allowlist-invalid",
+            "nothing-to-check"
+          ]
         },
         "details": {
           "type": "object",
@@ -264,7 +287,19 @@
                         "type": "object",
                         "properties": {
                           "kind": {
-                            "type": "string"
+                            "type": "string",
+                            "x-open-enum": [
+                              "macro",
+                              "component",
+                              "ware",
+                              "faction",
+                              "loadout",
+                              "job",
+                              "md-script",
+                              "md-cue",
+                              "aiscript",
+                              "text"
+                            ]
                           },
                           "id": {
                             "type": "string"
@@ -550,7 +585,19 @@
                     "type": "object",
                     "properties": {
                       "kind": {
-                        "type": "string"
+                        "type": "string",
+                        "x-open-enum": [
+                          "macro",
+                          "component",
+                          "ware",
+                          "faction",
+                          "loadout",
+                          "job",
+                          "md-script",
+                          "md-cue",
+                          "aiscript",
+                          "text"
+                        ]
                       },
                       "id": {
                         "type": "string"
@@ -612,7 +659,19 @@
                     "additionalProperties": false
                   },
                   "idKind": {
-                    "type": "string"
+                    "type": "string",
+                    "x-open-enum": [
+                      "macro",
+                      "component",
+                      "ware",
+                      "faction",
+                      "loadout",
+                      "job",
+                      "md-script",
+                      "md-cue",
+                      "aiscript",
+                      "text"
+                    ]
                   },
                   "languages": {
                     "type": "array",

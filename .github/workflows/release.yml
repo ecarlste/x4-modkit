@@ -1,0 +1,98 @@
+name: Release
+
+# Runs when `npm run release` pushes a vX.Y.Z tag (git push --atomic origin main vX.Y.Z).
+# Publishes x4-modkit, then x4-mod-mcp, through npm trusted publishing (OIDC) with
+# provenance: no token. See docs/releasing.md for the one-time bootstrap.
+
+on:
+  push:
+    tags: ["v[0-9]+.[0-9]+.[0-9]+"]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  verify:
+    name: Verify ${{ github.ref_name }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+          fetch-tags: true
+      - uses: actions/setup-node@v5
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - name: Every version, pin and marketplace ref agrees with the tag
+        run: node scripts/release.ts verify "$GITHUB_REF_NAME"
+      - name: The tag is on main
+        run: |
+          git fetch --no-tags origin main
+          if ! git merge-base --is-ancestor "$GITHUB_SHA" origin/main; then
+            echo "::error::$GITHUB_REF_NAME ($GITHUB_SHA) is not on main"
+            exit 1
+          fi
+      - name: Lockfiles are fresh, and the bump is big enough for the changes since the last release
+        run: npm run contract -- --release "$GITHUB_REF_NAME"
+      - name: The last release's contract tests pass against this release
+        run: npm run contract:replay -- --release "$GITHUB_REF_NAME"
+
+  test:
+    name: Test (${{ matrix.os }})
+    strategy:
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm test
+        env:
+          CI: "1"
+
+  publish:
+    name: Publish to npm
+    needs: [verify, test]
+    runs-on: ubuntu-latest
+    environment: npm
+    permissions:
+      contents: read
+      id-token: write # npm trusted publishing (OIDC) and provenance
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version-file: .nvmrc
+          registry-url: https://registry.npmjs.org
+          cache: npm
+      - run: npm ci
+      - run: npm run build
+      # Core first: mcp depends on it at exactly this version. Each step skips a
+      # version npm already has, so a re-run after a partial failure finishes the job.
+      - name: Publish x4-modkit
+        run: |
+          version="${GITHUB_REF_NAME#v}"
+          if npm view "x4-modkit@$version" version >/dev/null 2>&1; then
+            echo "x4-modkit@$version is already published"
+          else
+            npm publish --workspace packages/core --provenance --access public
+          fi
+      - name: Publish x4-mod-mcp
+        run: |
+          version="${GITHUB_REF_NAME#v}"
+          if npm view "x4-mod-mcp@$version" version >/dev/null 2>&1; then
+            echo "x4-mod-mcp@$version is already published"
+          else
+            npm publish --workspace packages/mcp --provenance --access public
+          fi

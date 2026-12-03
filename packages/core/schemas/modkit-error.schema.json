@@ -1,0 +1,60 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "error": {
+      "type": "object",
+      "properties": {
+        "code": {
+          "type": "string",
+          "x-open-enum": [
+            "config-missing-key",
+            "config-ambiguous-mod-path",
+            "install-missing-catalog",
+            "install-md5-mismatch",
+            "install-unsupported-catalog",
+            "install-xml-parse",
+            "invalid-cursor",
+            "merge-bad-sel",
+            "schema-unknown-file",
+            "schema-missing-xsd",
+            "schema-unknown-path",
+            "schema-unsupported-sel",
+            "schema-sel-no-match",
+            "schema-ambiguous-sel",
+            "id-unknown-kind",
+            "text-invalid-language",
+            "stack-missing-dependency",
+            "stack-dependency-cycle",
+            "stack-invalid-order",
+            "log-unreadable",
+            "allowlist-invalid"
+          ]
+        },
+        "message": {
+          "type": "string",
+          "description": "Not contract: the wording may change in any release."
+        },
+        "details": {
+          "type": "object",
+          "propertyNames": {
+            "type": "string"
+          },
+          "additionalProperties": {},
+          "description": "Typed per code (ModkitErrorDetailsMap)."
+        }
+      },
+      "required": [
+        "code",
+        "message",
+        "details"
+      ],
+      "additionalProperties": false
+    }
+  },
+  "required": [
+    "error"
+  ],
+  "additionalProperties": false,
+  "title": "x4-modkit error"
+}

@@ -33,7 +33,7 @@ export {
   type SchemaResult,
   type SchemaValue,
 } from "./schema.ts";
-export { isModkitError, ModkitError, type ModkitErrorCode, type ModkitErrorDetailsMap } from "./errors.ts";
+export { isModkitError, MODKIT_ERROR_CODES, ModkitError, type ModkitErrorCode, type ModkitErrorDetailsMap } from "./errors.ts";
 export {
   buildIdIndex,
   findId,
@@ -93,6 +93,7 @@ export {
   CHECK_REPORT_SCHEMA,
   formatReport,
   LOG_CHECK_REPORT_SCHEMA,
+  OP_OUTCOME_KINDS,
   type CheckName,
   type CheckReason,
   type CheckReport,

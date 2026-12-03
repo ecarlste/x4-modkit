@@ -244,3 +244,24 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
   folder can be removed on Windows. XSDs (`schema`, the `diff.xsd` lint) are parsed once per stack.
 - An empty catalog entry with an all-zero MD5 (as the base game ships them) reads as empty instead of throwing
   `install-md5-mismatch`.
+- Contract gate (ADR 0002) under `contract/`: a `tools/list` snapshot, api-extractor reports for `x4-modkit`,
+  `x4-modkit/testing` and `x4-mod-mcp`, and the published JSON Schemas. `npm run contract` fails on stale
+  lockfiles and classifies each change since the last release tag as breaking, additive or cosmetic, by
+  direction (inputs may only accept more, outputs may only return less; widening an `x-open-enum` is additive).
+  A breaking change needs `### Breaking` under `## Unreleased`. `npm run contract:update` refreshes the
+  lockfiles; `npm run contract:replay` runs the last release tag's behavioural contract tests
+  (`contract/tests/`) against the current code. CI runs both.
+- `npm run release` works out the bump from `## Unreleased` (Breaking → major, Added → minor, else patch; the
+  first release is 1.0.0), sets every version, the internal dependency, the plugin version, the `.mcp.json` pin
+  and the marketplace `ref`, cuts the changelog, commits and tags. `release.yml` verifies and publishes both
+  packages on the tag via npm trusted publishing with provenance. See `docs/releasing.md`.
+- The marketplace entry fetches the plugin folder at the release tag (`git-subdir` source with `ref`), not
+  `main`'s.
+- Published schemas `x4-modkit/schemas/x4-env.schema.json` (keys and `x-precedence`) and
+  `modkit-error.schema.json` (a tool error's `structuredContent`). `MODKIT_ERROR_CODES` and `OP_OUTCOME_KINDS`
+  list the values of those open enums known to this version.
+- Every open enum in the published schemas and MCP output schemas is marked `x-open-enum`: error and
+  `reason` codes, id kinds (in findings, `get_merged_file` and `find_id`), and `get_merged_file`'s outcome
+  kinds and `outcomeCounts` keys.
+- README (install through npm, the plugin marketplace or `npx -y x4-mod-mcp`) and `docs/repo-mapping.md`
+  (the four mod repos' tools mapped to core, with the tests that cover each).
