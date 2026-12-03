@@ -1,17 +1,29 @@
-import { contentOf, readBase } from "../schema.ts";
+import { baseXsdSet, contentOf, readBase } from "../schema.ts";
 import type { Stack } from "../stack.ts";
 import { CDATA, TEXT, XCharData, XElement, type Provenance } from "../xml/dom.ts";
 import { hasRelativePath } from "../xml/evaluate.ts";
-import { loadXsdSet, type XsdNode, type XsdSet } from "../xsd.ts";
+import type { XsdNode, XsdSet } from "../xsd.ts";
 import type { DiffLint, DiffLintKind, OpKind } from "./types.ts";
 
 const DIFF_XSD = "libraries/diff.xsd";
 const OPS = new Set<string>(["add", "replace", "remove"]);
 
-/** The base game's `diff.xsd`, or `undefined` when it doesn't ship one (as in most fixture installs). */
-export async function loadDiffXsd(stack: Stack): Promise<XsdSet | undefined> {
-  if ((await readBase(stack, DIFF_XSD)) === undefined) return undefined;
-  return loadXsdSet(DIFF_XSD, (gamePath) => readBase(stack, gamePath));
+const diffXsds = new WeakMap<Stack, Promise<XsdSet | undefined>>();
+
+/**
+ * The base game's `diff.xsd`, or `undefined` when it doesn't ship one (as in
+ * most fixture installs). Loaded once per stack object.
+ */
+export function loadDiffXsd(stack: Stack): Promise<XsdSet | undefined> {
+  let set = diffXsds.get(stack);
+  if (!set) {
+    const loading = (async () => ((await readBase(stack, DIFF_XSD)) === undefined ? undefined : baseXsdSet(stack, DIFF_XSD)))();
+    loading.catch(() => {
+      if (diffXsds.get(stack) === loading) diffXsds.delete(stack);
+    });
+    diffXsds.set(stack, (set = loading));
+  }
+  return set;
 }
 
 /** Where the diff is: its layer, source and game path, and the game path it patches. */

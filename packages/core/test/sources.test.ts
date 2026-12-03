@@ -1,9 +1,17 @@
 import { createHash } from "node:crypto";
-import { mkdtempDisposable, writeFile } from "node:fs/promises";
+import { mkdtempDisposable, rename, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, test } from "vitest";
-import { isModkitError, listSourceFiles, ModkitError, readSourceFile, resolveStack, type Source } from "x4-modkit";
+import {
+  closeCatalogs,
+  isModkitError,
+  listSourceFiles,
+  ModkitError,
+  readSourceFile,
+  resolveStack,
+  type Source,
+} from "x4-modkit";
 import { fakeInstall, layer } from "x4-modkit/testing";
 
 const text = (bytes: Uint8Array | undefined) => (bytes === undefined ? undefined : Buffer.from(bytes).toString("utf8"));
@@ -54,7 +62,33 @@ describe("reading a catalog", () => {
     expect(text(await readSourceFile(sources["01.cat"]!, "libraries/wares.xml"))).toBe("<wares/>");
     expect(text(await readSourceFile(sources["01.cat"]!, "LIBRARIES\\wares.xml"))).toBe("<wares/>");
   });
+
+  test("an empty file with an all-zero MD5 (as the base game ships them) reads as empty", async () => {
+    await using install = await fakeInstall({
+      vanilla: layer({
+        raw: { "01.cat": `a.xml 4 0 ${MD5_A}\nempty.xml 0 0 ${"0".repeat(32)}\n`, "01.dat": "<a/>" },
+      }),
+    });
+    const sources = await vanillaSources(install);
+
+    expect(text(await readSourceFile(sources["01.cat"]!, "empty.xml"))).toBe("");
+  });
+
+  test("reads go on after closeCatalogs, from the .dat as it is now", async () => {
+    await using install = await fakeInstall({ vanilla: layer({ catalogs: [{ "a.xml": "<a/>" }] }) });
+    const sources = await vanillaSources(install);
+    expect(text(await readSourceFile(sources["01.cat"]!, "a.xml"))).toBe("<a/>");
+
+    await closeCatalogs(install.path);
+    const replacement = join(install.path, "new.dat");
+    await writeFile(replacement, "<a/>");
+    await rename(replacement, join(install.path, "01.dat"));
+
+    expect(text(await readSourceFile(sources["01.cat"]!, "a.xml"))).toBe("<a/>");
+  });
 });
+
+const MD5_A = createHash("md5").update("<a/>").digest("hex");
 
 describe("reading loose files", () => {
   test("lookups ignore case on every platform, and listing gives game paths", async () => {

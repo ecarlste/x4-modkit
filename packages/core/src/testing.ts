@@ -11,6 +11,7 @@ import { createHash } from "node:crypto";
 import { mkdir, mkdtempDisposable, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
+import { closeCatalogs } from "./sources.ts";
 
 /** A file's contents: text is written as UTF-8, bytes as they are. */
 export type FileContent = string | Uint8Array;
@@ -115,7 +116,10 @@ export async function fakeInstall(spec: InstallSpec = {}): Promise<FakeInstall> 
   return {
     path: dir.path,
     extension: (folder) => join(dir.path, "extensions", folder),
-    [Symbol.asyncDispose]: () => dir.remove(),
+    [Symbol.asyncDispose]: async () => {
+      await closeCatalogs(dir.path);
+      await dir.remove();
+    },
   };
 }
 

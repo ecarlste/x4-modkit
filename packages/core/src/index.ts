@@ -11,7 +11,8 @@ export {
 } from "./config.ts";
 export { currentPathHost, detectPathHost, toNativePath, type PathHost, type PathHostInputs } from "./paths.ts";
 export { toGamePath } from "./game-path.ts";
-export { listSourceFiles, readSourceFile, type Source } from "./sources.ts";
+export { closeCatalogs, listSourceFiles, readSourceFile, type Source } from "./sources.ts";
+export { stackFingerprint } from "./fingerprint.ts";
 export {
   allowedOrders,
   resolveStack,

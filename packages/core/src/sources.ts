@@ -1,7 +1,14 @@
 import type { Dirent } from "node:fs";
-import { readdir, readFile } from "node:fs/promises";
-import { join } from "node:path";
-import { assertDatExists, catalogIndex, isNotFound, readCatalogEntry } from "./catalog.ts";
+import { readdir, readFile, type FileHandle } from "node:fs/promises";
+import { isAbsolute, join, relative, resolve } from "node:path";
+import {
+  assertDatExists,
+  catalogIndex,
+  isNotFound,
+  openDat,
+  readCatalogEntry,
+  type CatalogEntry,
+} from "./catalog.ts";
 import { ModkitError } from "./errors.ts";
 import { toGamePath } from "./game-path.ts";
 
@@ -63,7 +70,7 @@ export async function readSourceFile(source: Source, gamePath: string): Promise<
   const path = toGamePath(gamePath);
   if (source.kind === "catalog") {
     const entry = (await indexOf(source)).get(path);
-    return entry && readCatalogEntry(source.path, entry);
+    return entry && readFromDat(source, entry);
   }
   const native = await findLoose(source, path);
   return native === undefined ? undefined : readFile(native);
@@ -84,6 +91,85 @@ function indexOf(source: Extract<Source, { kind: "catalog" }>): ReturnType<typeo
     indexes.set(source, index);
   }
   return index;
+}
+
+/** A catalog's `.dat`, kept open between reads. */
+type OpenDat = { file: Promise<FileHandle>; reading: number; lastUsed: number; closing: boolean };
+
+/**
+ * Open `.dat` handles per catalog `Source` object: opening the file for each
+ * read dominated a full merge on a drvfs install (about 3 ms an open against
+ * 0.2 ms a read). Keyed by `Source`, so a new `resolveStack` opens the `.dat`
+ * as it is then. A handle idle for {@link DAT_IDLE_MS} is closed, and
+ * {@link closeCatalogs} closes them at once (Windows can't remove a folder
+ * while a file in it is open).
+ */
+const dats = new Map<Source, OpenDat>();
+const DAT_IDLE_MS = 10_000;
+let sweeper: ReturnType<typeof setInterval> | undefined;
+
+async function readFromDat(source: Extract<Source, { kind: "catalog" }>, entry: CatalogEntry): Promise<Uint8Array> {
+  let dat = dats.get(source);
+  if (!dat) {
+    const opened: OpenDat = { file: openDat(source.path), reading: 0, lastUsed: 0, closing: false };
+    opened.file.catch(() => {
+      if (dats.get(source) === opened) dats.delete(source);
+    });
+    dats.set(source, (dat = opened));
+    sweeper ??= setInterval(sweepIdle, DAT_IDLE_MS).unref();
+  }
+  dat.reading++;
+  try {
+    return await readCatalogEntry(source.path, entry, await dat.file);
+  } finally {
+    dat.reading--;
+    dat.lastUsed = performance.now();
+    if (dat.closing && dat.reading === 0) await closeDat(dat);
+  }
+}
+
+function sweepIdle(): void {
+  const now = performance.now();
+  for (const [source, dat] of dats) {
+    if (dat.reading === 0 && now - dat.lastUsed >= DAT_IDLE_MS) void release(source, dat);
+  }
+}
+
+async function release(source: Source, dat: OpenDat): Promise<void> {
+  if (dats.get(source) === dat) dats.delete(source);
+  if (dats.size === 0 && sweeper !== undefined) {
+    clearInterval(sweeper);
+    sweeper = undefined;
+  }
+  dat.closing = true;
+  if (dat.reading === 0) await closeDat(dat);
+}
+
+async function closeDat(dat: OpenDat): Promise<void> {
+  const file = await dat.file.catch(() => undefined);
+  await file?.close().catch(() => undefined);
+}
+
+/**
+ * Closes the catalog `.dat` files kept open for reading: those under the
+ * folder `under`, or all; a read in flight keeps its file until it ends. Later reads open
+ * the file again. Call it before removing an install folder, as Windows can't
+ * remove a folder with an open file in it; idle files close on their own
+ * after a few seconds.
+ */
+export async function closeCatalogs(under?: string): Promise<void> {
+  const root = under === undefined ? undefined : resolve(under);
+  const closing: Promise<void>[] = [];
+  for (const [source, dat] of dats) {
+    if (root !== undefined && !isInside(root, source.path)) continue;
+    closing.push(release(source, dat));
+  }
+  await Promise.all(closing);
+}
+
+function isInside(root: string, path: string): boolean {
+  const rel = relative(root, resolve(path));
+  return rel === "" || (!rel.startsWith("..") && !isAbsolute(rel));
 }
 
 /** Whether one source has a file at `gamePath`, without reading it. Same lookup as {@link readSourceFile}. */
