@@ -1,0 +1,109 @@
+import { mkdtempDisposable, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { describe, expect, test } from "vitest";
+import { contentXml, diff, fakeInstall, layer } from "x4-modkit/testing";
+import { connect } from "./helpers.ts";
+
+async function install(ops = 1) {
+  return fakeInstall({
+    vanilla: layer({ catalogs: [{ "md/a.xml": "<r/>" }] }),
+    extensions: {
+      mod: layer({
+        content: contentXml({ id: "mod" }),
+        loose: { "md/a.xml": diff(...Array.from({ length: ops }, (_, i) => ({ op: "remove" as const, sel: `/r/x${i}` }))) },
+      }),
+    },
+  });
+}
+
+describe("check_patches tool", () => {
+  test("is listed as read-only with the check report as output schema", async () => {
+    await using tmp = await mkdtempDisposable(join(tmpdir(), "x4-mcp-"));
+    await using mcp = await connect({ cwd: tmp.path, env: {} });
+
+    const { tools } = await mcp.client.listTools();
+    const tool = tools.find((t) => t.name === "check_patches");
+
+    expect(tool?.annotations?.readOnlyHint).toBe(true);
+    expect(JSON.stringify(tool?.outputSchema)).toContain('"x-open-enum"');
+  });
+
+  test("structuredContent is the report and the text is formatReport", async () => {
+    await using fixture = await install();
+    await using mcp = await connect({ cwd: fixture.path, env: { X4_PATH: fixture.path } });
+
+    const result = await mcp.call("check_patches", { stack: { top: "mod" } });
+
+    expect(result.isError).toBeFalsy();
+    expect(result.structuredContent).toMatchObject({
+      check: "patches",
+      status: "fail",
+      stack: { top: "mod" },
+      findings: [{ verdict: "unallowed", subject: { kind: "op", outcome: { kind: "no-match", sel: "/r/x0" } } }],
+      counts: { unallowed: 1 },
+    });
+    expect(result.content).toContainEqual({ type: "text", text: expect.stringMatching(/^patches check: FAIL/) });
+  });
+
+  test("a missing config key is not-checked, not a tool error", async () => {
+    await using tmp = await mkdtempDisposable(join(tmpdir(), "x4-mcp-"));
+    await using mcp = await connect({ cwd: tmp.path, env: {} });
+
+    const result = await mcp.call("check_patches", {});
+
+    expect(result.isError).toBeFalsy();
+    expect(result.structuredContent).toMatchObject({ status: "not-checked", reason: { code: "config-missing-key" } });
+  });
+
+  test("judge and an allowlist path (made native) are passed through", async () => {
+    await using fixture = await install();
+    await using dir = await mkdtempDisposable(join(tmpdir(), "x4-mcp-"));
+    const path = join(dir.path, "al.json");
+    await writeFile(path, JSON.stringify({ entries: [{ op: { layer: "mod", file: "md/a.xml", sel: "/r/x0", outcome: "no-match" }, reason: "r" }] }));
+    await using mcp = await connect({ cwd: dir.path, env: { X4_PATH: fixture.path } });
+
+    const result = await mcp.call("check_patches", { stack: { top: "mod" }, judge: ["mod"], allowlist: path });
+
+    expect(result.structuredContent).toMatchObject({ status: "pass", counts: { allowed: 1 } });
+  });
+
+  test("the allowlist path goes through toNativePath", async () => {
+    await using fixture = await install();
+    await using mcp = await connect({
+      cwd: fixture.path,
+      env: { X4_PATH: fixture.path },
+      pathHost: { kind: "wsl", automountRoot: "/mnt/" },
+    });
+
+    const result = await mcp.call("check_patches", { stack: { top: "mod" }, allowlist: "C:\\nowhere\\al.json" });
+
+    // The Windows path became /mnt/c/nowhere/al.json, which is missing: an empty allowlist.
+    expect(result.structuredContent).toMatchObject({ status: "fail" });
+  });
+
+  test("findings page with limit, cursor and nextCursor; counts cover every finding", async () => {
+    await using fixture = await install(3);
+    await using mcp = await connect({ cwd: fixture.path, env: { X4_PATH: fixture.path } });
+
+    const first = await mcp.call("check_patches", { stack: { top: "mod" }, limit: 2 });
+    const page1 = first.structuredContent as { findings: { subject: { outcome: { sel: string } } }[]; counts: { unallowed: number }; nextCursor?: string };
+    const second = await mcp.call("check_patches", { stack: { top: "mod" }, limit: 2, cursor: page1.nextCursor });
+    const page2 = second.structuredContent as typeof page1;
+
+    expect(page1.findings.map((f) => f.subject.outcome.sel)).toEqual(["/r/x0", "/r/x1"]);
+    expect(page1.counts.unallowed).toBe(3);
+    expect(page2.findings.map((f) => f.subject.outcome.sel)).toEqual(["/r/x2"]);
+    expect(page2.nextCursor).toBeUndefined();
+  });
+
+  test("a bad cursor is an invalid-cursor tool error", async () => {
+    await using fixture = await install();
+    await using mcp = await connect({ cwd: fixture.path, env: { X4_PATH: fixture.path } });
+
+    const result = await mcp.call("check_patches", { stack: { top: "mod" }, cursor: "nope" });
+
+    expect(result.isError).toBe(true);
+    expect(result.structuredContent).toMatchObject({ error: { code: "invalid-cursor", details: { cursor: "nope" } } });
+  });
+});

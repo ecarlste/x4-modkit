@@ -47,11 +47,15 @@ export function registerSchemaTool(server: McpServer, context: ToolContext): voi
         'Give `file` (a kind such as "md", "aiscripts" or a library name, or a game path such as ' +
         '"md/my_script.xml" or "libraries/wares.xml") and exactly one of `path` (the element path from the ' +
         'root, e.g. "/mdscript/cues/cue/actions") or `sel` (a diff sel against that file, answered at the ' +
-        "element it selects; what a diff add may contain there).",
+        "element it selects; what a diff add may contain there). With a game path the install has, any XPath " +
+        "sel is evaluated on the merged file; with a file kind, only absolute element steps are read.",
       inputSchema: z.object({
         file: z.string().describe('A file kind ("md", "aiscripts", "wares") or a game path of that kind.'),
         path: z.string().optional().describe('The element path from the root, e.g. "/mdscript/cues/cue".'),
-        sel: z.string().optional().describe("A diff sel against `file`: absolute, element steps with predicates."),
+        sel: z
+          .string()
+          .optional()
+          .describe("A diff sel against `file`: any XPath for a game path the install has, else absolute element steps."),
       }),
       outputSchema: schemaResult,
       annotations: { readOnlyHint: true, openWorldHint: false },

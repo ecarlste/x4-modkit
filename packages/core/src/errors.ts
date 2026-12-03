@@ -18,6 +18,10 @@ export interface ModkitErrorDetailsMap {
   "install-unsupported-catalog": { path: string };
   /** A file read from the install isn't well-formed XML. `source` is the catalog or loose folder it came from. */
   "install-xml-parse": { source: string; gamePath: string; line: number; column: number };
+  /** A paging `cursor` that no earlier result of this query returned, or that the data has since outgrown. */
+  "invalid-cursor": { cursor: string };
+  /** A `sel` for slicing a merged file that doesn't parse, or doesn't give a node-set. */
+  "merge-bad-sel": { sel: string };
   /** `schema` has no XSD for this file: it isn't MD, an aiscript, a library or an XSD. */
   "schema-unknown-file": { file: string };
   /** An XSD `schema` needs, or one it includes, is not in the install. */
@@ -26,6 +30,12 @@ export interface ModkitErrorDetailsMap {
   "schema-unknown-path": { xsd: string; path: string[]; at: number };
   /** A diff `sel` that `schema` can't resolve to an element path (see `reason`). */
   "schema-unsupported-sel": { sel: string; reason: string };
+  /** A diff `sel` that selects nothing in the merged `file`. */
+  "schema-sel-no-match": { file: string; sel: string };
+  /** A diff `sel` that selects elements at different element paths in the merged `file` (each root first). */
+  "schema-ambiguous-sel": { file: string; sel: string; paths: string[][] };
+  /** `mergedText` was given a language that isn't a number of up to 3 digits (`"044"`). */
+  "text-invalid-language": { language: string };
   /**
    * A layer the stack needs is not installed. `dependency` is the content id
    * (or the `top`/`extraLayers` argument); `requiredBy` is the content id that
@@ -36,6 +46,11 @@ export interface ModkitErrorDetailsMap {
   "stack-dependency-cycle": { cycle: string[] };
   /** An explicit `order` that doesn't name every layer of the stack once, or puts a layer before a dependency. */
   "stack-invalid-order": { order: string[]; layers: string[] };
+  /**
+   * The allowlist file at `path` isn't valid: each problem with where it is
+   * (`at`, a JSON path into the file; empty for the whole file).
+   */
+  "allowlist-invalid": { path: string; problems: { at: (string | number)[]; message: string }[] };
 }
 
 export type ModkitErrorCode = keyof ModkitErrorDetailsMap;

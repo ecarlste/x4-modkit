@@ -33,11 +33,14 @@ export {
   type SchemaValue,
 } from "./schema.ts";
 export { isModkitError, ModkitError, type ModkitErrorCode, type ModkitErrorDetailsMap } from "./errors.ts";
-export { mergedFile } from "./merge/merged-file.ts";
+export { mergedFile, type MergedFileOptions } from "./merge/merged-file.ts";
 export { listFiles, type ListFilesOptions } from "./merge/list-files.ts";
-export { mergedXml } from "./merge/serialize.ts";
+export { mergedText, type MergedText, type TextEntry } from "./merge/text.ts";
+export { mergedXml, PROVENANCE_NAMESPACE, type MergedXmlOptions } from "./merge/serialize.ts";
 export { MERGE_RULES, type MergeRule, type RuleStatus } from "./merge/rules.ts";
 export type {
+  DiffLint,
+  DiffLintKind,
   FileContribution,
   FileList,
   ListedFile,
@@ -50,3 +53,36 @@ export type {
   OpOutcome,
   OpOutcomeKind,
 } from "./merge/types.ts";
+export {
+  ALLOWLIST_FILE,
+  ALLOWLIST_SCHEMA,
+  loadAllowlist,
+  type AllowableOpOutcome,
+  type Allowlist,
+  type AllowlistEntry,
+  type AllowlistEnvelope,
+  type AllowlistMatcher,
+  type OpMatcher,
+} from "./allowlist.ts";
+export {
+  CHECK_REPORT_SCHEMA,
+  formatReport,
+  type CheckName,
+  type CheckReason,
+  type CheckReport,
+  type CheckRun,
+  type CheckStatus,
+  type EntryRef,
+  type Finding,
+  type FindingSubject,
+  type FindingWhy,
+  type FormatReportOptions,
+  type Verdict,
+} from "./report.ts";
+export {
+  checkPatches,
+  judgeOutcomes,
+  type CheckPatchesOptions,
+  type JudgeOptions,
+  type PatchRun,
+} from "./check-patches.ts";

@@ -1,15 +1,18 @@
 import { basename } from "node:path";
 import { matchesGlob } from "node:path/posix";
+import { ModkitError } from "../errors.ts";
 import { toGamePath } from "../game-path.ts";
 import { DEFINITIONS } from "../id-kinds.ts";
-import { readSourceFile, type Source } from "../sources.ts";
+import { hasSourceFile, readSourceFile, type Source } from "../sources.ts";
 import { VANILLA_ID, type Layer, type Stack } from "../stack.ts";
-import { CDATA, TEXT, XCharData, XElement, XProcessingInstruction, type XDocument, type XNode } from "../xml/dom.ts";
+import { CDATA, TEXT, XAttr, XCharData, XElement, XProcessingInstruction, type XDocument, type XNode } from "../xml/dom.ts";
 import { xpathEvaluator, type Evaluator } from "../xml/evaluate.ts";
 import { parseXml } from "../xml/parse.ts";
+import type { XsdSet } from "../xsd.ts";
 import { applyDiff } from "./apply.ts";
+import { lintDiff, loadDiffXsd } from "./lint.ts";
 import { MERGE_RULES, type MergeRuleId } from "./rules.ts";
-import type { FileContribution, Location, MergedFile, MergedNode, OpOutcome } from "./types.ts";
+import type { DiffLint, FileContribution, Location, MergedFile, MergedNode, OpOutcome } from "./types.ts";
 
 export type MergeOptions = {
   /** Internal seam: how `sel` and `if` are evaluated (the #46 fast path plugs in here). */
@@ -21,6 +24,7 @@ export type MergedDocument = {
   gamePath: string;
   doc: XDocument | undefined;
   outcomes: OpOutcome[];
+  lints: DiffLint[];
   relied: Set<MergeRuleId>;
   /** Every source file that touched the path, in merge order, with the rule it fell under. */
   contributions: FileContribution[];
@@ -30,7 +34,9 @@ export type MergedDocument = {
  * Merges one game path through the stack into the own DOM, the way the game
  * loads it:
  *
- * 1. vanilla's copies, lowest catalog first;
+ * 1. vanilla's copies, lowest catalog first (for a language file
+ *    `t/0001-lL.xml`, each layer that doesn't ship one contributes its
+ *    neutral `t/0001.xml` instead: rule 4);
  * 2. every `subst_` file at the path, from any layer, replaces it whole (rule 5);
  * 3. each extension in stack order contributes its own copies (rules 1-3),
  *    each first patched by every file at `extensions/<folder>/<path>` (and
@@ -45,24 +51,93 @@ export async function mergeDocument(stack: Stack, gamePathArg: string, options: 
   const gamePath = toGamePath(gamePathArg);
   const merge = new Merge(stack, gamePath, options.evaluator ?? xpathEvaluator);
   const doc = await merge.run();
-  return { gamePath, doc, outcomes: merge.outcomes, relied: merge.relied, contributions: merge.contributions };
+  return {
+    gamePath,
+    doc,
+    outcomes: merge.outcomes,
+    lints: merge.lints,
+    relied: merge.relied,
+    contributions: merge.contributions,
+  };
 }
+
+export type MergedFileOptions = {
+  /**
+   * An XPath that slices the result: `nodes` become the subtrees it matches,
+   * in document order (a selected attribute gives its element). The outcomes
+   * and rules stay those of the whole file.
+   */
+  sel?: string;
+};
 
 /**
  * Merges one game path the way the game does, from the stack's layers lowest
  * first: the final tree with each element's provenance, an `OpOutcome` for
- * every diff op (plus `shadowed` and `unread` ones), and the rules relied on
- * that are not verified. Throws `install-xml-parse` (game path, line) for a
- * file that isn't well-formed, and the install read errors.
+ * every diff op, and the rules relied on that are not verified. Throws
+ * `install-xml-parse` (game path, line) for a file that isn't well-formed,
+ * the install read errors, and `merge-bad-sel` for a `sel` that doesn't
+ * parse or give a node-set.
  */
-export async function mergedFile(stack: Stack, gamePath: string): Promise<MergedFile> {
+export async function mergedFile(stack: Stack, gamePath: string, options: MergedFileOptions = {}): Promise<MergedFile> {
   const merged = await mergeDocument(stack, gamePath);
-  return {
-    gamePath: merged.gamePath,
-    nodes: merged.doc ? toMergedNodes(merged.doc) : [],
-    outcomes: merged.outcomes,
-    rules: MERGE_RULES.filter((r) => r.status !== "verified" && merged.relied.has(r.id)),
+  const rules = MERGE_RULES.filter((r) => r.status !== "verified" && merged.relied.has(r.id));
+  if (options.sel === undefined) {
+    return {
+      gamePath: merged.gamePath,
+      nodes: merged.doc ? toMergedNodes(merged.doc) : [],
+      outcomes: merged.outcomes,
+      rules,
+      lints: merged.lints,
+    };
+  }
+  const nodes = merged.doc ? select(merged.doc, options.sel).flatMap(toMergedNode) : [];
+  return { gamePath: merged.gamePath, nodes, matched: nodes.length, outcomes: merged.outcomes, rules, lints: merged.lints };
+}
+
+/** The nodes `sel` matches, attributes replaced by their elements, deduplicated and in document order. */
+function select(doc: XDocument, sel: string): XNode[] {
+  let value;
+  try {
+    value = xpathEvaluator.evaluate(sel, doc);
+  } catch (error) {
+    throw new ModkitError("merge-bad-sel", { sel }, `cannot evaluate sel ${JSON.stringify(sel)}`, { cause: error });
+  }
+  if (!("nodes" in value)) {
+    throw new ModkitError("merge-bad-sel", { sel }, `sel ${JSON.stringify(sel)} doesn't give a node-set`);
+  }
+  const wanted = new Set<XNode>();
+  for (const n of value.nodes) {
+    const node = n instanceof XAttr ? n.ownerElement : n;
+    if (node) wanted.add(node);
+  }
+  const ordered: XNode[] = [];
+  const walk = (node: XNode): void => {
+    if (wanted.has(node)) ordered.push(node);
+    for (let c = node.firstChild; c; c = c.nextSibling) walk(c);
   };
+  walk(doc);
+  return ordered;
+}
+
+const NEUTRAL_TEXT_FILE = "t/0001.xml";
+
+/** The language of a language file (`t/0001-l044.xml` → `"044"`), or `undefined` for any other game path. */
+export function languageFileLanguage(gamePath: string): string | undefined {
+  return /^t\/0001-l(\d+)\.xml$/.exec(gamePath)?.[1];
+}
+
+/** Rule 4: the path a layer's own copy is read from; a language file falls back to the neutral one. */
+async function ownPath(layer: Layer, rel: string): Promise<string> {
+  return languageFileLanguage(rel) !== undefined && !(await shipsFile(layer, rel)) ? NEUTRAL_TEXT_FILE : rel;
+}
+
+async function shipsFile(layer: Layer, gamePath: string): Promise<boolean> {
+  for (const source of layer.sources) {
+    // A layer's subst_ files target the game root, not its own copy.
+    if (isSubst(source) || layer.unread.some((u) => u.source === source.name && u.gamePath === gamePath)) continue;
+    if (await hasSourceFile(source, gamePath)) return true;
+  }
+  return false;
 }
 
 /** One parsed copy that contributes as a whole: a file, or a `subst_` replacement. */
@@ -77,6 +152,9 @@ class Merge {
   readonly outcomes: OpOutcome[] = [];
   readonly relied = new Set<MergeRuleId>();
   readonly contributions: FileContribution[] = [];
+  readonly lints: DiffLint[] = [];
+  /** Loaded on the first diff; `null` once known to be absent. */
+  private diffXsd: XsdSet | null | undefined;
 
   private readonly stack: Stack;
   private readonly gamePath: string;
@@ -96,7 +174,7 @@ class Merge {
         ? { owner, rel: extension[2]!, path: this.gamePath }
         : { owner: undefined, rel: this.gamePath, path: this.gamePath };
       let doc: XDocument | undefined;
-      for (const unit of await this.units(slot)) doc = this.contribute(doc, unit.doc, unit.contribution, this.gamePath);
+      for (const unit of await this.units(slot)) doc = await this.contribute(doc, unit.doc, unit.contribution, this.gamePath);
       return doc;
     }
     const [vanilla, ...extensions] = this.stack.layers;
@@ -104,7 +182,7 @@ class Merge {
     for (const layer of extensions) {
       const path = `extensions/${folderName(layer)}/${this.gamePath}`;
       for (const unit of await this.units({ owner: layer, rel: this.gamePath, path })) {
-        doc = this.contribute(doc, unit.doc, unit.contribution, this.gamePath);
+        doc = await this.contribute(doc, unit.doc, unit.contribution, this.gamePath);
       }
     }
     return doc;
@@ -119,19 +197,20 @@ class Merge {
     const { owner } = slot;
     let units: Unit[] = [];
     const own: FileContribution[] = [];
+    const ownRel = owner ? await ownPath(owner, slot.rel) : slot.rel;
     if (owner?.id === VANILLA_ID) {
       let doc: XDocument | undefined;
       for (const source of owner.sources) {
-        const file = await this.read(owner, source, slot.rel, this.gamePath);
+        const file = await this.read(owner, source, ownRel, this.gamePath);
         if (!file) continue;
         own.push(file.contribution);
-        doc = this.contribute(doc, file.doc, file.contribution, slot.path);
+        doc = await this.contribute(doc, file.doc, file.contribution, slot.path);
       }
       if (doc) units.push({ doc });
     } else if (owner) {
       for (const source of owner.sources) {
         if (isSubst(source)) continue;
-        const file = await this.read(owner, source, slot.rel, this.gamePath);
+        const file = await this.read(owner, source, ownRel, this.gamePath);
         if (!file) continue;
         own.push(file.contribution);
         units.push(file);
@@ -171,7 +250,7 @@ class Merge {
         if (units.length > 1) this.relied.add("ext-multi-copy");
         const target = units.at(-1);
         if (target?.doc.documentElement?.tagName === "diff") this.relied.add("ext-diff-file");
-        const doc = this.contribute(target?.doc, file.doc, file.contribution, slot.path);
+        const doc = await this.contribute(target?.doc, file.doc, file.contribution, slot.path);
         if (!target && doc) units.push({ doc });
       }
     }
@@ -213,12 +292,12 @@ class Merge {
   }
 
   /** Applies one file to `doc` by rule 1 (diff), 2 (new file) or 3 (append); returns the result. */
-  private contribute(
+  private async contribute(
     doc: XDocument | undefined,
     file: XDocument,
     contribution: FileContribution | undefined,
     target: string,
-  ): XDocument | undefined {
+  ): Promise<XDocument | undefined> {
     const root = file.documentElement;
     // A file whose root a patch removed has nothing left to contribute.
     if (!root) return doc;
@@ -228,6 +307,9 @@ class Merge {
     if (root.tagName === "diff") {
       setRule("1");
       const { line: _, ...at } = root.at;
+      // Lint before applying: lints never change the merge.
+      if (this.diffXsd === undefined) this.diffXsd = (await loadDiffXsd(this.stack)) ?? null;
+      this.lints.push(...lintDiff(root, { at, target }, this.diffXsd ?? undefined));
       applyDiff(doc, root, {
         at,
         target,
@@ -329,24 +411,30 @@ function isEmpty(bytes: Uint8Array): boolean {
   return bytes.length === 0 || (bytes.length === 3 && bytes[0] === 0xef && bytes[1] === 0xbb && bytes[2] === 0xbf);
 }
 
-/** The document's children as plain JSON. */
+/** The node's children as plain JSON. */
 export function toMergedNodes(parent: XNode): MergedNode[] {
   const nodes: MergedNode[] = [];
-  for (let c = parent.firstChild; c; c = c.nextSibling) {
-    if (c instanceof XElement) {
-      nodes.push({
+  for (let c = parent.firstChild; c; c = c.nextSibling) nodes.push(...toMergedNode(c));
+  return nodes;
+}
+
+/** One node as plain JSON: the document gives its children; an attribute gives nothing. */
+function toMergedNode(c: XNode): MergedNode[] {
+  if (c instanceof XElement) {
+    return [
+      {
         type: "element",
         name: c.tagName,
         attributes: c.attributes.map((a) => [a.name, a.value]),
         children: toMergedNodes(c),
         at: { ...c.at },
-      });
-    } else if (c instanceof XCharData) {
-      const type = c.nodeType === TEXT ? "text" : c.nodeType === CDATA ? "cdata" : "comment";
-      nodes.push({ type, value: c.data });
-    } else if (c instanceof XProcessingInstruction) {
-      nodes.push({ type: "pi", target: c.target, value: c.data });
-    }
+      },
+    ];
   }
-  return nodes;
+  if (c instanceof XCharData) {
+    const type = c.nodeType === TEXT ? "text" : c.nodeType === CDATA ? "cdata" : "comment";
+    return [{ type, value: c.data }];
+  }
+  if (c instanceof XProcessingInstruction) return [{ type: "pi", target: c.target, value: c.data }];
+  return toMergedNodes(c);
 }

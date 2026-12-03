@@ -76,6 +76,19 @@ describe("schema tool", () => {
     });
   });
 
+  test("answers any sel through the merged file when the install has it", async () => {
+    await using install = await fakeInstall({
+      vanilla: layer({
+        catalogs: [{ "libraries/md.xsd": mdXsd, "md/s.xml": '<mdscript name="S"><cues><cue/></cues></mdscript>' }],
+      }),
+    });
+    await using mcp = await connect({ cwd: install.path, env: { X4_PATH: install.path } });
+
+    const result = await mcp.call("schema", { file: "md/s.xml", sel: "//cue/.." });
+
+    expect(result.structuredContent).toMatchObject({ sel: "//cue/..", path: ["mdscript", "cues"] });
+  });
+
   test("needs exactly one of path and sel", async () => {
     await using install = await installWithMdXsd();
     await using mcp = await connect({ cwd: install.path, env: { X4_PATH: install.path } });

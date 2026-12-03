@@ -1,0 +1,182 @@
+import { mkdir, mkdtempDisposable, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { describe, expect, test } from "vitest";
+import { ALLOWLIST_FILE, CHECK_REPORT_SCHEMA, checkPatches, formatReport, type CheckReport } from "x4-modkit";
+import { contentXml, diff, fakeInstall, layer } from "x4-modkit/testing";
+import { fromJSONSchema } from "zod";
+
+/** Vanilla ships md/a.xml; `swi` patches it (one miss); `mod` on top of swi patches it too. */
+async function install(modFiles: Record<string, string>) {
+  return fakeInstall({
+    vanilla: layer({ catalogs: [{ "md/a.xml": "<r><a/></r>", "md/b.xml": "<r/>" }] }),
+    extensions: {
+      swi: layer({
+        content: contentXml({ id: "swi" }),
+        loose: { "md/a.xml": diff({ op: "remove", sel: "/r/missing" }), "md/b.xml": diff({ op: "remove", sel: "/r/gone" }) },
+      }),
+      mod: layer({ content: contentXml({ id: "mod", dependencies: ["swi"] }), loose: modFiles }),
+    },
+  });
+}
+
+const kinds = (report: CheckReport) =>
+  report.findings.map((f) => [f.subject.kind === "op" && f.subject.outcome.at.layer, f.subject.kind === "op" && f.subject.outcome.kind, f.verdict, f.why]);
+
+const validate = (report: CheckReport) => fromJSONSchema(CHECK_REPORT_SCHEMA as Parameters<typeof fromJSONSchema>[0]).parse(report);
+
+describe("checkPatches", () => {
+  test("merges the paths the top layer patches and judges every outcome there", async () => {
+    await using fixture = await install({
+      "md/a.xml": diff({ op: "add", sel: "/r", content: "<b/>" }, { op: "remove", sel: "/r/nope" }),
+      "md/data.xml": "<r/>",
+    });
+
+    const report = await checkPatches({ cwd: fixture.path, env: { X4_PATH: fixture.path }, stack: { top: "mod" } });
+
+    expect(report.status).toBe("fail");
+    expect(report.stack?.order).toEqual(["vanilla", "swi", "mod"]);
+    expect(report.runs).toEqual([{ id: "default", order: ["vanilla", "swi", "mod"] }]);
+    expect(kinds(report)).toEqual([
+      ["swi", "no-match", "info", "not-judged-layer"],
+      ["mod", "no-match", "unallowed", undefined],
+    ]);
+    expect(report.findings[1]!.subject).toMatchObject({
+      outcome: { op: "remove", sel: "/r/nope", at: { layer: "mod", source: "loose", gamePath: "md/a.xml" }, opIndex: 1 },
+    });
+    validate(report);
+  });
+
+  test("the allowlist at the repo root allows a miss", async () => {
+    await using fixture = await install({ "md/a.xml": diff({ op: "remove", sel: "/r/nope" }) });
+    await using repo = await mkdtempDisposable(join(tmpdir(), "x4-repo-"));
+    await mkdir(join(repo.path, ".git"));
+    await mkdir(join(repo.path, "sub"));
+    await writeFile(
+      join(repo.path, ALLOWLIST_FILE),
+      JSON.stringify({ entries: [{ op: { layer: "mod", file: "md/a.xml", sel: "/r/nope", outcome: "no-match" }, reason: "r" }] }),
+    );
+
+    const report = await checkPatches({ cwd: join(repo.path, "sub"), env: { X4_PATH: fixture.path }, stack: { top: "mod" } });
+
+    expect(report.status).toBe("pass");
+    expect(report.findings.find((f) => f.subject.outcome.at.layer === "mod")).toMatchObject({
+      verdict: "allowed",
+      entry: { index: 0, reason: "r" },
+    });
+  });
+
+  test("an allowlist path overrides the default", async () => {
+    await using fixture = await install({ "md/a.xml": diff({ op: "remove", sel: "/r/nope" }) });
+    await using dir = await mkdtempDisposable(join(tmpdir(), "x4-al-"));
+    const path = join(dir.path, "custom.json");
+    await writeFile(path, JSON.stringify({ entries: [{ op: { layer: "mod", file: "md/a.xml", sel: "/r/nope", outcome: "no-match" }, reason: "r" }] }));
+
+    const report = await checkPatches({ cwd: dir.path, env: { X4_PATH: fixture.path }, stack: { top: "mod" }, allowlist: path });
+
+    expect(report.status).toBe("pass");
+  });
+
+  test("judge names the judged layers", async () => {
+    await using fixture = await install({ "md/a.xml": diff({ op: "add", sel: "/r", content: "<b/>" }) });
+
+    const report = await checkPatches({ cwd: fixture.path, env: { X4_PATH: fixture.path }, stack: { top: "mod" }, judge: ["swi"] });
+
+    expect(kinds(report)).toEqual([
+      ["swi", "no-match", "unallowed", undefined],
+      ["swi", "no-match", "unallowed", undefined],
+    ]);
+    expect(report.findings.map((f) => f.subject.outcome.at.gamePath)).toEqual(["md/a.xml", "md/b.xml"]);
+  });
+
+  test("no diff in the judged layers is nothing-to-check", async () => {
+    await using fixture = await install({ "md/data.xml": "<r/>" });
+
+    const report = await checkPatches({ cwd: fixture.path, env: { X4_PATH: fixture.path }, stack: { top: "mod" } });
+
+    expect(report).toMatchObject({
+      status: "not-checked",
+      reason: { code: "nothing-to-check", details: { judge: ["mod"] } },
+      stack: { top: "mod" },
+      findings: [],
+    });
+    validate(report);
+  });
+
+  test("a missing config key is not-checked, never a throw", async () => {
+    await using dir = await mkdtempDisposable(join(tmpdir(), "x4-empty-"));
+
+    const report = await checkPatches({ cwd: dir.path, env: {} });
+
+    expect(report).toMatchObject({ check: "patches", status: "not-checked", reason: { code: "config-missing-key", details: { key: "X4_PATH" } } });
+    expect(report.stack).toBeUndefined();
+    validate(report);
+  });
+
+  test("a diff that isn't well-formed is not-checked with install-xml-parse", async () => {
+    await using fixture = await install({ "md/a.xml": "<diff><remove sel='/r/a'></diff>" });
+
+    const report = await checkPatches({ cwd: fixture.path, env: { X4_PATH: fixture.path }, stack: { top: "mod" } });
+
+    expect(report).toMatchObject({ status: "not-checked", reason: { code: "install-xml-parse", details: { gamePath: "md/a.xml" } } });
+  });
+
+  test("an invalid allowlist is not-checked with allowlist-invalid", async () => {
+    await using fixture = await install({ "md/a.xml": diff({ op: "remove", sel: "/r/a" }) });
+    await using dir = await mkdtempDisposable(join(tmpdir(), "x4-al-"));
+    const path = join(dir.path, "bad.json");
+    await writeFile(path, JSON.stringify({ entries: [{ reason: "" }] }));
+
+    const report = await checkPatches({ cwd: dir.path, env: { X4_PATH: fixture.path }, stack: { top: "mod" }, allowlist: path });
+
+    expect(report).toMatchObject({ status: "not-checked", reason: { code: "allowlist-invalid", details: { path } } });
+  });
+
+  test("top defaults to X4_MOD_PATH", async () => {
+    await using fixture = await install({ "md/a.xml": diff({ op: "remove", sel: "/r/nope" }) });
+
+    const report = await checkPatches({
+      cwd: fixture.path,
+      env: { X4_PATH: fixture.path, X4_MOD_PATH: fixture.extension("mod") },
+    });
+
+    expect(report.stack?.top).toBe("mod");
+    expect(report.status).toBe("fail");
+  });
+});
+
+describe("formatReport", () => {
+  test("renders the status, counts and each finding as text", async () => {
+    await using fixture = await install({ "md/a.xml": diff({ op: "remove", sel: "/r/nope" }) });
+    const report = await checkPatches({ cwd: fixture.path, env: { X4_PATH: fixture.path }, stack: { top: "mod" } });
+
+    const text = formatReport(report);
+
+    expect(text).toMatch(/^patches check: FAIL \(1 unallowed, 0 allowed, 1 info\)/);
+    expect(text).toContain("vanilla > swi > mod");
+    expect(text).toMatch(/unallowed no-match: mod md\/a\.xml:\d+ \(loose\) op 0 <remove sel="\/r\/nope">/);
+    expect(text).toContain("(not-judged-layer)");
+    expect(text).not.toContain("\u001b[");
+  });
+
+  test("colours only when asked", async () => {
+    await using dir = await mkdtempDisposable(join(tmpdir(), "x4-empty-"));
+    const report = await checkPatches({ cwd: dir.path, env: {} });
+
+    expect(formatReport(report)).toMatch(/NOT CHECKED[\s\S]*config-missing-key/);
+    expect(formatReport(report, { color: true })).toContain("\u001b[");
+  });
+});
+
+describe("CHECK_REPORT_SCHEMA", () => {
+  test("marks the open enums x-open-enum and leaves verdict and status closed", () => {
+    const props = (CHECK_REPORT_SCHEMA as { properties: Record<string, Record<string, unknown>> }).properties;
+
+    expect(props.check!["x-open-enum"]).toEqual(["patches", "log", "references"]);
+    expect(props.status!.enum).toEqual(["pass", "fail", "not-checked"]);
+    const text = JSON.stringify(CHECK_REPORT_SCHEMA);
+    expect(text).toContain('"x-open-enum":["applied","if-false","no-match"');
+    expect(text).toContain('"x-open-enum":["not-judged-layer","if-false","silent","identical"]');
+    expect(text).toContain('"x-open-enum":["op"]');
+  });
+});

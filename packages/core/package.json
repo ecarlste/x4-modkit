@@ -22,17 +22,21 @@
       "types": "./dist/testing.d.ts",
       "default": "./dist/testing.js"
     },
+    "./schemas/*": "./schemas/*",
     "./package.json": "./package.json"
   },
   "files": [
-    "dist"
+    "dist",
+    "schemas"
   ],
   "scripts": {
     "build": "node -e \"fs.rmSync('dist', { recursive: true, force: true })\" && tsc -p tsconfig.build.json",
+    "schemas": "node scripts/write-schemas.ts",
     "prepack": "npm run build"
   },
   "dependencies": {
     "saxes": "^6.0.0",
-    "xpath": "^0.0.36"
+    "xpath": "^0.0.36",
+    "zod": "^4.6.7"
   }
 }
