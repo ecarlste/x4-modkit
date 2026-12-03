@@ -16,6 +16,8 @@ export interface ModkitErrorDetailsMap {
   "install-md5-mismatch": { catalog: string; gamePath: string; expected: string; actual: string };
   /** A `subst_v###` or `ext_v###` catalog: none ships, and its version rule is unknown. */
   "install-unsupported-catalog": { path: string };
+  /** A file read from the install isn't well-formed XML. `source` is the catalog or loose folder it came from. */
+  "install-xml-parse": { source: string; gamePath: string; line: number; column: number };
   /**
    * A layer the stack needs is not installed. `dependency` is the content id
    * (or the `top`/`extraLayers` argument); `requiredBy` is the content id that

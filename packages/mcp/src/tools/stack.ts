@@ -5,6 +5,7 @@ import {
   resolveStack,
   summarizeStack,
   VANILLA_ID,
+  type Stack,
   type StackSummary,
 } from "x4-modkit";
 import { z } from "zod";
@@ -55,6 +56,28 @@ export const stackSummary = z.object({
   ),
 }) satisfies z.ZodType<StackSummary>;
 
+/**
+ * Resolves the stack a tool's `stack` argument names: `X4_PATH` from config,
+ * `top` defaulting to `X4_MOD_PATH` (else vanilla), every path made native.
+ * Throws `config-missing-key` and the stack errors.
+ */
+export async function stackFromInput(context: ToolContext, options: z.infer<typeof stackInput>): Promise<Stack> {
+  const config = resolveConfig(context.cwd, context);
+  const install = requireConfigKey(config, "X4_PATH");
+  const top =
+    options?.top === undefined
+      ? config.keys.X4_MOD_PATH || config.modCandidates.length > 1
+        ? requireConfigKey(config, "X4_MOD_PATH")
+        : VANILLA_ID
+      : context.nativePath(options.top);
+  return resolveStack(install, top, {
+    extraLayers: options?.extraLayers?.map(context.nativePath),
+    disabled: options?.disabled,
+    order: options?.order,
+    preferLooseFiles: options?.preferLooseFiles,
+  });
+}
+
 export function registerStackTool(server: McpServer, context: ToolContext): void {
   server.registerTool(
     "stack",
@@ -71,21 +94,7 @@ export function registerStackTool(server: McpServer, context: ToolContext): void
     },
     ({ stack: options }) =>
       withModkitErrors(async () => {
-        const config = resolveConfig(context.cwd, context);
-        const install = requireConfigKey(config, "X4_PATH");
-        const top =
-          options?.top === undefined
-            ? config.keys.X4_MOD_PATH || config.modCandidates.length > 1
-              ? requireConfigKey(config, "X4_MOD_PATH")
-              : VANILLA_ID
-            : context.nativePath(options.top);
-        const stack = await resolveStack(install, top, {
-          extraLayers: options?.extraLayers?.map(context.nativePath),
-          disabled: options?.disabled,
-          order: options?.order,
-          preferLooseFiles: options?.preferLooseFiles,
-        });
-        const summary = summarizeStack(stack);
+        const summary = summarizeStack(await stackFromInput(context, options));
         const text = [
           `X4 ${summary.gameVersion} at ${summary.install}; order ${summary.orderVerified ? "verified" : "unverified"}`,
           ...summary.layers.map((l, i) => `${i + 1}. ${l.id} ${l.version}: ${l.sources.join(", ")}`),

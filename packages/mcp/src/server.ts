@@ -2,6 +2,7 @@ import { readFileSync } from "node:fs";
 import { McpServer } from "@modelcontextprotocol/server";
 import { currentPathHost, toNativePath, type ResolveConfigOptions } from "x4-modkit";
 import { registerConfigTool } from "./tools/config.ts";
+import { registerGetMergedFileTool } from "./tools/get-merged-file.ts";
 import { registerStackTool } from "./tools/stack.ts";
 
 const pkg = JSON.parse(readFileSync(new URL("../package.json", import.meta.url), "utf8")) as {
@@ -39,5 +40,6 @@ export function createServer(options: CreateServerOptions): McpServer {
   };
   registerConfigTool(server, context);
   registerStackTool(server, context);
+  registerGetMergedFileTool(server, context);
   return server;
 }

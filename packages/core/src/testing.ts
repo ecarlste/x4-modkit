@@ -144,16 +144,18 @@ export type DiffOp = {
   op: "add" | "replace" | "remove";
   sel: string;
   content?: string;
-  pos?: "before" | "after" | "prepend";
+  /** Any string, so tests can write the invalid ones (`"append"`, `"bogus"`). */
+  pos?: "before" | "after" | "prepend" | (string & {});
   type?: string;
   if?: string;
-  silent?: boolean;
+  /** `true` writes `silent="true"`; a string is written as is (e.g. `"1"`). */
+  silent?: boolean | string;
 };
 
 /** Writes a diff file: `<diff>` with one element per op, in order. */
 export function diff(...ops: DiffOp[]): string {
   const body = ops.map((o) => {
-    const a = attrs({ sel: o.sel, pos: o.pos, type: o.type, if: o.if, silent: o.silent ? "true" : undefined });
+    const a = attrs({ sel: o.sel, pos: o.pos, type: o.type, if: o.if, silent: o.silent === true ? "true" : o.silent || undefined });
     return o.content === undefined ? `  <${o.op}${a}/>\n` : `  <${o.op}${a}>${o.content}</${o.op}>\n`;
   });
   return `<?xml version="1.0" encoding="utf-8"?>\n<diff>\n${body.join("")}</diff>\n`;
