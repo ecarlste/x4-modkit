@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs";
 import { McpServer } from "@modelcontextprotocol/server";
 import { currentPathHost, toNativePath, type ResolveConfigOptions } from "x4-modkit";
+import { registerCheckPatchesTool } from "./tools/check-patches.ts";
 import { registerConfigTool } from "./tools/config.ts";
 import { registerGetMergedFileTool } from "./tools/get-merged-file.ts";
 import { registerSchemaTool } from "./tools/schema.ts";
@@ -43,5 +44,6 @@ export function createServer(options: CreateServerOptions): McpServer {
   registerStackTool(server, context);
   registerGetMergedFileTool(server, context);
   registerSchemaTool(server, context);
+  registerCheckPatchesTool(server, context);
   return server;
 }
