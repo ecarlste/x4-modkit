@@ -1,6 +1,6 @@
 import { readdir, readFile } from "node:fs/promises";
 import { join } from "node:path";
-import { assertDatExists, catalogIndex, readCatalogEntry } from "./catalog.ts";
+import { assertDatExists, catalogIndex, isNotFound, readCatalogEntry } from "./catalog.ts";
 import { ModkitError } from "./errors.ts";
 import { toGamePath } from "./game-path.ts";
 
@@ -20,7 +20,13 @@ export async function discoverSources(
   folder: string,
   options: { vanilla: boolean; preferLooseFiles?: boolean },
 ): Promise<Source[]> {
-  const names = await readdir(folder);
+  let names: string[];
+  try {
+    names = await readdir(folder);
+  } catch (error) {
+    if (!options.vanilla || !isNotFound(error)) throw error;
+    names = [];
+  }
   const unsupported = names.find((name) => /^(subst|ext)_v\d+\.cat$/i.test(name));
   if (unsupported !== undefined) {
     const path = join(folder, unsupported);

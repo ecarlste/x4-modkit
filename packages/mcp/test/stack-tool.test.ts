@@ -2,7 +2,7 @@ import { mkdtempDisposable } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, test } from "vitest";
-import { fakeInstall, layer } from "x4-modkit/testing";
+import { fakeInstall, layer, writeInstall } from "x4-modkit/testing";
 import { connect } from "./helpers.ts";
 
 describe("stack tool", () => {
@@ -61,6 +61,37 @@ describe("stack tool", () => {
     expect(result.isError).toBe(true);
     expect(result.structuredContent).toMatchObject({
       error: { code: "config-missing-key", details: { key: "X4_PATH" } },
+    });
+  });
+
+  test("on WSL, Windows paths in X4_PATH and stack.top are made native", async () => {
+    await using tmp = await mkdtempDisposable(join(tmpdir(), "x4-mcp-"));
+    const install = join(tmp.path, "e", "Games", "X4");
+    await writeInstall(install, { vanilla: layer({ catalogs: [{ "a.xml": "<a/>" }] }) });
+    await using mcp = await connect({
+      cwd: tmp.path,
+      env: { X4_PATH: "E:\\Games\\X4" },
+      pathHost: { kind: "wsl", automountRoot: `${tmp.path}/` },
+    });
+
+    const result = await mcp.call("stack", { stack: { top: "E:\\Games\\X4" } });
+
+    expect(result.isError).toBeFalsy();
+    expect(result.structuredContent).toMatchObject({ install, top: "vanilla", order: ["vanilla"] });
+  });
+
+  test("on WSL with the default automount root, a missing Windows install names its /mnt path", async () => {
+    await using tmp = await mkdtempDisposable(join(tmpdir(), "x4-mcp-"));
+    await using mcp = await connect({
+      cwd: tmp.path,
+      env: { X4_PATH: "Q:\\x4-modkit-no-such-install" },
+      pathHost: { kind: "wsl", automountRoot: "/mnt/" },
+    });
+
+    const result = await mcp.call("stack");
+
+    expect(result.structuredContent).toMatchObject({
+      error: { code: "install-missing-catalog", details: { path: "/mnt/q/x4-modkit-no-such-install/01.cat" } },
     });
   });
 

@@ -7,6 +7,10 @@ import { withModkitErrors } from "./errors.ts";
 /** The `stack` argument every stack-based tool takes. */
 export const stackInput = z
   .object({
+    top: z
+      .string()
+      .optional()
+      .describe('The top layer: a layer folder or content id. Default "vanilla" (only vanilla is supported so far).'),
     preferLooseFiles: z.boolean().optional().describe("Mirror -prefersinglefiles: loose files beat each layer's catalogs."),
   })
   .optional();
@@ -48,7 +52,9 @@ export function registerStackTool(server: McpServer, context: ToolContext): void
     ({ stack: options }) =>
       withModkitErrors(async () => {
         const install = requireConfigKey(resolveConfig(context.cwd, context), "X4_PATH");
-        const summary = summarizeStack(await resolveStack(install, undefined, options ?? {}));
+        const top = options?.top === undefined ? undefined : context.nativePath(options.top);
+        const preferLooseFiles = options?.preferLooseFiles;
+        const summary = summarizeStack(await resolveStack(install, top, { preferLooseFiles }));
         const text = [
           `X4 ${summary.gameVersion} at ${summary.install}`,
           ...summary.layers.map((l, i) => `${i + 1}. ${l.id} ${l.version}: ${l.sources.join(", ")}`),

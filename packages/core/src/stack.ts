@@ -1,5 +1,5 @@
 import { readFile } from "node:fs/promises";
-import { join } from "node:path";
+import { join, resolve } from "node:path";
 import { isNotFound } from "./catalog.ts";
 import { ModkitError } from "./errors.ts";
 import { discoverSources, type Source } from "./sources.ts";
@@ -44,15 +44,18 @@ export type Stack = {
 
 /**
  * Builds the layer stack the game would load from `installPath`, up to `top`
- * (a layer folder or content id; default vanilla). Only `top` = vanilla is
- * supported so far: the stack is then vanilla alone.
+ * (a layer folder or content id; default vanilla). Only vanilla (`"vanilla"`
+ * or the install folder) is supported as `top` so far: the stack is then
+ * vanilla alone.
  */
 export async function resolveStack(
   installPath: string,
-  top: string = VANILLA_ID,
+  topArg: string = VANILLA_ID,
   options: ResolveStackOptions = {},
 ): Promise<Stack> {
-  if (top !== VANILLA_ID) throw new Error(`resolveStack: a top layer other than "${VANILLA_ID}" is not supported yet`);
+  const isVanilla = topArg === VANILLA_ID || resolve(topArg) === resolve(installPath);
+  if (!isVanilla) throw new Error(`resolveStack: a top layer other than "${VANILLA_ID}" is not supported yet`);
+  const top = VANILLA_ID;
   const preferLooseFiles = options.preferLooseFiles ?? false;
   const sources = await discoverSources(installPath, { vanilla: true, preferLooseFiles });
   const gameVersion = await readGameVersion(installPath);

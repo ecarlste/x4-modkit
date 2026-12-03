@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { McpServer } from "@modelcontextprotocol/server";
-import type { ResolveConfigOptions } from "x4-modkit";
+import { currentPathHost, toNativePath, type ResolveConfigOptions } from "x4-modkit";
 import { registerConfigTool } from "./tools/config.ts";
 import { registerStackTool } from "./tools/stack.ts";
 
@@ -17,8 +17,12 @@ export type CreateServerOptions = {
   cwd: string;
 } & ResolveConfigOptions;
 
-/** What every tool gets: how to resolve config, and who the server is. */
-export type ToolContext = CreateServerOptions & { server: typeof SERVER_INFO };
+/** What every tool gets: how to resolve config, who the server is, and how to read path arguments. */
+export type ToolContext = CreateServerOptions & {
+  server: typeof SERVER_INFO;
+  /** Makes a path argument native ({@link toNativePath}). Every tool runs every path argument through it. */
+  nativePath: (path: string) => string;
+};
 
 /**
  * Builds the MCP server with every tool registered. It starts even when config
@@ -26,7 +30,13 @@ export type ToolContext = CreateServerOptions & { server: typeof SERVER_INFO };
  */
 export function createServer(options: CreateServerOptions): McpServer {
   const server = new McpServer(SERVER_INFO);
-  const context: ToolContext = { ...options, server: SERVER_INFO };
+  const pathHost = options.pathHost ?? currentPathHost();
+  const context: ToolContext = {
+    ...options,
+    pathHost,
+    server: SERVER_INFO,
+    nativePath: (path) => toNativePath(path, pathHost),
+  };
   registerConfigTool(server, context);
   registerStackTool(server, context);
   return server;

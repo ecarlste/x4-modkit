@@ -42,6 +42,15 @@ describe("resolveStack", () => {
     expect(stack.layers[0]?.sources.map((s) => s.name)).toEqual(["01.cat", "02.cat", "loose"]);
   });
 
+  test("top may name vanilla by its folder, the install root", async () => {
+    await using install = await fakeInstall({ vanilla: layer({ catalogs: [{ "a.xml": "<a/>" }] }) });
+
+    const stack = await resolveStack(install.path, `${install.path}/`);
+
+    expect(stack.top).toBe("vanilla");
+    expect(stack.layers.map((l) => l.id)).toEqual(["vanilla"]);
+  });
+
   test("the result is plain JSON", async () => {
     await using install = await fakeInstall({ vanilla: layer({ catalogs: [{ "a.xml": "<a/>" }] }) });
 

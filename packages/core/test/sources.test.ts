@@ -113,6 +113,16 @@ describe("a broken install", () => {
     expect((error as ModkitError<"install-missing-catalog">).details).toEqual({ path: join(install.path, "02.dat") });
   });
 
+  test("a folder that doesn't exist throws install-missing-catalog", async () => {
+    await using dir = await mkdtempDisposable(join(tmpdir(), "x4-not-install-"));
+    const missing = join(dir.path, "nope");
+
+    const error = await resolveStack(missing).catch((e: unknown) => e);
+
+    expect(isModkitError(error, "install-missing-catalog")).toBe(true);
+    expect((error as ModkitError<"install-missing-catalog">).details).toEqual({ path: join(missing, "01.cat") });
+  });
+
   test("a folder with no catalogs is not an install: install-missing-catalog", async () => {
     await using dir = await mkdtempDisposable(join(tmpdir(), "x4-not-install-"));
 
