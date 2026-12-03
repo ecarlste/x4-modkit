@@ -106,6 +106,46 @@ describe("loadAllowlist", () => {
     expect(details.problems.length).toBeGreaterThan(0);
   });
 
+  test("reads log entries", async () => {
+    const entries = [
+      {
+        log: { match: "^Property lookup failed: readtext", example: "[=ERROR=] 0.00 Property lookup failed: readtext.{11513L}.{4L}" },
+        reason: "baseline noise",
+      },
+    ];
+    await using dir = await allowlistFile({ entries });
+
+    expect(loadAllowlist(dir.file)).toEqual({ entries });
+  });
+
+  test("a log entry's match is tested against its example with the timestamp prefix stripped", async () => {
+    const details = await lintProblems({
+      entries: [{ log: { match: "^\\[=ERROR=\\]", example: "[=ERROR=] 0.00 Property lookup failed" }, reason: "r" }],
+    });
+
+    expect(details.problems).toContainEqual({ at: ["entries", 0, "log", "example"], message: expect.stringMatching(/does not match/) });
+  });
+
+  test("a log entry's match must be a valid regex, and its example is required", async () => {
+    const details = await lintProblems({
+      entries: [
+        { log: { match: "(", example: "x" }, reason: "r" },
+        { log: { match: "x" }, reason: "r" },
+      ],
+    });
+
+    expect(details.problems).toContainEqual({ at: ["entries", 0, "log", "match"], message: expect.stringMatching(/regex/) });
+    expect(details.problems.some((p) => p.at[1] === 1)).toBe(true);
+  });
+
+  test("an entry with two matchers is invalid", async () => {
+    const details = await lintProblems({
+      entries: [{ op: { layer: "m", file: "f.xml", outcome: "orphan" }, log: { match: "x", example: "x" }, reason: "r" }],
+    });
+
+    expect(details.problems.length).toBeGreaterThan(0);
+  });
+
   test("a file that isn't JSON is invalid", async () => {
     const details = await lintProblems("{ entries: [");
 

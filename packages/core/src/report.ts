@@ -3,6 +3,8 @@ import { z } from "zod";
 import { isActive, type AllowlistEnvelope, type WhenContext } from "./allowlist.ts";
 import type { ModkitError } from "./errors.ts";
 import { jsonSchemaOf, openEnum, type SameType } from "./json-schema.ts";
+import type { LogCheckReport } from "./check-log.ts";
+import type { FileRead, KnownLogMessage, LogHeader, LogLine } from "./log.ts";
 import type { DiffLint, Location, OpOutcome } from "./merge/types.ts";
 import type { StackSummary } from "./stack.ts";
 
@@ -25,12 +27,16 @@ export type FindingWhy = "not-judged-layer" | "if-false" | "silent" | "identical
 export type EntryRef = { index: number; reason: string; issue?: string };
 
 /**
- * What a finding is about. `kind` is an open enum: more kinds (`log`,
- * `reference`) join this union.
+ * What a finding is about. `kind` is an open enum: more kinds (`reference`…)
+ * join this union.
  * - `op`: a diff op's outcome;
  * - `lint`: a diff lint (a relative `if`, `diff.xsd` conformance). Never allowlistable.
+ * - `log`: a debug-log line.
  */
-export type FindingSubject = { kind: "op"; outcome: OpOutcome } | { kind: "lint"; lint: DiffLint };
+export type FindingSubject =
+  | { kind: "op"; outcome: OpOutcome }
+  | { kind: "lint"; lint: DiffLint }
+  | { kind: "log"; line: LogLine };
 
 export type Finding = {
   verdict: Verdict;
@@ -125,6 +131,38 @@ const _stackSummary: SameType<z.infer<typeof stackSummary>, StackSummary> = true
 const entryRefSchema = z.object({ index: int, reason: z.string(), issue: z.string().optional() });
 const _entryRef: SameType<z.infer<typeof entryRefSchema>, EntryRef> = true;
 
+const knownLogMessage = z.object({
+  kind: openEnum([
+    "no-match",
+    "multi-match",
+    "text-replace",
+    "bad-pos",
+    "duplicate-md-script",
+    "duplicate-definition",
+    "duplicate-attention-action",
+  ]),
+  sel: z.string().optional(),
+  file: z.string().optional(),
+  pos: z.string().optional(),
+  name: z.string().optional(),
+  firstFile: z.string().optional(),
+  id: z.string().optional(),
+});
+const _knownLogMessage: SameType<z.infer<typeof knownLogMessage>, KnownLogMessage> = true;
+
+const logLine = z.object({
+  line: int,
+  channel: z.string(),
+  rawChannel: z.string(),
+  level: openEnum(["error", "warning", "info"]),
+  time: z.number(),
+  text: z.string(),
+  continuation: z.array(z.string()).optional(),
+  known: knownLogMessage.optional(),
+  layer: z.string().optional(),
+});
+const _logLine: SameType<z.infer<typeof logLine>, LogLine> = true;
+
 const DIFF_LINT_KINDS = [
   "relative-if",
   "xsd-unknown-element",
@@ -149,10 +187,11 @@ const diffLint = z.object({
 });
 const _diffLint: SameType<z.infer<typeof diffLint>, DiffLint> = true;
 
-const SUBJECT_KINDS = ["op", "lint"];
+const SUBJECT_KINDS = ["op", "lint", "log"];
 const subject = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("op").meta({ "x-open-enum": SUBJECT_KINDS }), outcome: opOutcome }),
   z.object({ kind: z.literal("lint").meta({ "x-open-enum": SUBJECT_KINDS }), lint: diffLint }),
+  z.object({ kind: z.literal("log").meta({ "x-open-enum": SUBJECT_KINDS }), line: logLine }),
 ]);
 
 const finding = z.object({
@@ -185,6 +224,33 @@ const _checkReport: SameType<z.infer<typeof checkReport>, CheckReport> = true;
  */
 export const CHECK_REPORT_SCHEMA: Record<string, unknown> = jsonSchemaOf(
   checkReport.meta({ title: "x4-modkit check report" }),
+  "output",
+);
+
+const logHeader = z.object({ started: z.string().optional(), gameVersion: z.string().optional(), build: z.string().optional() });
+const _logHeader: SameType<z.infer<typeof logHeader>, LogHeader> = true;
+
+const fileRead = z.object({
+  line: int,
+  path: z.string(),
+  error: int.optional(),
+  truncated: z.literal(true).optional(),
+  layer: z.string().optional(),
+});
+const _fileRead: SameType<z.infer<typeof fileRead>, FileRead> = true;
+
+const logCheckReport = checkReport.extend({
+  log: z.object({ path: z.string(), header: logHeader, trace: z.array(fileRead).optional() }).optional(),
+});
+const _logCheckReport: SameType<z.infer<typeof logCheckReport>, LogCheckReport> = true;
+
+/**
+ * The published JSON Schema of a {@link LogCheckReport}: a check report plus
+ * the log's path, header and optional file-read trace. The `read_log` tool's
+ * `outputSchema`. Contract.
+ */
+export const LOG_CHECK_REPORT_SCHEMA: Record<string, unknown> = jsonSchemaOf(
+  logCheckReport.meta({ title: "x4-modkit log check report" }),
   "output",
 );
 
@@ -364,6 +430,11 @@ function describeSubject(subject: FindingSubject): string {
     if (o.kind === "unread") return `${o.kind}: ${where} is never read`;
     const matched = o.matched === undefined ? "" : ` matched ${o.matched}`;
     return `${o.kind}: ${where} op ${o.opIndex} <${o.op} sel="${o.sel}">${matched}${o.silent ? " silent" : ""}`;
+  }
+  if (subject.kind === "log") {
+    const l = subject.line;
+    const continuation = (l.continuation ?? []).map((c) => `\n    ${c}`).join("");
+    return `log line ${l.line}${l.layer === undefined ? "" : ` (${l.layer})`}: [${l.channel}] ${l.time.toFixed(2)} ${l.text}${continuation}`;
   }
   if (subject.kind === "lint") {
     const l = subject.lint;

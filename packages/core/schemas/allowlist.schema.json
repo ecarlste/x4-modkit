@@ -106,6 +106,26 @@
               }
             ]
           },
+          "log": {
+            "type": "object",
+            "properties": {
+              "match": {
+                "type": "string",
+                "minLength": 1,
+                "description": "A JavaScript regex, tested against the line with its [channel] time prefix stripped."
+              },
+              "example": {
+                "type": "string",
+                "minLength": 1,
+                "description": "A real log line the regex must match."
+              }
+            },
+            "required": [
+              "match",
+              "example"
+            ],
+            "additionalProperties": false
+          },
           "def": {
             "type": "object",
             "properties": {
@@ -141,6 +161,11 @@
           {
             "required": [
               "op"
+            ]
+          },
+          {
+            "required": [
+              "log"
             ]
           },
           {

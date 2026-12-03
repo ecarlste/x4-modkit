@@ -1,4 +1,5 @@
-import * as xpath from "xpath";
+// Default import: npm `xpath` is CommonJS, and plain Node exposes its result classes only on `module.exports`.
+import xpath from "xpath";
 import { XAttr, XElement, type XDocument, type XNode } from "./dom.ts";
 
 const { XNumber, XString } = xpath as unknown as { XNumber: Function; XString: Function };

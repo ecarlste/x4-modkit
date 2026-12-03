@@ -1,0 +1,144 @@
+/**
+ * The XPath fixture corpus: hand-written documents and every `sel`/`if`
+ * shape the fixture tests use, plus the shapes the prototypes counted as
+ * common in real diffs (#15). Nothing here is copied from game files.
+ * New fixture expressions belong here too, so the fast path is diff-tested
+ * against the fallback on them.
+ */
+
+export const CORPUS_DOCUMENTS: Record<string, string> = {
+  "md script": `<mdscript name="T">
+  <cues>
+    <cue name="Run" instantiate="true">
+      <conditions><event_game_started/></conditions>
+      <actions>
+        <debug_text comment="m4"/>
+        <debug_text comment="m4"/>
+        <debug_text comment="i7">text one</debug_text>
+        <set_value name="$shipfaction" exact="faction.argon"/>
+        <set_value name="$shipfaction" exact="faction.teladi"/>
+        <!-- a comment -->
+        <set_value name="$x" exact="1" chance="50"/>
+      </actions>
+      <cues>
+        <cue name="Inner">
+          <actions><debug_text comment="p1"/><![CDATA[cdata text]]></actions>
+          <cues><cue name="Deep"><actions><debug_text comment="end"/></actions></cue></cues>
+        </cue>
+      </cues>
+    </cue>
+    <cue name="Other" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">
+      <actions><debug_text comment="a"/><debug_text comment="b"/></actions>
+    </cue>
+  </cues>
+</mdscript>`,
+  "library": `<wares>
+  <ware id="energy" name="{20201,301}" transport="container" tags="economy">
+    <price min="10" average="16" max="22"/>
+    <production time="60" amount="175" method="default"><primary><ware ware="x" amount="1"/></primary></production>
+  </ware>
+  <ware id="food" name="{20201,401}" transport="container"><price min="1" average="2" max="3"/></ware>
+  <ware id="sw &quot;quoted&quot;" name="it's"><price/></ware>
+  <r name="a"><a v="1" id="one">t1</a><a v="2">t2<b n="x"/></a><c><d/><d/></c><c><d/></c></r>
+</wares>`,
+  "flat": `<r a="1" b="2"><a v="1" id="x">one</a><a v="2">two</a><b n="1"/><b n="2"/><x/></r>`,
+};
+
+/** Shapes the fast path must answer itself. */
+export const FAST_PATH_SHAPES: string[] = [
+  "/mdscript",
+  "/mdscript/cues",
+  "/mdscript/cues/cue[@name='Run']/actions",
+  "/mdscript/cues/cue[@name=\"Run\"]/actions/debug_text[3]",
+  "/mdscript/cues/cue[1]/actions/set_value[@name='$shipfaction'][2]/@exact",
+  "/mdscript/cues/cue[@name='Run' and @instantiate='true']/actions/debug_text[@comment='i7']/text()",
+  "/mdscript/cues/cue/actions/*[@chance]",
+  "/mdscript/*/cue[2]",
+  "//debug_text[@comment='m4']",
+  "//debug_text[@comment='i7']/text()",
+  "//cue[@name='Inner']/actions/debug_text",
+  "//cue/actions",
+  "//set_value[@name='$shipfaction']/@exact",
+  "//set_value[@name='$x' and @exact='1'][@chance]",
+  "//ware[@id='energy']/price/@max",
+  "//ware",
+  "//a",
+  "/r/a/@v",
+  "/r/a/text()",
+  "/r/@a",
+  "//cue [ @name = 'Run' ]",
+  " /mdscript/cues ",
+];
+
+/** Shapes the fast path must leave to the fallback (they are still diff-tested). */
+export const FALLBACK_SHAPES: string[] = [
+  "/mdscript/cues//cue[@name='Deep']",
+  "//cue[2]",
+  "//debug_text[1]",
+  "/r/a[1 and @v]",
+  "//*",
+  "//*[@name]",
+  "//cue[not(@instantiate)]",
+  "//debug_text[@comment='a' or @comment='b']",
+  "//a/@id[.='one']",
+  "//comment()",
+  "(//c/d)[2]",
+  "//a[contains(@v,'1')]",
+  "count(//a)",
+  "mdscript",
+  "r/a",
+  "self::debug_text",
+  ".",
+  "//cue/@xmlns:xsi",
+  "//cue[@xmlns]",
+  "//cue/@xmlns",
+  "/mdscript/cues/cue[last()]",
+  "//x:a",
+  "//r[",
+  "nosuchfunction(//r)",
+  "/",
+  "//@id",
+  "/r/a/node()",
+];
+
+/** Every expression the fixture tests use, plus the two lists above. */
+export const CORPUS_EXPRESSIONS: string[] = [
+  ...FAST_PATH_SHAPES,
+  ...FALLBACK_SHAPES,
+  // from the merged-file and MCP fixture tests
+  "//debug_text[@comment='m4']",
+  "//debug_text[@comment='missing']",
+  "count(//debug_text[@comment='m4']) = 2",
+  "debug_text[@comment='i7']",
+  "self::debug_text[@comment='i7']",
+  "cues",
+  "//ware[@id=\"food\"]",
+  "//ware[@id='sw \"quoted\"']",
+  "//ware[@name=\"it's\"]",
+  "/god",
+  "/wares",
+  "/new",
+  "/r",
+  "/r/@b",
+  "/r/a",
+  "/r/b",
+  "/r/x",
+  "//c[1]/d",
+  "/r/c[2]/d",
+  "//r/c/d[2]",
+  "//comment()[. = ' a comment ']",
+  "//comment()[.=' a comment ']",
+  "//b[@n=\"x\"]",
+  "//a[@v='2']",
+  "//r[@name='a']",
+  "count(/r)",
+  "string(//nothing)",
+  "//debug_text[@comment='a'] or.='b'",
+  "//a[0]",
+  "//r/a[3]",
+  "/r/a[02]",
+  "/mdscript/cues/cue/cues/cue/cues/cue/actions/debug_text/@comment",
+  "//actions/text()",
+  "//cue[@name='Inner']/actions/text()",
+  "//cue/cues/cue",
+];

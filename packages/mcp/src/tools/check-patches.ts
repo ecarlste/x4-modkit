@@ -79,12 +79,12 @@ export function registerCheckPatchesTool(server: McpServer, context: ToolContext
 
 type Position = { f: number; n: number };
 
-function encodeCursor(f: number, n: number): string {
+export function encodeCursor(f: number, n: number): string {
   return Buffer.from(JSON.stringify({ f, n } satisfies Position)).toString("base64url");
 }
 
 /** The findings offset a cursor names; `invalid-cursor` if it isn't one this check returned for `total` findings. */
-function decodeCursor(cursor: string, total: number): number {
+export function decodeCursor(cursor: string, total: number): number {
   try {
     const p = JSON.parse(Buffer.from(cursor, "base64url").toString()) as Partial<Position>;
     if (Number.isInteger(p.f) && p.n === total && p.f! >= 0 && p.f! <= total) return p.f!;

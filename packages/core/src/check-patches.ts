@@ -1,4 +1,5 @@
 import { join } from "node:path";
+import { matchesGlob } from "node:path/posix";
 import {
   ALLOWLIST_FILE,
   defMatches,
@@ -11,7 +12,6 @@ import {
 } from "./allowlist.ts";
 import { findRepoRoot, requireConfigKey, resolveConfig, type ResolveConfigOptions } from "./config.ts";
 import { isModkitError } from "./errors.ts";
-import { matchesGlob } from "node:path/posix";
 import { DEFINITIONS } from "./id-kinds.ts";
 import { languageFileLanguage, mergeDocument } from "./merge/merged-file.ts";
 import { mergedText } from "./merge/text.ts";
@@ -65,8 +65,8 @@ const ALLOWABLE = new Set(["no-match", "multi-match", "orphan"]);
  *
  * Only entries active in a run (their `when` holds for its stack and
  * `labels`) allow anything there. Findings are deduplicated across runs by
- * (subject identity, verdict). An `op` or `def` entry that allowed nothing in every
- * run where it was active is stale; one active in no run is inactive.
+ * (subject identity, verdict). An `op` or `def` entry that allowed nothing in
+ * every run where it was active is stale; one active in no run is inactive.
  */
 export function judgeOutcomes(runs: PatchRun[], allowlist: Allowlist, options: JudgeOptions = {}): CheckReport {
   const stack = runs[0]?.stack;

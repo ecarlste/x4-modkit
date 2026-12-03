@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { mkdtempDisposable } from "node:fs/promises";
+import { mkdtempDisposable, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, test } from "vitest";
@@ -153,5 +153,17 @@ describe("catalog kinds", () => {
 
     expect(isModkitError(error, "install-unsupported-catalog")).toBe(true);
     expect((error as ModkitError<"install-unsupported-catalog">).details).toEqual({ path: join(install.path, name) });
+  });
+});
+
+describe("loose files between stacks", () => {
+  test("a new stack sees loose files added after an earlier stack read the folder", async () => {
+    await using install = await fakeInstall({ vanilla: layer({ catalogs: [{}], loose: { "md/a.xml": "<a/>" } }) });
+    const before = (await vanillaSources(install))["loose"]!;
+    expect(await readSourceFile(before, "md/b.xml")).toBeUndefined();
+
+    await writeFile(join(install.path, "md", "b.xml"), "<b/>");
+
+    expect(text(await readSourceFile((await vanillaSources(install))["loose"]!, "md/b.xml"))).toBe("<b/>");
   });
 });
