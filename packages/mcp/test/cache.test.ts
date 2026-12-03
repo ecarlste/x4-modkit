@@ -4,7 +4,6 @@ import { dirname, join } from "node:path";
 import { describe, expect, test } from "vitest";
 import { contentXml, diff, fakeInstall, FIXTURE_MTIME, layer, writeInstall } from "x4-modkit/testing";
 import type { PathHost } from "x4-modkit";
-import { FRESHNESS_WINDOW_MS } from "../src/cache.ts";
 import { connect } from "./helpers.ts";
 
 const PATH = "libraries/wares.xml";
@@ -138,6 +137,8 @@ describe("in-memory cache", () => {
 });
 
 describe("freshness window", () => {
+  /** How long the cache trusts a fingerprint on WSL for an install on a Windows drive. */
+  const FRESHNESS_WINDOW_MS = 1000;
   const onWsl = test.skipIf(process.platform === "win32");
 
   /** A server on `pathHost` whose clock reads `clock.now`, which only moves when the test says. */
