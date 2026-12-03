@@ -155,6 +155,57 @@ describe("find_id tool", () => {
     });
   });
 
+  test("text ids come grouped by language, with text-entry refs and the languages input", async () => {
+    await using fixture = await fakeInstall({
+      vanilla: layer({
+        catalogs: [
+          {
+            "md/a.xml":
+              '<mdscript name="A"><cues><cue name="C"><actions><show_help text="{1001,1}"/></actions></cue></cues></mdscript>',
+            "t/0001-l044.xml":
+              '<language><page id="1001"><t id="1">One</t><t id="2">See {,1}</t></page></language>',
+            "t/0001-l049.xml":
+              '<language><page id="1001"><t id="1">Eins</t></page></language>',
+          },
+        ],
+      }),
+    });
+    await using mcp = await connect({
+      cwd: fixture.path,
+      env: { X4_PATH: fixture.path },
+    });
+
+    const all = await mcp.call("find_id", { id: "{1001, 1}" });
+    const german = await mcp.call("find_id", {
+      id: "{1001,1}",
+      languages: ["049"],
+    });
+
+    expect(all.structuredContent).toMatchObject({
+      kinds: [
+        {
+          kind: "text",
+          language: "044",
+          definition: { id: "{1001,1}", language: "044" },
+          references: [
+            { attribute: "text", via: "attribute" },
+            { via: "text", language: "044", value: "See {,1}" },
+          ],
+        },
+        {
+          kind: "text",
+          language: "049",
+          references: [{ attribute: "text" }],
+        },
+      ],
+    });
+    expect(
+      (german.structuredContent as Page).kinds.map(
+        (k) => (k as { language?: string }).language,
+      ),
+    ).toEqual(["049"]);
+  });
+
   test("a miss returns near matches", async () => {
     await using fixture = await install(1);
     await using mcp = await connect({

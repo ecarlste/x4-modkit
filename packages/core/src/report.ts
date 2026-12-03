@@ -198,9 +198,10 @@ const reference = z.object({
   id: z.string(),
   at: location,
   path: z.string(),
-  attribute: z.string(),
+  attribute: z.string().optional(),
   value: z.string(),
-  via: z.enum(["attribute", "expression"]),
+  via: z.enum(["attribute", "expression", "text"]),
+  language: z.string().optional(),
 });
 const _reference: SameType<z.infer<typeof reference>, Reference> = true;
 
@@ -468,7 +469,7 @@ function describeSubject(subject: FindingSubject): string {
     const r = subject.reference;
     const where = `${r.at.layer} ${r.at.gamePath}${r.at.line === undefined ? "" : `:${r.at.line}`} (${r.at.source})`;
     const languages = subject.languages ? ` in ${subject.languages.join(", ")}` : "";
-    return `dangling ${subject.idKind} ${r.id}${languages}: ${where} ${r.path} @${r.attribute}="${r.value}"`;
+    return `dangling ${subject.idKind} ${r.id}${languages}: ${where} ${r.path} ${r.attribute === undefined ? "text" : `@${r.attribute}`}="${r.value}"`;
   }
   return JSON.stringify(subject);
 }

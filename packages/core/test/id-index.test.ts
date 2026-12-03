@@ -434,7 +434,7 @@ describe("findId: near matches, kinds and scope", () => {
 
     expect(await buildIdIndex(stack)).toBe(
       await buildIdIndex(stack, {
-        scope: ["index", "md", "libraries", "aiscripts"],
+        scope: ["index", "md", "t", "libraries", "aiscripts"],
       }),
     );
     expect(await buildIdIndex(stack, { kinds: ["ware"] })).not.toBe(
@@ -455,6 +455,7 @@ describe("the id-kind table", () => {
       "md-script",
       "md-cue",
       "aiscript",
+      "text",
     ]);
     for (const row of ID_KINDS) {
       expect(["verified", "documented", "inferred"]).toContain(row.status);

@@ -9,11 +9,27 @@ import {
   type IdKindName,
 } from "./id-kinds.ts";
 import { gamePathOf } from "./merge/list-files.ts";
-import { mergeDocument } from "./merge/merged-file.ts";
+import {
+  languageFileLanguage,
+  mergeDocument,
+} from "./merge/merged-file.ts";
+import { mergedText, type MergedText } from "./merge/text.ts";
 import type { Location } from "./merge/types.ts";
 import { listSourceFiles } from "./sources.ts";
 import type { Stack } from "./stack.ts";
-import { XElement, type XDocument } from "./xml/dom.ts";
+import {
+  literalTextIds,
+  nestedTextIds,
+  parseTextId,
+  textId,
+} from "./text-references.ts";
+import {
+  CDATA,
+  TEXT,
+  XCharData,
+  XElement,
+  type XDocument,
+} from "./xml/dom.ts";
 
 /**
  * The element in a merged file that defines an id. `at` is the element's
@@ -35,21 +51,33 @@ export type Definition = {
    * `at` and `path` are then the entry's.
    */
   broken?: "missing-file" | "not-in-file";
+  /** Text: the language (`"044"`) this definition is in. */
+  language?: string;
 };
 
 /**
  * A place in a merged file that names an id: the element's provenance and
- * XPath, the attribute, its raw value, and whether the id is the attribute's
- * value (or an item of it) or a literal token in an expression.
+ * XPath, the attribute, its raw value, and how the id is written:
+ *
+ * - `attribute`: the attribute's value (or an item of it) is the id; for
+ *   text, the whole value is `{p,t}`, or `page=` + `line=` (attribute `line`);
+ * - `expression`: a literal token in an expression (`faction.argon`,
+ *   `readtext.{p}.{t}`, a `{p,t}` inside a longer value);
+ * - `text`: a `{p,t}` in an element's own text, or a nested ref inside a
+ *   text entry (`language` set, `value` the entry's raw text, `at` the entry,
+ *   so the layer is the one that provided it). No `attribute`.
  */
 export type Reference = {
   kind: IdKindName;
   id: string;
   at: Location;
   path: string;
-  attribute: string;
+  /** The attribute; absent for a reference in element or entry text. */
+  attribute?: string;
   value: string;
-  via: "attribute" | "expression";
+  via: "attribute" | "expression" | "text";
+  /** A nested ref in a text entry: the entry's language. */
+  language?: string;
 };
 
 export type BuildIdIndexOptions = {
@@ -57,22 +85,39 @@ export type BuildIdIndexOptions = {
   kinds?: string[];
   /** Top-level folders references are read from. Default `md`, `aiscripts`, `libraries`, `index`; add `maps` to read it. */
   scope?: string[];
+  /**
+   * Text: the languages (`"044"`) to resolve definitions and read text
+   * entries in. Default: every language a layer ships a language file for,
+   * plus `"044"` when a layer ships the neutral `t/0001.xml`.
+   */
+  languages?: string[];
 };
 
 /** Where every id of the indexed kinds is defined, and every reference to one. Cached per stack. */
 export type IdIndex = {
   kinds: IdKindName[];
   scope: string[];
+  /** The text languages indexed, sorted. */
+  languages: string[];
   /** Every reference found, by game path, then document order. */
   references: Reference[];
   /**
    * The definitions of one id: the winner first, then the shadowed
    * duplicates. A broken definition (macro, component) comes alone. Empty when
-   * the id is not defined.
+   * the id is not defined. Text (`{page,t}`): in `language` only, the last
+   * write first and earlier writes after it in write order; with no
+   * `language`, each indexed language's group in turn.
    */
-  definitions(kind: string, id: string): Promise<Definition[]>;
-  /** Every id of a kind that has a definition (broken ones included), sorted. */
-  ids(kind: string): Promise<string[]>;
+  definitions(
+    kind: string,
+    id: string,
+    language?: string,
+  ): Promise<Definition[]>;
+  /**
+   * Every id of a kind that has a definition (broken ones included), sorted.
+   * Text: in `language`, or in any indexed language; by page, then `t`.
+   */
+  ids(kind: string, language?: string): Promise<string[]>;
 };
 
 export type FindIdOptions = {
@@ -80,11 +125,18 @@ export type FindIdOptions = {
   kind?: string;
   /** As for {@link buildIdIndex}. */
   scope?: string[];
+  /** As for {@link buildIdIndex}. */
+  languages?: string[];
 };
 
 /** What `findId` found for one id kind. Plain JSON. */
 export type IdKindMatch = {
   kind: IdKindName;
+  /**
+   * Text: the language of this group. Text comes one match per language;
+   * a reference outside text entries appears in every language's group.
+   */
+  language?: string;
   /** The winning definition, absent when the id is not defined. */
   definition?: Definition;
   /** Definitions that lost to the winner (first definition wins). */
@@ -103,8 +155,10 @@ const indexes = new WeakMap<Stack, Map<string, Promise<IdIndex>>>();
 /**
  * Builds the id index over the requested kinds: every definition from the
  * merged files each kind row names, and every reference in the merged files
- * under `scope`. Built on first use and cached per stack. Throws
- * `id-unknown-kind`, `install-xml-parse` and the install read errors.
+ * under `scope`. Text definitions come from the merged text of each language
+ * (rule 4), and with `t` in scope, the text entries are read for nested refs.
+ * Built on first use and cached per stack. Throws `id-unknown-kind`,
+ * `text-invalid-language`, `install-xml-parse` and the install read errors.
  */
 export function buildIdIndex(
   stack: Stack,
@@ -119,12 +173,32 @@ export function buildIdIndex(
       ),
     ),
   ].sort();
-  const key = JSON.stringify([kinds.map((k) => k.kind).sort(), scope]);
+  let languages: string[] | undefined;
+  if (options.languages !== undefined) {
+    const invalid = options.languages.find((l) => !/^\d{1,3}$/.test(l));
+    if (invalid !== undefined) {
+      return Promise.reject(
+        new ModkitError(
+          "text-invalid-language",
+          { language: invalid },
+          `${invalid}: a language is a number of up to 3 digits, like "044"`,
+        ),
+      );
+    }
+    languages = [
+      ...new Set(options.languages.map((l) => l.padStart(3, "0"))),
+    ].sort();
+  }
+  const key = JSON.stringify([
+    kinds.map((k) => k.kind).sort(),
+    scope,
+    languages ?? null,
+  ]);
   let cache = indexes.get(stack);
   if (!cache) indexes.set(stack, (cache = new Map()));
   let index = cache.get(key);
   if (!index) {
-    index = build(stack, kinds, scope);
+    index = build(stack, kinds, scope, languages);
     cache.set(key, index);
     index.catch(() => cache.delete(key));
   }
@@ -143,41 +217,71 @@ export async function findId(
   id: string,
   options: FindIdOptions = {},
 ): Promise<FindIdResult> {
-  const rows = options.kind === undefined ? ID_KINDS : [kindRow(options.kind)];
-  const index = await buildIdIndex(
-    stack,
-    options.scope === undefined ? {} : { scope: options.scope },
+  const rows: readonly IdKind[] =
+    options.kind === undefined ? ID_KINDS : [kindRow(options.kind)];
+  const index = await buildIdIndex(stack, {
+    ...(options.scope === undefined ? {} : { scope: options.scope }),
+    ...(options.languages === undefined
+      ? {}
+      : { languages: options.languages }),
+  });
+  // One group per kind, or per language for a per-language kind (text).
+  const groups = rows.flatMap((row): { row: IdKind; language?: string }[] =>
+    "perLanguage" in row.definition
+      ? index.languages.map((language) => ({ row, language }))
+      : [{ row }],
   );
-  const matches: IdKindMatch[] = [];
-  const near = async (match: IdKindMatch) => {
+  const lookup = (row: IdKind) =>
+    "perLanguage" in row.definition ? (parseTextId(id) ?? id) : id;
+  const near = async (match: IdKindMatch, wanted: string) => {
     if (!match.definition)
-      match.nearMatches = nearMatches(id, await index.ids(match.kind));
+      match.nearMatches = nearMatches(
+        wanted,
+        await index.ids(match.kind, match.language),
+      );
     return match;
   };
-  for (const row of rows) {
-    const [definition, ...shadowed] = await index.definitions(row.kind, id);
+  const matches: IdKindMatch[] = [];
+  for (const { row, language } of groups) {
+    const wanted = lookup(row);
+    const [definition, ...shadowed] = await index.definitions(
+      row.kind,
+      wanted,
+      language,
+    );
     const references = index.references.filter(
-      (r) => r.kind === row.kind && r.id === id,
+      (r) =>
+        r.kind === row.kind &&
+        r.id === wanted &&
+        (r.language === undefined || r.language === language),
     );
     if (definition || references.length > 0 || options.kind !== undefined) {
       matches.push(
-        await near({
-          kind: row.kind,
-          ...(definition ? { definition } : {}),
-          shadowed,
-          references,
-        }),
+        await near(
+          {
+            kind: row.kind,
+            ...(language === undefined ? {} : { language }),
+            ...(definition ? { definition } : {}),
+            shadowed,
+            references,
+          },
+          wanted,
+        ),
       );
     }
   }
   if (matches.length === 0) {
     // A miss in every kind: list the kinds that have something close.
-    for (const row of rows) {
-      const match = await near({
-        kind: row.kind,
-        shadowed: [],
-        references: [],
-      });
+    for (const { row, language } of groups) {
+      const match = await near(
+        {
+          kind: row.kind,
+          ...(language === undefined ? {} : { language }),
+          shadowed: [],
+          references: [],
+        },
+        lookup(row),
+      );
       if (match.nearMatches!.length > 0) matches.push(match);
     }
   }
@@ -248,8 +352,12 @@ async function build(
   stack: Stack,
   kinds: readonly IdKind[],
   scope: string[],
+  requestedLanguages: string[] | undefined,
 ): Promise<IdIndex> {
-  const plain = kinds.filter((k) => !("index" in k.definition));
+  const text = kinds.find((k) => "perLanguage" in k.definition);
+  const plain = kinds.filter(
+    (k) => !("index" in k.definition) && !("perLanguage" in k.definition),
+  );
   const indexed = kinds.filter((k) => "index" in k.definition);
 
   // Every game path any layer touches, sorted; then the ones we read.
@@ -260,7 +368,10 @@ async function build(
         all.add(gamePathOf(stack, file));
     }
   }
-  const inScope = (path: string) => scope.some((s) => path.startsWith(`${s}/`));
+  const languages = requestedLanguages ?? shippedLanguages(all);
+  // Text files are read per language through rule 4, never as plain files.
+  const inScope = (path: string) =>
+    !path.startsWith("t/") && scope.some((s) => path.startsWith(`${s}/`));
   const defines = (path: string) =>
     plain.filter((k) => matchesGlob(path, k.definition.glob));
   const paths = [...all]
@@ -276,7 +387,25 @@ async function build(
     if (!doc) continue;
     for (const row of defines(gamePath))
       collectDefinitions(doc, row, definitions.get(row.kind)!);
-    if (inScope(gamePath)) collectReferences(doc, gamePath, kinds, references);
+    if (inScope(gamePath))
+      collectReferences(doc, gamePath, kinds, text !== undefined, references);
+  }
+
+  // Text: each language's merged text, read when first needed.
+  const texts = new Map<string, Promise<TextDefinitions>>();
+  const textOf = (language: string) => {
+    let found = texts.get(language);
+    if (!found) {
+      found = mergedText(stack, language).then((t) =>
+        textDefinitions(text!.kind, t),
+      );
+      texts.set(language, found);
+    }
+    return found;
+  };
+  if (text && scope.includes("t")) {
+    for (const language of languages)
+      references.push(...(await textOf(language)).references);
   }
 
   // Index kinds: entries from the merged index; files read when first needed.
@@ -348,22 +477,45 @@ async function build(
   };
 
   const idLists = new Map<string, Promise<string[]>>();
+  const textLanguages = (language: string | undefined) =>
+    language === undefined
+      ? languages
+      : languages.includes(language.padStart(3, "0"))
+        ? [language.padStart(3, "0")]
+        : [];
   return {
     kinds: kinds.map((k) => k.kind),
     scope,
+    languages,
     references,
-    async definitions(kind, id) {
+    async definitions(kind, id, language) {
       const row = kinds.find((k) => k.kind === kind);
       if (!row) return [];
       if ("index" in row.definition) return indexedDefinitions(row, id);
+      if ("perLanguage" in row.definition) {
+        const found: Definition[] = [];
+        for (const l of textLanguages(language))
+          found.push(...((await textOf(l)).definitions.get(id) ?? []));
+        return found;
+      }
       return definitions.get(kind)?.get(id) ?? [];
     },
-    ids(kind) {
-      let list = idLists.get(kind);
+    ids(kind, language) {
+      const cacheKey = `${kind}\0${language ?? ""}`;
+      let list = idLists.get(cacheKey);
       if (!list) {
         const row = kinds.find((k) => k.kind === kind);
         list = (async () => {
           if (!row) return [];
+          if ("perLanguage" in row.definition) {
+            const ids = new Map<string, [number, number]>();
+            for (const l of textLanguages(language))
+              for (const d of (await textOf(l)).winners)
+                ids.set(textId(d.page, d.t), [d.page, d.t]);
+            return [...ids]
+              .sort(([, a], [, b]) => a[0] - b[0] || a[1] - b[1])
+              .map(([id]) => id);
+          }
           if (!("index" in row.definition))
             return [...(definitions.get(kind)?.keys() ?? [])].sort();
           const ids = new Set<string>();
@@ -376,7 +528,7 @@ async function build(
           }
           return [...ids].sort();
         })();
-        idLists.set(kind, list);
+        idLists.set(cacheKey, list);
       }
       return list;
     },
@@ -456,6 +608,7 @@ function collectReferences(
   doc: XDocument,
   gamePath: string,
   kinds: readonly IdKind[],
+  text: boolean,
   into: Reference[],
 ): void {
   const expressions = matchesGlob(gamePath, EXPRESSION_FILES);
@@ -502,8 +655,113 @@ function collectReferences(
           if (row) add(row, id, "expression");
         }
       }
+      if (text && attr.name !== "comment") {
+        for (const { id, form, whole } of literalTextIds(attr.value)) {
+          into.push({
+            kind: "text",
+            id,
+            at: { ...el.at },
+            path,
+            attribute: attr.name,
+            value: attr.value,
+            via: form === "pair" && whole ? "attribute" : "expression",
+          });
+        }
+      }
     }
+    if (text) collectTextReferences(el, path, into);
   });
+}
+
+const INTEGER = /^\s*\d+\s*$/;
+
+/** The text references of one element outside its attribute values: `page=` + `line=`, and its own text. */
+function collectTextReferences(
+  el: XElement,
+  path: string,
+  into: Reference[],
+): void {
+  const page = el.getAttribute("page");
+  const line = el.getAttribute("line");
+  // A `line=` without `page=` takes its page from the actor: not literal.
+  if (page !== null && line !== null && INTEGER.test(page) && INTEGER.test(line)) {
+    into.push({
+      kind: "text",
+      id: textId(page.trim(), line.trim()),
+      at: { ...el.at },
+      path,
+      attribute: "line",
+      value: line,
+      via: "attribute",
+    });
+  }
+  let own = "";
+  for (let c = el.firstChild; c; c = c.nextSibling)
+    if (c instanceof XCharData && (c.nodeType === TEXT || c.nodeType === CDATA))
+      own += c.data;
+  for (const { id } of literalTextIds(own)) {
+    into.push({
+      kind: "text",
+      id,
+      at: { ...el.at },
+      path,
+      value: own,
+      via: "text",
+    });
+  }
+}
+
+/** The languages the stack ships a language file for, plus English when a layer ships the neutral file. */
+function shippedLanguages(paths: Set<string>): string[] {
+  const languages = new Set<string>();
+  for (const path of paths) {
+    const language = languageFileLanguage(toGamePath(path));
+    if (language !== undefined && language.length <= 3)
+      languages.add(language.padStart(3, "0"));
+  }
+  if (paths.has("t/0001.xml")) languages.add("044");
+  return [...languages].sort();
+}
+
+/** One language's text definitions (winner first, then earlier writes) and its text entries' nested refs. */
+type TextDefinitions = {
+  winners: MergedText["entries"];
+  definitions: Map<string, Definition[]>;
+  references: Reference[];
+};
+
+function textDefinitions(kind: IdKindName, text: MergedText): TextDefinitions {
+  const { language } = text;
+  const located = (e: MergedText["entries"][number]) => ({
+    kind,
+    id: textId(e.page, e.t),
+    at: { ...e.at },
+    path: `/language/page[@id='${e.page}']/t[@id='${e.t}']`,
+  });
+  const definitions = new Map<string, Definition[]>();
+  for (const e of text.entries) {
+    const d = located(e);
+    definitions.set(d.id, [{ ...d, language }]);
+  }
+  for (const e of text.overwritten) {
+    const d = located(e);
+    definitions.get(d.id)!.push({ ...d, language });
+  }
+  const references: Reference[] = [];
+  for (const e of text.entries) {
+    const { at, path } = located(e);
+    for (const id of nestedTextIds(e.text, e.page))
+      references.push({
+        kind,
+        id,
+        at: { ...at },
+        path,
+        value: e.text,
+        via: "text",
+        language,
+      });
+  }
+  return { winners: text.entries, definitions, references };
 }
 
 const IDENTIFIER = /^[A-Za-z_]\w*$/;

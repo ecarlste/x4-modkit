@@ -121,6 +121,35 @@ describe("checkReferences", () => {
     expect(report.findings).toMatchObject([{ verdict: "unallowed", runs: ["default", "order-2"] }]);
   });
 
+  test("text references are judged per language, English by default, one finding naming the languages", async () => {
+    const language = (entries: string) => `<language><page id="1001">${entries}</page></language>`;
+    await using install = await modInstall(
+      {
+        "md/mod.xml": '<mdscript name="Mod"><cues><cue name="C"><actions><show_help text="{1001,1}"/><show_help text="{1001,2}"/><show_help text="{1001,9}"/></actions></cue></cues></mdscript>',
+        "t/0001-l049.xml": diff({ op: "add", sel: "/language", content: '<page id="1001"><t id="3">Siehe {1001,8}</t></page>' }),
+      },
+      {
+        "t/0001-l044.xml": language('<t id="1">One</t><t id="2">Two</t>'),
+        "t/0001-l049.xml": language('<t id="1">Eins</t>'),
+      },
+    );
+    const options = { cwd: install.path, env: { X4_PATH: install.path }, stack: { top: "mod" } };
+
+    const english = await checkReferences(options);
+    const both = await checkReferences({ ...options, languages: ["44", "049"] });
+
+    expect(dangling(english)).toEqual([["text", "{1001,9}", "mod", "md/mod.xml", "unallowed", undefined]]);
+    expect(english.findings[0]!.subject).toMatchObject({ languages: ["044"] });
+    expect(
+      both.findings.map((f) => (f.subject.kind === "reference" ? [f.subject.reference.id, f.subject.reference.language, f.subject.languages] : [])),
+    ).toEqual([
+      ["{1001,2}", undefined, ["049"]],
+      ["{1001,9}", undefined, ["044", "049"]],
+      ["{1001,8}", "049", ["049"]],
+    ]);
+    expect(formatReport(both)).toContain("dangling text {1001,9} in 044, 049: mod md/mod.xml");
+  });
+
   test("no reference in a judged layer is nothing-to-check; a missing config key is not-checked", async () => {
     await using install = await modInstall({}, { "md/base.xml": script("Base", "ware.gone") });
     await using empty = await mkdtempDisposable(join(tmpdir(), "x4-refs-"));

@@ -17,6 +17,7 @@ export type IdKindName =
   | "md-script"
   | "md-cue"
   | "aiscript"
+  | "text"
   | (string & {});
 
 /**
@@ -36,6 +37,12 @@ export type DefinitionSpec = {
   index?: string;
   /** The id is qualified by the enclosing `<mdscript>`'s name: `Script.Cue`. */
   qualified?: "mdscript";
+  /**
+   * Defined per language by merge rule 4 (`t/0001-lNNN.xml`, else the
+   * neutral `t/0001.xml`): the id is `{page,t}`, the last write wins, and
+   * earlier writes are its shadowed copies.
+   */
+  perLanguage?: true;
 };
 
 /**
@@ -271,15 +278,37 @@ export const ID_KINDS = [
     status: "inferred",
     evidence: "#10 (aiscript by name); #24 A1 (aiscripts append, first wins)",
   },
-  // text: the `{page,t}` kind, defined per language by merge rule 4, is added by #52.
+  {
+    kind: "text",
+    definition: {
+      glob: "t/*.xml",
+      elements: ["t"],
+      key: "id",
+      depth: "any",
+      perLanguage: true,
+    },
+    // Text references have their own literal forms (`{p,t}`, `readtext.{p}.{t}`,
+    // `page=`+`line=`, nested refs in text entries): see text-references.ts.
+    attributes: [],
+    prefixes: [],
+    shadowing: false,
+    notReferences: [],
+    status: "inferred",
+    evidence:
+      "#35 T1-T3 (rule 4 per language, last write wins: verified); #34 (literal reference forms from an install scan; comments stripped from text entries is inferred)",
+  },
 ] as const satisfies readonly IdKind[];
 
-/** The folders `buildIdIndex` reads references from by default. `maps` is opt-in. */
+/**
+ * The folders `buildIdIndex` reads references from by default. `maps` is
+ * opt-in. `t` means the merged text entries (nested refs), per language.
+ */
 export const DEFAULT_ID_SCOPE: readonly string[] = [
   "md",
   "aiscripts",
   "libraries",
   "index",
+  "t",
 ];
 
 /**

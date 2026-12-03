@@ -1,8 +1,8 @@
 import { refMatches, type Allowlist, type AllowlistEntry, type RefMatcher } from "./allowlist.ts";
 import { checkAllowlist, resolveCheckStacks, stackRuns, type CheckRunsOptions, type CheckStackOptions } from "./check-runs.ts";
 import { isModkitError } from "./errors.ts";
-import { buildIdIndex, type Definition, type IdIndex, type Reference } from "./id-index.ts";
-import { languageFileLanguage } from "./merge/merged-file.ts";
+import { buildIdIndex, type IdIndex, type Reference } from "./id-index.ts";
+import { ID_KINDS } from "./id-kinds.ts";
 import { buildReport, entryRef, EntryUsage, FindingSet, notCheckedReport, type CheckReport, type Finding } from "./report.ts";
 import { summarizeStack, type StackSummary } from "./stack.ts";
 
@@ -83,7 +83,7 @@ export function judgeReferences(runs: ReferenceRun[], allowlist: Allowlist, opti
 }
 
 function referenceIdentity(r: Reference, languages: string[] | undefined): string {
-  return JSON.stringify(["reference", r.kind, r.id, r.at.layer, r.at.source, r.at.gamePath, r.at.line, r.path, r.attribute, r.via, languages]);
+  return JSON.stringify(["reference", r.kind, r.id, r.at.layer, r.at.source, r.at.gamePath, r.at.line, r.path, r.attribute, r.via, r.language, languages]);
 }
 
 export type CheckReferencesOptions = CheckRunsOptions &
@@ -99,7 +99,7 @@ export type CheckReferencesOptions = CheckRunsOptions &
     orders?: "default" | "all";
     /** The allowlist: a loaded one, or a file path. Default `x4-allowlist.json` at the repo root. */
     allowlist?: string | Allowlist;
-    /** Top-level folders references are read from, as for `buildIdIndex`. Default `md`, `aiscripts`, `libraries`, `index` (and `t` once text is indexed). */
+    /** Top-level folders references are read from, as for `buildIdIndex`. Default `md`, `aiscripts`, `libraries`, `index`, `t` (text entries, read in `languages` only). */
     scope?: string[];
   };
 
@@ -121,13 +121,13 @@ export async function checkReferences(options: CheckReferencesOptions): Promise<
     summary = summarizeStack(stacks[0]!.stack);
     const allowlist = checkAllowlist(options);
     const judge = options.judge ?? [summary.top];
-    const languages = options.languages ?? DEFAULT_LANGUAGES;
+    const languages = (options.languages ?? DEFAULT_LANGUAGES).map((l) => (/^\d{1,3}$/.test(l) ? l.padStart(3, "0") : l));
 
     const runs: ReferenceRun[] = [];
     let anyJudged = false;
     for (const [s, checked] of stacks.entries()) {
       for (const { id, stack: run } of await stackRuns(install, checked, s, stacks.length, options.orders)) {
-        const index = await buildIdIndex(run, options.scope === undefined ? {} : { scope: options.scope });
+        const index = await buildIdIndex(run, { languages, ...(options.scope === undefined ? {} : { scope: options.scope }) });
         const references: ResolvedReference[] = [];
         for (const reference of index.references) {
           if (judge.includes(reference.at.layer)) anyJudged = true;
@@ -147,18 +147,19 @@ export async function checkReferences(options: CheckReferencesOptions): Promise<
 }
 
 /** The id kinds defined per language (merge rule 4). */
-const PER_LANGUAGE_KINDS = new Set(["text"]);
+const PER_LANGUAGE_KINDS = new Set<string>(ID_KINDS.filter((k) => "perLanguage" in k.definition).map((k) => k.kind));
 
 /**
  * Where a reference resolves. A per-language kind is looked up in each of
- * `languages`, or only in its own language when the reference is inside a
- * language file (a nested text ref); a definition says its language in
- * `language`.
+ * `languages`, or only in its own language when the reference is nested in a
+ * text entry (`reference.language`).
  */
 async function resolve(index: IdIndex, reference: Reference, languages: string[]): Promise<ResolvedReference["defined"]> {
-  const definitions = (await index.definitions(reference.kind, reference.id)).filter((d) => d.broken === undefined);
-  if (!PER_LANGUAGE_KINDS.has(reference.kind)) return definitions.length > 0;
-  const own = languageFileLanguage(reference.at.gamePath.replace(/^extensions\/[^/]+\//, ""));
-  const defined = new Set(definitions.map((d) => (d as Definition & { language?: string }).language));
-  return Object.fromEntries((own === undefined ? languages : languages.filter((l) => l === own)).map((l) => [l, defined.has(l)]));
+  const defined = async (language?: string) =>
+    (await index.definitions(reference.kind, reference.id, language)).some((d) => d.broken === undefined);
+  if (!PER_LANGUAGE_KINDS.has(reference.kind)) return defined();
+  const lookIn = reference.language === undefined ? languages : languages.filter((l) => l === reference.language);
+  const result: Record<string, boolean> = {};
+  for (const l of lookIn) result[l] = await defined(l);
+  return result;
 }

@@ -593,8 +593,12 @@
                         "type": "string",
                         "enum": [
                           "attribute",
-                          "expression"
+                          "expression",
+                          "text"
                         ]
+                      },
+                      "language": {
+                        "type": "string"
                       }
                     },
                     "required": [
@@ -602,7 +606,6 @@
                       "id",
                       "at",
                       "path",
-                      "attribute",
                       "value",
                       "via"
                     ],
