@@ -21,7 +21,7 @@ async function patch(base: string | undefined, ...ops: DiffOp[]) {
     extensions: { patch: layer({ content: contentXml({ id: "patch" }), loose: { [PATH]: diff(...ops) } }) },
   });
   const stack = await resolveStack(install.path, "patch");
-  return mergedFile(stack, PATH);
+  return await mergedFile(stack, PATH);
 }
 
 /** The `<actions>` children of a merged {@link script}, as XML. */
@@ -339,7 +339,7 @@ describe("mergedFile", () => {
 
       const file = await mergedFile(await resolveStack(install.path), "md/none.xml");
 
-      expect(file).toEqual({ gamePath: "md/none.xml", nodes: [], outcomes: [], rules: [] });
+      expect(file).toEqual({ gamePath: "md/none.xml", nodes: [], outcomes: [], rules: [], lints: [] });
     });
 
     test("the rule table flags every row and points at its evidence", () => {
@@ -511,6 +511,73 @@ describe("mergedFile", () => {
       expect(file.nodes).toEqual([]);
       expect(kinds(file)).toEqual(["orphan"]);
       expect(file.rules.map((r) => r.id)).toEqual(["empty-file"]);
+    });
+  });
+
+  describe("sel slice", () => {
+    async function sliced(base: string, sel: string) {
+      await using install = await fakeInstall({ vanilla: layer({ catalogs: [{ [PATH]: base }] }) });
+      return await mergedFile(await resolveStack(install.path), PATH, { sel });
+    }
+
+    test("nodes are only the matching subtrees, in document order, and the outcomes stay whole", async () => {
+      await using install = await fakeInstall({
+        vanilla: layer({ catalogs: [{ [PATH]: '<r><g><a id="1"><x/></a></g><a id="2"/></r>' }] }),
+        extensions: {
+          patch: layer({ content: contentXml({ id: "patch" }), loose: { [PATH]: diff({ op: "add", sel: "/r/g", content: '<a id="3"/>' }) } }),
+        },
+      });
+      const stack = await resolveStack(install.path, "patch");
+
+      const slice = await mergedFile(stack, PATH, { sel: "//a" });
+
+      expect(mergedXml(slice)).toBe('<a id="1"><x/></a><a id="3"/><a id="2"/>');
+      expect(slice.matched).toBe(3);
+      expect(slice.outcomes).toEqual((await mergedFile(stack, PATH)).outcomes);
+      expect(slice.outcomes).toHaveLength(1);
+    });
+
+    test("a selected attribute gives its element, and selected text is kept", async () => {
+      expect(mergedXml(await sliced('<r><a v="1"><b>t</b></a></r>', "/r/a/@v"))).toBe('<a v="1"><b>t</b></a>');
+      expect(mergedXml(await sliced("<r><b>t</b></r>", "/r/b/text()"))).toBe("t");
+    });
+
+    test("no match is empty", async () => {
+      const file = await sliced("<r/>", "/r/z");
+
+      expect(file.nodes).toEqual([]);
+      expect(file.matched).toBe(0);
+    });
+
+    test("a sel that doesn't parse or isn't a node-set throws merge-bad-sel", async () => {
+      for (const sel of ["/r[", "count(/r)"]) {
+        const error = await sliced("<r/>", sel).catch((e: unknown) => e);
+        expect(isModkitError(error, "merge-bad-sel") && error.details).toEqual({ sel });
+      }
+    });
+  });
+
+  describe("mergedXml with provenance", () => {
+    const src = (source: string, line: number) => `${source}/${PATH}:${line}`;
+
+    test("annotates the root and only the elements whose layer differs from their parent's", async () => {
+      const file = await patch("<r><a/><b/></r>", { op: "add", sel: "/r/b", content: "<c><d/></c>" });
+
+      expect(mergedXml(file, { provenance: true })).toBe(
+        `<r xmlns:mk="urn:x4-modkit:provenance" mk:layer="vanilla" mk:src="${src("01.cat", 1)}"><a/>` +
+          `<b><c mk:layer="patch" mk:src="${src("loose", 3)}"><d/></c></b></r>`,
+      );
+    });
+
+    test("annotates each slice root", async () => {
+      await using install = await fakeInstall({ vanilla: layer({ catalogs: [{ [PATH]: "<r>\n<a/>\n<a/></r>" }] }) });
+
+      const slice = await mergedFile(await resolveStack(install.path), PATH, { sel: "//a" });
+
+      const ns = 'xmlns:mk="urn:x4-modkit:provenance" mk:layer="vanilla"';
+      expect(mergedXml(slice, { provenance: true })).toBe(
+        `<a ${ns} mk:src="${src("01.cat", 2)}"/><a ${ns} mk:src="${src("01.cat", 3)}"/>`,
+      );
     });
   });
 });

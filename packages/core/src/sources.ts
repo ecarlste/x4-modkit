@@ -86,6 +86,13 @@ function indexOf(source: Extract<Source, { kind: "catalog" }>): ReturnType<typeo
   return index;
 }
 
+/** Whether one source has a file at `gamePath`, without reading it. Same lookup as {@link readSourceFile}. */
+export async function hasSourceFile(source: Source, gamePath: string): Promise<boolean> {
+  const path = toGamePath(gamePath);
+  if (source.kind === "catalog") return (await indexOf(source)).has(path);
+  return (await findLoose(source, path)) !== undefined;
+}
+
 /** Lists the game paths one source holds. */
 export async function listSourceFiles(source: Source): Promise<string[]> {
   if (source.kind === "catalog") return [...(await indexOf(source)).keys()];

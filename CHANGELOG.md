@@ -68,8 +68,23 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
   several elements inserts them all, op content keeps text and comments, a `text()` target is replaced by the
   content, and a 0-byte file contributes nothing.
 - `mergedFile` throws `install-xml-parse` `{ source, gamePath, line, column }` for a file that is not well-formed.
+- `mergedText(stack, language)` resolves one language's text by merge rule 4 (verified): each layer contributes
+  its `t/0001-lL.xml` if it ships one (any case, so `L007` counts), else its neutral `t/0001.xml`, diff or
+  plain, and the last write of each `{page,t}` wins across layers and within one file. Returns `entries` (the
+  winners, with the `<t>`'s provenance), `overwritten` (earlier writes, in write order), `outcomes` and
+  non-verified `rules`. `mergedFile` of a `t/0001-lL.xml` path applies the same per-layer choice. A language
+  that isn't up to 3 digits throws `ModkitError` `text-invalid-language` `{ language }`.
 - `x4-mod-mcp` `get_merged_file` tool: the merged XML, op-outcome counts by layer and the non-verified rules
   relied on.
+- `mergedFile(stack, gamePath, { sel })` slices the result: `nodes` are the subtrees `sel` matches in document
+  order (a selected attribute gives its element), with `matched`; outcomes and rules stay those of the whole
+  file. A `sel` that doesn't parse or give a node-set throws `merge-bad-sel` `{ sel }`.
+- `mergedXml(file, { provenance: true })` annotates provenance inline: `xmlns:mk` (`PROVENANCE_NAMESPACE`),
+  `mk:layer` and `mk:src` (`<source>/<game path>:<line>`) on each top-level element, and `mk:layer`/`mk:src`
+  below only where the layer differs from the parent element's.
+- `get_merged_file` takes `sel`, `provenance`, `outcomes`, `limit` (default 50) and `cursor`. The XML comes in
+  pieces of about 40k characters, cut after a `>`, with `offset`, `totalLength` and `nextCursor`; `outcomes:
+  true` adds the op-outcome list, paged on the same cursor. A bad cursor is error `invalid-cursor` `{ cursor }`.
 - `x4-modkit/testing` `diff()` accepts any `pos` and a string `silent`, for invalid-op fixtures.
 - `schema(stack, { file, path } | { file, sel })` answers what attributes (type, required, default, fixed, enum
   values, documentation) and children (with total occurrence counts) are allowed at an element, read from the
@@ -91,3 +106,37 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
   still sees changed files.
 - `npm run bench [-- <top>]` reports merge timings on the real install (`X4_PATH`) against the speed target
   (full merge ≤ 15 s, any file ≤ 2 s, p90 ≤ 50 ms, cold), with fast-path coverage. It never fails.
+- Patch check. `loadAllowlist(path)` reads `x4-allowlist.json` (`ALLOWLIST_FILE`; a missing file is an empty
+  allowlist) and lints it: schema, a non-empty `reason` on every entry, an optional `issue` URL. It throws
+  `allowlist-invalid` `{ path, problems: { at, message }[] }` with every problem. The `op` matcher
+  `{ layer, file, sel, outcome }` accepts every op in that diff file with the same trimmed `sel` and outcome
+  (`no-match`, `multi-match`, or `orphan` without a `sel`).
+- `judgeOutcomes(runs, allowlist, { judge, labels })` judges op outcomes purely into a `CheckReport`: judged
+  layers default to the top layer; misses elsewhere are `info` (`why: "not-judged-layer"`), as are `if-false`
+  and silent skips; `text-replace`, `bad-pos` and the other authoring errors always fail in a judged layer and
+  are never allowlistable; an `op` entry that allows nothing is stale and fails the check. Findings are
+  deduplicated across runs by (subject, verdict).
+- `checkPatches(opts)` resolves config, the stack and the allowlist (default: `x4-allowlist.json` at the repo
+  root), merges every game path a judged layer patches with a diff and judges it. Any `ModkitError` becomes
+  `status: "not-checked"` with `reason: { code, details }`; `nothing-to-check` when no judged layer ships a diff.
+  `formatReport(report, { color? })` renders a report as text; core sets no exit codes.
+- `CheckReport`, `Finding`, `Verdict`, `EntryRef` and related types, all plain JSON. JSON Schemas generated from
+  the TS types are exported (`CHECK_REPORT_SCHEMA`, `ALLOWLIST_SCHEMA`) and published as
+  `x4-modkit/schemas/check-report.schema.json` and `x4-modkit/schemas/allowlist.schema.json`, with open enums
+  marked `x-open-enum` (listing the values known today).
+- `x4-mod-mcp` `check_patches` tool: `stack`, `judge`, `labels`, `allowlist` (made native), findings paged with
+  `limit`/`cursor`/`nextCursor` (`invalid-cursor` for a bad cursor). `structuredContent` is the report and the
+  text is `formatReport`; a broken install or missing key is `not-checked`, not a tool error.
+- Diff lint: `MergedFile.lints` lists `DiffLint`s for every diff at the path, beside its outcomes and never
+  changing the merge. A relative `if` (one with a path from the context node, such as `cues` or `not(cues)`) is
+  `relative-if` and still evaluates as the game does. When the base game ships `libraries/diff.xsd`, diffs are
+  checked against it: `xsd-unknown-element`, `xsd-unknown-attribute`, `xsd-missing-attribute`,
+  `xsd-invalid-value` (a `sel`/`if` off the path grammar, a `pos` outside the enumeration, a non-boolean
+  `silent`), `xsd-too-many-children` (a `replace` with several elements) and `xsd-text`. XSD patterns are
+  translated from `diff.xsd`'s nested internal DTD entities (`\i`/`\c` name classes, anchored). Types
+  `DiffLint`, `DiffLintKind` (open enum).
+- `schema(stack, { file, sel })` with a game path the stack has evaluates any XPath `sel` on the merged file and
+  answers at the selected element's path (an attribute or text node answers for its element); with a file kind
+  it still reads absolute element steps. New error codes `schema-sel-no-match` `{ file, sel }` and
+  `schema-ambiguous-sel` `{ file, sel, paths }`; `schema-unsupported-sel` now covers XPath that doesn't parse or
+  gives no node-set, a `sel` selecting the document, and unsupported steps against a file kind.
