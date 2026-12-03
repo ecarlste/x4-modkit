@@ -2,7 +2,6 @@ import type { McpServer } from "@modelcontextprotocol/server";
 import {
   requireConfigKey,
   resolveConfig,
-  resolveStack,
   summarizeStack,
   VANILLA_ID,
   type Stack,
@@ -59,6 +58,7 @@ export const stackSummary = z.object({
 /**
  * Resolves the stack a tool's `stack` argument names: `X4_PATH` from config,
  * `top` defaulting to `X4_MOD_PATH` (else vanilla), every path made native.
+ * The stack comes from the server's cache while its fingerprint holds.
  * Throws `config-missing-key` and the stack errors.
  */
 export async function stackFromInput(context: ToolContext, options: z.infer<typeof stackInput>): Promise<Stack> {
@@ -70,7 +70,7 @@ export async function stackFromInput(context: ToolContext, options: z.infer<type
         ? requireConfigKey(config, "X4_MOD_PATH")
         : VANILLA_ID
       : context.nativePath(options.top);
-  return resolveStack(install, top, {
+  return context.stacks.stack(install, top, {
     extraLayers: options?.extraLayers?.map(context.nativePath),
     disabled: options?.disabled,
     order: options?.order,

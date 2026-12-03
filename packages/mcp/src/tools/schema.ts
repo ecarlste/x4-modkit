@@ -1,5 +1,5 @@
 import type { McpServer } from "@modelcontextprotocol/server";
-import { requireConfigKey, resolveConfig, resolveStack, schema, type SchemaResult } from "x4-modkit";
+import { requireConfigKey, resolveConfig, schema, VANILLA_ID, type SchemaResult } from "x4-modkit";
 import { z } from "zod";
 import type { ToolContext } from "../server.ts";
 import { withModkitErrors } from "./errors.ts";
@@ -66,8 +66,9 @@ export function registerSchemaTool(server: McpServer, context: ToolContext): voi
           return { isError: true, content: [{ type: "text", text: "Give exactly one of `path` and `sel`." }] };
         }
         const install = requireConfigKey(resolveConfig(context.cwd, context), "X4_PATH");
-        const stack = await resolveStack(install);
-        const result = await schema(stack, sel === undefined ? { file, path: path! } : { file, sel });
+        const stack = await context.stacks.stack(install, VANILLA_ID);
+        const query = sel === undefined ? { file, path: path! } : { file, sel };
+        const result = await context.stacks.memo(stack, "schema", query, () => schema(stack, query));
         return { content: [{ type: "text", text: summarize(result) }], structuredContent: result };
       }),
   );

@@ -73,7 +73,7 @@ export type SchemaResult = {
  */
 export async function schema(stack: Stack, query: SchemaQuery): Promise<SchemaResult> {
   const xsd = xsdFor(query.file);
-  const set = await loadXsdSet(xsd, (gamePath) => readBase(stack, gamePath));
+  const set = await baseXsdSet(stack, xsd);
   const path = "sel" in query ? await selPath(stack, query.file, query.sel) : pathSteps(query.path);
   const element = walk(set, xsd, path);
   const content = contentOf(set, element);
@@ -102,6 +102,27 @@ function xsdFor(file: string): string {
   const library = /^libraries\/([^/]+)\.xml$/.exec(path)?.[1] ?? (/^[\w.-]+$/.test(path) ? path : undefined);
   if (library !== undefined) return `libraries/${library}.xsd`;
   throw new ModkitError("schema-unknown-file", { file }, `No XSD is known for ${file}`);
+}
+
+const xsdSets = new WeakMap<Stack, Map<string, Promise<XsdSet>>>();
+
+/**
+ * The XSD at `gamePath` with its includes, from the stack's base game layer,
+ * parsed once per stack object (a reused stack keeps them across calls).
+ * Internal. Throws `schema-missing-xsd`.
+ */
+export function baseXsdSet(stack: Stack, gamePath: string): Promise<XsdSet> {
+  let sets = xsdSets.get(stack);
+  if (!sets) xsdSets.set(stack, (sets = new Map()));
+  let set = sets.get(gamePath);
+  if (!set) {
+    const loading = loadXsdSet(gamePath, (path) => readBase(stack, path));
+    loading.catch(() => {
+      if (sets.get(gamePath) === loading) sets.delete(gamePath);
+    });
+    sets.set(gamePath, (set = loading));
+  }
+  return set;
 }
 
 /** Reads a file from the base game layer, highest source first. Internal. */

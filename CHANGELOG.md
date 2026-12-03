@@ -220,3 +220,14 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
   stale. Type `RefMatcher`.
 - `x4-mod-mcp` `check_references` runs `checkReferences` with the same `stack`, `judge`, `labels`, `orders`,
   `allowlist` and paging (`limit`, `cursor`) arguments as `check_patches`, plus `languages`.
+- `x4-mod-mcp` keeps an in-memory cache for the life of the process: resolved stacks, merged files (with their
+  serialized XML) and schema answers, plus what core caches per stack object (catalog indexes, folder
+  listings, id indexes, XSDs). It is keyed by `stackFingerprint(stack)` (each source's path, size and mtime,
+  `version.dat` and every installed `content.xml`), re-checked on every call, so editing one mod's file
+  re-resolves only that stack. LRU-capped (`createServer({ cache: { stacks, results } })`, defaults 8 and 32).
+  Nothing is written to disk. The check tools still resolve their own stacks.
+- Catalog `.dat` files stay open between reads (one handle per catalog source; idle ones close after 10 s).
+  `closeCatalogs(under?)` closes them at once; `fakeInstall` and the MCP server's `close()` call it, so a
+  folder can be removed on Windows. XSDs (`schema`, the `diff.xsd` lint) are parsed once per stack.
+- An empty catalog entry with an all-zero MD5 (as the base game ships them) reads as empty instead of throwing
+  `install-md5-mismatch`.

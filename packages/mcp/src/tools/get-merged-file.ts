@@ -90,8 +90,15 @@ export function registerGetMergedFileTool(server: McpServer, context: ToolContex
     ({ gamePath, sel, provenance, outcomes: withOutcomes, limit = DEFAULT_LIMIT, cursor, stack: options }) =>
       withModkitErrors(async () => {
         const stack = await stackFromInput(context, options);
-        const file = await mergedFile(stack, gamePath, sel === undefined ? {} : { sel });
-        const whole = mergedXml(file, { provenance: provenance ?? false });
+        const { file, whole } = await context.stacks.memo(
+          stack,
+          "get_merged_file",
+          [gamePath, sel ?? null, provenance ?? false],
+          async () => {
+            const file = await mergedFile(stack, gamePath, sel === undefined ? {} : { sel });
+            return { file, whole: mergedXml(file, { provenance: provenance ?? false }) };
+          },
+        );
         const at = cursor === undefined ? { x: 0, o: 0, n: whole.length } : decodeCursor(cursor);
         if (at.n !== whole.length || at.x > whole.length || at.o > file.outcomes.length) throw invalidCursor(cursor!);
 
