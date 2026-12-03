@@ -13,7 +13,7 @@ export type MergeRule = { id: string; summary: string; status: RuleStatus; evide
  * row (and its fixture case). Every merged file lists the rows it relied on
  * that are not `verified`.
  */
-export const MERGE_RULES = [
+const RULE_ROWS = [
   {
     id: "1",
     summary: "A <diff> root applies its ops to the merged file below; with nothing below, each op is an orphan.",
@@ -148,9 +148,20 @@ export const MERGE_RULES = [
   },
 ] as const satisfies readonly MergeRule[];
 
-export type MergeRuleId = (typeof MERGE_RULES)[number]["id"];
+/**
+ * The rule table as data. Typed as plain rows so that a summary or evidence
+ * edit is not a change to the public types (the rows' text is not contract).
+ */
+export const MERGE_RULES: readonly MergeRule[] = RULE_ROWS;
+
+export type MergeRuleId = (typeof RULE_ROWS)[number]["id"];
 
 const byId = new Map<string, MergeRule>(MERGE_RULES.map((r) => [r.id, r]));
+
+/** The rows a merge relied on that are not verified, in table order. */
+export function unverifiedRules(relied: ReadonlySet<MergeRuleId>): MergeRule[] {
+  return RULE_ROWS.filter((r) => r.status !== "verified" && relied.has(r.id));
+}
 
 export function rule(id: MergeRuleId): MergeRule {
   return byId.get(id)!;

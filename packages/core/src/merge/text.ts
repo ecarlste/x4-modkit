@@ -2,7 +2,7 @@ import { ModkitError } from "../errors.ts";
 import type { Stack } from "../stack.ts";
 import { XElement } from "../xml/dom.ts";
 import { mergeDocument } from "./merged-file.ts";
-import { MERGE_RULES, type MergeRule } from "./rules.ts";
+import { unverifiedRules, type MergeRule } from "./rules.ts";
 import type { Location, OpOutcome } from "./types.ts";
 
 /**
@@ -62,7 +62,7 @@ export async function mergedText(stack: Stack, language: string): Promise<Merged
     entries: [...written.values()].sort((a, b) => a.page - b.page || a.t - b.t),
     overwritten,
     outcomes: merged.outcomes,
-    rules: MERGE_RULES.filter((r) => r.status !== "verified" && merged.relied.has(r.id)),
+    rules: unverifiedRules(merged.relied),
   };
 }
 

@@ -23,6 +23,8 @@ Everything lives under `contract/`:
    - For api reports: a removed export is breaking. A changed declaration is breaking unless it only gains optional members, or it is an open type that only gains members. Open types are unions ending in `(string & {})`, `ModkitErrorDetailsMap` and `FindingSubject`.
 3. If anything is breaking, `## Unreleased` in `CHANGELOG.md` must have a `### Breaking` section.
 
+Keep data tables out of the public types. For example, `MERGE_RULES` and `ID_KINDS` are exported as `readonly MergeRule[]` and `readonly IdKind[]`, not as `as const` literals. Otherwise every evidence edit would change a declaration.
+
 The checker can't tell whether a TypeScript type is an input or an output, so it treats a changed declaration as breaking. If a change is really compatible, reshape it (for example, make the new member optional) or declare it as breaking.
 
 **Replay layer** (`npm run contract:replay`, run in CI): copies the last release tag's `contract/tests/` into `contract/.replay/` (gitignored) and runs it against the current code. These tests import only `x4-modkit`, `x4-modkit/testing`, `x4-mod-mcp` and files inside their own folder, so the old tests run against the new code. When you add a test, assert only on contract: shapes, codes, statuses and kinds. Never assert on wording.

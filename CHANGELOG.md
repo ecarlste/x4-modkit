@@ -259,7 +259,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
   `main`'s.
 - Published schemas `x4-modkit/schemas/x4-env.schema.json` (keys and `x-precedence`) and
   `modkit-error.schema.json` (a tool error's `structuredContent`). `MODKIT_ERROR_CODES` and `OP_OUTCOME_KINDS`
-  list the values of those open enums known to this version.
+  list the values of those open enums known to this version. `MERGE_RULES` and `ID_KINDS` are typed as plain
+  rows (`readonly MergeRule[]`, `readonly IdKind[]`), so editing a row's summary or evidence is not a type change.
 - Every open enum in the published schemas and MCP output schemas is marked `x-open-enum`: error and
   `reason` codes, id kinds (in findings, `get_merged_file` and `find_id`), and `get_merged_file`'s outcome
   kinds and `outcomeCounts` keys.

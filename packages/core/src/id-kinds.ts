@@ -89,7 +89,7 @@ export const EXPRESSION_FILES = "{md,aiscripts}/**";
 /** The files whose attribute values are plain data: references there come from {@link ReferenceShape}s. */
 const DATA_FILES = "{libraries,index,maps,assets}/**";
 
-export const ID_KINDS = [
+const ID_KIND_ROWS = [
   {
     kind: "macro",
     definition: {
@@ -298,6 +298,9 @@ export const ID_KINDS = [
       "#35 T1-T3 (rule 4 per language, last write wins: verified); #34 (literal reference forms from an install scan; comments stripped from text entries is inferred)",
   },
 ] as const satisfies readonly IdKind[];
+
+/** The id-kind table as data, typed as plain rows: a row's evidence or glob is not part of the public types. */
+export const ID_KINDS: readonly IdKind[] = ID_KIND_ROWS;
 
 /**
  * The folders `buildIdIndex` reads references from by default. `maps` is

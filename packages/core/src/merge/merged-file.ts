@@ -13,7 +13,7 @@ import type { XsdSet } from "../xsd.ts";
 import { applyDiff } from "./apply.ts";
 import { canonicallyEqual } from "./canonical.ts";
 import { lintDiff, loadDiffXsd } from "./lint.ts";
-import { MERGE_RULES, type MergeRuleId } from "./rules.ts";
+import { unverifiedRules, type MergeRuleId } from "./rules.ts";
 import type { DiffLint, FileContribution, MergedFile, MergedNode, OpOutcome } from "./types.ts";
 
 export type MergeOptions = {
@@ -82,7 +82,7 @@ export type MergedFileOptions = {
  */
 export async function mergedFile(stack: Stack, gamePath: string, options: MergedFileOptions = {}): Promise<MergedFile> {
   const merged = await mergeDocument(stack, gamePath);
-  const rules = MERGE_RULES.filter((r) => r.status !== "verified" && merged.relied.has(r.id));
+  const rules = unverifiedRules(merged.relied);
   if (options.sel === undefined) {
     return {
       gamePath: merged.gamePath,
