@@ -81,6 +81,7 @@ export {
   type AllowlistEntry,
   type AllowlistEnvelope,
   type AllowlistMatcher,
+  type DefMatcher,
   type LogMatcher,
   type AllowlistWhen,
   type OpMatcher,

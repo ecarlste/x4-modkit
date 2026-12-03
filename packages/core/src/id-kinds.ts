@@ -65,6 +65,11 @@ export type IdKind = {
    * value of an {@link EXPRESSION_FILES} file. `md` takes two segments (`md.Script.Cue`).
    */
   prefixes: readonly string[];
+  /**
+   * Whether merge rule 3 marks a losing copy `shadowed` (first definition
+   * wins, silently). False for MD: a reused script name is logged instead.
+   */
+  shadowing: boolean;
   /** Ids that are keywords, never references (faction `player`). */
   notReferences: readonly string[];
   status: RuleStatus;
@@ -104,6 +109,7 @@ export const ID_KINDS = [
       },
     ],
     prefixes: ["macro"],
+    shadowing: true,
     notReferences: [],
     status: "inferred",
     evidence:
@@ -127,6 +133,7 @@ export const ID_KINDS = [
       },
     ],
     prefixes: [],
+    shadowing: true,
     notReferences: [],
     status: "inferred",
     evidence: "#10 (component: index/components.xml); resolved like macros",
@@ -144,6 +151,7 @@ export const ID_KINDS = [
       { attribute: "wares", in: DATA_FILES, form: "list" },
     ],
     prefixes: ["ware"],
+    shadowing: true,
     notReferences: [],
     status: "verified",
     evidence:
@@ -163,6 +171,7 @@ export const ID_KINDS = [
       { attribute: "exact", elements: ["owner"], in: DATA_FILES, form: "id" },
     ],
     prefixes: ["faction"],
+    shadowing: true,
     notReferences: ["player", "ownerless"],
     status: "inferred",
     evidence:
@@ -181,6 +190,7 @@ export const ID_KINDS = [
       { attribute: "ref", elements: ["loadout"], in: DATA_FILES, form: "id" },
     ],
     prefixes: [],
+    shadowing: true,
     notReferences: [],
     status: "inferred",
     evidence: "#10 (bounty-hunter <loadout ref> gap)",
@@ -195,6 +205,7 @@ export const ID_KINDS = [
     },
     attributes: [{ attribute: "job", in: DATA_FILES, form: "id" }],
     prefixes: [],
+    shadowing: true,
     notReferences: [],
     status: "inferred",
     evidence: "#10 (job: libraries/*.xml by id)",
@@ -209,6 +220,7 @@ export const ID_KINDS = [
     },
     attributes: [],
     prefixes: [],
+    shadowing: false,
     notReferences: [],
     status: "inferred",
     evidence:
@@ -232,6 +244,7 @@ export const ID_KINDS = [
       },
     ],
     prefixes: ["md"],
+    shadowing: false,
     notReferences: [],
     status: "inferred",
     evidence: "#10 (cues keyed by script and cue name; md.Script.Cue)",
@@ -253,6 +266,7 @@ export const ID_KINDS = [
       },
     ],
     prefixes: [],
+    shadowing: true,
     notReferences: [],
     status: "inferred",
     evidence: "#10 (aiscript by name); #24 A1 (aiscripts append, first wins)",
@@ -270,7 +284,8 @@ export const DEFAULT_ID_SCOPE: readonly string[] = [
 
 /**
  * The definition side used by merge rule 3 to mark losing copies `shadowed`:
- * the first-wins kinds defined by a child of the file's root.
+ * the first-wins kinds defined by a child of the file's root, or by the root
+ * itself (one id per file).
  */
 export type DefinitionRow = {
   kind: string;
@@ -280,15 +295,20 @@ export type DefinitionRow = {
   element: string;
   /** The attribute holding the id. */
   key: string;
+  /** The file's root element is the definition (one id per file), not its children. */
+  root?: boolean;
 };
 
-export const DEFINITIONS: readonly DefinitionRow[] = ID_KINDS.flatMap((k) =>
-  k.definition.depth === "child"
-    ? k.definition.elements.map((element) => ({
-        kind: k.kind,
-        glob: k.definition.glob,
-        element,
-        key: k.definition.key,
-      }))
-    : [],
+export const DEFINITIONS: readonly DefinitionRow[] = ID_KINDS.flatMap(
+  (k): DefinitionRow[] => {
+    const { glob, elements, key, depth } = k.definition;
+    if (!k.shadowing || depth === "any") return [];
+    return elements.map((element) => ({
+      kind: k.kind,
+      glob,
+      element,
+      key,
+      ...(depth === "root" ? { root: true } : {}),
+    }));
+  },
 );
