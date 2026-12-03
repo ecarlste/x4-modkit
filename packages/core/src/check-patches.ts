@@ -1,23 +1,21 @@
-import { join } from "node:path";
 import { matchesGlob } from "node:path/posix";
 import {
-  ALLOWLIST_FILE,
   defMatches,
-  loadAllowlist,
   opMatches,
   type Allowlist,
   type AllowlistEntry,
   type DefMatcher,
   type OpMatcher,
 } from "./allowlist.ts";
-import { findRepoRoot, requireConfigKey, resolveConfig, type ResolveConfigOptions } from "./config.ts";
+import { checkAllowlist, resolveCheckStacks, stackRuns, type CheckStackOptions } from "./check-runs.ts";
+import type { ResolveConfigOptions } from "./config.ts";
 import { isModkitError } from "./errors.ts";
 import { DEFINITIONS } from "./id-kinds.ts";
 import { languageFileLanguage, mergeDocument } from "./merge/merged-file.ts";
 import { mergedText } from "./merge/text.ts";
 import type { DiffLint, OpOutcome } from "./merge/types.ts";
 import { listSourceFiles, readSourceFile } from "./sources.ts";
-import { allowedOrders, resolveStack, summarizeStack, VANILLA_ID, type ResolveStackOptions, type Stack, type StackSummary } from "./stack.ts";
+import { summarizeStack, type Stack, type StackSummary } from "./stack.ts";
 import {
   buildReport,
   entryRef,
@@ -158,7 +156,7 @@ export type CheckPatchesOptions = ResolveConfigOptions &
   };
 
 /** One stack {@link checkPatches} checks. */
-export type PatchStackOptions = ResolveStackOptions & { top?: string };
+export type PatchStackOptions = CheckStackOptions;
 
 /**
  * The patch check: resolves config and each stack, merges every game path a
@@ -175,40 +173,18 @@ export type PatchStackOptions = ResolveStackOptions & { top?: string };
 export async function checkPatches(options: CheckPatchesOptions): Promise<CheckReport> {
   let summary: StackSummary | undefined;
   try {
-    const config = resolveConfig(options.cwd, options);
-    const install = requireConfigKey(config, "X4_PATH");
-    const defaultTop = () =>
-      config.keys.X4_MOD_PATH || config.modCandidates.length > 1 ? requireConfigKey(config, "X4_MOD_PATH") : VANILLA_ID;
-    const stackOptions = Array.isArray(options.stack) ? options.stack : [options.stack ?? {}];
-    const stacks: { top: string; options: PatchStackOptions; stack: Stack }[] = [];
-    for (const opts of stackOptions) {
-      const top = opts.top ?? defaultTop();
-      stacks.push({ top, options: opts, stack: await resolveStack(install, top, opts) });
-    }
-    if (stacks.length === 0) throw new Error("checkPatches needs at least one stack");
+    const { install, stacks } = await resolveCheckStacks(options);
     summary = summarizeStack(stacks[0]!.stack);
-    const allowlist =
-      typeof options.allowlist === "object"
-        ? options.allowlist
-        : loadAllowlist(options.allowlist ?? join(findRepoRoot(options.cwd) ?? options.cwd, ALLOWLIST_FILE));
+    const allowlist = checkAllowlist(options);
     const judge = options.judge ?? [summary.top];
 
     const runs: PatchRun[] = [];
     let anyPaths = false;
-    for (const [s, { top, options: opts, stack }] of stacks.entries()) {
-      const { paths, languages } = await judgedFiles(stack, judge);
+    for (const [s, checked] of stacks.entries()) {
+      const { paths, languages } = await judgedFiles(checked.stack, judge);
       if (paths.length === 0 && languages.length === 0) continue;
       anyPaths = true;
-      const prefix = stacks.length > 1 ? `stack-${s + 1}` : "";
-      const ordered = [stack];
-      if (options.orders === "all") {
-        const own = stack.layers.map((l) => l.id).join("\u0000");
-        for (const order of allowedOrders(stack).orders) {
-          if (order.join("\u0000") !== own) ordered.push(await resolveStack(install, top, { ...opts, order }));
-        }
-      }
-      for (const [o, run] of ordered.entries()) {
-        const id = o === 0 ? prefix || "default" : prefix ? `${prefix}.order-${o + 1}` : `order-${o + 1}`;
+      for (const { id, stack: run } of await stackRuns(install, checked, s, stacks.length, options.orders)) {
         const outcomes: OpOutcome[] = [];
         const lints: DiffLint[] = [];
         for (const path of paths) {

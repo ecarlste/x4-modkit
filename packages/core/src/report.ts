@@ -5,6 +5,8 @@ import type { ModkitError } from "./errors.ts";
 import { jsonSchemaOf, openEnum, type SameType } from "./json-schema.ts";
 import type { LogCheckReport } from "./check-log.ts";
 import type { FileRead, KnownLogMessage, LogHeader, LogLine } from "./log.ts";
+import type { IdKindName } from "./id-kinds.ts";
+import type { Reference } from "./id-index.ts";
 import type { DiffLint, Location, OpOutcome } from "./merge/types.ts";
 import type { StackSummary } from "./stack.ts";
 
@@ -27,16 +29,20 @@ export type FindingWhy = "not-judged-layer" | "if-false" | "silent" | "identical
 export type EntryRef = { index: number; reason: string; issue?: string };
 
 /**
- * What a finding is about. `kind` is an open enum: more kinds (`reference`…)
+ * What a finding is about. `kind` is an open enum: more kinds may
  * join this union.
  * - `op`: a diff op's outcome;
  * - `lint`: a diff lint (a relative `if`, `diff.xsd` conformance). Never allowlistable.
- * - `log`: a debug-log line.
+ * - `log`: a debug-log line;
+ * - `reference`: a dangling reference: an id of kind `idKind` that nothing in
+ *   the stack defines. For a kind defined per language (text), `languages`
+ *   names the judged languages it dangles in.
  */
 export type FindingSubject =
   | { kind: "op"; outcome: OpOutcome }
   | { kind: "lint"; lint: DiffLint }
-  | { kind: "log"; line: LogLine };
+  | { kind: "log"; line: LogLine }
+  | { kind: "reference"; reference: Reference; idKind: IdKindName; languages?: string[] };
 
 export type Finding = {
   verdict: Verdict;
@@ -187,11 +193,28 @@ const diffLint = z.object({
 });
 const _diffLint: SameType<z.infer<typeof diffLint>, DiffLint> = true;
 
-const SUBJECT_KINDS = ["op", "lint", "log"];
+const reference = z.object({
+  kind: z.string(),
+  id: z.string(),
+  at: location,
+  path: z.string(),
+  attribute: z.string(),
+  value: z.string(),
+  via: z.enum(["attribute", "expression"]),
+});
+const _reference: SameType<z.infer<typeof reference>, Reference> = true;
+
+const SUBJECT_KINDS = ["op", "lint", "log", "reference"];
 const subject = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("op").meta({ "x-open-enum": SUBJECT_KINDS }), outcome: opOutcome }),
   z.object({ kind: z.literal("lint").meta({ "x-open-enum": SUBJECT_KINDS }), lint: diffLint }),
   z.object({ kind: z.literal("log").meta({ "x-open-enum": SUBJECT_KINDS }), line: logLine }),
+  z.object({
+    kind: z.literal("reference").meta({ "x-open-enum": SUBJECT_KINDS }),
+    reference,
+    idKind: z.string(),
+    languages: z.array(z.string()).optional(),
+  }),
 ]);
 
 const finding = z.object({
@@ -440,6 +463,12 @@ function describeSubject(subject: FindingSubject): string {
     const l = subject.lint;
     const where = `${l.at.layer} ${l.at.gamePath}${l.at.line === undefined ? "" : `:${l.at.line}`} (${l.at.source})`;
     return `lint ${l.kind}: ${where}${l.opIndex === undefined ? "" : ` op ${l.opIndex}`} ${l.message}`;
+  }
+  if (subject.kind === "reference") {
+    const r = subject.reference;
+    const where = `${r.at.layer} ${r.at.gamePath}${r.at.line === undefined ? "" : `:${r.at.line}`} (${r.at.source})`;
+    const languages = subject.languages ? ` in ${subject.languages.join(", ")}` : "";
+    return `dangling ${subject.idKind} ${r.id}${languages}: ${where} ${r.path} @${r.attribute}="${r.value}"`;
   }
   return JSON.stringify(subject);
 }

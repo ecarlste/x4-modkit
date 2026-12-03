@@ -85,6 +85,7 @@ export {
   type LogMatcher,
   type AllowlistWhen,
   type OpMatcher,
+  type RefMatcher,
 } from "./allowlist.ts";
 export {
   CHECK_REPORT_SCHEMA,
@@ -110,6 +111,14 @@ export {
   type PatchRun,
   type PatchStackOptions,
 } from "./check-patches.ts";
+export {
+  checkReferences,
+  judgeReferences,
+  type CheckReferencesOptions,
+  type JudgeReferencesOptions,
+  type ReferenceRun,
+  type ResolvedReference,
+} from "./check-references.ts";
 export {
   fileReadTrace,
   logStack,

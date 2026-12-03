@@ -151,6 +151,32 @@
               "id"
             ],
             "additionalProperties": false
+          },
+          "ref": {
+            "type": "object",
+            "properties": {
+              "layer": {
+                "type": "string",
+                "minLength": 1,
+                "description": "The content id of the layer the reference is in (by provenance)."
+              },
+              "kind": {
+                "type": "string",
+                "minLength": 1,
+                "description": "The id kind: macro, component, ware, faction, loadout, job, md-script, md-cue, aiscript or text."
+              },
+              "id": {
+                "type": "string",
+                "minLength": 1,
+                "description": "The id; for text, {page,t}. Covers every language."
+              }
+            },
+            "required": [
+              "layer",
+              "kind",
+              "id"
+            ],
+            "additionalProperties": false
           }
         },
         "required": [
@@ -171,6 +197,11 @@
           {
             "required": [
               "def"
+            ]
+          },
+          {
+            "required": [
+              "ref"
             ]
           }
         ]
