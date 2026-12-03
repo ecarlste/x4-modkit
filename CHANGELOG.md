@@ -41,3 +41,13 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
   `writeInstall`.
 - `x4-mod-mcp` `stack` tool: layers, versions, sources, order, whether the order is verified, and the game
   version. Core errors come back as tool errors with `{ error: { code, message, details } }`.
+- `schema(stack, { file, path } | { file, sel })` answers what attributes (type, required, default, fixed, enum
+  values, documentation) and children (with total occurrence counts) are allowed at an element, read from the
+  base game layer's XSDs (`libraries/md.xsd`, `aiscripts.xsd`, `common.xsd`, `diff.xsd` and the per-library
+  XSDs). It follows `xs:include`, nested and recursive named groups, attribute groups, `complexContent`
+  extensions, simple types (restriction bases and unions) and documentation, and expands `diff.xsd`'s internal
+  DTD entities. `file` is a kind (`md`, `aiscripts`, a library name) or a game path; a diff `sel` is answered
+  at the element it selects through the target file's schema (absolute element steps; predicates ignored).
+  New error codes: `install-xml-parse`, `schema-unknown-file`, `schema-missing-xsd`, `schema-unknown-path` and
+  `schema-unsupported-sel` (for `//`, relative or non-name steps, until the merge engine can select them).
+- `x4-mod-mcp` `schema` tool over `schema`, taking `file` and one of `path` or `sel` (no `stack` argument).
