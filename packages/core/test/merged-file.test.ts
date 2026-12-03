@@ -320,15 +320,16 @@ describe("mergedFile", () => {
       await using install = await fakeInstall({
         vanilla: layer({ catalogs: [{ "md/other.xml": "<x/>" }] }),
         extensions: {
-          a: layer({ content: contentXml({ id: "a" }), catalogs: [{ "md/new.xml": "<new><x/></new>" }] }),
+          a: layer({ content: contentXml({ id: "a" }), catalogs: [{ "libraries/new.xml": "<new><x/></new>" }] }),
           b: layer({
             content: contentXml({ id: "b", dependencies: ["a"] }),
-            loose: { "md/new.xml": diff({ op: "add", sel: "/new", content: "<y/>" }) },
+            loose: { "libraries/new.xml": diff({ op: "add", sel: "/new", content: "<y/>" }) },
           }),
         },
       });
 
-      const file = await mergedFile(await resolveStack(install.path, "b"), "md/new.xml");
+      // Not md/: there each extension's copy is a script of its own (md-own-diff).
+      const file = await mergedFile(await resolveStack(install.path, "b"), "libraries/new.xml");
 
       expect(mergedXml(file)).toBe("<new><x/><y/></new>");
       expect(file.nodes[0]).toMatchObject({ at: { layer: "a", source: "ext_01.cat", line: 1 } });

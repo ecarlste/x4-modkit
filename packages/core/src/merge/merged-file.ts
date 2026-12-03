@@ -42,7 +42,9 @@ export type MergedDocument = {
  * 2. every `subst_` file at the path, from any layer, replaces it whole (rule 5);
  * 3. each extension in stack order contributes its own copies (rules 1-3),
  *    each first patched by every file at `extensions/<folder>/<path>` (and
- *    replaced by any `subst_` there), keyed by folder name.
+ *    replaced by any `subst_` there), keyed by folder name. In `md/` with no
+ *    base file, an extension's own diff never patches another extension's
+ *    file: its ops are orphans (`md-own-diff`).
  *
  * A game path `extensions/<folder>/<rel>` naming a layer in the stack merges
  * that extension's own file alone. Unread files (rule 6) contribute nothing
@@ -193,10 +195,21 @@ class Merge {
     }
     const [vanilla, ...extensions] = this.stack.layers;
     let doc = (await this.units({ owner: vanilla, rel: this.gamePath, path: this.gamePath }))[0]?.doc;
+    // md-own-diff: with no base file, the game loads an extension's own md
+    // diff as a script of its own, so it never patches another extension's file.
+    const mdWithoutBase = doc === undefined && this.gamePath.startsWith("md/");
+    let docLayer: Layer | undefined;
     for (const layer of extensions) {
       const path = `extensions/${folderName(layer)}/${this.gamePath}`;
       for (const unit of await this.units({ owner: layer, rel: this.gamePath, path })) {
+        if (mdWithoutBase && docLayer !== layer && unit.doc.documentElement?.tagName === "diff") {
+          await this.contribute(undefined, unit.doc, unit.contribution, this.gamePath);
+          if (unit.contribution) unit.contribution.rule = "md-own-diff";
+          continue;
+        }
+        const before = doc;
         doc = await this.contribute(doc, unit.doc, unit.contribution, this.gamePath);
+        if (!before && doc) docLayer = layer;
       }
     }
     return doc;

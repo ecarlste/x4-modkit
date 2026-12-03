@@ -218,6 +218,7 @@ From [Layer stack model and merge API](https://github.com/ecarlste/x4-modkit/iss
 | 5 | A `subst_` file replaces the file at its game path whole, from the game root, and may target another extension. **All `subst_` replacements apply before every extension's `ext_` diffs.** With `preferLooseFiles`, a loose file beats a `subst_` that targets it. | verified |
 | 6 | Unread paths (an extension's `ui/addons/<addon>/ui.xml`, subfolders of `md/`, `libraries/`, `t/`) contribute nothing and become `unread` outcomes. | verified |
 | — | A file at `extensions/<folder>/<rel>` contributes to that extension's file by the same rules, keyed by folder name. | verified |
+| — | In `md/`, where the base game ships no file at the path, a `<diff>` in an extension's own copy never patches another extension's file there: the game loads it as a script of its own, so each op is an `orphan` (x4-swi-bounty-hunter#26). | verified |
 
 The old "any other non-diff file replaces it whole" rule is gone: it was wrong everywhere it was probed.
 
