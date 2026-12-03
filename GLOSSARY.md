@@ -64,6 +64,14 @@ _Avoid_: Declaration
 A place in a merged file that names an id of some kind and expects it to be defined elsewhere.
 _Avoid_: Usage, link
 
+**Language file**:
+A layer's text for one language, keyed by page and entry number. For that language it takes the place of the layer's neutral text file.
+_Avoid_: Translation, localisation file
+
+**Neutral text file**:
+A layer's text that applies to every language for which the layer ships no language file of its own.
+_Avoid_: Default language, fallback file
+
 **Dangling reference**:
 A reference whose id has no definition of its kind anywhere in the layer stack.
 _Avoid_: Broken link, missing id, unresolved reference
