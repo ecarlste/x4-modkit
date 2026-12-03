@@ -1,0 +1,41 @@
+{
+  "name": "x4-mod-mcp",
+  "version": "1.0.0",
+  "description": "MCP server for x4-modkit: inspect and check X4: Foundations mods from an agent.",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/ecarlste/x4-modkit.git",
+    "directory": "packages/mcp"
+  },
+  "type": "module",
+  "engines": {
+    "node": ">=26"
+  },
+  "bin": {
+    "x4-mod-mcp": "dist/bin.js"
+  },
+  "exports": {
+    ".": {
+      "x4-modkit-source": "./src/index.ts",
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "prepack": "npm run build"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/server": "^2.4.0",
+    "x4-modkit": "1.0.0",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@modelcontextprotocol/client": "^2.4.0"
+  }
+}
