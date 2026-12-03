@@ -1,7 +1,9 @@
-import { utimes, writeFile } from "node:fs/promises";
-import { join } from "node:path";
+import { mkdtempDisposable, utimes, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { dirname, join } from "node:path";
 import { describe, expect, test } from "vitest";
-import { contentXml, diff, fakeInstall, FIXTURE_MTIME, layer } from "x4-modkit/testing";
+import { contentXml, diff, fakeInstall, FIXTURE_MTIME, layer, writeInstall } from "x4-modkit/testing";
+import type { PathHost } from "x4-modkit";
 import { connect } from "./helpers.ts";
 
 const PATH = "libraries/wares.xml";
@@ -131,5 +133,84 @@ describe("in-memory cache", () => {
 
     await mergedXml(mcp, "moda");
     expect(await mergedXml(mcp, "modb")).toBe('<wares><ware id="v"/><ware id="d"/></wares>');
+  });
+});
+
+describe("freshness window", () => {
+  /** How long the cache trusts a fingerprint on WSL for an install on a Windows drive. */
+  const FRESHNESS_WINDOW_MS = 1000;
+  const onWsl = test.skipIf(process.platform === "win32");
+
+  /** A server on `pathHost` whose clock reads `clock.now`, which only moves when the test says. */
+  function connectAt(fixture: Fixture, pathHost: PathHost, clock = { now: 0 }) {
+    return connect({ cwd: fixture.path, env: { X4_PATH: fixture.path }, pathHost, now: () => clock.now });
+  }
+
+  /** The same install as {@link install}, at `<root>/e/x4`: on drive E: when `root` is the automount root. */
+  async function installOnDrive(root: string): Promise<Fixture> {
+    const path = join(root, "e", "x4");
+    await writeInstall(path, {
+      vanilla: layer({ catalogs: [{ [PATH]: '<wares><ware id="v"/></wares>' }] }),
+      extensions: {
+        moda: layer({
+          content: contentXml({ id: "moda" }),
+          loose: { [PATH]: diff({ op: "add", sel: "/wares", content: '<ware id="a"/>' }) },
+        }),
+      },
+    });
+    return { path, extension: (folder) => join(path, "extensions", folder), [Symbol.asyncDispose]: async () => {} };
+  }
+
+  test.each<[string, PathHost]>([
+    ["on a posix host", { kind: "posix" }],
+    ["on Windows", { kind: "windows" }],
+  ])("%s, an edit is seen by the next call", async (_, pathHost) => {
+    await using fixture = await install();
+    await stampLoose(fixture);
+    await using mcp = await connectAt(fixture, pathHost);
+
+    expect(await mergedXml(mcp, "moda")).toBe('<wares><ware id="v"/><ware id="a"/></wares>');
+    await editDiff(fixture, "moda", "c", false);
+
+    expect(await mergedXml(mcp, "moda")).toBe('<wares><ware id="v"/><ware id="c"/></wares>');
+  });
+
+  onWsl.each<[string, (fixture: Fixture) => string]>([
+    ["outside the automount root", () => "/nowhere/"],
+    ["under the automount root but not on a drive letter", (fixture) => `${dirname(fixture.path)}/`],
+  ])("on WSL, for an install %s, an edit is seen by the next call", async (_, root) => {
+    await using fixture = await install();
+    await stampLoose(fixture);
+    await using mcp = await connectAt(fixture, { kind: "wsl", automountRoot: root(fixture) });
+
+    expect(await mergedXml(mcp, "moda")).toBe('<wares><ware id="v"/><ware id="a"/></wares>');
+    await editDiff(fixture, "moda", "c", false);
+
+    expect(await mergedXml(mcp, "moda")).toBe('<wares><ware id="v"/><ware id="c"/></wares>');
+  });
+
+  onWsl("on WSL, for an install on a Windows drive, an edit is seen once the window has passed", async () => {
+    await using root = await mkdtempDisposable(join(tmpdir(), "x4-mnt-"));
+    const fixture = await installOnDrive(root.path);
+    const clock = { now: 0 };
+    await using mcp = await connectAt(fixture, { kind: "wsl", automountRoot: `${root.path}/` }, clock);
+
+    expect(await mergedXml(mcp, "moda")).toBe('<wares><ware id="v"/><ware id="a"/></wares>');
+    await editDiff(fixture, "moda", "c", false);
+
+    clock.now = FRESHNESS_WINDOW_MS - 1;
+    expect(await mergedXml(mcp, "moda")).toBe('<wares><ware id="v"/><ware id="a"/></wares>');
+
+    clock.now = FRESHNESS_WINDOW_MS;
+    expect(await mergedXml(mcp, "moda")).toBe('<wares><ware id="v"/><ware id="c"/></wares>');
+
+    // The window restarts from that check: a second edit waits for it too.
+    await editDiff(fixture, "moda", "d", false);
+    const file = join(fixture.extension("moda"), PATH);
+    await utimes(file, FIXTURE_MTIME + 120, FIXTURE_MTIME + 120);
+    clock.now = 2 * FRESHNESS_WINDOW_MS - 1;
+    expect(await mergedXml(mcp, "moda")).toBe('<wares><ware id="v"/><ware id="c"/></wares>');
+    clock.now = 2 * FRESHNESS_WINDOW_MS;
+    expect(await mergedXml(mcp, "moda")).toBe('<wares><ware id="v"/><ware id="d"/></wares>');
   });
 });

@@ -45,7 +45,8 @@ export const stackSummary = z.fromJSONSchema(
 /**
  * Resolves the stack a tool's `stack` argument names: `X4_PATH` from config,
  * `top` defaulting to `X4_MOD_PATH` (else vanilla), every path made native.
- * The stack comes from the server's cache while its fingerprint holds.
+ * The stack comes from the server's cache while its fingerprint holds (see
+ * `StackCache` for how fresh that check is on WSL).
  * Throws `config-missing-key` and the stack errors.
  */
 export async function stackFromInput(context: ToolContext, options: z.infer<typeof stackInput>): Promise<Stack> {

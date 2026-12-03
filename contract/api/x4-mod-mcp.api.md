@@ -20,6 +20,7 @@ export function createServer(options: CreateServerOptions): McpServer;
 export type CreateServerOptions = {
     cwd: string;
     cache?: CacheLimits;
+    now?: () => number;
 } & ResolveConfigOptions;
 
 // @public

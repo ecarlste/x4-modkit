@@ -25,6 +25,11 @@ export type CreateServerOptions = {
   cwd: string;
   /** Caps on the in-memory cache of stacks and results. */
   cache?: CacheLimits;
+  /**
+   * The clock, in milliseconds, the cache times its freshness window with (on
+   * WSL, for an install on a Windows drive). Defaults to `performance.now`.
+   */
+  now?: () => number;
 } & ResolveConfigOptions;
 
 /** What every tool gets: how to resolve config, who the server is, and how to read path arguments. */
@@ -32,7 +37,7 @@ export type ToolContext = CreateServerOptions & {
   server: typeof SERVER_INFO;
   /** Makes a path argument native ({@link toNativePath}). Every tool runs every path argument through it. */
   nativePath: (path: string) => string;
-  /** Stacks and results kept for the life of the server, keyed by stack fingerprint. */
+  /** Stacks and results kept for the life of the server, keyed by stack fingerprint (see {@link StackCache} for freshness). */
   stacks: StackCache;
 };
 
@@ -42,9 +47,9 @@ export type ToolContext = CreateServerOptions & {
  * Closing it also drops its cache and closes the catalog files it kept open.
  */
 export function createServer(options: CreateServerOptions): McpServer {
-  const stacks = new StackCache(options.cache);
-  const server = new ModkitServer(SERVER_INFO, stacks);
   const pathHost = options.pathHost ?? currentPathHost();
+  const stacks = new StackCache(options.cache, { pathHost, now: options.now });
+  const server = new ModkitServer(SERVER_INFO, stacks);
   const context: ToolContext = {
     ...options,
     pathHost,
