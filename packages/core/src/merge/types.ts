@@ -21,7 +21,12 @@ export type Location = { layer: string; source: string; gamePath: string; line?:
  * - `bad-pos`: an `add` with a `pos` other than `before`, `after` or `prepend`; skipped.
  * - `bad-sel` / `bad-if`: the XPath doesn't parse, or `sel` gives no node-set
  *   or a node the op can't act on; skipped (inferred).
- * - `shadowed`, `unread`: from the non-diff and unread rules (later tickets).
+ * - `shadowed`: a definition appended by rule 3 whose id a lower copy already
+ *   defines; the first definition wins, silently. `op` is `"append"`, `sel`
+ *   the lower root's path, `at` the losing element, `opIndex` its index among
+ *   its file's root element children, and `definition` names the winner.
+ * - `unread`: a file at a path the game never reads from its layer (rule 6);
+ *   it contributes nothing. `op` is `"file"`, `sel` is empty, `at` the file.
  */
 export type OpOutcomeKind =
   | "applied"
@@ -39,9 +44,19 @@ export type OpOutcomeKind =
 
 export type OpKind = "add" | "replace" | "remove";
 
+/** The definition a `shadowed` outcome lost to. */
+export type ShadowedDefinition = {
+  /** The id kind, e.g. `"ware"` or `"macro"`. */
+  kind: string;
+  id: string;
+  /** Where the winning (first) definition is. */
+  winner: Location;
+};
+
 export type OpOutcome = {
   kind: OpOutcomeKind;
-  op: OpKind;
+  /** The diff op; `"append"` for a rule-3 `shadowed` outcome, `"file"` for an `unread` one. */
+  op: OpKind | "append" | "file";
   sel: string;
   /** The op's `silent` (`1`/`true`). */
   silent: boolean;
@@ -53,6 +68,8 @@ export type OpOutcome = {
   target: string;
   /** The op's index among the diff root's element children, from 0. */
   opIndex: number;
+  /** For `shadowed`: the id that lost and the definition that won. */
+  definition?: ShadowedDefinition;
 };
 
 /**
@@ -144,3 +161,17 @@ export type MergedFile = {
    */
   lints: DiffLint[];
 };
+
+/** One source file that touches a game path, and the merge rule it fell under. */
+export type FileContribution = {
+  /** The file: its layer, source and its own game path there (with any `extensions/<folder>/` prefix). */
+  at: Location;
+  /** A merge rule id (`"1"`, `"2"`, `"3"`, `"5"`, `"6"`, …); see `MERGE_RULES`. */
+  rule: string;
+};
+
+/** A game path and every file that touches it, in the order the merge takes them. */
+export type ListedFile = { gamePath: string; contributions: FileContribution[] };
+
+/** A page of `listFiles` results. `nextCursor` is set when more paths follow. */
+export type FileList = { files: ListedFile[]; nextCursor?: string };
