@@ -118,7 +118,7 @@ describe("mergedText (rule 4)", () => {
     expect(texts(await textOf(base, extensions, "049"))).toEqual({ "1,1": "fr", "5,1": "neutral" });
   });
 
-  test("S1: a language file in a subfolder of t/ is unread and contributes nothing", async () => {
+  test("S1 (#35): a language file in a subfolder of t/ is unread and contributes nothing", async () => {
     const text = await textOf(
       { "t/0001-l044.xml": language([1, [[1, "base"]]]) },
       {

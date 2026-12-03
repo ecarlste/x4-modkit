@@ -775,9 +775,9 @@ export const MERGE_RULES: readonly [{
     readonly evidence: "#44 (each subst_ replaces whole; no real case known)";
 }, {
     readonly id: "6";
-    readonly summary: "Unread paths (an extension's ui/addons/<addon>/ui.xml, files in subfolders of md/, libraries/, t/) contribute nothing and become unread outcomes.";
+    readonly summary: "Unread paths (an extension's ui/addons/<addon>/ui.xml, files in subfolders of md/, libraries/, t/, and any text file for another extension at extensions/<folder>/t/) contribute nothing and become unread outcomes.";
     readonly status: "verified";
-    readonly evidence: "#29 U1, #35 S1; merge-layers.test.ts";
+    readonly evidence: "#29 U1, #35 S1; x4-headhunter-swi-patch#42 (showcase run 10 read trace: nothing under extensions/<folder>/t/ read); merge-layers.test.ts, harvest.test.ts";
 }, {
     readonly id: "ext-folder";
     readonly summary: "A file at extensions/<folder>/<rel> contributes to that extension's own file at <rel> by the same rules, keyed by folder name; the patched file then contributes at the extension's place in the stack.";
@@ -790,9 +790,9 @@ export const MERGE_RULES: readonly [{
     readonly evidence: "#44 (by the same-rules wording of ext-folder; no probe)";
 }, {
     readonly id: "ext-multi-copy";
-    readonly summary: "When an extension ships a path in more than one of its own sources, a file at extensions/<folder>/<rel> patches its highest copy.";
+    readonly summary: "When an extension ships a path in more than one of its own sources, a file at extensions/<folder>/<rel> patches its top copy: the one read first (packed by default, loose with preferLooseFiles, by #14 L5).";
     readonly status: "inferred";
-    readonly evidence: "#44 (no probe)";
+    readonly evidence: "#44 (no probe); merge-layers.test.ts";
 }, {
     readonly id: "non-xml";
     readonly summary: "A file that isn't XML (its game path doesn't end in .xml) is not parsed or merged.";

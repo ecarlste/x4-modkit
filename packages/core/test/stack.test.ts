@@ -88,7 +88,7 @@ describe("resolveStack", () => {
     expect(stack.orderVerified).toBe(true);
   });
 
-  test("peers with no dependency between them load by folder name, not content id (L1)", async () => {
+  test("L1: peers with no dependency between them load by folder name, not content id", async () => {
     await using install = await fakeInstall({
       vanilla,
       extensions: {

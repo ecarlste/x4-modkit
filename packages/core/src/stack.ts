@@ -296,14 +296,21 @@ function sameIds(a: Candidate[], b: Candidate[]): boolean {
  * The files the game never reads from an extension (*verified*): its
  * `ui/addons/<addon>/ui.xml`, and any file in a subfolder of `md/`,
  * `libraries/` or `t/`. A path under `extensions/<folder>/` (a file for
- * another extension) is judged by the same rules below that prefix.
+ * another extension) is judged by the same rules below that prefix, except
+ * that text there (`extensions/<folder>/t/…`) is never read at all: each
+ * extension's text comes only from its own `t/`.
  */
 async function findUnread(sources: Source[]): Promise<UnreadFile[]> {
   const unread: UnreadFile[] = [];
   for (const source of sources) {
     for (const gamePath of await listSourceFiles(source)) {
       const local = gamePath.replace(/^extensions\/[^/]+\//, "");
-      if (/^(md|libraries|t)\/[^/]+\/./.test(local) || /^ui\/addons\/[^/]+\/ui\.xml$/.test(local)) {
+      const forAnotherExtensionsText = /^extensions\/[^/]+\/t\//.test(gamePath);
+      if (
+        forAnotherExtensionsText ||
+        /^(md|libraries|t)\/[^/]+\/./.test(local) ||
+        /^ui\/addons\/[^/]+\/ui\.xml$/.test(local)
+      ) {
         unread.push({ source: source.name, gamePath });
       }
     }

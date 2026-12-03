@@ -210,7 +210,10 @@ class Merge {
       }
       if (doc) units.push({ doc });
     } else if (owner) {
-      for (const source of owner.sources) {
+      // The copy from the layer's top source is read first and wins (L5): the
+      // packed copy by default, the loose one with preferLooseFiles. The game
+      // still reads the others after it, as separate copies.
+      for (const source of owner.sources.toReversed()) {
         if (isSubst(source)) continue;
         const file = await this.read(owner, source, ownRel, this.gamePath);
         if (!file) continue;
@@ -250,7 +253,7 @@ class Merge {
         if (!file) continue;
         if (owner) this.relied.add("ext-folder");
         if (units.length > 1) this.relied.add("ext-multi-copy");
-        const target = units.at(-1);
+        const target = units[0];
         if (target?.doc.documentElement?.tagName === "diff") this.relied.add("ext-diff-file");
         const doc = await this.contribute(target?.doc, file.doc, file.contribution, slot.path);
         if (!target && doc) units.push({ doc });
