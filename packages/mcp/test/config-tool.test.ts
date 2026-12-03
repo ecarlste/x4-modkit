@@ -31,6 +31,7 @@ describe("config tool", () => {
       keys: {},
       missing: ["X4_PATH", "X4_MOD_PATH", "X4_LOG"],
       searched: [join(tmp.path, "x4.env")],
+      modCandidates: [],
     });
   });
 
@@ -49,6 +50,64 @@ describe("config tool", () => {
         X4_LOG: { value: "/env/debug.log", source: { kind: "environment" } },
       },
       missing: ["X4_MOD_PATH"],
+    });
+  });
+});
+
+describe("config tool with discovered sources", () => {
+  test("reports a per-user file source and a discovered mod folder", async () => {
+    await using tmp = await mkdtempDisposable(join(tmpdir(), "x4-mcp-"));
+    await mkdir(join(tmp.path, ".git"));
+    await mkdir(join(tmp.path, "mod"));
+    await writeFile(join(tmp.path, "mod", "content.xml"), "<content/>");
+    const userFile = join(tmp.path, "xdg", "x4-modkit", "x4.env");
+    await mkdir(join(tmp.path, "xdg", "x4-modkit"), { recursive: true });
+    await writeFile(userFile, "X4_PATH=/user/x4\n");
+    await using mcp = await connect({ cwd: tmp.path, env: { XDG_CONFIG_HOME: join(tmp.path, "xdg") } });
+
+    const result = await mcp.call("config");
+
+    expect(result.structuredContent).toMatchObject({
+      keys: {
+        X4_PATH: { value: "/user/x4", source: { kind: "user-file", path: userFile } },
+        X4_MOD_PATH: {
+          value: join(tmp.path, "mod"),
+          source: { kind: "content-xml", path: join(tmp.path, "mod", "content.xml") },
+        },
+      },
+      missing: ["X4_LOG"],
+      modCandidates: [join(tmp.path, "mod", "content.xml")],
+    });
+  });
+
+  test("shows Windows paths as native paths on WSL", async () => {
+    await using tmp = await mkdtempDisposable(join(tmpdir(), "x4-mcp-"));
+    await using mcp = await connect({
+      cwd: tmp.path,
+      env: { X4_PATH: "E:\\Games\\X4" },
+      pathHost: { kind: "wsl", automountRoot: "/mnt/" },
+    });
+
+    const result = await mcp.call("config");
+
+    expect(result.structuredContent).toMatchObject({
+      keys: { X4_PATH: { value: "/mnt/e/Games/X4", source: { kind: "environment" } } },
+    });
+  });
+
+  test("names every content.xml when there are several", async () => {
+    await using tmp = await mkdtempDisposable(join(tmpdir(), "x4-mcp-"));
+    await mkdir(join(tmp.path, ".git"));
+    await writeFile(join(tmp.path, "content.xml"), "<content/>");
+    await mkdir(join(tmp.path, "mod"));
+    await writeFile(join(tmp.path, "mod", "content.xml"), "<content/>");
+    await using mcp = await connect({ cwd: tmp.path, env: {} });
+
+    const result = await mcp.call("config");
+
+    expect(result.structuredContent).toMatchObject({
+      missing: ["X4_PATH", "X4_MOD_PATH", "X4_LOG"],
+      modCandidates: [join(tmp.path, "content.xml"), join(tmp.path, "mod", "content.xml")],
     });
   });
 });

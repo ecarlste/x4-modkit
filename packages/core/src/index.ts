@@ -9,4 +9,5 @@ export {
   type ResolvedConfig,
   type ResolvedKey,
 } from "./config.ts";
+export { currentPathHost, detectPathHost, toNativePath, type PathHost, type PathHostInputs } from "./paths.ts";
 export { isModkitError, ModkitError, type ModkitErrorCode, type ModkitErrorDetailsMap } from "./errors.ts";
