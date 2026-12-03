@@ -116,6 +116,7 @@
                 "install-xml-parse",
                 "invalid-cursor",
                 "merge-bad-sel",
+                "schema-invalid-query",
                 "schema-unknown-file",
                 "schema-missing-xsd",
                 "schema-unknown-path",
@@ -1089,6 +1090,7 @@
                 "install-xml-parse",
                 "invalid-cursor",
                 "merge-bad-sel",
+                "schema-invalid-query",
                 "schema-unknown-file",
                 "schema-missing-xsd",
                 "schema-unknown-path",
@@ -3717,6 +3719,7 @@
                 "install-xml-parse",
                 "invalid-cursor",
                 "merge-bad-sel",
+                "schema-invalid-query",
                 "schema-unknown-file",
                 "schema-missing-xsd",
                 "schema-unknown-path",
@@ -4630,7 +4633,7 @@
   {
     "name": "schema",
     "title": "Schema",
-    "description": "Answers what attributes (type, required, default, enum values, documentation) and child elements (with occurrence counts) are allowed at an element, read from the XSDs in the install at X4_PATH. Give `file` (a kind such as \"md\", \"aiscripts\" or a library name, or a game path such as \"md/my_script.xml\" or \"libraries/wares.xml\") and exactly one of `path` (the element path from the root, e.g. \"/mdscript/cues/cue/actions\") or `sel` (a diff sel against that file, answered at the element it selects; what a diff add may contain there). With a game path the install has, any XPath sel is evaluated on the merged file; with a file kind, only absolute element steps are read.",
+    "description": "Answers what attributes (type, required, default, enum values, documentation) and child elements (with occurrence counts) are allowed at an element, read from the XSDs in the install at X4_PATH. Give `file` (a kind such as \"md\", \"aiscripts\" or a library name, or a game path such as \"md/my_script.xml\" or \"libraries/wares.xml\") and exactly one of `path` (the element path from the root, e.g. \"/mdscript/cues/cue/actions\") or `sel` (a diff sel against that file, answered at the element it selects; what a diff add may contain there). With a game path the install has, any XPath sel is evaluated on the merged file of the default stack (X4_MOD_PATH on top, else vanilla; XSDs always come from vanilla); with a file kind, only absolute element steps are read.",
     "annotations": {
       "readOnlyHint": true,
       "openWorldHint": false

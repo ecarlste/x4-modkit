@@ -1,8 +1,9 @@
 import type { McpServer } from "@modelcontextprotocol/server";
-import { requireConfigKey, resolveConfig, schema, VANILLA_ID, type SchemaResult } from "x4-modkit";
+import { requireConfigKey, resolveConfig, schema, VANILLA_ID, type SchemaQuery, type SchemaResult } from "x4-modkit";
 import { z } from "zod";
 import type { ToolContext } from "../server.ts";
 import { withModkitErrors } from "./errors.ts";
+import { stackFromInput } from "./stack.ts";
 
 const documentation = z.string().optional();
 
@@ -48,7 +49,8 @@ export function registerSchemaTool(server: McpServer, context: ToolContext): voi
         '"md/my_script.xml" or "libraries/wares.xml") and exactly one of `path` (the element path from the ' +
         'root, e.g. "/mdscript/cues/cue/actions") or `sel` (a diff sel against that file, answered at the ' +
         "element it selects; what a diff add may contain there). With a game path the install has, any XPath " +
-        "sel is evaluated on the merged file; with a file kind, only absolute element steps are read.",
+        "sel is evaluated on the merged file of the default stack (X4_MOD_PATH on top, else vanilla; XSDs always come " +
+        "from vanilla); with a file kind, only absolute element steps are read.",
       inputSchema: z.object({
         file: z.string().describe('A file kind ("md", "aiscripts", "wares") or a game path of that kind.'),
         path: z.string().optional().describe('The element path from the root, e.g. "/mdscript/cues/cue".'),
@@ -62,12 +64,13 @@ export function registerSchemaTool(server: McpServer, context: ToolContext): voi
     },
     ({ file, path, sel }) =>
       withModkitErrors(async () => {
-        if ((path === undefined) === (sel === undefined)) {
-          return { isError: true, content: [{ type: "text", text: "Give exactly one of `path` and `sel`." }] };
-        }
-        const install = requireConfigKey(resolveConfig(context.cwd, context), "X4_PATH");
-        const stack = await context.stacks.stack(install, VANILLA_ID);
-        const query = sel === undefined ? { file, path: path! } : { file, sel };
+        const query = { file, ...(path === undefined ? {} : { path }), ...(sel === undefined ? {} : { sel }) } as SchemaQuery;
+        // A sel is answered through the merged file of the default stack (top X4_MOD_PATH, else vanilla); a path
+        // needs only the XSDs, which come from vanilla either way.
+        const stack =
+          sel === undefined
+            ? await context.stacks.stack(requireConfigKey(resolveConfig(context.cwd, context), "X4_PATH"), VANILLA_ID)
+            : await stackFromInput(context, undefined);
         const result = await context.stacks.memo(stack, "schema", query, () => schema(stack, query));
         return { content: [{ type: "text", text: summarize(result) }], structuredContent: result };
       }),

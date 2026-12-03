@@ -625,7 +625,6 @@ export type ModkitErrorCode = keyof ModkitErrorDetailsMap;
 
 // @public
 export interface ModkitErrorDetailsMap {
-    // (undocumented)
     "allowlist-invalid": {
         path: string;
         problems: {
@@ -676,6 +675,9 @@ export interface ModkitErrorDetailsMap {
         file: string;
         sel: string;
         paths: string[][];
+    };
+    "schema-invalid-query": {
+        given: ("path" | "sel")[];
     };
     "schema-missing-xsd": {
         xsd: string;

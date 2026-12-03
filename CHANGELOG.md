@@ -290,3 +290,6 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
   caller can reuse stacks. The MCP `check_patches`, `check_references` and `read_log` tools now resolve their
   stacks through the server's cache, and `list_files` and `find_id` results are memoized per stack.
 - `read_log` pages the file-read trace with the findings: each page holds up to `limit` of each.
+- The `schema` tool answers a `sel` through the merged file of the default stack (`X4_MOD_PATH`'s mod on top,
+  else vanilla), so a sel can select what the mod adds; XSDs still come from vanilla. A query with both or
+  neither of `path` and `sel` is the new error `schema-invalid-query` `{ given }`, from `schema()` and the tool.

@@ -22,6 +22,8 @@ export interface ModkitErrorDetailsMap {
   "invalid-cursor": { cursor: string };
   /** A `sel` for slicing a merged file that doesn't parse, or doesn't give a node-set. */
   "merge-bad-sel": { sel: string };
+  /** A `schema` query that gives `path` and `sel` both or neither (`given` lists those given). */
+  "schema-invalid-query": { given: ("path" | "sel")[] };
   /** `schema` has no XSD for this file: it isn't MD, an aiscript, a library or an XSD. */
   "schema-unknown-file": { file: string };
   /** An XSD `schema` needs, or one it includes, is not in the install. */
@@ -48,12 +50,12 @@ export interface ModkitErrorDetailsMap {
   "stack-dependency-cycle": { cycle: string[] };
   /** An explicit `order` that doesn't name every layer of the stack once, or puts a layer before a dependency. */
   "stack-invalid-order": { order: string[]; layers: string[] };
+  /** The debug log at `path` can't be read (missing, a folder, no permission). */
+  "log-unreadable": { path: string };
   /**
    * The allowlist file at `path` isn't valid: each problem with where it is
    * (`at`, a JSON path into the file; empty for the whole file).
    */
-  /** The debug log at `path` can't be read (missing, a folder, no permission). */
-  "log-unreadable": { path: string };
   "allowlist-invalid": { path: string; problems: { at: (string | number)[]; message: string }[] };
 }
 
@@ -72,6 +74,7 @@ export const MODKIT_ERROR_CODES: readonly ModkitErrorCode[] = Object.keys({
   "install-xml-parse": true,
   "invalid-cursor": true,
   "merge-bad-sel": true,
+  "schema-invalid-query": true,
   "schema-unknown-file": true,
   "schema-missing-xsd": true,
   "schema-unknown-path": true,

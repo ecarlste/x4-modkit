@@ -14,6 +14,18 @@ async function vanillaWith(files: Files) {
 }
 
 describe("schema", () => {
+  test.each([
+    [{ file: "md" }, []],
+    [{ file: "md", path: "/mdscript", sel: "/mdscript" }, ["path", "sel"]],
+  ])("a query needs exactly one of path and sel: %j is schema-invalid-query", async (query, given) => {
+    const { install, stack } = await vanillaWith({ "libraries/md.xsd": xsd('<xs:element name="mdscript"/>') });
+    await using _ = install;
+
+    const error = await schema(stack, query as Parameters<typeof schema>[1]).catch((e: unknown) => e);
+
+    expect(isModkitError(error, "schema-invalid-query") && error.details).toEqual({ given });
+  });
+
   test("lists a root element's attributes and children from md.xsd", async () => {
     const { install, stack } = await vanillaWith({
       "libraries/md.xsd": xsd(`
