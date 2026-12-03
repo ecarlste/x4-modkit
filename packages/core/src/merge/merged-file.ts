@@ -2,14 +2,15 @@ import { toGamePath } from "../game-path.ts";
 import { readSourceFile } from "../sources.ts";
 import type { Stack } from "../stack.ts";
 import { CDATA, TEXT, XCharData, XElement, XProcessingInstruction, type XDocument, type XNode } from "../xml/dom.ts";
-import { xpathEvaluator, type Evaluator } from "../xml/evaluate.ts";
+import type { Evaluator } from "../xml/evaluate.ts";
+import { createFastEvaluator } from "../xml/fast-path.ts";
 import { parseXml } from "../xml/parse.ts";
 import { applyDiff } from "./apply.ts";
 import { MERGE_RULES, type MergeRuleId } from "./rules.ts";
 import type { MergedFile, MergedNode, OpOutcome } from "./types.ts";
 
 export type MergeOptions = {
-  /** Internal seam: how `sel` and `if` are evaluated (the #46 fast path plugs in here). */
+  /** Internal seam: how `sel` and `if` are evaluated. Default: the fast path over npm `xpath`. */
   evaluator?: Evaluator;
 };
 
@@ -27,7 +28,7 @@ const RULE_3_VERIFIED = /^(libraries|assets|aiscripts)\//;
  */
 export async function mergeDocument(stack: Stack, gamePathArg: string, options: MergeOptions = {}): Promise<MergedDocument> {
   const gamePath = toGamePath(gamePathArg);
-  const evaluator = options.evaluator ?? xpathEvaluator;
+  const evaluator = options.evaluator ?? createFastEvaluator();
   const outcomes: OpOutcome[] = [];
   const relied = new Set<MergeRuleId>();
   let doc: XDocument | undefined;

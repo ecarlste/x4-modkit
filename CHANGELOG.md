@@ -81,3 +81,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
   New error codes: `install-xml-parse`, `schema-unknown-file`, `schema-missing-xsd`, `schema-unknown-path` and
   `schema-unsupported-sel` (for `//`, relative or non-name steps, until the merge engine can select them).
 - `x4-mod-mcp` `schema` tool over `schema`, taking `file` and one of `path` or `sel` (no `stack` argument).
+- The merge evaluates simple `sel`/`if` paths on its own fast path (absolute child paths and a leading
+  `//name` through a tag index; `[@a]`, `[@a='v']`, `[n]`, `and`; trailing `/@x` or `/text()`) and hands
+  everything else to npm `xpath`, which now sorts node-sets by lazily assigned float gap labels instead of
+  walking the tree. Results are unchanged; the fast path is diff-tested against the fallback on the fixture
+  corpus.
+- `npm run bench [-- <top>]` reports merge timings on the real install (`X4_PATH`) against the speed target
+  (full merge ≤ 15 s, any file ≤ 2 s, p90 ≤ 50 ms, cold), with fast-path coverage. It never fails.
