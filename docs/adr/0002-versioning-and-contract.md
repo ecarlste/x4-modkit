@@ -37,3 +37,7 @@ MCP has no official contract-testing guidance. Tools that have appeared (mcpdrif
 
 - "Promising a stable API to outside users" is now in scope. The README's pre-1.0 notice is dropped.
 - Majors may come quickly early on. That is accepted as the cost of an honest contract.
+
+## Amendment: open enums
+
+_2026-12-02, from [Report and error format](https://github.com/ecarlste/x4-modkit/issues/31)._ Some enums in contract outputs are **open**: `CheckReport.check`, `Finding.subject.kind`, `OpOutcome.kind`, `Finding.why`, `ModkitError.code` and `CheckReport.reason.code`. Consumers must handle values they don't know. The JSON Schemas mark them with `x-open-enum`, and the contract checker classifies widening an open enum as additive, not breaking. Every other enum (for example `verdict` and `status`) is closed, and widening it is a breaking change.

@@ -71,3 +71,15 @@ _Avoid_: API (when meaning the whole surface), interface
 **Breaking change**:
 A change after which some consumer that relied on the contract no longer works. It always means a new major version.
 _Avoid_: Incompatible change, API change
+
+**Check report**:
+The verdict of one check over one or more runs, with everything it found.
+_Avoid_: Result, test report
+
+**Finding**:
+One thing a check observed, such as an op outcome or a debug-log line, together with its verdict.
+_Avoid_: Issue, error, problem
+
+**Verdict**:
+How a check judges a finding: unallowed (it counts against the check), allowed (an allowlist entry accepts it), or info (it is reported but can never fail the check).
+_Avoid_: Severity, status
