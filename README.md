@@ -47,7 +47,7 @@ console.log(formatReport(report));
 process.exitCode = report.status === "pass" ? 0 : 1;
 ```
 
-`x4-modkit/testing` builds fake installs, with real `.cat/.dat` pairs, for a repo's own tests. The JSON Schemas for the allowlist, the check reports, tool errors and `x4.env` ship as `x4-modkit/schemas/*.json`.
+`x4-modkit/testing` builds fake installs, with real `.cat/.dat` pairs, for a repo's own tests. `x4-modkit/zod` has `openEnum` for zod schemas that mark open enums the way modkit's do (it needs `zod` v4). The JSON Schemas for the allowlist, the check reports, tool errors and `x4.env` ship as `x4-modkit/schemas/*.json`.
 
 ## Configure
 
@@ -73,7 +73,7 @@ Allowed findings go in `x4-allowlist.json` at the repo root, and each entry need
 ## Versioning
 
 Both packages share one version and follow strict [semver](https://semver.org/): a minor or patch release never breaks the contract, so a caret range is safe. The contract covers:
-- core's public types (including `x4-modkit/testing`);
+- core's public types (including `x4-modkit/testing` and `x4-modkit/zod`);
 - MCP tool names and their input and output schemas;
 - the `x4.env` keys and their precedence;
 - the allowlist format;

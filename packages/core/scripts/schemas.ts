@@ -20,17 +20,10 @@ import type { FileRead, KnownLogMessage, LogHeader, LogLine } from "../src/log.t
 import type { DiffLint, Location, OpOutcome } from "../src/merge/types.ts";
 import { OP_OUTCOME_KINDS, type CheckReport, type EntryRef, type Finding } from "../src/report.ts";
 import type { StackSummary } from "../src/stack.ts";
+import { openEnum } from "../src/zod.ts";
 
 /** `true` only when `A` and `B` are assignable both ways. Use as `const _: SameType<A, B> = true`. */
 type SameType<A, B> = [A] extends [B] ? ([B] extends [A] ? true : false) : false;
-
-/**
- * A string that is an open enum: `known` lists the values known today, and
- * consumers must handle others. Marked `x-open-enum` in the JSON Schema.
- */
-function openEnum(known: readonly string[]) {
-  return z.string().meta({ "x-open-enum": [...known] });
-}
 
 /** The JSON Schema (draft 2020-12) for a zod schema, as plain JSON. */
 function jsonSchemaOf(schema: z.ZodType, io: "input" | "output"): Record<string, unknown> {
@@ -226,6 +219,7 @@ const reference = z.object({
 });
 const _reference: SameType<z.infer<typeof reference>, Reference> = true;
 
+// The discriminator literals are marked by hand: openEnum is a z.string(), which would stop the union discriminating.
 const SUBJECT_KINDS = ["op", "lint", "log", "reference"];
 const subject = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("op").meta({ "x-open-enum": SUBJECT_KINDS }), outcome: opOutcome }),

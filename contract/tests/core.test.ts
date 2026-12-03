@@ -17,6 +17,8 @@ import {
   type CheckReport,
 } from "x4-modkit";
 import { contentXml, diff, fakeInstall, layer } from "x4-modkit/testing";
+import { openEnum } from "x4-modkit/zod";
+import { z } from "zod";
 import { publishedSchema } from "./helpers.ts";
 
 async function install() {
@@ -125,5 +127,11 @@ describe("contract: core", () => {
       properties: { X4_PATH: {}, X4_MOD_PATH: {}, X4_LOG: {} },
       "x-precedence": ["argument", "environment", "repo-file", "main-checkout-file", "user-file", "content-xml"],
     });
+  });
+
+  test("x4-modkit/zod openEnum marks a string x-open-enum and accepts unknown values", () => {
+    const kind = openEnum(["a", "b"]);
+    expect(z.toJSONSchema(kind)).toMatchObject({ type: "string", "x-open-enum": ["a", "b"] });
+    expect(kind.parse("c")).toBe("c");
   });
 });

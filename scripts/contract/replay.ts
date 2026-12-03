@@ -6,7 +6,7 @@
 //   npm run contract:replay -- --release vX.Y.Z
 //                                             against the release before vX.Y.Z
 //
-// The tests import only `x4-modkit`, `x4-modkit/testing` and `x4-mod-mcp`, so the
+// The tests import only `x4-modkit`, `x4-modkit/testing`, `x4-modkit/zod`, `x4-mod-mcp` and `zod`, so the
 // old tests exercise the new code. Skipped while no release tag exists.
 import { spawnSync } from "node:child_process";
 import { mkdirSync, rmSync, writeFileSync } from "node:fs";

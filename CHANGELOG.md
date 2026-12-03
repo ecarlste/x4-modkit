@@ -281,6 +281,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
   extension's file there: its ops are `orphan`s, as the game loads it as a script of its own and ignores its
   `diff` root (x4-swi-bounty-hunter#26, #63). Patching that file takes `extensions/<folder>/md/…`. New
   verified rule `md-own-diff`.
+- `x4-modkit/zod` exports `openEnum(known)`: a zod string marked `x-open-enum`, the helper behind core's
+  published schemas and the MCP output schemas (#68). `zod` is an optional peer dependency of `x4-modkit`;
+  only this entry imports it.
 
 ### Changed
 
