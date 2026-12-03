@@ -76,6 +76,15 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
   that isn't up to 3 digits throws `ModkitError` `text-invalid-language` `{ language }`.
 - `x4-mod-mcp` `get_merged_file` tool: the merged XML, op-outcome counts by layer and the non-verified rules
   relied on.
+- `mergedFile(stack, gamePath, { sel })` slices the result: `nodes` are the subtrees `sel` matches in document
+  order (a selected attribute gives its element), with `matched`; outcomes and rules stay those of the whole
+  file. A `sel` that doesn't parse or give a node-set throws `merge-bad-sel` `{ sel }`.
+- `mergedXml(file, { provenance: true })` annotates provenance inline: `xmlns:mk` (`PROVENANCE_NAMESPACE`),
+  `mk:layer` and `mk:src` (`<source>/<game path>:<line>`) on each top-level element, and `mk:layer`/`mk:src`
+  below only where the layer differs from the parent element's.
+- `get_merged_file` takes `sel`, `provenance`, `outcomes`, `limit` (default 50) and `cursor`. The XML comes in
+  pieces of about 40k characters, cut after a `>`, with `offset`, `totalLength` and `nextCursor`; `outcomes:
+  true` adds the op-outcome list, paged on the same cursor. A bad cursor is error `invalid-cursor` `{ cursor }`.
 - `x4-modkit/testing` `diff()` accepts any `pos` and a string `silent`, for invalid-op fixtures.
 - `schema(stack, { file, path } | { file, sel })` answers what attributes (type, required, default, fixed, enum
   values, documentation) and children (with total occurrence counts) are allowed at an element, read from the

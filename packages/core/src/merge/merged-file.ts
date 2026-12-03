@@ -1,7 +1,8 @@
+import { ModkitError } from "../errors.ts";
 import { toGamePath } from "../game-path.ts";
 import { hasSourceFile, readSourceFile } from "../sources.ts";
 import type { Layer, Stack } from "../stack.ts";
-import { CDATA, TEXT, XCharData, XElement, XProcessingInstruction, type XDocument, type XNode } from "../xml/dom.ts";
+import { CDATA, TEXT, XAttr, XCharData, XElement, XProcessingInstruction, type XDocument, type XNode } from "../xml/dom.ts";
 import { xpathEvaluator, type Evaluator } from "../xml/evaluate.ts";
 import { parseXml } from "../xml/parse.ts";
 import { applyDiff } from "./apply.ts";
@@ -66,21 +67,56 @@ export async function mergeDocument(stack: Stack, gamePathArg: string, options: 
   return { gamePath, doc, outcomes, relied };
 }
 
+export type MergedFileOptions = {
+  /**
+   * An XPath that slices the result: `nodes` become the subtrees it matches,
+   * in document order (a selected attribute gives its element). The outcomes
+   * and rules stay those of the whole file.
+   */
+  sel?: string;
+};
+
 /**
  * Merges one game path the way the game does, from the stack's layers lowest
  * first: the final tree with each element's provenance, an `OpOutcome` for
  * every diff op, and the rules relied on that are not verified. Throws
  * `install-xml-parse` (game path, line) for a file that isn't well-formed,
- * and the install read errors.
+ * the install read errors, and `merge-bad-sel` for a `sel` that doesn't
+ * parse or give a node-set.
  */
-export async function mergedFile(stack: Stack, gamePath: string): Promise<MergedFile> {
+export async function mergedFile(stack: Stack, gamePath: string, options: MergedFileOptions = {}): Promise<MergedFile> {
   const merged = await mergeDocument(stack, gamePath);
-  return {
-    gamePath: merged.gamePath,
-    nodes: merged.doc ? toMergedNodes(merged.doc) : [],
-    outcomes: merged.outcomes,
-    rules: MERGE_RULES.filter((r) => r.status !== "verified" && merged.relied.has(r.id)),
+  const rules = MERGE_RULES.filter((r) => r.status !== "verified" && merged.relied.has(r.id));
+  if (options.sel === undefined) {
+    return { gamePath: merged.gamePath, nodes: merged.doc ? toMergedNodes(merged.doc) : [], outcomes: merged.outcomes, rules };
+  }
+  const nodes = merged.doc ? select(merged.doc, options.sel).flatMap(toMergedNode) : [];
+  return { gamePath: merged.gamePath, nodes, matched: nodes.length, outcomes: merged.outcomes, rules };
+}
+
+/** The nodes `sel` matches, attributes replaced by their elements, deduplicated and in document order. */
+function select(doc: XDocument, sel: string): XNode[] {
+  let value;
+  try {
+    value = xpathEvaluator.evaluate(sel, doc);
+  } catch (error) {
+    throw new ModkitError("merge-bad-sel", { sel }, `cannot evaluate sel ${JSON.stringify(sel)}`, { cause: error });
+  }
+  if (!("nodes" in value)) {
+    throw new ModkitError("merge-bad-sel", { sel }, `sel ${JSON.stringify(sel)} doesn't give a node-set`);
+  }
+  const wanted = new Set<XNode>();
+  for (const n of value.nodes) {
+    const node = n instanceof XAttr ? n.ownerElement : n;
+    if (node) wanted.add(node);
+  }
+  const ordered: XNode[] = [];
+  const walk = (node: XNode): void => {
+    if (wanted.has(node)) ordered.push(node);
+    for (let c = node.firstChild; c; c = c.nextSibling) walk(c);
   };
+  walk(doc);
+  return ordered;
 }
 
 const NEUTRAL_TEXT_FILE = "t/0001.xml";
@@ -114,24 +150,30 @@ function isEmpty(bytes: Uint8Array): boolean {
   return bytes.length === 0 || (bytes.length === 3 && bytes[0] === 0xef && bytes[1] === 0xbb && bytes[2] === 0xbf);
 }
 
-/** The document's children as plain JSON. */
+/** The node's children as plain JSON. */
 export function toMergedNodes(parent: XNode): MergedNode[] {
   const nodes: MergedNode[] = [];
-  for (let c = parent.firstChild; c; c = c.nextSibling) {
-    if (c instanceof XElement) {
-      nodes.push({
+  for (let c = parent.firstChild; c; c = c.nextSibling) nodes.push(...toMergedNode(c));
+  return nodes;
+}
+
+/** One node as plain JSON: the document gives its children; an attribute gives nothing. */
+function toMergedNode(c: XNode): MergedNode[] {
+  if (c instanceof XElement) {
+    return [
+      {
         type: "element",
         name: c.tagName,
         attributes: c.attributes.map((a) => [a.name, a.value]),
         children: toMergedNodes(c),
         at: { ...c.at },
-      });
-    } else if (c instanceof XCharData) {
-      const type = c.nodeType === TEXT ? "text" : c.nodeType === CDATA ? "cdata" : "comment";
-      nodes.push({ type, value: c.data });
-    } else if (c instanceof XProcessingInstruction) {
-      nodes.push({ type: "pi", target: c.target, value: c.data });
-    }
+      },
+    ];
   }
-  return nodes;
+  if (c instanceof XCharData) {
+    const type = c.nodeType === TEXT ? "text" : c.nodeType === CDATA ? "cdata" : "comment";
+    return [{ type, value: c.data }];
+  }
+  if (c instanceof XProcessingInstruction) return [{ type: "pi", target: c.target, value: c.data }];
+  return toMergedNodes(c);
 }

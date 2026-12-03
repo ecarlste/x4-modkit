@@ -33,9 +33,9 @@ export {
   type SchemaValue,
 } from "./schema.ts";
 export { isModkitError, ModkitError, type ModkitErrorCode, type ModkitErrorDetailsMap } from "./errors.ts";
-export { mergedFile } from "./merge/merged-file.ts";
+export { mergedFile, type MergedFileOptions } from "./merge/merged-file.ts";
 export { mergedText, type MergedText, type TextEntry } from "./merge/text.ts";
-export { mergedXml } from "./merge/serialize.ts";
+export { mergedXml, PROVENANCE_NAMESPACE, type MergedXmlOptions } from "./merge/serialize.ts";
 export { MERGE_RULES, type MergeRule, type RuleStatus } from "./merge/rules.ts";
 export type {
   Location,

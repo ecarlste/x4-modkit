@@ -18,6 +18,10 @@ export interface ModkitErrorDetailsMap {
   "install-unsupported-catalog": { path: string };
   /** A file read from the install isn't well-formed XML. `source` is the catalog or loose folder it came from. */
   "install-xml-parse": { source: string; gamePath: string; line: number; column: number };
+  /** A paging `cursor` that no earlier result of this query returned, or that the data has since outgrown. */
+  "invalid-cursor": { cursor: string };
+  /** A `sel` for slicing a merged file that doesn't parse, or doesn't give a node-set. */
+  "merge-bad-sel": { sel: string };
   /** `schema` has no XSD for this file: it isn't MD, an aiscript, a library or an XSD. */
   "schema-unknown-file": { file: string };
   /** An XSD `schema` needs, or one it includes, is not in the install. */
