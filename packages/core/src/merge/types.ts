@@ -55,6 +55,55 @@ export type OpOutcome = {
   opIndex: number;
 };
 
+/**
+ * What a diff lint flags. An open enum: consumers must handle kinds they don't know.
+ *
+ * - `relative-if`: an `if` holding a path from the context node (`cues`, `not(cues)`).
+ *   The game evaluates that path from no context node, so it is empty (verified, RIF).
+ * - `xsd-*`: the diff doesn't conform to the install's `libraries/diff.xsd`.
+ *   The game runs it anyway, so these never change the merge.
+ *   - `xsd-unknown-element`: an element the schema doesn't allow there.
+ *   - `xsd-unknown-attribute`: an attribute the element doesn't declare (`xmlns` and `xsi:` aside).
+ *   - `xsd-missing-attribute`: a required attribute is absent.
+ *   - `xsd-invalid-value`: an attribute value outside its type (a `sel` off the
+ *     path grammar, a `pos` not in the enumeration, a `silent` that isn't `xs:boolean`).
+ *   - `xsd-too-many-children`: more child elements than allowed (a `replace` with several).
+ *   - `xsd-text`: text where the element allows none.
+ */
+export type DiffLintKind =
+  | "relative-if"
+  | "xsd-unknown-element"
+  | "xsd-unknown-attribute"
+  | "xsd-missing-attribute"
+  | "xsd-invalid-value"
+  | "xsd-too-many-children"
+  | "xsd-text"
+  | (string & {});
+
+/**
+ * Something malformed in a diff that the game still runs. Lints never change
+ * the merge; they sit beside its outcomes.
+ */
+export type DiffLint = {
+  kind: DiffLintKind;
+  /** The element the lint is about: the diff root, an op, or a child of one. */
+  element: string;
+  /** The attribute it is about, with its value when present. */
+  attribute?: string;
+  value?: string;
+  /** The op it is in, when the element is or sits in an `add`, `replace` or `remove`. */
+  op?: OpKind;
+  sel?: string;
+  /** The index among the diff root's element children, as on {@link OpOutcome}; absent for the root itself. */
+  opIndex?: number;
+  /** The diff file and the element's line. */
+  at: Location;
+  /** The game path the diff patches. */
+  target: string;
+  /** A human-readable explanation. Not contract. */
+  message: string;
+};
+
 /** A node of a merged file, as plain JSON. */
 export type MergedNode =
   | MergedElement
@@ -85,4 +134,10 @@ export type MergedFile = {
   outcomes: OpOutcome[];
   /** The rules this merge relied on that are not `verified`. */
   rules: MergeRule[];
+  /**
+   * Lints on every diff in the stack at this path, in the order the diffs
+   * ran: relative `if`s always, `diff.xsd` conformance when the base game
+   * ships `libraries/diff.xsd`.
+   */
+  lints: DiffLint[];
 };

@@ -26,6 +26,10 @@ export interface ModkitErrorDetailsMap {
   "schema-unknown-path": { xsd: string; path: string[]; at: number };
   /** A diff `sel` that `schema` can't resolve to an element path (see `reason`). */
   "schema-unsupported-sel": { sel: string; reason: string };
+  /** A diff `sel` that selects nothing in the merged `file`. */
+  "schema-sel-no-match": { file: string; sel: string };
+  /** A diff `sel` that selects elements at different element paths in the merged `file` (each root first). */
+  "schema-ambiguous-sel": { file: string; sel: string; paths: string[][] };
   /**
    * A layer the stack needs is not installed. `dependency` is the content id
    * (or the `top`/`extraLayers` argument); `requiredBy` is the content id that

@@ -81,3 +81,16 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
   New error codes: `install-xml-parse`, `schema-unknown-file`, `schema-missing-xsd`, `schema-unknown-path` and
   `schema-unsupported-sel` (for `//`, relative or non-name steps, until the merge engine can select them).
 - `x4-mod-mcp` `schema` tool over `schema`, taking `file` and one of `path` or `sel` (no `stack` argument).
+- Diff lint: `MergedFile.lints` lists `DiffLint`s for every diff at the path, beside its outcomes and never
+  changing the merge. A relative `if` (one with a path from the context node, such as `cues` or `not(cues)`) is
+  `relative-if` and still evaluates as the game does. When the base game ships `libraries/diff.xsd`, diffs are
+  checked against it: `xsd-unknown-element`, `xsd-unknown-attribute`, `xsd-missing-attribute`,
+  `xsd-invalid-value` (a `sel`/`if` off the path grammar, a `pos` outside the enumeration, a non-boolean
+  `silent`), `xsd-too-many-children` (a `replace` with several elements) and `xsd-text`. XSD patterns are
+  translated from `diff.xsd`'s nested internal DTD entities (`\i`/`\c` name classes, anchored). Types
+  `DiffLint`, `DiffLintKind` (open enum).
+- `schema(stack, { file, sel })` with a game path the stack has evaluates any XPath `sel` on the merged file and
+  answers at the selected element's path (an attribute or text node answers for its element); with a file kind
+  it still reads absolute element steps. New error codes `schema-sel-no-match` `{ file, sel }` and
+  `schema-ambiguous-sel` `{ file, sel, paths }`; `schema-unsupported-sel` now covers XPath that doesn't parse or
+  gives no node-set, a `sel` selecting the document, and unsupported steps against a file kind.

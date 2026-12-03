@@ -37,6 +37,8 @@ export { mergedFile } from "./merge/merged-file.ts";
 export { mergedXml } from "./merge/serialize.ts";
 export { MERGE_RULES, type MergeRule, type RuleStatus } from "./merge/rules.ts";
 export type {
+  DiffLint,
+  DiffLintKind,
   Location,
   MergedElement,
   MergedFile,

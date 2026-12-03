@@ -4,9 +4,11 @@ import type { Stack } from "../stack.ts";
 import { CDATA, TEXT, XCharData, XElement, XProcessingInstruction, type XDocument, type XNode } from "../xml/dom.ts";
 import { xpathEvaluator, type Evaluator } from "../xml/evaluate.ts";
 import { parseXml } from "../xml/parse.ts";
+import type { XsdSet } from "../xsd.ts";
 import { applyDiff } from "./apply.ts";
+import { lintDiff, loadDiffXsd } from "./lint.ts";
 import { MERGE_RULES, type MergeRuleId } from "./rules.ts";
-import type { MergedFile, MergedNode, OpOutcome } from "./types.ts";
+import type { DiffLint, MergedFile, MergedNode, OpOutcome } from "./types.ts";
 
 export type MergeOptions = {
   /** Internal seam: how `sel` and `if` are evaluated (the #46 fast path plugs in here). */
@@ -14,7 +16,13 @@ export type MergeOptions = {
 };
 
 /** The merge as the own DOM, before it is turned into plain JSON. Internal. */
-export type MergedDocument = { gamePath: string; doc: XDocument | undefined; outcomes: OpOutcome[]; relied: Set<MergeRuleId> };
+export type MergedDocument = {
+  gamePath: string;
+  doc: XDocument | undefined;
+  outcomes: OpOutcome[];
+  lints: DiffLint[];
+  relied: Set<MergeRuleId>;
+};
 
 /** Rule 3 is verified for these folders; elsewhere it is inferred. */
 const RULE_3_VERIFIED = /^(libraries|assets|aiscripts)\//;
@@ -30,6 +38,9 @@ export async function mergeDocument(stack: Stack, gamePathArg: string, options: 
   const evaluator = options.evaluator ?? xpathEvaluator;
   const outcomes: OpOutcome[] = [];
   const relied = new Set<MergeRuleId>();
+  const lints: DiffLint[] = [];
+  // Loaded on the first diff; `null` once known to be absent.
+  let diffXsd: XsdSet | null | undefined;
   let doc: XDocument | undefined;
   for (const layer of stack.layers) {
     for (const source of layer.sources) {
@@ -44,6 +55,9 @@ export async function mergeDocument(stack: Stack, gamePathArg: string, options: 
       const file = parseXml(bytes, at);
       const root = file.documentElement!;
       if (root.tagName === "diff") {
+        // Lint before applying: lints never change the merge.
+        if (diffXsd === undefined) diffXsd = (await loadDiffXsd(stack)) ?? null;
+        lints.push(...lintDiff(root, { at, target: gamePath }, diffXsd ?? undefined));
         applyDiff(doc, root, {
           at,
           target: gamePath,
@@ -59,7 +73,7 @@ export async function mergeDocument(stack: Stack, gamePathArg: string, options: 
       }
     }
   }
-  return { gamePath, doc, outcomes, relied };
+  return { gamePath, doc, outcomes, lints, relied };
 }
 
 /**
@@ -76,6 +90,7 @@ export async function mergedFile(stack: Stack, gamePath: string): Promise<Merged
     nodes: merged.doc ? toMergedNodes(merged.doc) : [],
     outcomes: merged.outcomes,
     rules: MERGE_RULES.filter((r) => r.status !== "verified" && merged.relied.has(r.id)),
+    lints: merged.lints,
   };
 }
 
