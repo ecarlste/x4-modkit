@@ -10,4 +10,16 @@ export {
   type ResolvedKey,
 } from "./config.ts";
 export { currentPathHost, detectPathHost, toNativePath, type PathHost, type PathHostInputs } from "./paths.ts";
+export { toGamePath } from "./game-path.ts";
+export { listSourceFiles, readSourceFile, type Source } from "./sources.ts";
+export {
+  resolveStack,
+  summarizeStack,
+  VANILLA_ID,
+  type StackSummary,
+  type Layer,
+  type LayerDependency,
+  type ResolveStackOptions,
+  type Stack,
+} from "./stack.ts";
 export { isModkitError, ModkitError, type ModkitErrorCode, type ModkitErrorDetailsMap } from "./errors.ts";

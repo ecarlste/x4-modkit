@@ -28,3 +28,16 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
   `currentPathHost` expose the host. `resolveConfig` runs every value through it (option `pathHost`), and
   MCP tools get `context.nativePath` for their path arguments.
 - The `config` tool reports the new source kinds and `modCandidates`.
+- Core reads an install through its catalogs and loose files. `resolveStack(installPath, top, opts)` returns
+  vanilla as one layer with its sources in order (loose, then `NN.cat` ascending; loose on top with
+  `preferLooseFiles`) and the game version from `version.dat`. `summarizeStack` gives the summary every result
+  repeats. `readSourceFile` and `listSourceFiles` read and list one source; game paths are lowercase with
+  forward slashes and lookups ignore case on every platform.
+- Catalog lines `path size time md5` are read with cumulative offsets, and every file read is checked against
+  its MD5. `_sig.cat` catalogs are ignored. New error codes: `install-missing-catalog`, `install-md5-mismatch`
+  and `install-unsupported-catalog` (for `subst_v###`/`ext_v###`).
+- `x4-modkit/testing` builds fake installs with real `.cat/.dat` pairs, `content.xml` and `version.dat`:
+  `fakeInstall()`, `layer()`, `diff()`, `contentXml()`, plus `buildCatalog`, `writeCatalog`, `writeLayer` and
+  `writeInstall`.
+- `x4-mod-mcp` `stack` tool: layers, versions, sources, order, whether the order is verified, and the game
+  version. Core errors come back as tool errors with `{ error: { code, message, details } }`.
