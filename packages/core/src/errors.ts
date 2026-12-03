@@ -8,6 +8,12 @@ import type { ConfigKey } from "./config.ts";
  */
 export interface ModkitErrorDetailsMap {
   "config-missing-key": { key: ConfigKey; searched: string[] };
+  /** A file the install needs is missing: a catalog's `.dat`, vanilla's `01.cat`, or `version.dat`. */
+  "install-missing-catalog": { path: string };
+  /** A catalog entry's bytes in the `.dat` don't match the MD5 on its `.cat` line. */
+  "install-md5-mismatch": { catalog: string; gamePath: string; expected: string; actual: string };
+  /** A `subst_v###` or `ext_v###` catalog: none ships, and its version rule is unknown. */
+  "install-unsupported-catalog": { path: string };
 }
 
 export type ModkitErrorCode = keyof ModkitErrorDetailsMap;

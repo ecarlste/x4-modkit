@@ -2,6 +2,7 @@ import { readFileSync } from "node:fs";
 import { McpServer } from "@modelcontextprotocol/server";
 import type { ResolveConfigOptions } from "x4-modkit";
 import { registerConfigTool } from "./tools/config.ts";
+import { registerStackTool } from "./tools/stack.ts";
 
 const pkg = JSON.parse(readFileSync(new URL("../package.json", import.meta.url), "utf8")) as {
   name: string;
@@ -27,5 +28,6 @@ export function createServer(options: CreateServerOptions): McpServer {
   const server = new McpServer(SERVER_INFO);
   const context: ToolContext = { ...options, server: SERVER_INFO };
   registerConfigTool(server, context);
+  registerStackTool(server, context);
   return server;
 }
