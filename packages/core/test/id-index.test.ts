@@ -144,6 +144,33 @@ describe("findId: library kinds", () => {
     ]);
   });
 
+  test("component, loadout and job ids: each defined in its file and referenced by its attributes", async () => {
+    await using install = await fakeInstall({
+      vanilla: layer({
+        catalogs: [
+          {
+            "index/components.xml": '<index><entry name="ship_a" value="assets\\units\\ship_a"/></index>',
+            "assets/units/ship_a.xml": '<components><component name="ship_a"/></components>',
+            "assets/units/ship_a_macro.xml":
+              '<macros><macro name="ship_a_macro"><component ref="ship_a"/></macro></macros>',
+            "libraries/loadouts.xml": '<loadouts><loadout id="l1"/></loadouts>',
+            "libraries/jobs.xml":
+              '<jobs><job id="j1"><ship loadout="l1"><loadout ref="l1"/></ship></job><job id="j2"><order job="j1"/></job></jobs>',
+          },
+        ],
+      }),
+    });
+    const stack = await resolveStack(install.path);
+    const summary = async (id: string, kind: string) => {
+      const [match] = (await findId(stack, id, { kind, scope: ["libraries", "assets"] })).kinds;
+      return { at: match?.definition?.at.gamePath, refs: match?.references.map((r) => r.attribute) };
+    };
+
+    expect(await summary("ship_a", "component")).toEqual({ at: "assets/units/ship_a.xml", refs: ["ref"] });
+    expect(await summary("l1", "loadout")).toEqual({ at: "libraries/loadouts.xml", refs: ["loadout", "ref"] });
+    expect(await summary("j1", "job")).toEqual({ at: "libraries/jobs.xml", refs: ["job"] });
+  });
+
   test("faction keywords player and ownerless are not references", async () => {
     await using install = await fakeInstall({
       vanilla: layer({
