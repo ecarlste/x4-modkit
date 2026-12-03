@@ -1,2 +1,9 @@
 # Claude Code agent worktrees
 .claude/worktrees/
+
+node_modules/
+dist/
+*.tgz
+
+# Per-repo X4 config; copy x4.env.example
+x4.env
