@@ -3,6 +3,7 @@
  * the XPath fast path is diff-tested against the npm `xpath` fallback on
  * every expression in the fixture corpus, before and after the DOM changes.
  */
+import { execFileSync } from "node:child_process";
 import { describe, expect, test } from "vitest";
 import { XElement, type XDocument, type XNode } from "../src/xml/dom.ts";
 import { compileFastPath, createFastEvaluator } from "../src/xml/fast-path.ts";
@@ -116,6 +117,19 @@ describe("XPath fast path", () => {
     expect(fallback.calls).toBe(0);
     expect(fast.stats).toMatchObject({ fast: FAST_PATH_SHAPES.length, fallback: 0 });
   });
+});
+
+test("under plain Node (not Vitest's module interop) number, string and boolean results evaluate", () => {
+  // npm `xpath` is CommonJS: Node's named-export detection doesn't see its result classes.
+  const evaluate = new URL("../src/xml/evaluate.ts", import.meta.url).href;
+  const parse = new URL("../src/xml/parse.ts", import.meta.url).href;
+  const script = `
+    const { xpathEvaluator } = await import(${JSON.stringify(evaluate)});
+    const { parseXml } = await import(${JSON.stringify(parse)});
+    const doc = parseXml(Buffer.from("<r><a/><a/></r>"), { layer: "", source: "", gamePath: "" });
+    console.log(JSON.stringify(["count(//a)", "string(/r)", "count(//a) = 2"].map((e) => xpathEvaluator.evaluate(e, doc))));`;
+  const out = execFileSync(process.execPath, ["--input-type=module", "-e", script], { encoding: "utf8" });
+  expect(JSON.parse(out)).toEqual([{ value: 2 }, { value: "" }, { value: true }]);
 });
 
 function childNamed(parent: XNode, tag: string): XElement {

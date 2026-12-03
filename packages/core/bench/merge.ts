@@ -3,8 +3,9 @@
  * fails: run it by hand with `npm run bench [-- <top> [--extra <folder|id>]...]`.
  *
  * Target (8.00 + DLC + SWI, cold, including catalog reading): full merge of
- * every file the extensions touch ≤ 15 s; any single `mergedFile` ≤ 2 s;
- * 90th-percentile file ≤ 50 ms.
+ * every diffed file ≤ 15 s; any single `mergedFile` ≤ 2 s; 90th-percentile
+ * file ≤ 50 ms. It merges every XML file an extension ships, then reports the
+ * target over the ones with diff ops, and the whole run beside it.
  *
  * `X4_PATH` comes from `resolveConfig` (arguments, environment, `x4.env`).
  * `<top>` (a folder or content id, e.g. "SW Interworlds") defaults to
@@ -71,44 +72,59 @@ const fallback = {
     return xpathEvaluator.evaluate(expression, doc);
   },
 };
-const totals = { fast: 0, fallback: 0, fastMs: 0, fallbackMs: 0, ops: 0, failed: 0 };
-const times: { path: string; ms: number }[] = [];
+const totals = { fast: 0, fallback: 0, fastMs: 0, fallbackMs: 0, ops: 0 };
+const failures: string[] = [];
+const times: { path: string; ms: number; diffed: boolean }[] = [];
+const cpuStart = process.cpuUsage();
 for (const path of [...paths].sort()) {
   const evaluator = createFastEvaluator(fallback);
   const t0 = performance.now();
+  let diffed = false;
   try {
     const merged = await mergeDocument(stack, path, { evaluator });
     if (merged.doc) toMergedNodes(merged.doc);
     totals.ops += merged.outcomes.length;
+    diffed = merged.outcomes.length > 0;
   } catch (error) {
-    totals.failed++;
-    console.log(`  ${path}: ${(error as Error).message}`);
+    failures.push(`${path}: ${(error as Error).message}`);
   }
-  times.push({ path, ms: performance.now() - t0 });
+  times.push({ path, ms: performance.now() - t0, diffed });
   for (const k of ["fast", "fallback", "fastMs", "fallbackMs"] as const) totals[k] += evaluator.stats[k];
 }
-const totalMs = performance.now() - start;
+const allMs = performance.now() - start;
+const cpu = process.cpuUsage(cpuStart);
 
-const sorted = times.map((t) => t.ms).sort((a, b) => a - b);
+const diffed = times.filter((t) => t.diffed);
+const diffedMs = setupMs + diffed.reduce((s, t) => s + t.ms, 0);
+const sorted = diffed.map((t) => t.ms).sort((a, b) => a - b);
 const pct = (q: number) => sorted[Math.min(sorted.length - 1, Math.floor(q * sorted.length))] ?? 0;
 const slowest = [...times].sort((a, b) => b.ms - a.ms).slice(0, 5);
-const verdict = (ms: number, target: number) => `${ms.toFixed(ms < 100 ? 1 : 0)} ms (target ≤ ${target} ms: ${ms <= target ? "met" : "MISSED"})`;
+const verdict = (ms: number, target: number) =>
+  `${ms.toFixed(ms < 100 ? 1 : 0)} ms (target ≤ ${target} ms: ${ms <= target ? "met" : "MISSED"})`;
 const selects = totals.fast + totals.fallback;
 
 console.log(`stack: ${stack.layers.map((l) => l.id).join(" → ")} (game ${stack.gameVersion})`);
-console.log(`files: ${times.length} (${totals.failed} failed), ops: ${totals.ops}`);
+console.log(`files: ${diffed.length} with diff ops, of ${times.length} XML files the extensions ship; ops: ${totals.ops}`);
 console.log(`setup (config, stack, catalog indexes, listing): ${setupMs.toFixed(0)} ms`);
-console.log(`full merge, cold: ${verdict(totalMs, TARGET.totalMs)}`);
+console.log(`full merge of every diffed file, cold (setup + their merges): ${verdict(diffedMs, TARGET.totalMs)}`);
 console.log(`slowest file: ${verdict(slowest[0]?.ms ?? 0, TARGET.fileMs)}`);
-console.log(`p90 file: ${verdict(pct(0.9), TARGET.p90Ms)}   p50 ${pct(0.5).toFixed(1)} ms, p99 ${pct(0.99).toFixed(0)} ms`);
+console.log(`p90 diffed file: ${verdict(pct(0.9), TARGET.p90Ms)}   p50 ${pct(0.5).toFixed(1)} ms, p99 ${pct(0.99).toFixed(0)} ms`);
 for (const s of slowest) console.log(`  ${s.ms.toFixed(0).padStart(6)} ms  ${s.path}`);
 console.log(
+  `every shipped XML file: ${allMs.toFixed(0)} ms wall, ${((cpu.user + cpu.system) / 1000).toFixed(0)} ms CPU ` +
+    `(the rest is waiting on the file system)`,
+);
+console.log(
   `selects: ${selects}, fast path ${totals.fast} (${((100 * totals.fast) / Math.max(1, selects)).toFixed(1)}%, ` +
-    `${totals.fastMs.toFixed(0)} ms), fallback ${totals.fallback} (${totals.fallbackMs.toFixed(0)} ms), full relabels ${orderStats.relabels}`,
+    `${totals.fastMs.toFixed(0)} ms), fallback ${totals.fallback} (${totals.fallbackMs.toFixed(0)} ms), ` +
+    `full relabels ${orderStats.relabels}`,
 );
 console.log("most common fallback shapes:");
 for (const [s, n] of [...shapes].sort((a, b) => b[1] - a[1]).slice(0, 10)) console.log(`  ${String(n).padStart(5)}  ${s}`);
 console.log(`peak RSS: ${(process.resourceUsage().maxRSS / 1024).toFixed(0)} MB`);
+console.log(`failed: ${failures.length}`);
+for (const f of failures.slice(0, 10)) console.log(`  ${f}`);
+if (failures.length > 10) console.log(`  … and ${failures.length - 10} more`);
 
 /** An expression with its literals and numbers blanked, to count shapes. */
 function shape(expression: string): string {

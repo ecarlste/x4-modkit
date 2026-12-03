@@ -106,6 +106,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
   still sees changed files.
 - `npm run bench [-- <top>]` reports merge timings on the real install (`X4_PATH`) against the speed target
   (full merge ≤ 15 s, any file ≤ 2 s, p90 ≤ 50 ms, cold), with fast-path coverage. It never fails.
+- An `if` or `sel` giving a number, string or boolean (`count(…)`, `… = 2`) no longer crashes the merge under
+  plain Node with `Right-hand side of 'instanceof' is not an object` (only Vitest's module interop hid it).
 - Patch check. `loadAllowlist(path)` reads `x4-allowlist.json` (`ALLOWLIST_FILE`; a missing file is an empty
   allowlist) and lints it: schema, a non-empty `reason` on every entry, an optional `issue` URL. It throws
   `allowlist-invalid` `{ path, problems: { at, message }[] }` with every problem. The `op` matcher
