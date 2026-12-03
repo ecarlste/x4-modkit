@@ -92,13 +92,14 @@ const OP_OUTCOME_KINDS = [
 
 const opOutcome = z.object({
   kind: openEnum(OP_OUTCOME_KINDS),
-  op: z.enum(["add", "replace", "remove"]),
+  op: z.enum(["add", "replace", "remove", "append", "file"]),
   sel: z.string(),
   silent: z.boolean(),
   matched: int.optional(),
   at: location,
   target: z.string(),
   opIndex: int,
+  definition: z.object({ kind: z.string(), id: z.string(), winner: location }).optional(),
 });
 const _opOutcome: SameType<z.infer<typeof opOutcome>, OpOutcome> = true;
 

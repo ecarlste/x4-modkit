@@ -209,7 +209,9 @@
                         "enum": [
                           "add",
                           "replace",
-                          "remove"
+                          "remove",
+                          "append",
+                          "file"
                         ]
                       },
                       "sel": {
@@ -255,6 +257,48 @@
                         "type": "integer",
                         "minimum": -9007199254740991,
                         "maximum": 9007199254740991
+                      },
+                      "definition": {
+                        "type": "object",
+                        "properties": {
+                          "kind": {
+                            "type": "string"
+                          },
+                          "id": {
+                            "type": "string"
+                          },
+                          "winner": {
+                            "type": "object",
+                            "properties": {
+                              "layer": {
+                                "type": "string"
+                              },
+                              "source": {
+                                "type": "string"
+                              },
+                              "gamePath": {
+                                "type": "string"
+                              },
+                              "line": {
+                                "type": "integer",
+                                "minimum": -9007199254740991,
+                                "maximum": 9007199254740991
+                              }
+                            },
+                            "required": [
+                              "layer",
+                              "source",
+                              "gamePath"
+                            ],
+                            "additionalProperties": false
+                          }
+                        },
+                        "required": [
+                          "kind",
+                          "id",
+                          "winner"
+                        ],
+                        "additionalProperties": false
                       }
                     },
                     "required": [
