@@ -21,6 +21,33 @@
             "type": "string",
             "format": "uri"
           },
+          "when": {
+            "description": "Where the entry applies; outside it the entry is inactive: it allows nothing and can't go stale.",
+            "type": "object",
+            "properties": {
+              "version": {
+                "description": "A game-version range against version.dat: comparators (<, <=, >, >=, =) joined by spaces, || between alternatives. Versions dotted (8.00) or plain (800).",
+                "type": "string"
+              },
+              "layers": {
+                "description": "Content ids that must all be in the stack.",
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "minLength": 1
+                }
+              },
+              "labels": {
+                "description": "Opaque labels that must all be among the caller's labels.",
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "minLength": 1
+                }
+              }
+            },
+            "additionalProperties": false
+          },
           "op": {
             "oneOf": [
               {
