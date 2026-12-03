@@ -9,7 +9,7 @@ async function patch(base: string, ...ops: DiffOp[]) {
     vanilla: layer({ catalogs: [{ [PATH]: base }] }),
     extensions: { patch: layer({ content: contentXml({ id: "patch" }), loose: { [PATH]: diff(...ops) } }) },
   });
-  return mergedFile(await resolveStack(install.path, "patch"), PATH);
+  return await mergedFile(await resolveStack(install.path, "patch"), PATH);
 }
 
 describe("document order while the merge changes the tree", () => {

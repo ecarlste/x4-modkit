@@ -1,12 +1,12 @@
 import { basename } from "node:path";
 import { matchesGlob } from "node:path/posix";
-import { ModkitError } from "../errors.ts";
+import { isModkitError, ModkitError } from "../errors.ts";
 import { toGamePath } from "../game-path.ts";
 import { DEFINITIONS, type DefinitionRow } from "../id-kinds.ts";
 import { hasSourceFile, readSourceFile, type Source } from "../sources.ts";
 import { VANILLA_ID, type Layer, type Stack } from "../stack.ts";
 import { CDATA, TEXT, XAttr, XCharData, XElement, XProcessingInstruction, type XDocument, type XNode } from "../xml/dom.ts";
-import { xpathEvaluator, type Evaluator } from "../xml/evaluate.ts";
+import type { Evaluator } from "../xml/evaluate.ts";
 import { createFastEvaluator } from "../xml/fast-path.ts";
 import { parseXml } from "../xml/parse.ts";
 import type { XsdSet } from "../xsd.ts";
@@ -14,7 +14,7 @@ import { applyDiff } from "./apply.ts";
 import { canonicallyEqual } from "./canonical.ts";
 import { lintDiff, loadDiffXsd } from "./lint.ts";
 import { unverifiedRules, type MergeRuleId } from "./rules.ts";
-import type { DiffLint, FileContribution, MergedFile, MergedNode, OpOutcome } from "./types.ts";
+import type { DiffLint, FileContribution, MergedFile, MergedNode, OpOutcome, UnparsedFile } from "./types.ts";
 
 export type MergeOptions = {
   /** Internal seam: how `sel` and `if` are evaluated. Default: the fast path over npm `xpath`. */
@@ -36,7 +36,7 @@ export type MergedDocument = {
  * Merges one game path through the stack into the own DOM, the way the game
  * loads it:
  *
- * 1. vanilla's copies, lowest catalog first (for a language file
+ * 1. vanilla's copies, its top source first as for an extension (for a language file
  *    `t/0001-lL.xml`, each layer that doesn't ship one contributes its
  *    neutral `t/0001.xml` instead: rule 4);
  * 2. every `subst_` file at the path, from any layer, replaces it whole (rule 5);
@@ -81,7 +81,9 @@ export type MergedFileOptions = {
  * parse or give a node-set.
  */
 export async function mergedFile(stack: Stack, gamePath: string, options: MergedFileOptions = {}): Promise<MergedFile> {
-  const merged = await mergeDocument(stack, gamePath);
+  // The merge's evaluator also slices: its tag index is already built and current.
+  const evaluator = createFastEvaluator();
+  const merged = await mergeDocument(stack, gamePath, { evaluator });
   const rules = unverifiedRules(merged.relied);
   if (options.sel === undefined) {
     return {
@@ -92,15 +94,15 @@ export async function mergedFile(stack: Stack, gamePath: string, options: Merged
       lints: merged.lints,
     };
   }
-  const nodes = merged.doc ? select(merged.doc, options.sel).flatMap(toMergedNode) : [];
+  const nodes = merged.doc ? select(merged.doc, options.sel, evaluator).flatMap(toMergedNode) : [];
   return { gamePath: merged.gamePath, nodes, matched: nodes.length, outcomes: merged.outcomes, rules, lints: merged.lints };
 }
 
 /** The nodes `sel` matches, attributes replaced by their elements, deduplicated and in document order. */
-function select(doc: XDocument, sel: string): XNode[] {
+function select(doc: XDocument, sel: string, evaluator: Evaluator): XNode[] {
   let value;
   try {
-    value = xpathEvaluator.evaluate(sel, doc);
+    value = evaluator.evaluate(sel, doc);
   } catch (error) {
     throw new ModkitError("merge-bad-sel", { sel }, `cannot evaluate sel ${JSON.stringify(sel)}`, { cause: error });
   }
@@ -119,6 +121,16 @@ function select(doc: XDocument, sel: string): XNode[] {
   };
   walk(doc);
   return ordered;
+}
+
+/**
+ * The {@link UnparsedFile} an `install-xml-parse` error names, or `undefined`
+ * for any other error. Internal: whole-stack operations skip such a file.
+ */
+export function unparsedFile(error: unknown): UnparsedFile | undefined {
+  if (!isModkitError(error, "install-xml-parse")) return undefined;
+  const { layer = "", source, gamePath, line, column } = error.details;
+  return { layer, source, gamePath, line, column };
 }
 
 const NEUTRAL_TEXT_FILE = "t/0001.xml";
@@ -200,26 +212,25 @@ class Merge {
     let units: Unit[] = [];
     const own: FileContribution[] = [];
     const ownRel = owner ? await ownPath(owner, slot.rel) : slot.rel;
-    if (owner?.id === VANILLA_ID) {
-      let doc: XDocument | undefined;
-      for (const source of owner.sources) {
-        const file = await this.read(owner, source, ownRel, this.gamePath);
-        if (!file) continue;
-        own.push(file.contribution);
-        doc = await this.contribute(doc, file.doc, file.contribution, slot.path);
-      }
-      if (doc) units.push({ doc });
-    } else if (owner) {
+    if (owner) {
       // The copy from the layer's top source is read first and wins (L5): the
       // packed copy by default, the loose one with preferLooseFiles. The game
-      // still reads the others after it, as separate copies.
+      // still reads the others after it: an extension's as separate copies,
+      // vanilla's merged into one (inferred for vanilla). A layer's subst_
+      // files target the game root, never its own copy.
+      let doc: XDocument | undefined;
       for (const source of owner.sources.toReversed()) {
         if (isSubst(source)) continue;
         const file = await this.read(owner, source, ownRel, this.gamePath);
         if (!file) continue;
         own.push(file.contribution);
-        units.push(file);
+        if (owner.id !== VANILLA_ID) units.push(file);
+        else {
+          if (doc) this.relied.add("vanilla-top-first");
+          doc = await this.contribute(doc, file.doc, file.contribution, slot.path);
+        }
       }
+      if (doc) units.push({ doc });
     }
 
     const loose = owner?.sources.find((s) => s.kind === "loose");

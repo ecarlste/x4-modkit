@@ -2,17 +2,17 @@ import { SaxesParser } from "saxes";
 import { ModkitError } from "../errors.ts";
 import { CDATA, COMMENT, TEXT, XAttr, XCharData, XDocument, XElement, XProcessingInstruction, type Provenance, type XNode } from "./dom.ts";
 
-/** Where a parsed file came from: element provenance, and the `install-xml-parse` details. */
-export type XmlOrigin = { layer: string; source: string; gamePath: string };
+/** A parsed file's provenance (no line): each element's, with its line added, and the `install-xml-parse` details. */
+export type FileProvenance = Omit<Provenance, "line">;
 
 /**
  * Parses one file into the own DOM with saxes (strict, with positions). A
  * leading BOM is stripped; comments, CDATA and processing instructions are
  * kept; whitespace outside the root and the DOCTYPE are dropped. Each
- * element's provenance is `origin` plus the line of its start tag.
+ * element's provenance is `file` plus the line of its start tag.
  * Throws `install-xml-parse` (source, game path, line, column).
  */
-export function parseXml(bytes: Uint8Array, origin: XmlOrigin): XDocument {
+export function parseXml(bytes: Uint8Array, file: FileProvenance): XDocument {
   const doc = new XDocument();
   let current: XNode = doc;
   const parser = new SaxesParser({ position: true, xmlns: false });
@@ -21,7 +21,7 @@ export function parseXml(bytes: Uint8Array, origin: XmlOrigin): XDocument {
     tagLine = parser.line;
   });
   parser.on("opentag", (tag) => {
-    const at: Provenance = { ...origin, line: tagLine };
+    const at: Provenance = { ...file, line: tagLine };
     const el = new XElement(tag.name, doc, at);
     for (const [name, value] of Object.entries(tag.attributes as Record<string, string>)) {
       el.attributes.push(new XAttr(name, value, el));
@@ -46,8 +46,8 @@ export function parseXml(bytes: Uint8Array, origin: XmlOrigin): XDocument {
     const { line, column } = parser;
     throw new ModkitError(
       "install-xml-parse",
-      { source: origin.source, gamePath: origin.gamePath, line, column },
-      `${origin.gamePath} (${origin.layer}, ${origin.source}) is not well-formed: ${(error as Error).message}`,
+      { layer: file.layer, source: file.source, gamePath: file.gamePath, line, column },
+      `${file.gamePath} (${file.layer}, ${file.source}) is not well-formed: ${(error as Error).message}`,
       { cause: error },
     );
   }

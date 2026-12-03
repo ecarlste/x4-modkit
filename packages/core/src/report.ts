@@ -1,8 +1,6 @@
 import { readFileSync } from "node:fs";
-import { z } from "zod";
 import { isActive, type AllowlistEnvelope, type WhenContext } from "./allowlist.ts";
 import { MODKIT_ERROR_CODES, type ModkitError } from "./errors.ts";
-import { jsonSchemaOf, openEnum, type SameType } from "./json-schema.ts";
 import type { LogCheckReport } from "./check-log.ts";
 import type { FileRead, KnownLogMessage, LogHeader, LogLine } from "./log.ts";
 import { ID_KINDS, type IdKindName } from "./id-kinds.ts";
@@ -71,6 +69,11 @@ export type CheckReport = {
   /** The stack the check used; absent when it failed before one was resolved. */
   stack?: StackSummary;
   runs: CheckRun[];
+  /**
+   * Set when `orders: "all"` found more load orders than it judges (100 per
+   * stack): `runs` holds only the first ones.
+   */
+  ordersTruncated?: true;
   /** Flat, deduplicated by (subject identity, verdict). */
   findings: Finding[];
   entries: { stale: EntryRef[]; unused: EntryRef[]; inactive: EntryRef[] };
@@ -80,16 +83,6 @@ export type CheckReport = {
 const modkitVersion = (
   JSON.parse(readFileSync(new URL("../package.json", import.meta.url), "utf8")) as { version: string }
 ).version;
-
-// --- JSON Schema, generated from zod schemas checked against the types above ---
-
-const int = z.number().int();
-
-/** The id kinds known to this version, an open enum. */
-const ID_KIND_NAMES = ID_KINDS.map((k) => k.kind);
-
-const location = z.object({ layer: z.string(), source: z.string(), gamePath: z.string(), line: int.optional() });
-const _location: SameType<z.infer<typeof location>, Location> = true;
 
 /** The op-outcome kinds known to this version. {@link OpOutcomeKind} is an open enum: a later minor release may add kinds. */
 export const OP_OUTCOME_KINDS: readonly OpOutcomeKind[] = [
@@ -105,182 +98,6 @@ export const OP_OUTCOME_KINDS: readonly OpOutcomeKind[] = [
   "shadowed",
   "unread",
 ];
-
-const opOutcome = z.object({
-  kind: openEnum(OP_OUTCOME_KINDS),
-  op: z.enum(["add", "replace", "remove", "append", "file"]),
-  sel: z.string(),
-  silent: z.boolean(),
-  matched: int.optional(),
-  at: location,
-  target: z.string(),
-  opIndex: int,
-  definition: z.object({ kind: openEnum(ID_KIND_NAMES), id: z.string(), winner: location, identical: z.boolean() }).optional(),
-});
-const _opOutcome: SameType<z.infer<typeof opOutcome>, OpOutcome> = true;
-
-const stackSummary = z.object({
-  install: z.string(),
-  top: z.string(),
-  gameVersion: z.string(),
-  order: z.array(z.string()),
-  orderVerified: z.boolean(),
-  preferLooseFiles: z.boolean(),
-  layers: z.array(
-    z.object({
-      id: z.string(),
-      version: z.string(),
-      folder: z.string(),
-      dependencies: z.array(z.object({ id: z.string(), optional: z.boolean() })),
-      sources: z.array(z.string()),
-    }),
-  ),
-});
-const _stackSummary: SameType<z.infer<typeof stackSummary>, StackSummary> = true;
-
-const entryRefSchema = z.object({ index: int, reason: z.string(), issue: z.string().optional() });
-const _entryRef: SameType<z.infer<typeof entryRefSchema>, EntryRef> = true;
-
-const knownLogMessage = z.object({
-  kind: openEnum([
-    "no-match",
-    "multi-match",
-    "text-replace",
-    "bad-pos",
-    "duplicate-md-script",
-    "duplicate-definition",
-    "duplicate-attention-action",
-  ]),
-  sel: z.string().optional(),
-  file: z.string().optional(),
-  pos: z.string().optional(),
-  name: z.string().optional(),
-  firstFile: z.string().optional(),
-  id: z.string().optional(),
-});
-const _knownLogMessage: SameType<z.infer<typeof knownLogMessage>, KnownLogMessage> = true;
-
-const logLine = z.object({
-  line: int,
-  channel: z.string(),
-  rawChannel: z.string(),
-  level: openEnum(["error", "warning", "info"]),
-  time: z.number(),
-  text: z.string(),
-  continuation: z.array(z.string()).optional(),
-  known: knownLogMessage.optional(),
-  layer: z.string().optional(),
-});
-const _logLine: SameType<z.infer<typeof logLine>, LogLine> = true;
-
-const DIFF_LINT_KINDS = [
-  "relative-if",
-  "xsd-unknown-element",
-  "xsd-unknown-attribute",
-  "xsd-missing-attribute",
-  "xsd-invalid-value",
-  "xsd-too-many-children",
-  "xsd-text",
-];
-
-const diffLint = z.object({
-  kind: openEnum(DIFF_LINT_KINDS),
-  element: z.string(),
-  attribute: z.string().optional(),
-  value: z.string().optional(),
-  op: z.enum(["add", "replace", "remove"]).optional(),
-  sel: z.string().optional(),
-  opIndex: int.optional(),
-  at: location,
-  target: z.string(),
-  message: z.string(),
-});
-const _diffLint: SameType<z.infer<typeof diffLint>, DiffLint> = true;
-
-const reference = z.object({
-  kind: openEnum(ID_KIND_NAMES),
-  id: z.string(),
-  at: location,
-  path: z.string(),
-  attribute: z.string().optional(),
-  value: z.string(),
-  via: z.enum(["attribute", "expression", "text"]),
-  language: z.string().optional(),
-});
-const _reference: SameType<z.infer<typeof reference>, Reference> = true;
-
-const SUBJECT_KINDS = ["op", "lint", "log", "reference"];
-const subject = z.discriminatedUnion("kind", [
-  z.object({ kind: z.literal("op").meta({ "x-open-enum": SUBJECT_KINDS }), outcome: opOutcome }),
-  z.object({ kind: z.literal("lint").meta({ "x-open-enum": SUBJECT_KINDS }), lint: diffLint }),
-  z.object({ kind: z.literal("log").meta({ "x-open-enum": SUBJECT_KINDS }), line: logLine }),
-  z.object({
-    kind: z.literal("reference").meta({ "x-open-enum": SUBJECT_KINDS }),
-    reference,
-    idKind: openEnum(ID_KIND_NAMES),
-    languages: z.array(z.string()).optional(),
-  }),
-]);
-
-const finding = z.object({
-  verdict: z.enum(["unallowed", "allowed", "info"]),
-  subject,
-  entry: entryRefSchema.optional(),
-  why: openEnum(["not-judged-layer", "if-false", "silent", "identical", "lint"]).optional(),
-  runs: z.array(z.string()),
-});
-const _finding: SameType<z.infer<typeof finding>, Finding> = true;
-
-const count = int.nonnegative();
-const checkReport = z.object({
-  check: openEnum(["patches", "log", "references"]),
-  status: z.enum(["pass", "fail", "not-checked"]),
-  reason: z.object({ code: openEnum([...MODKIT_ERROR_CODES, "nothing-to-check"]), details: z.record(z.string(), z.unknown()) }).optional(),
-  modkit: z.object({ version: z.string() }),
-  stack: stackSummary.optional(),
-  runs: z.array(z.object({ id: z.string(), order: z.array(z.string()) })),
-  findings: z.array(finding),
-  entries: z.object({ stale: z.array(entryRefSchema), unused: z.array(entryRefSchema), inactive: z.array(entryRefSchema) }),
-  counts: z.object({ unallowed: count, allowed: count, info: count, stale: count, unused: count, inactive: count }),
-});
-const _checkReport: SameType<z.infer<typeof checkReport>, CheckReport> = true;
-
-/**
- * The published JSON Schema of a {@link CheckReport}, also the MCP check
- * tools' `outputSchema`. Open enums carry `x-open-enum` with the values known
- * today. Contract.
- */
-export const CHECK_REPORT_SCHEMA: Record<string, unknown> = jsonSchemaOf(
-  checkReport.meta({ title: "x4-modkit check report" }),
-  "output",
-);
-
-const logHeader = z.object({ started: z.string().optional(), gameVersion: z.string().optional(), build: z.string().optional() });
-const _logHeader: SameType<z.infer<typeof logHeader>, LogHeader> = true;
-
-const fileRead = z.object({
-  line: int,
-  path: z.string(),
-  error: int.optional(),
-  truncated: z.literal(true).optional(),
-  layer: z.string().optional(),
-});
-const _fileRead: SameType<z.infer<typeof fileRead>, FileRead> = true;
-
-const logCheckReport = checkReport.extend({
-  log: z.object({ path: z.string(), header: logHeader, trace: z.array(fileRead).optional() }).optional(),
-});
-const _logCheckReport: SameType<z.infer<typeof logCheckReport>, LogCheckReport> = true;
-
-/**
- * The published JSON Schema of a {@link LogCheckReport}: a check report plus
- * the log's path, header and optional file-read trace. The `read_log` tool's
- * `outputSchema`. Contract.
- */
-export const LOG_CHECK_REPORT_SCHEMA: Record<string, unknown> = jsonSchemaOf(
-  logCheckReport.meta({ title: "x4-modkit log check report" }),
-  "output",
-);
 
 // --- Building reports (internal, shared by every check) ---
 
@@ -425,6 +242,7 @@ export function formatReport(report: CheckReport, options: FormatReportOptions =
   if (report.stack) lines.push(paint("dim", `  stack: ${report.stack.order.join(" > ")} (game version ${report.stack.gameVersion})`));
   const severalRuns = report.runs.length > 1;
   if (severalRuns) lines.push(paint("dim", `  runs: ${report.runs.map((r) => `${r.id} = ${r.order.join(" > ")}`).join("; ")}`));
+  if (report.ordersTruncated) lines.push(paint("yellow", "  orders: more allowed orders exist; only the first 100 per stack were judged"));
 
   const order: Verdict[] = ["unallowed", "allowed", "info"];
   for (const verdict of order) {

@@ -90,6 +90,13 @@ const RULE_ROWS = [
     evidence: "#44 (no probe); merge-layers.test.ts",
   },
   {
+    id: "vanilla-top-first",
+    summary:
+      "When the base game ships a path in more than one of its own sources, the copy from its top source is read first (the highest-numbered catalog; the loose file with preferLooseFiles) and the others contribute after it by rules 1-3, as an extension's copies do (#14 L5).",
+    status: "inferred",
+    evidence: "#14 L5 (verified for extensions only); merge-layers.test.ts",
+  },
+  {
     id: "non-xml",
     summary: "A file that isn't XML (its game path doesn't end in .xml) is not parsed or merged.",
     status: "inferred",

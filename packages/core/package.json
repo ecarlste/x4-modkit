@@ -36,7 +36,9 @@
   },
   "dependencies": {
     "saxes": "^6.0.0",
-    "xpath": "^0.0.36",
+    "xpath": "^0.0.36"
+  },
+  "devDependencies": {
     "zod": "^4.6.7"
   }
 }

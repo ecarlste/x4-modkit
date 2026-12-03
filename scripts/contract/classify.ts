@@ -6,6 +6,8 @@
 // check report, the error shape) must not return anything a client didn't
 // expect. Widening an enum marked `x-open-enum` is additive either way.
 
+import { isDeepStrictEqual } from "node:util";
+
 export type ChangeKind = "breaking" | "additive" | "cosmetic";
 export type Change = { kind: ChangeKind; where: string; message: string };
 export type Direction = "input" | "output";
@@ -86,7 +88,7 @@ export function compareTools(before: ToolSnapshot[], after: ToolSnapshot[]): Cha
       continue;
     }
     for (const key of ["title", "description", "annotations"] as const) {
-      if (!deepEqual(tool[key], now[key])) changes.push({ kind: "cosmetic", where, message: `${key} changed` });
+      if (!isDeepStrictEqual(tool[key], now[key])) changes.push({ kind: "cosmetic", where, message: `${key} changed` });
     }
     changes.push(...compareSchemas(tool.inputSchema, now.inputSchema, "input", `${where} inputSchema`));
     if (tool.outputSchema && !now.outputSchema) changes.push({ kind: "breaking", where, message: "outputSchema removed" });
@@ -134,7 +136,11 @@ const HANDLED = new Set([
 const LOWER_BOUNDS = new Set(["minimum", "exclusiveMinimum", "minLength", "minItems", "minProperties"]);
 const UPPER_BOUNDS = new Set(["maximum", "exclusiveMaximum", "maxLength", "maxItems", "maxProperties"]);
 
-type Ctx = { beforeRoot: Schema; afterRoot: Schema; seen: Set<string>; changes: Change[]; direction: Direction };
+/** One schema comparison: both roots (for `$ref`), the refs already compared, the changes found, the direction. */
+type Comparison = { beforeRoot: Schema; afterRoot: Schema; seen: Set<string>; changes: Change[]; direction: Direction };
+
+/** A comparison at one node: where it is, and `add` to record a change there. */
+type NodeComparison = Comparison & { where: string; add: (kind: ChangeKind, message: string) => void };
 
 /**
  * Compares two JSON Schemas for one direction. `input`: the new schema must
@@ -142,73 +148,73 @@ type Ctx = { beforeRoot: Schema; afterRoot: Schema; seen: Set<string>; changes: 
  * the old one did, except that an `x-open-enum` may gain values.
  */
 export function compareSchemas(before: Schema, after: Schema, direction: Direction, where: string): Change[] {
-  const ctx: Ctx = { beforeRoot: before, afterRoot: after, seen: new Set(), changes: [], direction };
-  compareNode(before, after, where, ctx);
-  return ctx.changes;
+  const comparison: Comparison = { beforeRoot: before, afterRoot: after, seen: new Set(), changes: [], direction };
+  compareNode(before, after, where, comparison);
+  return comparison.changes;
 }
 
 /** Narrowing what's accepted (input) or widening what's returned (output) is breaking; the opposite is additive. */
-function widened(ctx: Ctx): ChangeKind {
-  return ctx.direction === "input" ? "additive" : "breaking";
+function widened(comparison: Comparison): ChangeKind {
+  return comparison.direction === "input" ? "additive" : "breaking";
 }
-function narrowed(ctx: Ctx): ChangeKind {
-  return ctx.direction === "input" ? "breaking" : "additive";
+function narrowed(comparison: Comparison): ChangeKind {
+  return comparison.direction === "input" ? "breaking" : "additive";
 }
 
-function compareNode(rawBefore: unknown, rawAfter: unknown, where: string, ctx: Ctx): void {
-  if (deepEqual(rawBefore, rawAfter) && !hasRef(rawBefore)) return;
-  const before = resolve(rawBefore, ctx.beforeRoot);
-  const after = resolve(rawAfter, ctx.afterRoot);
+function compareNode(rawBefore: unknown, rawAfter: unknown, where: string, comparison: Comparison): void {
+  if (isDeepStrictEqual(rawBefore, rawAfter) && !hasRef(rawBefore)) return;
+  const before = resolve(rawBefore, comparison.beforeRoot);
+  const after = resolve(rawAfter, comparison.afterRoot);
   const key = `${refOf(rawBefore) ?? where}|${refOf(rawAfter) ?? where}`;
   if (refOf(rawBefore) || refOf(rawAfter)) {
-    if (ctx.seen.has(key)) return;
-    ctx.seen.add(key);
+    if (comparison.seen.has(key)) return;
+    comparison.seen.add(key);
   }
-  if (deepEqual(before, after)) return;
-  const add = (kind: ChangeKind, message: string) => ctx.changes.push({ kind, where, message });
+  if (isDeepStrictEqual(before, after)) return;
+  const node: NodeComparison = { ...comparison, where, add: (kind, message) => comparison.changes.push({ kind, where, message }) };
 
   if (typeof before === "boolean" || typeof after === "boolean") {
     const [a, b] = [before === false ? false : true, after === false ? false : true];
-    if (a && !b) add(narrowed(ctx), "now accepts nothing");
-    else if (!a && b) add(widened(ctx), "now accepts anything");
-    else if (!deepEqual(before, after)) add(narrowed(ctx), "schema replaced");
+    if (a && !b) node.add(narrowed(node), "now accepts nothing");
+    else if (!a && b) node.add(widened(node), "now accepts anything");
+    else if (!isDeepStrictEqual(before, after)) node.add(narrowed(node), "schema replaced");
     return;
   }
 
   for (const k of new Set([...Object.keys(before), ...Object.keys(after)])) {
-    if (ANNOTATIONS.has(k) && !deepEqual(before[k], after[k])) add("cosmetic", `${k} changed`);
+    if (ANNOTATIONS.has(k) && !isDeepStrictEqual(before[k], after[k])) node.add("cosmetic", `${k} changed`);
   }
 
-  compareTypes(before, after, add, ctx);
-  compareValues(before, after, add, ctx);
-  compareObject(before, after, where, add, ctx);
+  compareTypes(before, after, node);
+  compareValues(before, after, node);
+  compareObject(before, after, node);
   if (before.items !== undefined || after.items !== undefined) {
-    compareNode(before.items ?? true, after.items ?? true, `${where}[]`, ctx);
+    compareNode(before.items ?? true, after.items ?? true, `${where}[]`, comparison);
   }
   if (before.propertyNames !== undefined || after.propertyNames !== undefined) {
-    compareNode(before.propertyNames ?? true, after.propertyNames ?? true, `${where} (keys)`, ctx);
+    compareNode(before.propertyNames ?? true, after.propertyNames ?? true, `${where} (keys)`, comparison);
   }
-  compareUnion(before, after, where, add, ctx);
-  compareBounds(before, after, add, ctx);
+  compareUnion(before, after, node);
+  compareBounds(before, after, node);
 
   for (const k of new Set([...Object.keys(before), ...Object.keys(after)])) {
     if (ANNOTATIONS.has(k) || IGNORED.has(k) || HANDLED.has(k)) continue;
-    if (!deepEqual(before[k], after[k])) add("breaking", `${k} changed`);
+    if (!isDeepStrictEqual(before[k], after[k])) node.add("breaking", `${k} changed`);
   }
 }
 
-function compareTypes(before: Schema, after: Schema, add: (k: ChangeKind, m: string) => void, ctx: Ctx): void {
+function compareTypes(before: Schema, after: Schema, node: NodeComparison): void {
   const types = (s: Schema) => (s.type === undefined ? undefined : new Set([s.type].flat() as string[]));
   const [a, b] = [types(before), types(after)];
   if (!a && !b) return;
-  if (!a) return add(narrowed(ctx), `type restricted to ${[...b!].join("|")}`);
-  if (!b) return add(widened(ctx), "type no longer restricted");
+  if (!a) return node.add(narrowed(node), `type restricted to ${[...b!].join("|")}`);
+  if (!b) return node.add(widened(node), "type no longer restricted");
   // An integer is a number: integer -> number widens, number -> integer narrows.
   const covers = (set: Set<string>, t: string) => set.has(t) || (t === "integer" && set.has("number"));
   const removed = [...a].filter((t) => !covers(b, t));
   const added = [...b].filter((t) => !covers(a, t));
-  if (removed.length) add(narrowed(ctx), `type no longer ${removed.join("|")}`);
-  if (added.length) add(widened(ctx), `type now also ${added.join("|")}`);
+  if (removed.length) node.add(narrowed(node), `type no longer ${removed.join("|")}`);
+  if (added.length) node.add(widened(node), `type now also ${added.join("|")}`);
 }
 
 type ValueSet = { kind: "finite"; values: string[] } | { kind: "open"; known: string[] } | { kind: "any" };
@@ -220,55 +226,49 @@ function valueSet(s: Schema): ValueSet {
   return { kind: "any" };
 }
 
-function compareValues(before: Schema, after: Schema, add: (k: ChangeKind, m: string) => void, ctx: Ctx): void {
+function compareValues(before: Schema, after: Schema, node: NodeComparison): void {
   const [a, b] = [valueSet(before), valueSet(after)];
   if (a.kind === "any" && b.kind === "any") return;
   const diff = (x: string[], y: string[]) => x.filter((v) => !y.includes(v));
   if (a.kind === "finite" && b.kind === "finite") {
     const removed = diff(a.values, b.values);
     const added = diff(b.values, a.values);
-    if (removed.length) add(narrowed(ctx), `enum lost ${removed.join(", ")}`);
-    if (added.length) add(widened(ctx), `enum gained ${added.join(", ")}`);
+    if (removed.length) node.add(narrowed(node), `enum lost ${removed.join(", ")}`);
+    if (added.length) node.add(widened(node), `enum gained ${added.join(", ")}`);
     return;
   }
-  if (a.kind === "finite") return add(widened(ctx), b.kind === "open" ? "closed enum became open" : "enum removed");
-  if (b.kind === "finite") return add(narrowed(ctx), a.kind === "open" ? "open enum became closed" : "enum added");
+  if (a.kind === "finite") return node.add(widened(node), b.kind === "open" ? "closed enum became open" : "enum removed");
+  if (b.kind === "finite") return node.add(narrowed(node), a.kind === "open" ? "open enum became closed" : "enum added");
   if (a.kind === "open" && b.kind === "open") {
     const added = diff(b.known, a.known);
     const removed = diff(a.known, b.known);
     // Clients must already handle values they don't know, so both are safe.
-    if (added.length) add("additive", `open enum gained ${added.join(", ")}`);
-    if (removed.length) add("additive", `open enum no longer lists ${removed.join(", ")}`);
+    if (added.length) node.add("additive", `open enum gained ${added.join(", ")}`);
+    if (removed.length) node.add("additive", `open enum no longer lists ${removed.join(", ")}`);
     return;
   }
-  if (a.kind === "open") return add("cosmetic", "x-open-enum mark removed");
-  return add(ctx.direction === "input" ? "cosmetic" : "additive", "x-open-enum mark added");
+  if (a.kind === "open") return node.add("cosmetic", "x-open-enum mark removed");
+  return node.add(node.direction === "input" ? "cosmetic" : "additive", "x-open-enum mark added");
 }
 
-function compareObject(
-  before: Schema,
-  after: Schema,
-  where: string,
-  add: (k: ChangeKind, m: string) => void,
-  ctx: Ctx,
-): void {
+function compareObject(before: Schema, after: Schema, node: NodeComparison): void {
   const props = (s: Schema) => (s.properties ?? {}) as Record<string, unknown>;
   const required = (s: Schema) => new Set((s.required ?? []) as string[]);
   const [pa, pb] = [props(before), props(after)];
   const [ra, rb] = [required(before), required(after)];
   for (const name of Object.keys(pa)) {
     if (!(name in pb)) {
-      add("breaking", `property ${name} removed`);
+      node.add("breaking", `property ${name} removed`);
       continue;
     }
-    compareNode(pa[name], pb[name], `${where}.${name}`, ctx);
-    if (!ra.has(name) && rb.has(name)) add(narrowed(ctx), `property ${name} now required`);
-    if (ra.has(name) && !rb.has(name)) add(widened(ctx), `property ${name} now optional`);
+    compareNode(pa[name], pb[name], `${node.where}.${name}`, node);
+    if (!ra.has(name) && rb.has(name)) node.add(narrowed(node), `property ${name} now required`);
+    if (ra.has(name) && !rb.has(name)) node.add(widened(node), `property ${name} now optional`);
   }
   for (const name of Object.keys(pb)) {
     if (name in pa) continue;
-    if (ctx.direction === "input" && rb.has(name)) add("breaking", `required property ${name} added`);
-    else add("additive", `property ${name} added`);
+    if (node.direction === "input" && rb.has(name)) node.add("breaking", `required property ${name} added`);
+    else node.add("additive", `property ${name} added`);
   }
   const extra = (s: Schema) => s.additionalProperties;
   const [ea, eb] = [extra(before), extra(after)];
@@ -279,27 +279,27 @@ function compareObject(
   if (ea === false && eb === false) return;
   if (ea === false) {
     // Accepting more is additive; in an output, extra keys are additive like an added property.
-    return add("additive", "additional properties now allowed");
+    return node.add("additive", "additional properties now allowed");
   }
-  if (eb === false) return add(narrowed(ctx), "additional properties no longer allowed");
-  compareNode(ea ?? true, eb ?? true, `${where}{*}`, ctx);
+  if (eb === false) return node.add(narrowed(node), "additional properties no longer allowed");
+  compareNode(ea ?? true, eb ?? true, `${node.where}{*}`, node);
 }
 
-function compareUnion(before: Schema, after: Schema, where: string, add: (k: ChangeKind, m: string) => void, ctx: Ctx): void {
+function compareUnion(before: Schema, after: Schema, node: NodeComparison): void {
   for (const key of ["anyOf", "oneOf"] as const) {
     const a = before[key] as unknown[] | undefined;
     const b = after[key] as unknown[] | undefined;
     if (!a && !b) continue;
     if (!a || !b) {
-      add("breaking", `${key} ${a ? "removed" : "added"}`);
+      node.add("breaking", `${key} ${a ? "removed" : "added"}`);
       continue;
     }
     const used = new Set<number>();
     const match = (branch: unknown): number => {
-      let i = b.findIndex((x, j) => !used.has(j) && deepEqual(x, branch));
+      let i = b.findIndex((x, j) => !used.has(j) && isDeepStrictEqual(x, branch));
       if (i < 0) {
-        const tag = discriminator(resolve(branch, ctx.beforeRoot));
-        if (tag) i = b.findIndex((x, j) => !used.has(j) && deepEqual(discriminator(resolve(x, ctx.afterRoot)), tag));
+        const tag = discriminator(resolve(branch, node.beforeRoot));
+        if (tag) i = b.findIndex((x, j) => !used.has(j) && isDeepStrictEqual(discriminator(resolve(x, node.afterRoot)), tag));
       }
       if (i < 0 && a.length === b.length) i = a.indexOf(branch);
       if (i >= 0 && used.has(i)) i = -1;
@@ -307,21 +307,21 @@ function compareUnion(before: Schema, after: Schema, where: string, add: (k: Cha
     };
     a.forEach((branch, i) => {
       const j = match(branch);
-      if (j < 0) return add(narrowed(ctx), `${key} branch ${label(branch, ctx.beforeRoot, i)} removed`);
+      if (j < 0) return node.add(narrowed(node), `${key} branch ${label(branch, node.beforeRoot, i)} removed`);
       used.add(j);
-      compareNode(branch, b[j], `${where}|${label(branch, ctx.beforeRoot, i)}`, ctx);
+      compareNode(branch, b[j], `${node.where}|${label(branch, node.beforeRoot, i)}`, node);
     });
     b.forEach((branch, j) => {
       if (used.has(j)) return;
-      const open = ctx.direction === "output" && isOpenBranch(resolve(branch, ctx.afterRoot));
-      add(open ? "additive" : widened(ctx), `${key} branch ${label(branch, ctx.afterRoot, j)} added${open ? " (open enum)" : ""}`);
+      const open = node.direction === "output" && isOpenBranch(resolve(branch, node.afterRoot));
+      node.add(open ? "additive" : widened(node), `${key} branch ${label(branch, node.afterRoot, j)} added${open ? " (open enum)" : ""}`);
     });
   }
   const a = before.allOf as unknown[] | undefined;
   const b = after.allOf as unknown[] | undefined;
   if (a || b) {
-    if (!a || !b || a.length !== b.length) add("breaking", "allOf changed");
-    else a.forEach((x, i) => compareNode(x, b[i], `${where}&${i}`, ctx));
+    if (!a || !b || a.length !== b.length) node.add("breaking", "allOf changed");
+    else a.forEach((x, i) => compareNode(x, b[i], `${node.where}&${i}`, node));
   }
 }
 
@@ -348,13 +348,13 @@ function label(branch: unknown, root: Schema, i: number): string {
   return tag ? `${tag[0]}=${JSON.stringify(tag[1])}` : `#${i}`;
 }
 
-function compareBounds(before: Schema, after: Schema, add: (k: ChangeKind, m: string) => void, ctx: Ctx): void {
+function compareBounds(before: Schema, after: Schema, node: NodeComparison): void {
   for (const k of [...LOWER_BOUNDS, ...UPPER_BOUNDS]) {
     const [a, b] = [before[k] as number | undefined, after[k] as number | undefined];
     if (a === b) continue;
     const tighter =
       a === undefined || (b !== undefined && (LOWER_BOUNDS.has(k) ? b > a : b < a));
-    add(tighter ? narrowed(ctx) : widened(ctx), `${k} ${a ?? "unset"} -> ${b ?? "unset"}`);
+    node.add(tighter ? narrowed(node) : widened(node), `${k} ${a ?? "unset"} -> ${b ?? "unset"}`);
   }
 }
 
@@ -497,18 +497,3 @@ function isObject(v: unknown): v is Record<string, unknown> {
   return typeof v === "object" && v !== null && !Array.isArray(v);
 }
 
-export function deepEqual(a: unknown, b: unknown): boolean {
-  if (a === b) return true;
-  if (typeof a !== typeof b || a === null || b === null || typeof a !== "object") return false;
-  if (Array.isArray(a) !== Array.isArray(b)) return false;
-  if (Array.isArray(a)) {
-    const bb = b as unknown[];
-    return a.length === bb.length && a.every((x, i) => deepEqual(x, bb[i]));
-  }
-  const ka = Object.keys(a as object);
-  const kb = Object.keys(b as object);
-  return (
-    ka.length === kb.length &&
-    ka.every((k) => Object.hasOwn(b as object, k) && deepEqual((a as Record<string, unknown>)[k], (b as Record<string, unknown>)[k]))
-  );
-}

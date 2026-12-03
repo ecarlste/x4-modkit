@@ -169,7 +169,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
   `unallowed`, other lints are `info` with `why: "lint"`, other layers' lints `not-judged-layer`; no entry ever
   allows a lint.
 - `checkPatches` takes `orders: "default" | "all"` (with `all`, every order `allowedOrders` gives, run ids
-  `default`, `order-2`…) and `stack` as one stack or several judged together (type `PatchStackOptions`; run ids
+  `default`, `order-2`…) and `stack` as one stack or several judged together (type `CheckStackOptions`; run ids
   `stack-1`, `stack-1.order-2`…; the report's `stack` is the first), e.g. an optional dependency `disabled` vs
   the full stack. It judges each merge's diff lints. The `check_patches` tool takes `orders`.
 - `mergedFile` follows the rest of the merge rules. Rule 3: a non-diff file at an existing path appends its
@@ -277,3 +277,34 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
   by default, the loose one with `preferLooseFiles`. A file at `extensions/<folder>/<rel>` patches that copy.
 - Text for another extension (`extensions/<folder>/t/…`) is unread (rule 6): the game reads each
   extension's text only from its own `t/` (x4-headhunter-swi-patch#42).
+
+### Changed
+
+- `x4-modkit`'s runtime dependencies are now only `saxes` and `xpath`: the published JSON Schemas are
+  generated at dev time (zod is a devDependency) and `ALLOWLIST_SCHEMA`, `CHECK_REPORT_SCHEMA` and
+  `LOG_CHECK_REPORT_SCHEMA` are read from the shipped `schemas/` files. `loadAllowlist` validates with a
+  hand-written checker; problem messages are reworded.
+- `JudgeOptions` is renamed `JudgeOutcomesOptions`, after `judgeOutcomes`.
+- `PatchStackOptions` is gone: `checkPatches`, `checkReferences` and `checkLog` all take `CheckStackOptions`.
+- `checkPatches`, `checkReferences` and `checkLog` take `resolveStack` (a `StackResolver`), so a long-lived
+  caller can reuse stacks. The MCP `check_patches`, `check_references` and `read_log` tools now resolve their
+  stacks through the server's cache, and `list_files` and `find_id` results are memoized per stack.
+- `read_log` pages the file-read trace with the findings: each page holds up to `limit` of each.
+- Vanilla's own copies of a path now merge top source first, as an extension's do (#14 L5): the
+  highest-numbered catalog first, the loose file first with `preferLooseFiles`. New inferred rule
+  `vanilla-top-first`.
+- With `orders: "all"`, a check that found more allowed orders than it judges (100 per stack) says so:
+  `CheckReport.ordersTruncated: true`, and a line in `formatReport`.
+- A file that isn't well-formed no longer stops whole-stack operations (real installs ship some, e.g. SWI's
+  `deathstar_01.xml`): `listFiles` lists its path with `unparsed` (type `UnparsedFile`) and no contributions;
+  the id index skips it and lists it in `IdIndex.unparsed` and `FindIdResult.unparsed` (a macro or component
+  whose file it is is `broken: "unparsed-file"`); `checkReferences` skips it unless it is in a judged layer,
+  where the check is `not-checked` with `install-xml-parse`. That error's details gain `layer`. The
+  `list_files` and `find_id` tools report it too.
+- `content.xml` is parsed as XML (saxes) instead of read by regex. A malformed one fails only a stack that
+  needs that layer, with `install-xml-parse` (`gamePath: "content.xml"`); other stacks skip it.
+- `buildIdIndex` returns plain JSON: `IdIndex.definitions` lists every definition of the indexed kinds
+  eagerly (by kind, language, id; winner first) in place of the async `definitions()` and `ids()` methods.
+- The `schema` tool answers a `sel` through the merged file of the default stack (`X4_MOD_PATH`'s mod on top,
+  else vanilla), so a sel can select what the mod adds; XSDs still come from vanilla. A query with both or
+  neither of `path` and `sel` is the new error `schema-invalid-query` `{ given }`, from `schema()` and the tool.

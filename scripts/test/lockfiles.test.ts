@@ -1,11 +1,11 @@
 import { readFileSync } from "node:fs";
-import { fileURLToPath } from "node:url";
+import { join } from "node:path";
 import { describe, expect, test } from "vitest";
 import { classifyContract } from "../contract/classify.ts";
 import { isLockfile, readCommitted } from "../contract/gate.ts";
 import { toolsSnapshot } from "../contract/surface.ts";
 
-const root = fileURLToPath(new URL("../../", import.meta.url));
+const root = join(import.meta.dirname, "../../");
 const committed = readCommitted(root);
 const tools = JSON.parse(committed.get("tools.json")!) as { name: string; outputSchema: unknown }[];
 

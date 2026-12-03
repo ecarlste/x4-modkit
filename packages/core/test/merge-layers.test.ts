@@ -296,6 +296,24 @@ describe("source order within a layer", () => {
       );
     }
   });
+
+  test("vanilla follows the same rule (inferred): its top source's copy first, loose on top with preferLooseFiles", async () => {
+    const PATH = "libraries/x4mk_l5.xml";
+    const copy = (name: string) => `<r><${name}/></r>`;
+    await using install = await fakeInstall({
+      vanilla: layer({ loose: { [PATH]: copy("loose") }, catalogs: [{ [PATH]: copy("one") }, { [PATH]: copy("two") }] }),
+    });
+
+    for (const [preferLooseFiles, order] of [
+      [false, "<two/><one/><loose/>"],
+      [true, "<loose/><two/><one/>"],
+    ] as const) {
+      const file = await mergedFile(await resolveStack(install.path, "vanilla", { preferLooseFiles }), PATH);
+
+      expect(mergedXml(file)).toBe(`<r>${order}</r>`);
+      expect(ruleIds(file)).toContain("vanilla-top-first");
+    }
+  });
 });
 
 describe("extension patching: extensions/<folder>/<rel>", () => {

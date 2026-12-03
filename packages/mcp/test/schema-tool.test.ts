@@ -2,7 +2,7 @@ import { mkdtempDisposable } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, test } from "vitest";
-import { fakeInstall, layer } from "x4-modkit/testing";
+import { contentXml, diff, fakeInstall, layer } from "x4-modkit/testing";
 import { connect } from "./helpers.ts";
 
 const XS = 'xmlns:xs="http://www.w3.org/2001/XMLSchema"';
@@ -89,13 +89,38 @@ describe("schema tool", () => {
     expect(result.structuredContent).toMatchObject({ sel: "//cue/..", path: ["mdscript", "cues"] });
   });
 
-  test("needs exactly one of path and sel", async () => {
+  test("a sel sees the merged file of the default stack: X4_MOD_PATH's mod on top", async () => {
+    await using install = await fakeInstall({
+      vanilla: layer({ catalogs: [{ "libraries/md.xsd": mdXsd, "md/s.xml": '<mdscript name="S"><cues/></mdscript>' }] }),
+      extensions: {
+        x4mk_mod: layer({
+          content: contentXml({ id: "x4mk" }),
+          loose: { "md/s.xml": diff({ op: "add", sel: "/mdscript/cues", content: "<cue/>" }) },
+        }),
+      },
+    });
+    await using mcp = await connect({
+      cwd: install.path,
+      env: { X4_PATH: install.path, X4_MOD_PATH: install.extension("x4mk_mod") },
+    });
+
+    const result = await mcp.call("schema", { file: "md/s.xml", sel: "//cue/.." });
+
+    expect(result.isError).toBeFalsy();
+    expect(result.structuredContent).toMatchObject({ sel: "//cue/..", path: ["mdscript", "cues"] });
+  });
+
+  test("needs exactly one of path and sel: a schema-invalid-query tool error", async () => {
     await using install = await installWithMdXsd();
     await using mcp = await connect({ cwd: install.path, env: { X4_PATH: install.path } });
 
-    for (const args of [{ file: "md" }, { file: "md", path: "/mdscript", sel: "/mdscript" }]) {
+    for (const [args, given] of [
+      [{ file: "md" }, []],
+      [{ file: "md", path: "/mdscript", sel: "/mdscript" }, ["path", "sel"]],
+    ] as const) {
       const result = await mcp.client.callTool({ name: "schema", arguments: args });
       expect(result.isError).toBe(true);
+      expect(result.structuredContent).toMatchObject({ error: { code: "schema-invalid-query", details: { given } } });
     }
   });
 

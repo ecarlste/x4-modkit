@@ -12,9 +12,10 @@ import { gamePathOf } from "./merge/list-files.ts";
 import {
   languageFileLanguage,
   mergeDocument,
+  unparsedFile,
 } from "./merge/merged-file.ts";
 import { mergedText, type MergedText } from "./merge/text.ts";
-import type { Location } from "./merge/types.ts";
+import type { Location, UnparsedFile } from "./merge/types.ts";
 import { listSourceFiles } from "./sources.ts";
 import type { Stack } from "./stack.ts";
 import {
@@ -47,10 +48,10 @@ export type Definition = {
   entry?: { at: Location; path: string; name: string; value: string };
   /**
    * A broken definition: the index entry names a file no layer has
-   * (`missing-file`), or one that doesn't define the id (`not-in-file`).
-   * `at` and `path` are then the entry's.
+   * (`missing-file`), one that doesn't define the id (`not-in-file`), or one
+   * that isn't well-formed (`unparsed-file`). `at` and `path` are then the entry's.
    */
-  broken?: "missing-file" | "not-in-file";
+  broken?: "missing-file" | "not-in-file" | "unparsed-file";
   /** Text: the language (`"044"`) this definition is in. */
   language?: string;
 };
@@ -93,8 +94,35 @@ export type BuildIdIndexOptions = {
   languages?: string[];
 };
 
-/** Where every id of the indexed kinds is defined, and every reference to one. Cached per stack. */
+/**
+ * Where every id of the indexed kinds is defined, and every reference to one.
+ * Plain JSON. Cached per stack and options.
+ */
 export type IdIndex = {
+  kinds: IdKindName[];
+  scope: string[];
+  /** The text languages indexed, sorted. */
+  languages: string[];
+  /** Every reference found, by game path, then document order. */
+  references: Reference[];
+  /**
+   * Every definition of every indexed id (broken ones included): by kind in
+   * `kinds` order, then (text) language, then id sorted as {@link findId}
+   * lists near matches; each id's winner first, then its shadowed duplicates.
+   * Text: the last write first, earlier writes after it in write order.
+   */
+  definitions: Definition[];
+  /** Files that aren't well-formed XML: skipped, their definitions and references unread. */
+  unparsed: UnparsedFile[];
+};
+
+/**
+ * The id index as {@link findId} and the reference check use it: definitions
+ * looked up per id, index kinds' files read when first needed. Internal.
+ */
+export type LazyIdIndex = {
+  /** Files skipped as not well-formed so far (index kinds' files are read when first needed). */
+  unparsed: UnparsedFile[];
   kinds: IdKindName[];
   scope: string[];
   /** The text languages indexed, sorted. */
@@ -147,23 +175,51 @@ export type IdKindMatch = {
 };
 
 /** The result of `findId`, grouped by id kind because ids collide across kinds. Plain JSON. */
-export type FindIdResult = { id: string; kinds: IdKindMatch[] };
+export type FindIdResult = {
+  id: string;
+  kinds: IdKindMatch[];
+  /** Files skipped as not well-formed: an answer may miss what they define or reference. Absent when none. */
+  unparsed?: UnparsedFile[];
+};
 
 const NEAR_MATCHES = 5;
-const indexes = new WeakMap<Stack, Map<string, Promise<IdIndex>>>();
+const indexes = new WeakMap<Stack, Map<string, Promise<LazyIdIndex>>>();
+const plainIndexes = new WeakMap<LazyIdIndex, Promise<IdIndex>>();
 
 /**
  * Builds the id index over the requested kinds: every definition from the
  * merged files each kind row names, and every reference in the merged files
  * under `scope`. Text definitions come from the merged text of each language
  * (rule 4), and with `t` in scope, the text entries are read for nested refs.
+ * A file that isn't well-formed is skipped and listed in `unparsed`.
  * Built on first use and cached per stack. Throws `id-unknown-kind`,
  * `text-invalid-language`, `install-xml-parse` and the install read errors.
  */
-export function buildIdIndex(
+export async function buildIdIndex(stack: Stack, options: BuildIdIndexOptions = {}): Promise<IdIndex> {
+  const index = await idIndex(stack, options);
+  let plain = plainIndexes.get(index);
+  if (!plain) plainIndexes.set(index, (plain = listDefinitions(index)));
+  return plain;
+}
+
+/** Every definition of a lazy index, eagerly, as plain data. */
+async function listDefinitions(index: LazyIdIndex): Promise<IdIndex> {
+  const definitions: Definition[] = [];
+  for (const kind of index.kinds) {
+    const languages = "perLanguage" in kindRow(kind).definition ? index.languages : [undefined];
+    for (const language of languages) {
+      for (const id of await index.ids(kind, language)) definitions.push(...(await index.definitions(kind, id, language)));
+    }
+  }
+  const { kinds, scope, languages, references } = index;
+  return { kinds, scope, languages, references, definitions, unparsed: [...index.unparsed] };
+}
+
+/** The lazy id index {@link buildIdIndex} lists, cached per stack and options. Internal. */
+export function idIndex(
   stack: Stack,
   options: BuildIdIndexOptions = {},
-): Promise<IdIndex> {
+): Promise<LazyIdIndex> {
   const kinds =
     options.kinds === undefined ? ID_KINDS : options.kinds.map(kindRow);
   const scope = [
@@ -219,7 +275,7 @@ export async function findId(
 ): Promise<FindIdResult> {
   const rows: readonly IdKind[] =
     options.kind === undefined ? ID_KINDS : [kindRow(options.kind)];
-  const index = await buildIdIndex(stack, {
+  const index = await idIndex(stack, {
     ...(options.scope === undefined ? {} : { scope: options.scope }),
     ...(options.languages === undefined
       ? {}
@@ -285,7 +341,7 @@ export async function findId(
       if (match.nearMatches!.length > 0) matches.push(match);
     }
   }
-  return { id, kinds: matches };
+  return index.unparsed.length > 0 ? { id, kinds: matches, unparsed: [...index.unparsed] } : { id, kinds: matches };
 }
 
 function kindRow(kind: string): IdKind {
@@ -353,7 +409,7 @@ async function build(
   kinds: readonly IdKind[],
   scope: string[],
   requestedLanguages: string[] | undefined,
-): Promise<IdIndex> {
+): Promise<LazyIdIndex> {
   const text = kinds.find((k) => "perLanguage" in k.definition);
   const plain = kinds.filter(
     (k) => !("index" in k.definition) && !("perLanguage" in k.definition),
@@ -382,8 +438,24 @@ async function build(
     kinds.map((k) => [k.kind, new Map()]),
   );
   const references: Reference[] = [];
+  // A file that isn't well-formed is skipped and listed: one broken file
+  // elsewhere in the stack must not stop the whole index.
+  const unparsed: UnparsedFile[] = [];
+  const merge = async (gamePath: string) => {
+    try {
+      return (await mergeDocument(stack, gamePath)).doc;
+    } catch (error) {
+      const file = unparsedFile(error);
+      if (!file) throw error;
+      if (!unparsed.some((u) => u.layer === file.layer && u.source === file.source && u.gamePath === file.gamePath)) {
+        unparsed.push(file);
+      }
+      return "unparsed" as const;
+    }
+  };
   for (const gamePath of paths) {
-    const { doc } = await mergeDocument(stack, gamePath);
+    const doc = await merge(gamePath);
+    if (doc === "unparsed") continue;
     if (!doc) continue;
     for (const row of defines(gamePath))
       collectDefinitions(doc, row, definitions.get(row.kind)!);
@@ -414,13 +486,14 @@ async function build(
     entries.set(row.kind, await readIndex(stack, row.definition.index!));
   const files = new Map<
     string,
-    Promise<Map<string, Definition[]> | undefined>
+    Promise<Map<string, Definition[]> | undefined | "unparsed">
   >();
   const fileDefinitions = (row: IdKind, file: string) => {
     const key = `${row.kind}\0${file}`;
     let found = files.get(key);
     if (!found) {
-      found = mergeDocument(stack, file).then(({ doc }) => {
+      found = merge(file).then((doc) => {
+        if (doc === "unparsed") return doc;
         if (!doc) return undefined;
         const map = new Map<string, Definition[]>();
         collectDefinitions(doc, row, map);
@@ -455,6 +528,7 @@ async function build(
     if (exact) {
       const defs = await fileDefinitions(row, exact.file);
       if (!defs) return brokenAt(exact, "missing-file");
+      if (defs === "unparsed") return brokenAt(exact, "unparsed-file");
       return defs.has(id)
         ? withEntry(defs.get(id)!, exact)
         : brokenAt(exact, "not-in-file");
@@ -466,14 +540,12 @@ async function build(
       ...globs.filter((g) => g.name === "*"),
     ]) {
       const defs = await fileDefinitions(row, e.file);
-      if (defs?.has(id)) return withEntry(defs.get(id)!, e);
+      if (defs instanceof Map && defs.has(id)) return withEntry(defs.get(id)!, e);
     }
     const glob = globs.find((g) => g.name !== "*");
     if (!glob) return [];
-    return brokenAt(
-      glob,
-      (await fileDefinitions(row, glob.file)) ? "not-in-file" : "missing-file",
-    );
+    const defs = await fileDefinitions(row, glob.file);
+    return brokenAt(glob, defs === "unparsed" ? "unparsed-file" : defs ? "not-in-file" : "missing-file");
   };
 
   const idLists = new Map<string, Promise<string[]>>();
@@ -484,6 +556,7 @@ async function build(
         ? [language.padStart(3, "0")]
         : [];
   return {
+    unparsed,
     kinds: kinds.map((k) => k.kind),
     scope,
     languages,
@@ -521,10 +594,11 @@ async function build(
           const ids = new Set<string>();
           for (const e of entries.get(kind) ?? []) {
             if (!e.pattern) ids.add(e.name);
-            else
-              for (const name of (await fileDefinitions(row, e.file))?.keys() ??
-                [])
+            else {
+              const defs = await fileDefinitions(row, e.file);
+              for (const name of defs instanceof Map ? defs.keys() : [])
                 if (e.pattern.test(name)) ids.add(name);
+            }
           }
           return [...ids].sort();
         })();

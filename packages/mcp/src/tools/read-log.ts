@@ -1,21 +1,9 @@
-import { fromJsonSchema, type JsonSchemaType, type McpServer } from "@modelcontextprotocol/server";
-import { checkLog, formatReport, LOG_CHECK_REPORT_SCHEMA, type LogCheckReport } from "x4-modkit";
+import type { McpServer } from "@modelcontextprotocol/server";
+import { checkLog, LOG_CHECK_REPORT_SCHEMA, type LogCheckReport } from "x4-modkit";
 import { z } from "zod";
 import type { ToolContext } from "../server.ts";
-import { decodeCursor, encodeCursor } from "./check-patches.ts";
+import { checkInput, checkOptions, pageReport, pagedReportSchema } from "./check-tool.ts";
 import { withModkitErrors } from "./errors.ts";
-import { stackInput } from "./stack.ts";
-
-const DEFAULT_LIMIT = 50;
-
-/** The log check report schema plus `nextCursor`. */
-const pagedLogReportSchema = {
-  ...LOG_CHECK_REPORT_SCHEMA,
-  properties: {
-    ...(LOG_CHECK_REPORT_SCHEMA.properties as Record<string, unknown>),
-    nextCursor: { type: "string", description: "Pass as cursor for the next page of findings; absent at the end." },
-  },
-} as JsonSchemaType;
 
 const scopeInput = z
   .union([
@@ -44,49 +32,29 @@ export function registerReadLogTool(server: McpServer, context: ToolContext): vo
         "check report with the log header (start time, game version) and, with trace, the file-read trace; " +
         "findings are paged.",
       inputSchema: z.object({
+        ...checkInput,
         path: z.string().optional().describe("The debug log. Default X4_LOG."),
-        stack: stackInput,
         scope: scopeInput,
-        labels: z.array(z.string()).optional().describe("Opaque labels matched against allowlist entries' when.labels."),
         levels: z.array(z.string()).optional().describe('The levels judged: "error", "warning", "info". Default ["error"].'),
-        trace: z.boolean().optional().describe("Add the file-read trace of the scope: every file signature line, in order."),
-        allowlist: z.string().optional().describe("The allowlist file. Default: x4-allowlist.json at the repo root."),
-        limit: z.number().int().min(1).optional().describe(`Findings per page (default ${DEFAULT_LIMIT}).`),
-        cursor: z.string().optional().describe("A nextCursor from an earlier call with the same arguments."),
+        trace: z
+          .boolean()
+          .optional()
+          .describe("Add the file-read trace of the scope: every file signature line, in order, paged with the findings."),
       }),
-      outputSchema: fromJsonSchema<LogCheckReport & { nextCursor?: string }>(pagedLogReportSchema),
+      outputSchema: pagedReportSchema<LogCheckReport>(LOG_CHECK_REPORT_SCHEMA),
       annotations: { readOnlyHint: true, openWorldHint: false },
     },
-    ({ path, stack: options, scope, labels, levels, trace, allowlist, limit = DEFAULT_LIMIT, cursor }) =>
+    (args) =>
       withModkitErrors(async () => {
         const report = await checkLog({
-          cwd: context.cwd,
-          args: context.args,
-          env: context.env,
-          pathHost: context.pathHost,
-          path: path === undefined ? undefined : context.nativePath(path),
-          stack: options && {
-            ...options,
-            top: options.top === undefined ? undefined : context.nativePath(options.top),
-            extraLayers: options.extraLayers?.map(context.nativePath),
-          },
-          scope,
-          labels,
-          levels,
-          trace,
-          allowlist: allowlist === undefined ? undefined : context.nativePath(allowlist),
+          ...checkOptions(context, args),
+          path: args.path === undefined ? undefined : context.nativePath(args.path),
+          scope: args.scope,
+          labels: args.labels,
+          levels: args.levels,
+          trace: args.trace,
         });
-        const start = cursor === undefined ? 0 : decodeCursor(cursor, report.findings.length);
-        const end = start + limit;
-        const page: LogCheckReport & { nextCursor?: string } = { ...report, findings: report.findings.slice(start, end) };
-        if (end < report.findings.length) page.nextCursor = encodeCursor(end, report.findings.length);
-        const log = report.log;
-        const text = [
-          formatReport(page),
-          ...(log ? [`log: ${log.path} (started ${log.header.started ?? "unknown"}, game ${log.header.gameVersion ?? "unknown"})`] : []),
-          ...(log?.trace ? [`file-read trace: ${log.trace.length} reads`] : []),
-          ...(page.nextCursor ? [`more findings: pass cursor ${page.nextCursor}`] : []),
-        ].join("\n");
+        const { page, text } = pageReport(report, args.limit, args.cursor);
         return { content: [{ type: "text", text }], structuredContent: page };
       }),
   );

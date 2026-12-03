@@ -1,9 +1,12 @@
 import type { McpServer } from "@modelcontextprotocol/server";
 import {
+  CHECK_REPORT_SCHEMA,
   requireConfigKey,
   resolveConfig,
   summarizeStack,
   VANILLA_ID,
+  type CheckStackOptions,
+  type ResolvedConfig,
   type Stack,
   type StackSummary,
 } from "x4-modkit";
@@ -34,26 +37,10 @@ export const stackInput = z
   })
   .optional();
 
-const dependency = z.object({ id: z.string(), optional: z.boolean() });
-
-/** The stack summary every stack-based result repeats. */
-export const stackSummary = z.object({
-  install: z.string(),
-  top: z.string(),
-  gameVersion: z.string(),
-  order: z.array(z.string()),
-  orderVerified: z.boolean(),
-  preferLooseFiles: z.boolean(),
-  layers: z.array(
-    z.object({
-      id: z.string(),
-      version: z.string(),
-      folder: z.string(),
-      dependencies: z.array(dependency),
-      sources: z.array(z.string()),
-    }),
-  ),
-}) satisfies z.ZodType<StackSummary>;
+/** The stack summary every stack-based result repeats: core's schema for a check report's `stack`. */
+export const stackSummary = z.fromJSONSchema(
+  (CHECK_REPORT_SCHEMA.properties as Record<string, Parameters<typeof z.fromJSONSchema>[0]>).stack!,
+) as z.ZodType<StackSummary>;
 
 /**
  * Resolves the stack a tool's `stack` argument names: `X4_PATH` from config,
@@ -64,18 +51,24 @@ export const stackSummary = z.object({
 export async function stackFromInput(context: ToolContext, options: z.infer<typeof stackInput>): Promise<Stack> {
   const config = resolveConfig(context.cwd, context);
   const install = requireConfigKey(config, "X4_PATH");
-  const top =
-    options?.top === undefined
-      ? config.keys.X4_MOD_PATH || config.modCandidates.length > 1
-        ? requireConfigKey(config, "X4_MOD_PATH")
-        : VANILLA_ID
-      : context.nativePath(options.top);
-  return context.stacks.stack(install, top, {
-    extraLayers: options?.extraLayers?.map(context.nativePath),
-    disabled: options?.disabled,
-    order: options?.order,
-    preferLooseFiles: options?.preferLooseFiles,
-  });
+  const { top = defaultTop(config), ...rest } = nativeStackOptions(context, options) ?? {};
+  return context.stacks.stack(install, top, rest);
+}
+
+/** The top layer when the `stack` argument names none: `X4_MOD_PATH`, else vanilla. */
+export function defaultTop(config: ResolvedConfig): string {
+  return config.keys.X4_MOD_PATH || config.modCandidates.length > 1 ? requireConfigKey(config, "X4_MOD_PATH") : VANILLA_ID;
+}
+
+/** A `stack` argument with its paths (`top`, `extraLayers`) made native. */
+export function nativeStackOptions(context: ToolContext, options: z.infer<typeof stackInput>): CheckStackOptions | undefined {
+  return (
+    options && {
+      ...options,
+      top: options.top === undefined ? undefined : context.nativePath(options.top),
+      extraLayers: options.extraLayers?.map(context.nativePath),
+    }
+  );
 }
 
 export function registerStackTool(server: McpServer, context: ToolContext): void {

@@ -71,13 +71,12 @@ export function checkLog(options: CheckLogOptions): Promise<LogCheckReport>;
 // @public (undocumented)
 export type CheckLogOptions = ResolveConfigOptions & Omit<JudgeLogOptions, "stack"> & {
     cwd: string;
-    stack?: ResolveStackOptions & {
-        top?: string;
-    };
+    stack?: CheckStackOptions;
     allowlist?: string | Allowlist;
     path?: string;
     scope?: LogScope;
     trace?: boolean;
+    resolveStack?: StackResolver;
 };
 
 // @public
@@ -87,11 +86,12 @@ export type CheckName = "patches" | "log" | "references" | (string & {});
 export function checkPatches(options: CheckPatchesOptions): Promise<CheckReport>;
 
 // @public (undocumented)
-export type CheckPatchesOptions = ResolveConfigOptions & JudgeOptions & {
+export type CheckPatchesOptions = ResolveConfigOptions & JudgeOutcomesOptions & {
     cwd: string;
-    stack?: PatchStackOptions | PatchStackOptions[];
+    stack?: CheckStackOptions | CheckStackOptions[];
     orders?: "default" | "all";
     allowlist?: string | Allowlist;
+    resolveStack?: StackResolver;
 };
 
 // @public
@@ -110,6 +110,7 @@ export type CheckReferencesOptions = CheckRunsOptions & JudgeReferencesOptions &
     orders?: "default" | "all";
     allowlist?: string | Allowlist;
     scope?: string[];
+    resolveStack?: StackResolver;
 };
 
 // @public
@@ -122,6 +123,7 @@ export type CheckReport = {
     };
     stack?: StackSummary;
     runs: CheckRun[];
+    ordersTruncated?: true;
     findings: Finding[];
     entries: {
         stale: EntryRef[];
@@ -142,6 +144,11 @@ export type CheckReport = {
 export type CheckRun = {
     id: string;
     order: string[];
+};
+
+// @public
+export type CheckStackOptions = ResolveStackOptions & {
+    top?: string;
 };
 
 // @public
@@ -198,7 +205,7 @@ export type Definition = {
         name: string;
         value: string;
     };
-    broken?: "missing-file" | "not-in-file";
+    broken?: "missing-file" | "not-in-file" | "unparsed-file";
     language?: string;
 };
 
@@ -285,6 +292,7 @@ export type FindIdOptions = {
 export type FindIdResult = {
     id: string;
     kinds: IdKindMatch[];
+    unparsed?: UnparsedFile[];
 };
 
 // @public (undocumented)
@@ -333,8 +341,8 @@ export type IdIndex = {
     scope: string[];
     languages: string[];
     references: Reference[];
-    definitions(kind: string, id: string, language?: string): Promise<Definition[]>;
-    ids(kind: string, language?: string): Promise<string[]>;
+    definitions: Definition[];
+    unparsed: UnparsedFile[];
 };
 
 // @public (undocumented)
@@ -375,14 +383,14 @@ export type JudgeLogOptions = {
     levels?: LogLevel[];
 };
 
+// @public
+export function judgeOutcomes(runs: PatchRun[], allowlist: Allowlist, options?: JudgeOutcomesOptions): CheckReport;
+
 // @public (undocumented)
-export type JudgeOptions = {
+export type JudgeOutcomesOptions = {
     judge?: string[];
     labels?: string[];
 };
-
-// @public
-export function judgeOutcomes(runs: PatchRun[], allowlist: Allowlist, options?: JudgeOptions): CheckReport;
 
 // @public
 export function judgeReferences(runs: ReferenceRun[], allowlist: Allowlist, options?: JudgeReferencesOptions): CheckReport;
@@ -428,6 +436,7 @@ export type LayerDependency = {
 export type ListedFile = {
     gamePath: string;
     contributions: FileContribution[];
+    unparsed?: UnparsedFile;
 };
 
 // @public
@@ -619,7 +628,6 @@ export type ModkitErrorCode = keyof ModkitErrorDetailsMap;
 
 // @public
 export interface ModkitErrorDetailsMap {
-    // (undocumented)
     "allowlist-invalid": {
         path: string;
         problems: {
@@ -652,6 +660,7 @@ export interface ModkitErrorDetailsMap {
         path: string;
     };
     "install-xml-parse": {
+        layer?: string;
         source: string;
         gamePath: string;
         line: number;
@@ -670,6 +679,9 @@ export interface ModkitErrorDetailsMap {
         file: string;
         sel: string;
         paths: string[][];
+    };
+    "schema-invalid-query": {
+        given: ("path" | "sel")[];
     };
     "schema-missing-xsd": {
         xsd: string;
@@ -751,9 +763,6 @@ export type PatchRun = {
     outcomes: OpOutcome[];
     lints?: DiffLint[];
 };
-
-// @public
-export type PatchStackOptions = CheckStackOptions;
 
 // @public
 export type PathHost = {
@@ -949,6 +958,9 @@ export type Stack = {
 export function stackFingerprint(stack: Stack): Promise<string>;
 
 // @public
+export type StackResolver = (install: string, top: string, options: ResolveStackOptions) => Promise<Stack>;
+
+// @public
 export type StackSummary = {
     install: string;
     top: string;
@@ -984,6 +996,15 @@ export function toGamePath(path: string): string;
 
 // @public
 export function toNativePath(path: string, host?: PathHost): string;
+
+// @public
+export type UnparsedFile = {
+    layer: string;
+    source: string;
+    gamePath: string;
+    line: number;
+    column: number;
+};
 
 // @public
 export type UnreadFile = {

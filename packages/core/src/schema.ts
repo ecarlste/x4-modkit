@@ -2,7 +2,8 @@ import { ModkitError } from "./errors.ts";
 import { toGamePath } from "./game-path.ts";
 import { mergeDocument } from "./merge/merged-file.ts";
 import { XElement, type XNode } from "./xml/dom.ts";
-import { isAttr, xpathEvaluator, XPathSyntaxError, type Selected } from "./xml/evaluate.ts";
+import { isAttr, XPathSyntaxError, type Selected } from "./xml/evaluate.ts";
+import { createFastEvaluator } from "./xml/fast-path.ts";
 import { readSourceFile } from "./sources.ts";
 import { VANILLA_ID, type Stack } from "./stack.ts";
 import { loadXsdSet, type XsdFile, type XsdNode, type XsdSet } from "./xsd.ts";
@@ -69,12 +70,18 @@ export type SchemaResult = {
  * resolver, not a validator: it follows `include`, named `group`s (nested and
  * recursive), `attributeGroup`s, `complexContent` extensions, `simpleType`s
  * and `documentation`. Element names are not unique, so the lookup walks the
- * path from the root.
+ * path from the root. Throws `schema-invalid-query` unless the query has
+ * exactly one of `path` and `sel`.
  */
 export async function schema(stack: Stack, query: SchemaQuery): Promise<SchemaResult> {
+  const given = (["path", "sel"] as const).filter((k) => (query as Record<string, unknown>)[k] !== undefined);
+  if (given.length !== 1) {
+    throw new ModkitError("schema-invalid-query", { given: [...given] }, "Give exactly one of `path` and `sel`.");
+  }
   const xsd = xsdFor(query.file);
   const set = await baseXsdSet(stack, xsd);
-  const path = "sel" in query ? await selPath(stack, query.file, query.sel) : pathSteps(query.path);
+  const { path: pathArg, sel } = query as { path?: string; sel?: string };
+  const path = sel !== undefined ? await selPath(stack, query.file, sel) : pathSteps(pathArg!);
   const element = walk(set, xsd, path);
   const content = contentOf(set, element);
   return {
@@ -82,7 +89,7 @@ export async function schema(stack: Stack, query: SchemaQuery): Promise<SchemaRe
     xsd,
     gameVersion: stack.gameVersion,
     path,
-    ...("sel" in query ? { sel: query.sel } : {}),
+    ...(sel !== undefined ? { sel } : {}),
     ...optional("documentation", documentationOf(element) ?? typeDocumentation(set, element)),
     attributes: content.attributes,
     children: content.children,
@@ -171,11 +178,12 @@ async function selPath(stack: Stack, file: string, sel: string): Promise<string[
   const unsupported = (reason: string) =>
     new ModkitError("schema-unsupported-sel", { sel, reason }, `Can't resolve sel ${sel}: ${reason}`);
   const gamePath = toGamePath(file);
-  const doc = /\.xml$/.test(gamePath) ? (await mergeDocument(stack, gamePath)).doc : undefined;
+  const evaluator = createFastEvaluator();
+  const doc = /\.xml$/.test(gamePath) ? (await mergeDocument(stack, gamePath, { evaluator })).doc : undefined;
   if (doc === undefined) return selToPath(sel);
   let nodes: Selected[];
   try {
-    const value = xpathEvaluator.evaluate(sel, doc);
+    const value = evaluator.evaluate(sel, doc);
     if (!("nodes" in value)) throw unsupported("it is not a node-set");
     nodes = value.nodes;
   } catch (error) {

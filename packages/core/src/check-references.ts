@@ -1,7 +1,7 @@
-import { refMatches, type Allowlist, type AllowlistEntry, type RefMatcher } from "./allowlist.ts";
-import { checkAllowlist, resolveCheckStacks, stackRuns, type CheckRunsOptions, type CheckStackOptions } from "./check-runs.ts";
-import { isModkitError } from "./errors.ts";
-import { buildIdIndex, type IdIndex, type Reference } from "./id-index.ts";
+import { hasMatcher, refMatches, type Allowlist, type AllowlistEntry } from "./allowlist.ts";
+import { checkAllowlist, resolveCheckStacks, stackRuns, type CheckRunsOptions, type CheckStackOptions, type StackResolver } from "./check-runs.ts";
+import { isModkitError, ModkitError } from "./errors.ts";
+import { idIndex, type LazyIdIndex, type Reference } from "./id-index.ts";
 import { ID_KINDS } from "./id-kinds.ts";
 import { buildReport, entryRef, EntryUsage, FindingSet, notCheckedReport, type CheckReport, type Finding } from "./report.ts";
 import { summarizeStack, type StackSummary } from "./stack.ts";
@@ -75,7 +75,7 @@ export function judgeReferences(runs: ReferenceRun[], allowlist: Allowlist, opti
 
   function judgeOne(reference: Reference, active: { entry: AllowlistEntry; index: number }[]): Pick<Finding, "verdict" | "why" | "entry"> {
     if (!judged.has(reference.at.layer)) return { verdict: "info", why: "not-judged-layer" };
-    const match = active.find((e) => "ref" in e.entry && refMatches(e.entry.ref as RefMatcher, reference));
+    const match = active.find((e) => hasMatcher(e.entry, "ref") && refMatches(e.entry.ref, reference));
     if (!match) return { verdict: "unallowed" };
     usage.use(match.index);
     return { verdict: "allowed", entry: entryRef(match.entry, match.index) };
@@ -101,6 +101,8 @@ export type CheckReferencesOptions = CheckRunsOptions &
     allowlist?: string | Allowlist;
     /** Top-level folders references are read from, as for `buildIdIndex`. Default `md`, `aiscripts`, `libraries`, `index`, `t` (text entries, read in `languages` only). */
     scope?: string[];
+    /** How each stack is resolved. Default `resolveStack`. */
+    resolveStack?: StackResolver;
   };
 
 /**
@@ -109,7 +111,9 @@ export type CheckReferencesOptions = CheckRunsOptions &
  * the run's definitions, and judges the dangling ones ({@link judgeReferences}).
  * References are read from merged files, so a reference a judged layer's diff
  * adds to a base file is that layer's, and one built from a variable is no
- * reference. Run ids as for `checkPatches`. Never throws an expected failure:
+ * reference. A file that isn't well-formed is skipped, unless it is in a
+ * judged layer: then the check is `not-checked` with `install-xml-parse`.
+ * Run ids as for `checkPatches`. Never throws an expected failure:
  * a `ModkitError` becomes `not-checked` with its code and details as
  * `reason`, and `nothing-to-check` when no judged layer holds a reference in
  * any run.
@@ -124,14 +128,22 @@ export async function checkReferences(options: CheckReferencesOptions): Promise<
     const languages = (options.languages ?? DEFAULT_LANGUAGES).map((l) => (/^\d{1,3}$/.test(l) ? l.padStart(3, "0") : l));
 
     const runs: ReferenceRun[] = [];
+    let ordersTruncated = false;
     let anyJudged = false;
     for (const [s, checked] of stacks.entries()) {
-      for (const { id, stack: run } of await stackRuns(install, checked, s, stacks.length, options.orders)) {
-        const index = await buildIdIndex(run, { languages, ...(options.scope === undefined ? {} : { scope: options.scope }) });
+      const { runs: stackRunList, truncated } = await stackRuns(install, checked, s, stacks.length, options.orders, options.resolveStack);
+      ordersTruncated ||= truncated;
+      for (const { id, stack: run } of stackRunList) {
+        const index = await idIndex(run, { languages, ...(options.scope === undefined ? {} : { scope: options.scope }) });
         const references: ResolvedReference[] = [];
         for (const reference of index.references) {
           if (judge.includes(reference.at.layer)) anyJudged = true;
           references.push({ reference, defined: await resolve(index, reference, languages) });
+        }
+        // A judged layer's file that isn't well-formed can't be judged; other layers' are skipped.
+        const broken = index.unparsed.find((u) => judge.includes(u.layer));
+        if (broken) {
+          throw new ModkitError("install-xml-parse", broken, `${broken.gamePath} (${broken.layer}, ${broken.source}) is not well-formed`);
         }
         runs.push({ id, stack: summarizeStack(run), references });
       }
@@ -139,6 +151,7 @@ export async function checkReferences(options: CheckReferencesOptions): Promise<
     if (!anyJudged) return notCheckedReport("references", { code: "nothing-to-check", details: { judge } }, summary);
     const report = judgeReferences(runs, allowlist, { judge, labels: options.labels, languages });
     report.stack = summary;
+    if (ordersTruncated) report.ordersTruncated = true;
     return report;
   } catch (error) {
     if (isModkitError(error)) return notCheckedReport("references", error, summary);
@@ -154,7 +167,7 @@ const PER_LANGUAGE_KINDS = new Set<string>(ID_KINDS.filter((k) => "perLanguage" 
  * `languages`, or only in its own language when the reference is nested in a
  * text entry (`reference.language`).
  */
-async function resolve(index: IdIndex, reference: Reference, languages: string[]): Promise<ResolvedReference["defined"]> {
+async function resolve(index: LazyIdIndex, reference: Reference, languages: string[]): Promise<ResolvedReference["defined"]> {
   const defined = async (language?: string) =>
     (await index.definitions(reference.kind, reference.id, language)).some((d) => d.broken === undefined);
   if (!PER_LANGUAGE_KINDS.has(reference.kind)) return defined();

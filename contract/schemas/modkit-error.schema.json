@@ -16,6 +16,7 @@
             "install-xml-parse",
             "invalid-cursor",
             "merge-bad-sel",
+            "schema-invalid-query",
             "schema-unknown-file",
             "schema-missing-xsd",
             "schema-unknown-path",

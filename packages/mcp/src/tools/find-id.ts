@@ -2,7 +2,6 @@ import type { McpServer } from "@modelcontextprotocol/server";
 import {
   findId,
   ID_KINDS,
-  ModkitError,
   summarizeStack,
   type Definition,
   type Reference,
@@ -10,10 +9,11 @@ import {
 import { z } from "zod";
 import type { ToolContext } from "../server.ts";
 import { withModkitErrors } from "./errors.ts";
+import { unparsedFile } from "./list-files.ts";
 import { idKind } from "./open-enum.ts";
+import { cursorInput, decodeCursor, DEFAULT_LIMIT, encodeCursor, limitInput } from "./paging.ts";
 import { stackFromInput, stackInput, stackSummary } from "./stack.ts";
 
-const DEFAULT_LIMIT = 50;
 
 const location = z.object({
   layer: z.string(),
@@ -39,10 +39,10 @@ const definition = z.object({
       "Macro and component: the index entry naming the file (name is the id, a glob or *).",
     ),
   broken: z
-    .enum(["missing-file", "not-in-file"])
+    .enum(["missing-file", "not-in-file", "unparsed-file"])
     .optional()
     .describe(
-      "The index entry's file is missing or doesn't define the id; at and path are the entry's.",
+      "The index entry's file is missing, doesn't define the id, or isn't well-formed; at and path are the entry's.",
     ),
   language: z
     .string()
@@ -110,6 +110,10 @@ const output = z.object({
         .describe("With no definition: up to 5 defined ids close to this one."),
     }),
   ),
+  unparsed: z
+    .array(unparsedFile)
+    .optional()
+    .describe("Files skipped as not well-formed: the answer may miss what they define or reference."),
   nextCursor: z
     .string()
     .optional()
@@ -117,9 +121,6 @@ const output = z.object({
       "Pass as cursor for the next page of references; absent at the end.",
     ),
 });
-
-/** Where the next page starts in the references of every kind, in order, and how many there were. */
-type Position = { r: number; n: number };
 
 export function registerFindIdTool(
   server: McpServer,
@@ -155,18 +156,8 @@ export function registerFindIdTool(
           .describe(
             'Text languages, e.g. ["044"] (default: every language the stack ships).',
           ),
-        limit: z
-          .number()
-          .int()
-          .min(1)
-          .optional()
-          .describe(`References per page (default ${DEFAULT_LIMIT}).`),
-        cursor: z
-          .string()
-          .optional()
-          .describe(
-            "A nextCursor from an earlier call with the same arguments.",
-          ),
+        limit: limitInput("References"),
+        cursor: cursorInput,
         stack: stackInput,
       }),
       outputSchema: output,
@@ -183,13 +174,16 @@ export function registerFindIdTool(
     }) =>
       withModkitErrors(async () => {
         const stack = await stackFromInput(context, options);
-        const found = await findId(stack, id, {
-          ...(kind === undefined ? {} : { kind }),
-          ...(scope === undefined ? {} : { scope }),
-          ...(languages === undefined ? {} : { languages }),
-        });
+        const found = await context.stacks.memo(stack, "find_id", [id, kind ?? null, scope ?? null, languages ?? null], () =>
+          findId(stack, id, {
+            ...(kind === undefined ? {} : { kind }),
+            ...(scope === undefined ? {} : { scope }),
+            ...(languages === undefined ? {} : { languages }),
+          }),
+        );
         const total = found.kinds.reduce((n, k) => n + k.references.length, 0);
-        const start = cursor === undefined ? 0 : decodeCursor(cursor, total);
+        // Cursor: r, where the next page starts in the references of every kind, in order; n, how many there were.
+        const start = cursor === undefined ? 0 : decodeCursor(cursor, ["r", "n"], (p) => p.n === total && p.r <= total).r;
         const end = Math.min(start + limit, total);
 
         let offset = 0;
@@ -210,6 +204,7 @@ export function registerFindIdTool(
           stack: summarizeStack(stack),
           id,
           kinds,
+          ...(found.unparsed ? { unparsed: found.unparsed } : {}),
           ...(end < total
             ? { nextCursor: encodeCursor({ r: end, n: total }) }
             : {}),
@@ -230,33 +225,14 @@ export function registerFindIdTool(
                 `  ${r.at.layer} ${r.at.gamePath} ${r.path} ${r.attribute === undefined ? "text" : `@${r.attribute}`}="${r.value}" (${r.via})`,
             ),
           ]),
+          ...(found.unparsed ?? []).map(
+            (u) => `skipped, not well-formed: ${u.layer} ${u.source} ${u.gamePath} line ${u.line}`,
+          ),
           ...(result.nextCursor
             ? [`more references: pass cursor ${result.nextCursor}`]
             : []),
         ].join("\n");
         return { content: [{ type: "text", text }], structuredContent: result };
       }),
-  );
-}
-
-function encodeCursor(position: Position): string {
-  return Buffer.from(JSON.stringify(position)).toString("base64url");
-}
-
-/** The reference offset a cursor names; `invalid-cursor` if it isn't one this query returned for `total` references. */
-function decodeCursor(cursor: string, total: number): number {
-  try {
-    const p = JSON.parse(
-      Buffer.from(cursor, "base64url").toString(),
-    ) as Partial<Position>;
-    if (Number.isInteger(p.r) && p.n === total && p.r! >= 0 && p.r! <= total)
-      return p.r!;
-  } catch {
-    // Not base64url JSON.
-  }
-  throw new ModkitError(
-    "invalid-cursor",
-    { cursor },
-    `cursor ${JSON.stringify(cursor)} is not one this query returned`,
   );
 }

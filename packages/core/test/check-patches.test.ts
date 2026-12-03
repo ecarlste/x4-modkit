@@ -328,6 +328,24 @@ describe("checkPatches", () => {
       expect(all.entries).toEqual({ stale: [], unused: [], inactive: [{ index: 3, reason: "9.00" }] });
       expect(all.counts).toMatchObject({ unallowed: 0, allowed: 3, stale: 0, inactive: 1 });
     });
+
+    test("with more allowed orders than the cap (100 per stack), the report says it judged only the first ones", async () => {
+      const peer = (id: string) => layer({ content: contentXml({ id }), loose: { [`md/${id}.xml`]: "<r/>" } });
+      await using fixture = await fakeInstall({
+        vanilla: layer({ catalogs: [{ "md/a.xml": "<r/>" }] }),
+        extensions: { m1: layer({ content: contentXml({ id: "m1" }), loose: { "md/a.xml": diff({ op: "add", sel: "/r", content: "<x/>" }) } }), m2: peer("m2"), m3: peer("m3"), m4: peer("m4"), m5: peer("m5") },
+      });
+      const options = { cwd: fixture.path, env: { X4_PATH: fixture.path }, stack: { top: "m1", extraLayers: ["m2", "m3", "m4", "m5"] } };
+
+      const all = await checkPatches({ ...options, orders: "all" });
+      const two = await checkPatches({ ...options, stack: { top: "m1", extraLayers: ["m2"] }, orders: "all" });
+
+      expect(all.runs).toHaveLength(100);
+      expect(all.ordersTruncated).toBe(true);
+      expect(formatReport(all)).toMatch(/only the first 100/);
+      expect(two).not.toHaveProperty("ordersTruncated");
+      validate(all);
+    });
   });
 
   describe("two stacks judged together", () => {
