@@ -29,15 +29,70 @@ export const MERGE_RULES = [
   {
     id: "3",
     summary:
-      "A non-diff XML file at an existing path appends its root children under the root below, keeping the lower root's attributes.",
+      "A non-diff XML file at an existing path appends its root children under the root below, keeping the lower root's attributes. Consumers resolve duplicates by first definition wins, silently; a losing copy is shadowed.",
     status: "verified",
-    evidence: "#14 L2, #24 A1, #29 S1 (libraries/, aiscripts/, assets/)",
+    evidence: "#14 L2 (libraries/ wares by id), #24 A1 (aiscripts/), #29 S1/S2/S2p (assets/ macros); merge-layers.test.ts",
   },
   {
     id: "3-inferred-path",
-    summary: "Rule 3 at a path outside libraries/, assets/ and aiscripts/ (md/, index/, others).",
+    summary:
+      "Rule 3 where it is not verified: md/ (the MD loader reads only the first <cues>, so the append has no effect), index/, name-keyed libraries, assets/ files other than macros, and any other path.",
     status: "inferred",
     evidence: "#24 M1/M1p/M3 (md: append has no effect); spec Further Notes",
+  },
+  {
+    id: "5",
+    summary:
+      "A subst_ file replaces the file at its game path whole, from the game root, and may target another extension (extensions/<folder>/...). All subst_ replacements apply before every extension's ext_ diffs.",
+    status: "verified",
+    evidence: "#14 L4 plain; #8 (SWI subst_03 replaces a timelines file); merge-layers.test.ts",
+  },
+  {
+    id: "5-loose",
+    summary:
+      "With preferLooseFiles (-prefersinglefiles), a loose file beats a subst_ that targets it: the subst_ contributes nothing.",
+    status: "verified",
+    evidence: "#14 L4 with -prefersinglefiles; merge-layers.test.ts",
+  },
+  {
+    id: "subst-last-wins",
+    summary: "When several subst_ files target one path, the last in load order wins.",
+    status: "inferred",
+    evidence: "#44 (each subst_ replaces whole; no real case known)",
+  },
+  {
+    id: "6",
+    summary:
+      "Unread paths (an extension's ui/addons/<addon>/ui.xml, files in subfolders of md/, libraries/, t/) contribute nothing and become unread outcomes.",
+    status: "verified",
+    evidence: "#29 U1, #35 S1; merge-layers.test.ts",
+  },
+  {
+    id: "ext-folder",
+    summary:
+      "A file at extensions/<folder>/<rel> contributes to that extension's own file at <rel> by the same rules, keyed by folder name; the patched file then contributes at the extension's place in the stack.",
+    status: "verified",
+    evidence: "#14 (x4mk_diffpatch patches x4mk_difftarget's md files); #8 (SWI's extensions/ diffs, headhunter C1)",
+  },
+  {
+    id: "ext-diff-file",
+    summary:
+      "A file at extensions/<folder>/<rel> whose target is itself a <diff> patches or appends to that diff document, as the game's file system would.",
+    status: "inferred",
+    evidence: "#44 (by the same-rules wording of ext-folder; no probe)",
+  },
+  {
+    id: "ext-multi-copy",
+    summary:
+      "When an extension ships a path in more than one of its own sources, a file at extensions/<folder>/<rel> patches its highest copy.",
+    status: "inferred",
+    evidence: "#44 (no probe)",
+  },
+  {
+    id: "non-xml",
+    summary: "A file that isn't XML (its game path doesn't end in .xml) is not parsed or merged.",
+    status: "inferred",
+    evidence: "research/rule5-scan (non-XML collisions are not judged)",
   },
   {
     id: "4",

@@ -27,13 +27,19 @@ const location = z.object({
 
 const opOutcome = z.object({
   kind: z.string().describe("An open enum: applied, if-false, no-match, multi-match, orphan, text-replace, bad-pos, …"),
-  op: z.enum(["add", "replace", "remove"]),
+  op: z
+    .enum(["add", "replace", "remove", "append", "file"])
+    .describe('The diff op; "append" for a rule-3 shadowed definition, "file" for an unread file.'),
   sel: z.string(),
   silent: z.boolean(),
   matched: z.number().int().optional(),
   at: location.describe("The op: its layer, source, the diff file's game path and line."),
   target: z.string(),
   opIndex: z.number().int(),
+  definition: z
+    .object({ kind: z.string(), id: z.string(), winner: location })
+    .optional()
+    .describe("For shadowed: the id kind and id that lost, and where the winning definition is."),
 }) satisfies z.ZodType<OpOutcome>;
 
 const output = z.object({

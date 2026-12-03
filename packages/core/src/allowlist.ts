@@ -31,12 +31,33 @@ export type OpMatcher =
  */
 export type LogMatcher = { match: string; example: string };
 
+/**
+ * Where an entry applies. Every given condition must hold in a run for the
+ * entry to be active there; outside its `when` an entry is inactive: it
+ * allows nothing and can't go stale.
+ */
+export type AllowlistWhen = {
+  /**
+   * A game-version range checked against `version.dat`. Versions are dotted
+   * (`8.00`) or as in `version.dat` (`800`). Comparators (`<`, `<=`, `>`,
+   * `>=`, `=` or none) joined by spaces must all hold; `||` separates
+   * alternatives: `>=7.60 <9.00`, `<=7.60 || >=8.00`.
+   */
+  version?: string;
+  /** Content ids that must all be in the run's stack. */
+  layers?: string[];
+  /** Opaque labels that must all be among the caller's `labels`. */
+  labels?: string[];
+};
+
 /** What every entry carries beside its matcher. */
 export type AllowlistEnvelope = {
   /** Why the exception is accepted. Required and non-empty. */
   reason: string;
   /** A URL to the issue that will remove the entry; its presence marks the entry as temporary. */
   issue?: string;
+  /** Where the entry applies. Absent: everywhere. */
+  when?: AllowlistWhen;
 };
 
 /**
@@ -88,6 +109,18 @@ const envelope = {
     .url({ protocol: /^https?$/ })
     .optional()
     .describe("The issue that will remove this entry; its presence marks the entry as temporary."),
+  when: z
+    .strictObject({
+      version: z
+        .string()
+        .refine((s) => parseVersionRange(s) !== undefined, "version must be a range such as \">=7.60 <9.00\" or \"<=7.60 || >=8.00\"")
+        .optional()
+        .describe("A game-version range against version.dat: comparators (<, <=, >, >=, =) joined by spaces, || between alternatives. Versions dotted (8.00) or plain (800)."),
+      layers: z.array(nonEmpty).optional().describe("Content ids that must all be in the stack."),
+      labels: z.array(nonEmpty).optional().describe("Opaque labels that must all be among the caller's labels."),
+    })
+    .optional()
+    .describe("Where the entry applies; outside it the entry is inactive: it allows nothing and can't go stale."),
 };
 const _envelope: SameType<z.infer<z.ZodObject<typeof envelope>>, AllowlistEnvelope> = true;
 
@@ -172,4 +205,66 @@ export function opMatches(
 /** A log matcher as a regex. Internal. */
 export function logRegex(matcher: LogMatcher): RegExp {
   return new RegExp(matcher.match);
+}
+
+/** What an entry's `when` is checked against in one run. Internal. */
+export type WhenContext = { gameVersion: string; layers: readonly string[]; labels: readonly string[] };
+
+/** Whether an entry is active in a run: every condition of its `when` holds. Internal. */
+export function isActive(entry: AllowlistEnvelope, context: WhenContext): boolean {
+  const when = entry.when;
+  if (!when) return true;
+  if (when.layers && !when.layers.every((l) => context.layers.includes(l))) return false;
+  if (when.labels && !when.labels.every((l) => context.labels.includes(l))) return false;
+  if (when.version !== undefined) {
+    const range = parseVersionRange(when.version);
+    const version = parseVersion(context.gameVersion.trim());
+    if (!range || version === undefined) return false;
+    if (!range.some((all) => all.every(({ op, value }) => compare(op, version, value)))) return false;
+  }
+  return true;
+}
+
+type Comparator = { op: "<" | "<=" | ">" | ">=" | "="; value: number };
+
+/** A range as alternatives of comparators that must all hold; undefined if it doesn't parse. */
+function parseVersionRange(text: string): Comparator[][] | undefined {
+  const parsed: Comparator[][] = [];
+  for (const alternative of text.split("||")) {
+    const alt = alternative.trim().replace(/(>=|<=|>|<|=)\s+/g, "$1");
+    if (alt === "") return undefined;
+    const all: Comparator[] = [];
+    for (const token of alt.split(/\s+/)) {
+      const m = /^(>=|<=|>|<|=)?(.*)$/.exec(token)!;
+      const value = parseVersion(m[2]!);
+      if (value === undefined) return undefined;
+      all.push({ op: (m[1] ?? "=") as Comparator["op"], value });
+    }
+    parsed.push(all);
+  }
+  return parsed;
+}
+
+/** `8.00`, `8.0` → 800; `800` (as in version.dat) → 800; `9` → 900. */
+function parseVersion(text: string): number | undefined {
+  const dotted = /^(\d+)\.(\d{1,2})$/.exec(text);
+  if (dotted) return Number(dotted[1]) * 100 + Number(dotted[2]!.padEnd(2, "0"));
+  if (!/^\d+$/.test(text)) return undefined;
+  const n = Number(text);
+  return n < 100 ? n * 100 : n;
+}
+
+function compare(op: Comparator["op"], a: number, b: number): boolean {
+  switch (op) {
+    case "<":
+      return a < b;
+    case "<=":
+      return a <= b;
+    case ">":
+      return a > b;
+    case ">=":
+      return a >= b;
+    case "=":
+      return a === b;
+  }
 }

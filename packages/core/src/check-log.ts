@@ -1,7 +1,6 @@
 import { join } from "node:path";
 import { ALLOWLIST_FILE, loadAllowlist, logRegex, type Allowlist, type LogMatcher } from "./allowlist.ts";
-import { stackFromConfig, type CheckPatchesOptions } from "./check-patches.ts";
-import { findRepoRoot, requireConfigKey, resolveConfig } from "./config.ts";
+import { findRepoRoot, requireConfigKey, resolveConfig, type ResolveConfigOptions, type ResolvedConfig } from "./config.ts";
 import { isModkitError } from "./errors.ts";
 import {
   fileReadTrace,
@@ -16,8 +15,8 @@ import {
   type LogScope,
   type LogStack,
 } from "./log.ts";
-import { summarizeStack, type StackSummary } from "./stack.ts";
-import { buildReport, entryRef, FindingSet, notCheckedReport, type CheckReport, type Finding } from "./report.ts";
+import { resolveStack, summarizeStack, VANILLA_ID, type ResolveStackOptions, type StackSummary } from "./stack.ts";
+import { buildReport, EntryUsage, entryRef, FindingSet, notCheckedReport, type CheckReport, type Finding } from "./report.ts";
 
 export type JudgeLogOptions = {
   /** Tags each judged line with the layer it names ({@link logStack}), and is the report's stack. */
@@ -37,29 +36,30 @@ export type JudgeLogOptions = {
 export function judgeLog(lines: LogLine[], allowlist: Allowlist, options: JudgeLogOptions = {}): CheckReport {
   const levels = new Set(options.levels ?? ["error"]);
   const owner = options.stack && ownerFinder(options.stack);
-  const logEntries = allowlist.entries.flatMap((entry, index) =>
-    "log" in entry ? [{ entry, index, regex: logRegex(entry.log as LogMatcher) }] : [],
-  );
-  const used = new Set<number>();
+  const summary = options.stack?.summary;
+  const usage = new EntryUsage(allowlist.entries.flatMap((entry, index) => ("log" in entry ? [{ entry, index }] : [])));
+  const active = usage
+    .activeIn({ gameVersion: summary?.gameVersion ?? "", layers: summary?.order ?? [], labels: options.labels ?? [] })
+    .map((e) => ({ ...e, regex: logRegex(e.entry.log as LogMatcher) }));
   const findings = new FindingSet();
   for (const original of lines) {
     if (!levels.has(original.level)) continue;
     const line = { ...original };
     const layer = owner?.(line.text);
     if (layer !== undefined) line.layer = layer;
-    const match = logEntries.find((e) => e.regex.test(line.text));
+    const match = active.find((e) => e.regex.test(line.text));
     const judgement: Pick<Finding, "verdict" | "entry"> = match
       ? { verdict: "allowed", entry: entryRef(match.entry, match.index) }
       : { verdict: "unallowed" };
-    if (match) used.add(match.index);
+    if (match) usage.use(match.index);
     findings.add(`log\u0000${line.line}`, "default", { subject: { kind: "log", line }, ...judgement });
   }
   return buildReport({
     check: "log",
-    stack: options.stack?.summary,
-    runs: [{ id: "default", order: options.stack?.summary.order ?? [] }],
+    stack: summary,
+    runs: [{ id: "default", order: summary?.order ?? [] }],
     findings: findings.list(),
-    entries: { unused: logEntries.filter((e) => !used.has(e.index)).map((e) => entryRef(e.entry, e.index)) },
+    entries: usage.lists({ stale: false }),
   });
 }
 
@@ -74,8 +74,18 @@ export type LogSummary = {
 /** A log check report: the check report plus, once the log was read, its {@link LogSummary}. */
 export type LogCheckReport = CheckReport & { log?: LogSummary };
 
-export type CheckLogOptions = Omit<CheckPatchesOptions, "judge"> &
+export type CheckLogOptions = ResolveConfigOptions &
   Omit<JudgeLogOptions, "stack"> & {
+    /** The folder config (and the default allowlist) is resolved from. */
+    cwd: string;
+    /** The stack whose names tag lines with layers. `top` defaults to `X4_MOD_PATH`, else vanilla. */
+    stack?: ResolveStackOptions & { top?: string };
+    /**
+     * The allowlist: a loaded one, or a file path. Default `x4-allowlist.json`
+     * at the repo root holding `cwd` (or in `cwd` outside a repo); a missing
+     * file is an empty allowlist.
+     */
+    allowlist?: string | Allowlist;
     /** The debug log. Default `X4_LOG`; never guessed. */
     path?: string;
     /** Which part of the launch to judge. Default the whole launch. */
@@ -96,8 +106,9 @@ export async function checkLog(options: CheckLogOptions): Promise<LogCheckReport
   let log: LogSummary | undefined;
   const withLog = (report: CheckReport): LogCheckReport => (log ? { ...report, log } : report);
   try {
-    const path = options.path ?? requireConfigKey(resolveConfig(options.cwd, options), "X4_LOG");
-    const stack = await stackFromConfig(options);
+    const config = resolveConfig(options.cwd, options);
+    const path = options.path ?? requireConfigKey(config, "X4_LOG");
+    const stack = await resolveStack(requireConfigKey(config, "X4_PATH"), options.stack?.top ?? defaultTop(config), options.stack);
     summary = summarizeStack(stack);
     const allowlist =
       typeof options.allowlist === "object"
@@ -116,4 +127,8 @@ export async function checkLog(options: CheckLogOptions): Promise<LogCheckReport
     if (isModkitError(error)) return withLog(notCheckedReport("log", error, summary));
     throw error;
   }
+}
+
+function defaultTop(config: ResolvedConfig): string {
+  return config.keys.X4_MOD_PATH || config.modCandidates.length > 1 ? requireConfigKey(config, "X4_MOD_PATH") : VANILLA_ID;
 }

@@ -134,3 +134,42 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
   `x4-modkit/schemas/log-check-report.schema.json`.
 - `x4-mod-mcp` `read_log` tool: `path` (made native), `stack`, `scope`, `labels`, `levels`, `trace`,
   `allowlist`, findings paged with `limit`/`cursor`.
+- Diff lint: `MergedFile.lints` lists `DiffLint`s for every diff at the path, beside its outcomes and never
+  changing the merge. A relative `if` (one with a path from the context node, such as `cues` or `not(cues)`) is
+  `relative-if` and still evaluates as the game does. When the base game ships `libraries/diff.xsd`, diffs are
+  checked against it: `xsd-unknown-element`, `xsd-unknown-attribute`, `xsd-missing-attribute`,
+  `xsd-invalid-value` (a `sel`/`if` off the path grammar, a `pos` outside the enumeration, a non-boolean
+  `silent`), `xsd-too-many-children` (a `replace` with several elements) and `xsd-text`. XSD patterns are
+  translated from `diff.xsd`'s nested internal DTD entities (`\i`/`\c` name classes, anchored). Types
+  `DiffLint`, `DiffLintKind` (open enum).
+- `schema(stack, { file, sel })` with a game path the stack has evaluates any XPath `sel` on the merged file and
+  answers at the selected element's path (an attribute or text node answers for its element); with a file kind
+  it still reads absolute element steps. New error codes `schema-sel-no-match` `{ file, sel }` and
+  `schema-ambiguous-sel` `{ file, sel, paths }`; `schema-unsupported-sel` now covers XPath that doesn't parse or
+  gives no node-set, a `sel` selecting the document, and unsupported steps against a file kind.
+- Allowlist entries take an optional `when` (type `AllowlistWhen`): `version`, a game-version range against
+  `version.dat` (`>=7.60 <9.00`, `<=7.60 || >=8.00`; versions dotted or plain like `800`), `layers` that must
+  all be in the run's stack, and `labels` that must all be among the caller's `labels`. An entry outside its
+  `when` is inactive in that run: it allows nothing there. `loadAllowlist` rejects a range that doesn't parse.
+- `judgeOutcomes` honours `when` per run and labels; an op entry is stale only when it allowed nothing in every
+  run where it was active, and `entries.inactive` lists entries active in no run. `PatchRun.lints` are judged
+  as findings of a new subject kind `{ kind: "lint", lint }`: a `relative-if` in a judged layer is
+  `unallowed`, other lints are `info` with `why: "lint"`, other layers' lints `not-judged-layer`; no entry ever
+  allows a lint.
+- `checkPatches` takes `orders: "default" | "all"` (with `all`, every order `allowedOrders` gives, run ids
+  `default`, `order-2`…) and `stack` as one stack or several judged together (type `PatchStackOptions`; run ids
+  `stack-1`, `stack-1.order-2`…; the report's `stack` is the first), e.g. an optional dependency `disabled` vs
+  the full stack. It judges each merge's diff lints. The `check_patches` tool takes `orders`.
+- `mergedFile` follows the rest of the merge rules. Rule 3: a non-diff file at an existing path appends its
+  root children under the lower root, and a definition whose id is already defined (macro, component, ware,
+  faction, loadout, job) gives a `shadowed` outcome (`op: "append"`, `definition: { kind, id, winner }`);
+  verified for `aiscripts/`, `assets/` macros and id-keyed libraries, inferred elsewhere (`3-inferred-path`).
+  Rule 5: `subst_` files replace the file at their game path whole, from the game root, before every
+  extension's contributions; with `preferLooseFiles` the owner's loose file beats them. Rule 6: unread files
+  give `unread` outcomes (`op: "file"`). A file at `extensions/<folder>/<rel>` patches that extension's own
+  file, keyed by folder name, and `mergedFile(stack, "extensions/<folder>/<rel>")` merges that file alone.
+  Non-XML paths are not parsed. New rule rows: `5`, `5-loose`, `subst-last-wins`, `6`, `ext-folder`,
+  `ext-diff-file`, `ext-multi-copy`, `non-xml`.
+- `listFiles(stack, glob, { limit?, cursor? })` lists the game paths matching a glob with every contributing
+  file (layer, source, path) in merge order and the rule each used, and `x4-mod-mcp` `list_files` pages it
+  (`limit` default 50, `cursor`, `nextCursor`).

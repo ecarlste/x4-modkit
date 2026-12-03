@@ -298,15 +298,89 @@ describe("schema", () => {
       }
     });
 
+    describe("against a game path the stack has, through the merged file", () => {
+      const merged =
+        `<mdscript name="S"><cues><!-- c --><cue name="a"><actions><do_if value="1"/></actions></cue>` +
+        `<cue name="b"><actions/></cue></cues></mdscript>`;
+      const withMerged = () => vanillaWith({ ...scriptFiles, "md/s.xml": merged });
+
+      test.each([
+        ["//cue[@name='a']/actions", ["mdscript", "cues", "cue", "actions"]],
+        ["//do_if/..", ["mdscript", "cues", "cue", "actions"]],
+        ["/mdscript/*", ["mdscript", "cues"]],
+        ["//actions/do_if/ancestor::cue", ["mdscript", "cues", "cue"]],
+        ["(//cue)[2]/@name", ["mdscript", "cues", "cue"]],
+        ["//cues/comment()", ["mdscript", "cues"]],
+      ])("%s resolves to the selected element's path", async (sel, path) => {
+        const { install, stack } = await withMerged();
+        await using _ = install;
+
+        const result = await schema(stack, { file: "md/s.xml", sel });
+
+        expect(result).toMatchObject({ xsd: "libraries/md.xsd", sel, path });
+      });
+
+      test("several matches on one path answer that path", async () => {
+        const { install, stack } = await withMerged();
+        await using _ = install;
+
+        const result = await schema(stack, { file: "md/s.xml", sel: "//actions" });
+
+        expect(result.path).toEqual(["mdscript", "cues", "cue", "actions"]);
+        expect(result.children.map((c) => c.name)).toEqual(["do_if", "set_value", "signal_cue"]);
+      });
+
+      test("matches on different paths are schema-ambiguous-sel", async () => {
+        const { install, stack } = await withMerged();
+        await using _ = install;
+
+        const error = await schema(stack, { file: "md/s.xml", sel: "//cues | //actions" }).catch((e: unknown) => e);
+
+        expect(isModkitError(error, "schema-ambiguous-sel")).toBe(true);
+        expect((error as { details: unknown }).details).toEqual({
+          file: "md/s.xml",
+          sel: "//cues | //actions",
+          paths: [
+            ["mdscript", "cues"],
+            ["mdscript", "cues", "cue", "actions"],
+          ],
+        });
+      });
+
+      test.each([["//nope"], ["cues/cue"]])("%s matching nothing is schema-sel-no-match", async (sel) => {
+        const { install, stack } = await withMerged();
+        await using _ = install;
+
+        const error = await schema(stack, { file: "md/s.xml", sel }).catch((e: unknown) => e);
+
+        expect(isModkitError(error, "schema-sel-no-match")).toBe(true);
+        expect((error as { details: unknown }).details).toEqual({ file: "md/s.xml", sel });
+      });
+
+      test.each([
+        ["//cue[", "parse"],
+        ["count(//cue)", "node-set"],
+        ["/", "document"],
+      ])("%s is schema-unsupported-sel", async (sel, reason) => {
+        const { install, stack } = await withMerged();
+        await using _ = install;
+
+        const error = await schema(stack, { file: "md/s.xml", sel }).catch((e: unknown) => e);
+
+        expect(isModkitError(error, "schema-unsupported-sel")).toBe(true);
+        expect((error as { details: { reason: string } }).details.reason).toContain(reason);
+      });
+    });
+
     test.each([
       ["//cue/actions", "descendant"],
       ["cue/actions", "relative"],
       ["/mdscript/*", "step"],
-    ])("%s is schema-unsupported-sel until the merge engine selects it", async (sel, reason) => {
+    ])("%s against a file kind (no file to select in) is schema-unsupported-sel", async (sel, reason) => {
       const { install, stack } = await vanillaWith(scriptFiles);
       await using _ = install;
 
-      const error = await schema(stack, { file: "md/s.xml", sel }).catch((e: unknown) => e);
+      const error = await schema(stack, { file: "md", sel }).catch((e: unknown) => e);
 
       expect(isModkitError(error, "schema-unsupported-sel")).toBe(true);
       expect((error as { details: { sel: string; reason: string } }).details).toMatchObject({ sel });

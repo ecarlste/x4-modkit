@@ -21,7 +21,7 @@ async function patch(base: string | undefined, ...ops: DiffOp[]) {
     extensions: { patch: layer({ content: contentXml({ id: "patch" }), loose: { [PATH]: diff(...ops) } }) },
   });
   const stack = await resolveStack(install.path, "patch");
-  return mergedFile(stack, PATH);
+  return await mergedFile(stack, PATH);
 }
 
 /** The `<actions>` children of a merged {@link script}, as XML. */
@@ -339,7 +339,7 @@ describe("mergedFile", () => {
 
       const file = await mergedFile(await resolveStack(install.path), "md/none.xml");
 
-      expect(file).toEqual({ gamePath: "md/none.xml", nodes: [], outcomes: [], rules: [] });
+      expect(file).toEqual({ gamePath: "md/none.xml", nodes: [], outcomes: [], rules: [], lints: [] });
     });
 
     test("the rule table flags every row and points at its evidence", () => {

@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { judgeOutcomes, type Allowlist, type OpOutcome, type PatchRun, type StackSummary } from "x4-modkit";
+import { judgeOutcomes, type Allowlist, type AllowlistEntry, type DiffLint, type OpOutcome, type PatchRun, type StackSummary } from "x4-modkit";
 
 const stack: StackSummary = {
   install: "/x4",
@@ -187,5 +187,138 @@ describe("judgeOutcomes", () => {
       ["no-match", ["default", "order-2"]],
       ["orphan", ["default"]],
     ]);
+  });
+
+  describe("lints", () => {
+    const lint = (kind: string, layer = "mod", line = 3): DiffLint => ({
+      kind,
+      element: "remove",
+      attribute: "if",
+      value: "cues",
+      op: "remove",
+      sel: "/r/x",
+      opIndex: 0,
+      at: { layer, source: "loose", gamePath: "md/a.xml", line },
+      target: "md/a.xml",
+      message: "m",
+    });
+
+    test("a relative if in a judged layer is unallowed; diff.xsd lints are info; other layers' lints are not-judged-layer", () => {
+      const report = judgeOutcomes(
+        [{ id: "default", stack, outcomes: [], lints: [lint("relative-if"), lint("xsd-unknown-attribute", "mod", 4), lint("relative-if", "swi")] }],
+        none,
+      );
+
+      expect(report.status).toBe("fail");
+      expect(report.findings.map((f) => [f.subject.kind === "lint" && f.subject.lint.kind, f.verdict, f.why])).toEqual([
+        ["relative-if", "unallowed", undefined],
+        ["xsd-unknown-attribute", "info", "lint"],
+        ["relative-if", "info", "not-judged-layer"],
+      ]);
+      expect(report.findings[0]!.subject).toEqual({ kind: "lint", lint: lint("relative-if") });
+    });
+
+    test("no allowlist entry allows a lint", () => {
+      const allowlist: Allowlist = { entries: [{ op: { layer: "mod", file: "md/a.xml", sel: "/r/x", outcome: "no-match" }, reason: "r" }] };
+
+      const report = judgeOutcomes([{ id: "default", stack, outcomes: [], lints: [lint("relative-if")] }], allowlist);
+
+      expect(report.findings.map((f) => f.verdict)).toEqual(["unallowed"]);
+      expect(report.entries.stale.map((e) => e.index)).toEqual([0]);
+    });
+
+    test("lints are deduplicated across runs", () => {
+      const report = judgeOutcomes(
+        [
+          { id: "default", stack, outcomes: [], lints: [lint("relative-if")] },
+          { id: "order-2", stack, outcomes: [], lints: [lint("relative-if")] },
+        ],
+        none,
+      );
+
+      expect(report.findings.map((f) => f.runs)).toEqual([["default", "order-2"]]);
+    });
+  });
+
+  describe("when", () => {
+    const entry = (when: AllowlistEntry["when"], sel = "/r/x"): AllowlistEntry => ({
+      op: { layer: "mod", file: "md/a.xml", sel, outcome: "no-match" },
+      reason: `when ${JSON.stringify(when)}`,
+      when,
+    });
+
+    test("an entry whose version range excludes version.dat is inactive: it allows nothing and is never stale", () => {
+      const allowlist: Allowlist = { entries: [entry({ version: ">=9.00" }), entry({ version: "<9.00" }, "/r/gone")] };
+
+      const report = judgeOutcomes(run(outcome("no-match")), allowlist);
+
+      expect(verdicts(report)).toEqual([["no-match", "unallowed", undefined]]);
+      expect(report.entries).toEqual({
+        stale: [{ index: 1, reason: 'when {"version":"<9.00"}' }],
+        unused: [],
+        inactive: [{ index: 0, reason: 'when {"version":">=9.00"}' }],
+      });
+      expect(report.counts).toMatchObject({ stale: 1, inactive: 1 });
+    });
+
+    test("version ranges compare against version.dat: dotted or plain, comparators joined by spaces, || alternatives", () => {
+      const active = (version: string) =>
+        judgeOutcomes(run(outcome("no-match")), { entries: [entry({ version })] }).findings[0]!.verdict === "allowed";
+
+      expect(active("8.00")).toBe(true);
+      expect(active("800")).toBe(true);
+      expect(active("=8.0")).toBe(true);
+      expect(active(">=7.60 <9.00")).toBe(true);
+      expect(active(">8.00")).toBe(false);
+      expect(active("<=7.60 || >=8.00")).toBe(true);
+      expect(active("7.60 || 9.00")).toBe(false);
+    });
+
+    test("layers must all be in the run's stack", () => {
+      const allowlist: Allowlist = { entries: [entry({ layers: ["swi"] }), entry({ layers: ["swi", "other"] }, "/r/y")] };
+
+      const report = judgeOutcomes(run(outcome("no-match"), outcome("no-match", { sel: "/r/y", opIndex: 1 })), allowlist);
+
+      expect(verdicts(report)).toEqual([
+        ["no-match", "allowed", undefined],
+        ["no-match", "unallowed", undefined],
+      ]);
+      expect(report.entries.inactive.map((e) => e.index)).toEqual([1]);
+    });
+
+    test("labels must all be among the caller's labels", () => {
+      const allowlist: Allowlist = { entries: [entry({ labels: ["ci"] }), entry({ labels: ["ci", "nightly"] }, "/r/y")] };
+      const outcomes = run(outcome("no-match"), outcome("no-match", { sel: "/r/y", opIndex: 1 }));
+
+      expect(verdicts(judgeOutcomes(outcomes, allowlist))).toEqual([
+        ["no-match", "unallowed", undefined],
+        ["no-match", "unallowed", undefined],
+      ]);
+      expect(judgeOutcomes(outcomes, allowlist).entries.inactive.map((e) => e.index)).toEqual([0, 1]);
+      expect(verdicts(judgeOutcomes(outcomes, allowlist, { labels: ["ci", "nightly"] }))).toEqual([
+        ["no-match", "allowed", undefined],
+        ["no-match", "allowed", undefined],
+      ]);
+    });
+
+    test("an entry is judged for staleness only over the runs where it was active", () => {
+      const full = { id: "full", stack, outcomes: [outcome("no-match")] };
+      const noSwi = {
+        id: "no-swi",
+        stack: { ...stack, order: ["vanilla", "mod"] },
+        outcomes: [outcome("no-match"), outcome("no-match", { sel: "/r/swi-only", opIndex: 1 })],
+      };
+      const allowlist: Allowlist = { entries: [entry({}), entry({ layers: ["swi"] }, "/r/swi-only")] };
+
+      const report = judgeOutcomes([full, noSwi], allowlist);
+
+      // entry 1 is active only in "full", where its op didn't miss: stale, though "no-swi" would have used it.
+      expect(report.entries.stale.map((e) => e.index)).toEqual([1]);
+      expect(report.entries.inactive).toEqual([]);
+      expect(report.findings.map((f) => [f.subject.kind === "op" && f.subject.outcome.sel, f.verdict, f.runs])).toEqual([
+        ["/r/x", "allowed", ["full", "no-swi"]],
+        ["/r/swi-only", "unallowed", ["no-swi"]],
+      ]);
+    });
   });
 });

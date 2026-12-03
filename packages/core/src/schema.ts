@@ -1,5 +1,8 @@
 import { ModkitError } from "./errors.ts";
 import { toGamePath } from "./game-path.ts";
+import { mergeDocument } from "./merge/merged-file.ts";
+import { XElement, type XNode } from "./xml/dom.ts";
+import { isAttr, xpathEvaluator, XPathSyntaxError, type Selected } from "./xml/evaluate.ts";
 import { readSourceFile } from "./sources.ts";
 import { VANILLA_ID, type Stack } from "./stack.ts";
 import { loadXsdSet, type XsdFile, type XsdNode, type XsdSet } from "./xsd.ts";
@@ -13,7 +16,10 @@ import { loadXsdSet, type XsdFile, type XsdNode, type XsdSet } from "./xsd.ts";
  * - `path`: the parent element path from the root, e.g. `"/mdscript/cues/cue/actions"`.
  *   Predicates are ignored.
  * - `sel`: a diff's `sel` against `file`, answered at the element it selects.
- *   A trailing `@attr` or `text()` step answers for its element.
+ *   When `file` is a game path the stack has, `sel` is evaluated (full XPath,
+ *   as the merge does) on the merged file and the selected element's ancestor
+ *   path is used; an attribute or text node answers for its element. Otherwise
+ *   (a file kind, or a file no layer has) only absolute element steps are read.
  */
 export type SchemaQuery = { file: string; path: string } | { file: string; sel: string };
 
@@ -68,7 +74,7 @@ export type SchemaResult = {
 export async function schema(stack: Stack, query: SchemaQuery): Promise<SchemaResult> {
   const xsd = xsdFor(query.file);
   const set = await loadXsdSet(xsd, (gamePath) => readBase(stack, gamePath));
-  const path = "sel" in query ? selToPath(query.sel) : pathSteps(query.path);
+  const path = "sel" in query ? await selPath(stack, query.file, query.sel) : pathSteps(query.path);
   const element = walk(set, xsd, path);
   const content = contentOf(set, element);
   return {
@@ -98,8 +104,8 @@ function xsdFor(file: string): string {
   throw new ModkitError("schema-unknown-file", { file }, `No XSD is known for ${file}`);
 }
 
-/** Reads a file from the base game layer, highest source first. */
-async function readBase(stack: Stack, gamePath: string): Promise<XsdFile | undefined> {
+/** Reads a file from the base game layer, highest source first. Internal. */
+export async function readBase(stack: Stack, gamePath: string): Promise<XsdFile | undefined> {
   const base = stack.layers.find((l) => l.id === VANILLA_ID) ?? stack.layers[0];
   for (const source of [...(base?.sources ?? [])].reverse()) {
     const bytes = await readSourceFile(source, gamePath);
@@ -136,20 +142,61 @@ function splitSteps(path: string): string[] {
   return steps;
 }
 
+/**
+ * The element path a `sel` selects: through the merged file when the stack has
+ * `file`, else read off the steps.
+ */
+async function selPath(stack: Stack, file: string, sel: string): Promise<string[]> {
+  const unsupported = (reason: string) =>
+    new ModkitError("schema-unsupported-sel", { sel, reason }, `Can't resolve sel ${sel}: ${reason}`);
+  const gamePath = toGamePath(file);
+  const doc = /\.xml$/.test(gamePath) ? (await mergeDocument(stack, gamePath)).doc : undefined;
+  if (doc === undefined) return selToPath(sel);
+  let nodes: Selected[];
+  try {
+    const value = xpathEvaluator.evaluate(sel, doc);
+    if (!("nodes" in value)) throw unsupported("it is not a node-set");
+    nodes = value.nodes;
+  } catch (error) {
+    if (error instanceof XPathSyntaxError) throw unsupported("it does not parse");
+    throw error;
+  }
+  if (nodes.length === 0) {
+    throw new ModkitError("schema-sel-no-match", { file, sel }, `sel ${sel} selects nothing in ${gamePath}`);
+  }
+  const paths = new Map<string, string[]>();
+  for (const node of nodes) {
+    // An attribute answers for its owner, a text, comment or PI node for its parent.
+    const path: string[] = [];
+    let element: XNode | null = isAttr(node) ? node.ownerElement : node instanceof XElement ? node : node.parentNode;
+    for (; element instanceof XElement; element = element.parentNode) path.unshift(element.tagName);
+    if (path.length === 0) throw unsupported("it selects the document, not an element");
+    paths.set(path.join("/"), path);
+  }
+  if (paths.size > 1) {
+    throw new ModkitError(
+      "schema-ambiguous-sel",
+      { file, sel, paths: [...paths.values()] },
+      `sel ${sel} selects elements at ${paths.size} different paths in ${gamePath}`,
+    );
+  }
+  return [...paths.values()][0]!;
+}
+
 const NAME_STEP = /^[A-Za-z_][\w.-]*(\[[\s\S]*\])?$/;
 
-/** The element path a `sel` selects, read off its steps. */
+/** The element path a `sel` selects, read off its steps (no file to select in). */
 function selToPath(sel: string): string[] {
   const unsupported = (reason: string) =>
     new ModkitError("schema-unsupported-sel", { sel, reason }, `Can't resolve sel ${sel}: ${reason}`);
-  if (!sel.trim().startsWith("/")) throw unsupported("relative");
+  if (!sel.trim().startsWith("/")) throw unsupported("relative, and no merged file to select in");
   const steps = splitSteps(sel);
   const last = steps.at(-1);
   if (last !== undefined && (last.startsWith("@") || last === "text()")) steps.pop();
   if (steps.length === 0) throw unsupported("no element step");
   for (const step of steps) {
-    if (step === "") throw unsupported("descendant (//) step");
-    if (!NAME_STEP.test(step)) throw unsupported(`step ${step}`);
+    if (step === "") throw unsupported("descendant (//) step, and no merged file to select in");
+    if (!NAME_STEP.test(step)) throw unsupported(`step ${step}, and no merged file to select in`);
   }
   return steps.map((step) => step.replace(/\[[\s\S]*\]$/, ""));
 }
@@ -175,18 +222,20 @@ function walk(set: XsdSet, xsd: string, path: string[]): XsdNode {
   return element;
 }
 
-type Content = {
+export type Content = {
   attributes: SchemaAttribute[];
   children: SchemaChild[];
   declarations: Map<string, XsdNode>;
   anyChildren: boolean;
+  /** How many elements the wildcards allow in total (`Infinity` for unbounded). */
+  anyMaxOccurs: number;
   text: boolean;
 };
 
 const BUILTIN = /^(xs|xsd):/;
 
-/** An element declaration's content: attributes, children, wildcard and text. */
-function contentOf(set: XsdSet, element: XsdNode, options: { attributes?: boolean } = {}): Content {
+/** An element declaration's content: attributes, children, wildcard and text. Internal. */
+export function contentOf(set: XsdSet, element: XsdNode, options: { attributes?: boolean } = {}): Content {
   const inline = element.children.find((c) => c.name === "complexType" || c.name === "simpleType");
   const typeName = element.attrs["type"];
   let complexType = inline?.name === "complexType" ? inline : undefined;
@@ -196,7 +245,14 @@ function contentOf(set: XsdSet, element: XsdNode, options: { attributes?: boolea
   if (complexType === undefined) {
     // No type at all is xs:anyType; a simple type allows text only.
     const anyType = inline === undefined && (typeName === undefined || local(typeName) === "anyType");
-    return { attributes: [], children: [], declarations: new Map(), anyChildren: anyType, text: true };
+    return {
+      attributes: [],
+      children: [],
+      declarations: new Map(),
+      anyChildren: anyType,
+      anyMaxOccurs: anyType ? Infinity : 0,
+      text: true,
+    };
   }
   const parts = complexParts(set, complexType, new Set());
   const counts = new Counts();
@@ -215,6 +271,7 @@ function contentOf(set: XsdSet, element: XsdNode, options: { attributes?: boolea
     })),
     declarations: new Map([...counts.byName].map(([name, c]) => [name, c.decl])),
     anyChildren: counts.any,
+    anyMaxOccurs: counts.anyMax,
     text: parts.text,
   };
 }
@@ -255,10 +312,12 @@ type Count = { min: number; max: number; decl: XsdNode };
 class Counts {
   byName = new Map<string, Count>();
   any = false;
+  anyMax = 0;
 
   /** Both occur, one after the other: counts add up. */
   addSequence(other: Counts): void {
     this.any ||= other.any;
+    this.anyMax += other.anyMax;
     for (const [name, c] of other.byName) {
       const mine = this.byName.get(name);
       this.byName.set(name, mine ? { min: mine.min + c.min, max: mine.max + c.max, decl: mine.decl } : { ...c });
@@ -269,6 +328,7 @@ class Counts {
   static choice(branches: Counts[]): Counts {
     const result = new Counts();
     result.any = branches.some((b) => b.any);
+    result.anyMax = Math.max(0, ...branches.map((b) => b.anyMax));
     for (const branch of branches) {
       for (const [name, c] of branch.byName) {
         if (result.byName.has(name)) continue;
@@ -284,6 +344,7 @@ class Counts {
   }
 
   times(min: number, max: number): Counts {
+    this.anyMax = max === 0 || this.anyMax === 0 ? 0 : this.anyMax * max;
     for (const c of this.byName.values()) {
       c.min *= min;
       c.max = max === 0 || c.max === 0 ? 0 : c.max * max;
@@ -313,6 +374,7 @@ function particleCounts(set: XsdSet, particle: XsdNode, groups: Set<string>): Co
     }
     case "any":
       counts.any = true;
+      counts.anyMax = 1;
       break;
     case "sequence":
     case "all":

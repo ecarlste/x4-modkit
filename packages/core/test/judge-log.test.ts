@@ -72,6 +72,22 @@ describe("judgeLog", () => {
     expect(report.entries).toEqual({ stale: [], unused: [{ index: 0, reason: "old", issue: "https://example.invalid/1" }], inactive: [] });
   });
 
+  test("a log entry outside its when is inactive and allows nothing", () => {
+    const allowlist: Allowlist = {
+      entries: [
+        { log: { match: "boom", example: "boom" }, reason: "only in CI", when: { labels: ["ci"] } },
+        { log: { match: "quiet", example: "quiet" }, reason: "with swi", when: { layers: ["swi"] } },
+      ],
+    };
+
+    const report = judgeLog([line("boom")], allowlist, { stack });
+    const withLabel = judgeLog([line("boom")], allowlist, { stack, labels: ["ci"] });
+
+    expect(report.findings).toMatchObject([{ verdict: "unallowed" }]);
+    expect(report.entries).toMatchObject({ unused: [{ index: 1 }], inactive: [{ index: 0 }], stale: [] });
+    expect(withLabel.findings).toMatchObject([{ verdict: "allowed", entry: { index: 0 } }]);
+  });
+
   test("with a stack, each judged line is tagged with the layer it names first", () => {
     const lines = [
       line("Error in MD cue md.X4MK_L.Run[0x1]: boom"),

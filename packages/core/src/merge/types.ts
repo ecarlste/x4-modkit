@@ -21,7 +21,12 @@ export type Location = { layer: string; source: string; gamePath: string; line?:
  * - `bad-pos`: an `add` with a `pos` other than `before`, `after` or `prepend`; skipped.
  * - `bad-sel` / `bad-if`: the XPath doesn't parse, or `sel` gives no node-set
  *   or a node the op can't act on; skipped (inferred).
- * - `shadowed`, `unread`: from the non-diff and unread rules (later tickets).
+ * - `shadowed`: a definition appended by rule 3 whose id a lower copy already
+ *   defines; the first definition wins, silently. `op` is `"append"`, `sel`
+ *   the lower root's path, `at` the losing element, `opIndex` its index among
+ *   its file's root element children, and `definition` names the winner.
+ * - `unread`: a file at a path the game never reads from its layer (rule 6);
+ *   it contributes nothing. `op` is `"file"`, `sel` is empty, `at` the file.
  */
 export type OpOutcomeKind =
   | "applied"
@@ -39,9 +44,19 @@ export type OpOutcomeKind =
 
 export type OpKind = "add" | "replace" | "remove";
 
+/** The definition a `shadowed` outcome lost to. */
+export type ShadowedDefinition = {
+  /** The id kind, e.g. `"ware"` or `"macro"`. */
+  kind: string;
+  id: string;
+  /** Where the winning (first) definition is. */
+  winner: Location;
+};
+
 export type OpOutcome = {
   kind: OpOutcomeKind;
-  op: OpKind;
+  /** The diff op; `"append"` for a rule-3 `shadowed` outcome, `"file"` for an `unread` one. */
+  op: OpKind | "append" | "file";
   sel: string;
   /** The op's `silent` (`1`/`true`). */
   silent: boolean;
@@ -53,6 +68,57 @@ export type OpOutcome = {
   target: string;
   /** The op's index among the diff root's element children, from 0. */
   opIndex: number;
+  /** For `shadowed`: the id that lost and the definition that won. */
+  definition?: ShadowedDefinition;
+};
+
+/**
+ * What a diff lint flags. An open enum: consumers must handle kinds they don't know.
+ *
+ * - `relative-if`: an `if` holding a path from the context node (`cues`, `not(cues)`).
+ *   The game evaluates that path from no context node, so it is empty (verified, RIF).
+ * - `xsd-*`: the diff doesn't conform to the install's `libraries/diff.xsd`.
+ *   The game runs it anyway, so these never change the merge.
+ *   - `xsd-unknown-element`: an element the schema doesn't allow there.
+ *   - `xsd-unknown-attribute`: an attribute the element doesn't declare (`xmlns` and `xsi:` aside).
+ *   - `xsd-missing-attribute`: a required attribute is absent.
+ *   - `xsd-invalid-value`: an attribute value outside its type (a `sel` off the
+ *     path grammar, a `pos` not in the enumeration, a `silent` that isn't `xs:boolean`).
+ *   - `xsd-too-many-children`: more child elements than allowed (a `replace` with several).
+ *   - `xsd-text`: text where the element allows none.
+ */
+export type DiffLintKind =
+  | "relative-if"
+  | "xsd-unknown-element"
+  | "xsd-unknown-attribute"
+  | "xsd-missing-attribute"
+  | "xsd-invalid-value"
+  | "xsd-too-many-children"
+  | "xsd-text"
+  | (string & {});
+
+/**
+ * Something malformed in a diff that the game still runs. Lints never change
+ * the merge; they sit beside its outcomes.
+ */
+export type DiffLint = {
+  kind: DiffLintKind;
+  /** The element the lint is about: the diff root, an op, or a child of one. */
+  element: string;
+  /** The attribute it is about, with its value when present. */
+  attribute?: string;
+  value?: string;
+  /** The op it is in, when the element is or sits in an `add`, `replace` or `remove`. */
+  op?: OpKind;
+  sel?: string;
+  /** The index among the diff root's element children, as on {@link OpOutcome}; absent for the root itself. */
+  opIndex?: number;
+  /** The diff file and the element's line. */
+  at: Location;
+  /** The game path the diff patches. */
+  target: string;
+  /** A human-readable explanation. Not contract. */
+  message: string;
 };
 
 /** A node of a merged file, as plain JSON. */
@@ -88,4 +154,24 @@ export type MergedFile = {
   outcomes: OpOutcome[];
   /** The rules this merge relied on that are not `verified`. */
   rules: MergeRule[];
+  /**
+   * Lints on every diff in the stack at this path, in the order the diffs
+   * ran: relative `if`s always, `diff.xsd` conformance when the base game
+   * ships `libraries/diff.xsd`.
+   */
+  lints: DiffLint[];
 };
+
+/** One source file that touches a game path, and the merge rule it fell under. */
+export type FileContribution = {
+  /** The file: its layer, source and its own game path there (with any `extensions/<folder>/` prefix). */
+  at: Location;
+  /** A merge rule id (`"1"`, `"2"`, `"3"`, `"5"`, `"6"`, …); see `MERGE_RULES`. */
+  rule: string;
+};
+
+/** A game path and every file that touches it, in the order the merge takes them. */
+export type ListedFile = { gamePath: string; contributions: FileContribution[] };
+
+/** A page of `listFiles` results. `nextCursor` is set when more paths follow. */
+export type FileList = { files: ListedFile[]; nextCursor?: string };

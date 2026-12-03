@@ -34,10 +34,17 @@ export {
 } from "./schema.ts";
 export { isModkitError, ModkitError, type ModkitErrorCode, type ModkitErrorDetailsMap } from "./errors.ts";
 export { mergedFile, type MergedFileOptions } from "./merge/merged-file.ts";
+export { listFiles, type ListFilesOptions } from "./merge/list-files.ts";
 export { mergedText, type MergedText, type TextEntry } from "./merge/text.ts";
 export { mergedXml, PROVENANCE_NAMESPACE, type MergedXmlOptions } from "./merge/serialize.ts";
 export { MERGE_RULES, type MergeRule, type RuleStatus } from "./merge/rules.ts";
 export type {
+  DiffLint,
+  DiffLintKind,
+  FileContribution,
+  FileList,
+  ListedFile,
+  ShadowedDefinition,
   Location,
   MergedElement,
   MergedFile,
@@ -56,6 +63,7 @@ export {
   type AllowlistEnvelope,
   type AllowlistMatcher,
   type LogMatcher,
+  type AllowlistWhen,
   type OpMatcher,
 } from "./allowlist.ts";
 export {
@@ -80,6 +88,7 @@ export {
   type CheckPatchesOptions,
   type JudgeOptions,
   type PatchRun,
+  type PatchStackOptions,
 } from "./check-patches.ts";
 export {
   fileReadTrace,
