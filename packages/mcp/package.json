@@ -2,6 +2,7 @@
   "name": "x4-mod-mcp",
   "version": "1.0.0",
   "description": "MCP server for x4-modkit: inspect and check X4: Foundations mods from an agent.",
+  "license": "MIT",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/ecarlste/x4-modkit.git",

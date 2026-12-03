@@ -281,6 +281,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
   extension's file there: its ops are `orphan`s, as the game loads it as a script of its own and ignores its
   `diff` root (x4-swi-bounty-hunter#26, #63). Patching that file takes `extensions/<folder>/md/…`. New
   verified rule `md-own-diff`.
+- Both packages and the plugin are MIT-licensed (`LICENSE` at the root and in each package, `license` set in
+  each manifest), and each package ships its own README.
 
 ### Changed
 
