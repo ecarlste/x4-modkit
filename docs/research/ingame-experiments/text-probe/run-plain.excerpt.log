@@ -1,0 +1,50 @@
+Logfile started, time Wed Dec 02 22:18:32 2026
+[FileIO ] 0.00 File I/O: Failed to verify the file signature for file '.\extensions\x4mk_t_t1\t\0001-l044.xml' (error: 14)
+[FileIO ] 0.00 File I/O: Failed to verify the file signature for file '.\extensions\x4mk_t_t2\t\0001-l044.xml' (error: 14)
+[FileIO ] 0.00 File I/O: Failed to verify the file signature for file '.\extensions\x4mk_t_t3\t\0001.xml' (error: 14)
+[FileIO ] 0.00 File I/O: Failed to verify the file signature for file '.\extensions\x4mk_t_t3n\t\0001.xml' (error: 14)
+[FileIO ] 0.00 File I/O: Failed to verify the file signature for file '.\extensions\x4mk_t_host\libraries\gamestarts.xml' (error: 14)
+[FileIO ] 0.00 File I/O: Failed to verify the file signature for file '.\extensions\x4mk_t_s1\libraries\wares.xml' (error: 14)
+[FileIO ] 5.13 File I/O: Failed to verify the file signature for file '.\extensions\x4mk_t_host\ui.xml' (error: 14)
+[FileIO ] 0.00 File I/O: Failed to verify the file signature for file '.\extensions\x4mk_t_s1\libraries\wares.xml' (error: 14)
+[Init   ] 0.00 Starting new game using gamestart 'x4mk_test' in 8.00 (590967)
+[=ERROR=] 0.00 Property lookup failed: readtext.{11513L}.{4L}
+[FileIO ] 0.00 File I/O: Failed to verify the file signature for file '.\extensions\x4mk_t_s1\md\x4mk_subctl.xml' (error: 14)
+[FileIO ] 0.00 File I/O: Failed to verify the file signature for file '.\extensions\x4mk_t_host\md\x4mk_t.xml' (error: 14)
+[=ERROR=] 0.00 Property lookup failed: ware.x4mk_sub
+[=ERROR=] 0.00 extensions\x4mk_t_host\md\x4mk_t.xml(120): Warning while parsing expression: Property lookup failed
+* Input: 'x4mk R s1_lib_sub = [' + (ware.x4mk_sub.name) + ']'
+[=ERROR=] 0.00 Property lookup failed: null.name
+[=ERROR=] 0.00 extensions\x4mk_t_host\md\x4mk_t.xml(120): Warning while parsing expression: Property lookup failed
+* Input: 'x4mk R s1_lib_sub = [' + (ware.x4mk_sub.name) + ']'
+[=ERROR=] 0.00 Property lookup failed: readtext.{1790301}.{1}
+[=ERROR=] 0.00 extensions\x4mk_t_host\md\x4mk_t.xml(134): Warning while parsing expression: Property lookup failed
+* Input: 'x4mk R s1_t_sub = [' + (readtext.{1790301}.{1}) + ']'
+[=ERROR=] 0.00 Error in MD cue md.Kuertee_emergent_missions_rescue.FixUnconnectedPassengers_InteractMenu: Property lookup failed: md.Interact_Menu_API
+[Scripts] 0.00 *** Context:md.X4MK_SUBCTL.Run: x4mk S1 md control script ran
+[Scripts] 3.00 *** Context:md.X4MK_T.R_swi_1021_3: x4mk R swi_1021_3 = [Credits]
+[Scripts] 3.00 *** Context:md.X4MK_T.R_swi_101475_100: x4mk R swi_101475_100 = [Custom Actions]
+[=ERROR=] 3.00 Error in MD cue md.X4MK_T.R_swi_md_temp: Property lookup failed: md.Sw_jobcheck
+* Expression: 'x4mk R swi_md_temp = [' + md.Sw_jobcheck.JobCheck.state + ']'
+[Scripts] 3.00 *** Context:md.X4MK_T.R_swi_md_temp: x4mk R swi_md_temp = [null]
+[=ERROR=] 3.00 Error in MD cue md.X4MK_T.R_swi_md_temp2: Property lookup failed: md.Test_own
+* Expression: 'x4mk R swi_md_temp2 = [' + md.Test_own.Test.state + ']'
+[Scripts] 3.00 *** Context:md.X4MK_T.R_swi_md_temp2: x4mk R swi_md_temp2 = [null]
+[Scripts] 3.00 *** Context:md.X4MK_T.R_t1_dup: x4mk R t1_dup = [x4mk T1 dup]
+[Scripts] 3.00 *** Context:md.X4MK_T.R_t1_new: x4mk R t1_new = [x4mk T1 new]
+[Scripts] 3.00 *** Context:md.X4MK_T.R_t1_ctl: x4mk R t1_ctl = []
+[Scripts] 3.00 *** Context:md.X4MK_T.R_t2_samepage: x4mk R t2_samepage = [x4mk T2 second]
+[Scripts] 3.00 *** Context:md.X4MK_T.R_t2_twopages: x4mk R t2_twopages = [x4mk T2 B]
+[Scripts] 3.00 *** Context:md.X4MK_T.R_t2_twopages_2: x4mk R t2_twopages_2 = [x4mk T2 B2]
+[Scripts] 3.00 *** Context:md.X4MK_T.R_t2_twopages_3: x4mk R t2_twopages_3 = [x4mk T2 A3]
+[Scripts] 3.00 *** Context:md.X4MK_T.R_t3_new: x4mk R t3_new = [x4mk T3 neutral new]
+[Scripts] 3.00 *** Context:md.X4MK_T.R_t3_dup: x4mk R t3_dup = [x4mk T3 neutral dup]
+[Scripts] 3.00 *** Context:md.X4MK_T.R_t3n_new: x4mk R t3n_new = [x4mk T3n neutral plain]
+[=ERROR=] 3.00 Error in MD cue md.X4MK_T.R_s1_md_sub: Property lookup failed: md.X4MK_SUB
+* Expression: 'x4mk R s1_md_sub = [' + md.X4MK_SUB.Run.state + ']'
+[Scripts] 3.00 *** Context:md.X4MK_T.R_s1_md_sub: x4mk R s1_md_sub = [null]
+[Scripts] 3.00 *** Context:md.X4MK_T.R_s1_md_ctl: x4mk R s1_md_ctl = [complete]
+[Scripts] 3.00 *** Context:md.X4MK_T.R_s1_lib_sub: x4mk R s1_lib_sub = [null]
+[Scripts] 3.00 *** Context:md.X4MK_T.R_s1_lib_ctl: x4mk R s1_lib_ctl = [x4mk x4mk_subctl]
+[Scripts] 3.00 *** Context:md.X4MK_T.R_s1_t_sub: x4mk R s1_t_sub = [=ReadText1790301-1=]
+[Scripts] 10.01 *** Context:md.X4MK_T.Quit: x4mk quit
