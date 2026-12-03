@@ -24,7 +24,8 @@ export default defineConfig({
       },
       {
         extends: true,
-        test: { name: "scripts", root: "./scripts", include: ["test/**/*.test.ts"] },
+        // release.test.ts spawns git dozens of times per test: 1-2 s on a Windows runner, over 5 s under load.
+        test: { name: "scripts", root: "./scripts", include: ["test/**/*.test.ts"], testTimeout: 30_000 },
       },
       // `npm run contract:replay` extracts the last release tag's contract tests here.
       ...(process.env.X4_MODKIT_REPLAY
