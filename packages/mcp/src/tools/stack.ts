@@ -1,5 +1,6 @@
 import type { McpServer } from "@modelcontextprotocol/server";
 import {
+  CHECK_REPORT_SCHEMA,
   requireConfigKey,
   resolveConfig,
   summarizeStack,
@@ -34,26 +35,10 @@ export const stackInput = z
   })
   .optional();
 
-const dependency = z.object({ id: z.string(), optional: z.boolean() });
-
-/** The stack summary every stack-based result repeats. */
-export const stackSummary = z.object({
-  install: z.string(),
-  top: z.string(),
-  gameVersion: z.string(),
-  order: z.array(z.string()),
-  orderVerified: z.boolean(),
-  preferLooseFiles: z.boolean(),
-  layers: z.array(
-    z.object({
-      id: z.string(),
-      version: z.string(),
-      folder: z.string(),
-      dependencies: z.array(dependency),
-      sources: z.array(z.string()),
-    }),
-  ),
-}) satisfies z.ZodType<StackSummary>;
+/** The stack summary every stack-based result repeats: core's schema for a check report's `stack`. */
+export const stackSummary = z.fromJSONSchema(
+  (CHECK_REPORT_SCHEMA.properties as Record<string, Parameters<typeof z.fromJSONSchema>[0]>).stack!,
+) as z.ZodType<StackSummary>;
 
 /**
  * Resolves the stack a tool's `stack` argument names: `X4_PATH` from config,
