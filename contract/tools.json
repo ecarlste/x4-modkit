@@ -267,6 +267,10 @@
             "additionalProperties": false
           }
         },
+        "ordersTruncated": {
+          "type": "boolean",
+          "const": true
+        },
         "findings": {
           "type": "array",
           "items": {
@@ -1240,6 +1244,10 @@
             ],
             "additionalProperties": false
           }
+        },
+        "ordersTruncated": {
+          "type": "boolean",
+          "const": true
         },
         "findings": {
           "type": "array",
@@ -3869,6 +3877,10 @@
             ],
             "additionalProperties": false
           }
+        },
+        "ordersTruncated": {
+          "type": "boolean",
+          "const": true
         },
         "findings": {
           "type": "array",

@@ -256,6 +256,7 @@ const checkReport = z.object({
   modkit: z.object({ version: z.string() }),
   stack: stackSummary.optional(),
   runs: z.array(z.object({ id: z.string(), order: z.array(z.string()) })),
+  ordersTruncated: z.literal(true).optional(),
   findings: z.array(finding),
   entries: z.object({ stale: z.array(entryRefSchema), unused: z.array(entryRefSchema), inactive: z.array(entryRefSchema) }),
   counts: z.object({ unallowed: count, allowed: count, info: count, stale: count, unused: count, inactive: count }),

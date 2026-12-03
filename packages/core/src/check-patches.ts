@@ -177,12 +177,15 @@ export async function checkPatches(options: CheckPatchesOptions): Promise<CheckR
     const judge = options.judge ?? [summary.top];
 
     const runs: PatchRun[] = [];
+    let ordersTruncated = false;
     let anyPaths = false;
     for (const [s, checked] of stacks.entries()) {
       const { paths, languages } = await judgedFiles(checked.stack, judge);
       if (paths.length === 0 && languages.length === 0) continue;
       anyPaths = true;
-      for (const { id, stack: run } of await stackRuns(install, checked, s, stacks.length, options.orders, options.resolveStack)) {
+      const { runs: stackRunList, truncated } = await stackRuns(install, checked, s, stacks.length, options.orders, options.resolveStack);
+      ordersTruncated ||= truncated;
+      for (const { id, stack: run } of stackRunList) {
         const outcomes: OpOutcome[] = [];
         const lints: DiffLint[] = [];
         for (const path of paths) {
@@ -197,6 +200,7 @@ export async function checkPatches(options: CheckPatchesOptions): Promise<CheckR
     if (!anyPaths) return notCheckedReport("patches", { code: "nothing-to-check", details: { judge } }, summary);
     const report = judgeOutcomes(runs, allowlist, { judge, labels: options.labels });
     report.stack = summary;
+    if (ordersTruncated) report.ordersTruncated = true;
     return report;
   } catch (error) {
     if (isModkitError(error)) return notCheckedReport("patches", error, summary);

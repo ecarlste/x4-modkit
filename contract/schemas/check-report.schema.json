@@ -183,6 +183,10 @@
         "additionalProperties": false
       }
     },
+    "ordersTruncated": {
+      "type": "boolean",
+      "const": true
+    },
     "findings": {
       "type": "array",
       "items": {

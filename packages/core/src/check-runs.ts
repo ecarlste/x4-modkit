@@ -56,7 +56,8 @@ export function checkAllowlist(options: CheckRunsOptions): Allowlist {
  * The runs of one of a check's stacks (the `s`th of `count`): the stack in
  * its own order, then with `orders: "all"` every other allowed order. Ids:
  * `default`, `order-2`… for one stack; `stack-1`, `stack-1.order-2`… for
- * several. Internal.
+ * several. `truncated` when there were more allowed orders than `allowedOrders`
+ * gives. Internal.
  */
 export async function stackRuns(
   install: string,
@@ -65,17 +66,21 @@ export async function stackRuns(
   count: number,
   orders: "default" | "all" = "default",
   resolve: StackResolver = resolveStack,
-): Promise<{ id: string; stack: Stack }[]> {
+): Promise<{ runs: { id: string; stack: Stack }[]; truncated: boolean }> {
   const prefix = count > 1 ? `stack-${s + 1}` : "";
   const ordered = [stack];
+  let truncated = false;
   if (orders === "all") {
     const own = stack.layers.map((l) => l.id).join("\u0000");
-    for (const order of allowedOrders(stack).orders) {
+    const allowed = allowedOrders(stack);
+    truncated = allowed.truncated;
+    for (const order of allowed.orders) {
       if (order.join("\u0000") !== own) ordered.push(await resolve(install, top, { ...options, order }));
     }
   }
-  return ordered.map((run, o) => ({
+  const runs = ordered.map((run, o) => ({
     id: o === 0 ? prefix || "default" : prefix ? `${prefix}.order-${o + 1}` : `order-${o + 1}`,
     stack: run,
   }));
+  return { runs, truncated };
 }

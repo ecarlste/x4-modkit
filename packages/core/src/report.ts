@@ -69,6 +69,11 @@ export type CheckReport = {
   /** The stack the check used; absent when it failed before one was resolved. */
   stack?: StackSummary;
   runs: CheckRun[];
+  /**
+   * Set when `orders: "all"` found more load orders than it judges (100 per
+   * stack): `runs` holds only the first ones.
+   */
+  ordersTruncated?: true;
   /** Flat, deduplicated by (subject identity, verdict). */
   findings: Finding[];
   entries: { stale: EntryRef[]; unused: EntryRef[]; inactive: EntryRef[] };
@@ -237,6 +242,7 @@ export function formatReport(report: CheckReport, options: FormatReportOptions =
   if (report.stack) lines.push(paint("dim", `  stack: ${report.stack.order.join(" > ")} (game version ${report.stack.gameVersion})`));
   const severalRuns = report.runs.length > 1;
   if (severalRuns) lines.push(paint("dim", `  runs: ${report.runs.map((r) => `${r.id} = ${r.order.join(" > ")}`).join("; ")}`));
+  if (report.ordersTruncated) lines.push(paint("yellow", "  orders: more allowed orders exist; only the first 100 per stack were judged"));
 
   const order: Verdict[] = ["unallowed", "allowed", "info"];
   for (const verdict of order) {

@@ -123,6 +123,7 @@ export type CheckReport = {
     };
     stack?: StackSummary;
     runs: CheckRun[];
+    ordersTruncated?: true;
     findings: Finding[];
     entries: {
         stale: EntryRef[];

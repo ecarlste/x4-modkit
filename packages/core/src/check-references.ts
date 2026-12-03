@@ -126,9 +126,12 @@ export async function checkReferences(options: CheckReferencesOptions): Promise<
     const languages = (options.languages ?? DEFAULT_LANGUAGES).map((l) => (/^\d{1,3}$/.test(l) ? l.padStart(3, "0") : l));
 
     const runs: ReferenceRun[] = [];
+    let ordersTruncated = false;
     let anyJudged = false;
     for (const [s, checked] of stacks.entries()) {
-      for (const { id, stack: run } of await stackRuns(install, checked, s, stacks.length, options.orders, options.resolveStack)) {
+      const { runs: stackRunList, truncated } = await stackRuns(install, checked, s, stacks.length, options.orders, options.resolveStack);
+      ordersTruncated ||= truncated;
+      for (const { id, stack: run } of stackRunList) {
         const index = await idIndex(run, { languages, ...(options.scope === undefined ? {} : { scope: options.scope }) });
         const references: ResolvedReference[] = [];
         for (const reference of index.references) {
@@ -141,6 +144,7 @@ export async function checkReferences(options: CheckReferencesOptions): Promise<
     if (!anyJudged) return notCheckedReport("references", { code: "nothing-to-check", details: { judge } }, summary);
     const report = judgeReferences(runs, allowlist, { judge, labels: options.labels, languages });
     report.stack = summary;
+    if (ordersTruncated) report.ordersTruncated = true;
     return report;
   } catch (error) {
     if (isModkitError(error)) return notCheckedReport("references", error, summary);
