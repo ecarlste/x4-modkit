@@ -290,6 +290,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
   caller can reuse stacks. The MCP `check_patches`, `check_references` and `read_log` tools now resolve their
   stacks through the server's cache, and `list_files` and `find_id` results are memoized per stack.
 - `read_log` pages the file-read trace with the findings: each page holds up to `limit` of each.
+- Vanilla's own copies of a path now merge top source first, as an extension's do (#14 L5): the
+  highest-numbered catalog first, the loose file first with `preferLooseFiles`. New inferred rule
+  `vanilla-top-first`.
 - `buildIdIndex` returns plain JSON: `IdIndex.definitions` lists every definition of the indexed kinds
   eagerly (by kind, language, id; winner first) in place of the async `definitions()` and `ids()` methods.
 - The `schema` tool answers a `sel` through the merged file of the default stack (`X4_MOD_PATH`'s mod on top,
