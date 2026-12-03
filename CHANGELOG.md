@@ -169,7 +169,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
   `unallowed`, other lints are `info` with `why: "lint"`, other layers' lints `not-judged-layer`; no entry ever
   allows a lint.
 - `checkPatches` takes `orders: "default" | "all"` (with `all`, every order `allowedOrders` gives, run ids
-  `default`, `order-2`…) and `stack` as one stack or several judged together (type `PatchStackOptions`; run ids
+  `default`, `order-2`…) and `stack` as one stack or several judged together (type `CheckStackOptions`; run ids
   `stack-1`, `stack-1.order-2`…; the report's `stack` is the first), e.g. an optional dependency `disabled` vs
   the full stack. It judges each merge's diff lints. The `check_patches` tool takes `orders`.
 - `mergedFile` follows the rest of the merge rules. Rule 3: a non-diff file at an existing path appends its
@@ -284,3 +284,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
   generated at dev time (zod is a devDependency) and `ALLOWLIST_SCHEMA`, `CHECK_REPORT_SCHEMA` and
   `LOG_CHECK_REPORT_SCHEMA` are read from the shipped `schemas/` files. `loadAllowlist` validates with a
   hand-written checker; problem messages are reworded.
+- `PatchStackOptions` is gone: `checkPatches`, `checkReferences` and `checkLog` all take `CheckStackOptions`.
+- `checkPatches`, `checkReferences` and `checkLog` take `resolveStack` (a `StackResolver`), so a long-lived
+  caller can reuse stacks. The MCP `check_patches`, `check_references` and `read_log` tools now resolve their
+  stacks through the server's cache, and `list_files` and `find_id` results are memoized per stack.
+- `read_log` pages the file-read trace with the findings: each page holds up to `limit` of each.

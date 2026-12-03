@@ -71,13 +71,12 @@ export function checkLog(options: CheckLogOptions): Promise<LogCheckReport>;
 // @public (undocumented)
 export type CheckLogOptions = ResolveConfigOptions & Omit<JudgeLogOptions, "stack"> & {
     cwd: string;
-    stack?: ResolveStackOptions & {
-        top?: string;
-    };
+    stack?: CheckStackOptions;
     allowlist?: string | Allowlist;
     path?: string;
     scope?: LogScope;
     trace?: boolean;
+    resolveStack?: StackResolver;
 };
 
 // @public
@@ -89,9 +88,10 @@ export function checkPatches(options: CheckPatchesOptions): Promise<CheckReport>
 // @public (undocumented)
 export type CheckPatchesOptions = ResolveConfigOptions & JudgeOptions & {
     cwd: string;
-    stack?: PatchStackOptions | PatchStackOptions[];
+    stack?: CheckStackOptions | CheckStackOptions[];
     orders?: "default" | "all";
     allowlist?: string | Allowlist;
+    resolveStack?: StackResolver;
 };
 
 // @public
@@ -110,6 +110,7 @@ export type CheckReferencesOptions = CheckRunsOptions & JudgeReferencesOptions &
     orders?: "default" | "all";
     allowlist?: string | Allowlist;
     scope?: string[];
+    resolveStack?: StackResolver;
 };
 
 // @public
@@ -142,6 +143,11 @@ export type CheckReport = {
 export type CheckRun = {
     id: string;
     order: string[];
+};
+
+// @public
+export type CheckStackOptions = ResolveStackOptions & {
+    top?: string;
 };
 
 // @public
@@ -753,9 +759,6 @@ export type PatchRun = {
 };
 
 // @public
-export type PatchStackOptions = CheckStackOptions;
-
-// @public
 export type PathHost = {
     kind: "wsl";
     automountRoot: string;
@@ -947,6 +950,9 @@ export type Stack = {
 
 // @public
 export function stackFingerprint(stack: Stack): Promise<string>;
+
+// @public
+export type StackResolver = (install: string, top: string, options: ResolveStackOptions) => Promise<Stack>;
 
 // @public
 export type StackSummary = {

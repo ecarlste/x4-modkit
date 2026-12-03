@@ -1,16 +1,16 @@
 import type { McpServer } from "@modelcontextprotocol/server";
-import { mergedFile, mergedXml, ModkitError, summarizeStack, type MergeRule, type OpOutcome } from "x4-modkit";
+import { mergedFile, mergedXml, summarizeStack, type MergeRule, type OpOutcome } from "x4-modkit";
 import { z } from "zod";
 import type { ToolContext } from "../server.ts";
 import { withModkitErrors } from "./errors.ts";
 import { idKind, opOutcomeKind } from "./open-enum.ts";
+import { cursorInput, decodeCursor, DEFAULT_LIMIT, encodeCursor, limitInput } from "./paging.ts";
 import { stackFromInput, stackInput, stackSummary } from "./stack.ts";
 
 /** The XML piece size: pieces end after the last `>` within it. */
 export const PIECE_SIZE = 40_000;
 /** A piece is never cut shorter than this to end after a `>`. */
 const MIN_PIECE = PIECE_SIZE / 2;
-const DEFAULT_LIMIT = 50;
 
 const mergeRule = z.object({
   id: z.string(),
@@ -59,8 +59,6 @@ const output = z.object({
   nextCursor: z.string().optional().describe("Pass as cursor for the next XML piece and outcome page; absent at the end."),
 });
 
-/** Where the next call resumes: XML offset, outcome index, and the XML length it was made for. */
-type Position = { x: number; o: number; n: number };
 
 export function registerGetMergedFileTool(server: McpServer, context: ToolContext): void {
   server.registerTool(
@@ -81,8 +79,8 @@ export function registerGetMergedFileTool(server: McpServer, context: ToolContex
           .optional()
           .describe("Add mk:layer and mk:src (source/gamePath:line) on the root and wherever the layer changes."),
         outcomes: z.boolean().optional().describe("Add the list of op outcomes, paged with limit and cursor."),
-        limit: z.number().int().min(1).optional().describe(`Outcomes per page (default ${DEFAULT_LIMIT}).`),
-        cursor: z.string().optional().describe("A nextCursor from an earlier call with the same arguments."),
+        limit: limitInput("Outcomes"),
+        cursor: cursorInput,
         stack: stackInput,
       }),
       outputSchema: output,
@@ -100,8 +98,11 @@ export function registerGetMergedFileTool(server: McpServer, context: ToolContex
             return { file, whole: mergedXml(file, { provenance: provenance ?? false }) };
           },
         );
-        const at = cursor === undefined ? { x: 0, o: 0, n: whole.length } : decodeCursor(cursor);
-        if (at.n !== whole.length || at.x > whole.length || at.o > file.outcomes.length) throw invalidCursor(cursor!);
+        // Cursor: x, the XML offset; o, the outcome index; n, the XML length it was made for.
+        const at =
+          cursor === undefined
+            ? { x: 0, o: 0, n: whole.length }
+            : decodeCursor(cursor, ["x", "o", "n"], (p) => p.n === whole.length && p.x <= whole.length && p.o <= file.outcomes.length);
 
         const end = pieceEnd(whole, at.x);
         const outcomeEnd = withOutcomes ? Math.min(at.o + limit, file.outcomes.length) : at.o;
@@ -152,22 +153,4 @@ function pieceEnd(xml: string, start: number): number {
   const code = xml.charCodeAt(end - 1);
   if (code >= 0xd800 && code <= 0xdbff) end--;
   return end;
-}
-
-function encodeCursor(position: Position): string {
-  return Buffer.from(JSON.stringify(position)).toString("base64url");
-}
-
-function decodeCursor(cursor: string): Position {
-  try {
-    const p = JSON.parse(Buffer.from(cursor, "base64url").toString()) as Partial<Position>;
-    if ([p.x, p.o, p.n].every((v) => Number.isInteger(v) && (v as number) >= 0)) return p as Position;
-  } catch {
-    // Not base64url JSON.
-  }
-  throw invalidCursor(cursor);
-}
-
-function invalidCursor(cursor: string): ModkitError<"invalid-cursor"> {
-  return new ModkitError("invalid-cursor", { cursor }, `cursor ${JSON.stringify(cursor)} is not one this query returned`);
 }

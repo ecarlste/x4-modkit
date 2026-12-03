@@ -50,7 +50,9 @@ export function registerListFilesTool(server: McpServer, context: ToolContext): 
     ({ glob, limit, cursor, stack: options }) =>
       withModkitErrors(async () => {
         const stack = await stackFromInput(context, options);
-        const list = await listFiles(stack, glob, { limit, cursor });
+        const list = await context.stacks.memo(stack, "list_files", [glob, limit ?? null, cursor ?? null], () =>
+          listFiles(stack, glob, { limit, cursor }),
+        );
         const result: z.infer<typeof output> = { stack: summarizeStack(stack), ...list };
         const text = [
           `${list.files.length} path(s) matching ${glob}${list.nextCursor ? ` (more: cursor ${list.nextCursor})` : ""}`,

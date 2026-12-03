@@ -111,4 +111,22 @@ describe("read_log tool", () => {
     expect(bad.isError).toBe(true);
     expect(bad.structuredContent).toMatchObject({ error: { code: "invalid-cursor" } });
   });
+
+  test("the file-read trace pages with findings: limit entries of each per page", async () => {
+    await using fixture = await install();
+    const read = (file: string) =>
+      `[FileIO ] 0.00 File I/O: Failed to verify the file signature for file '.\\extensions\\x4mk_mod\\md\\${file}' (error: 14)`;
+    const path = await log(fixture.path, ["[=ERROR=] 0.00 a", read("one.xml"), read("two.xml"), read("three.xml")]);
+    await using mcp = await connect({ cwd: fixture.path, env: { X4_PATH: fixture.path, X4_LOG: path } });
+    type Page = { findings: unknown[]; log: { trace: { path: string }[] }; nextCursor?: string };
+
+    const first = (await mcp.call("read_log", { trace: true, limit: 2 })).structuredContent as Page;
+    const second = (await mcp.call("read_log", { trace: true, limit: 2, cursor: first.nextCursor })).structuredContent as Page;
+
+    expect(first.findings).toHaveLength(1);
+    expect(first.log.trace.map((t) => t.path)).toEqual(["extensions/x4mk_mod/md/one.xml", "extensions/x4mk_mod/md/two.xml"]);
+    expect(second.findings).toHaveLength(0);
+    expect(second.log.trace.map((t) => t.path)).toEqual(["extensions/x4mk_mod/md/three.xml"]);
+    expect(second.nextCursor).toBeUndefined();
+  });
 });

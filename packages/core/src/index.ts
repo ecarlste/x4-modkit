@@ -110,8 +110,8 @@ export {
   type CheckPatchesOptions,
   type JudgeOptions,
   type PatchRun,
-  type PatchStackOptions,
 } from "./check-patches.ts";
+export type { CheckStackOptions, StackResolver } from "./check-runs.ts";
 export {
   checkReferences,
   judgeReferences,

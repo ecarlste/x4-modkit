@@ -1,10 +1,16 @@
 import { join } from "node:path";
 import { ALLOWLIST_FILE, loadAllowlist, type Allowlist } from "./allowlist.ts";
-import { findRepoRoot, requireConfigKey, resolveConfig, type ResolveConfigOptions } from "./config.ts";
+import { findRepoRoot, requireConfigKey, resolveConfig, type ResolveConfigOptions, type ResolvedConfig } from "./config.ts";
 import { allowedOrders, resolveStack, VANILLA_ID, type ResolveStackOptions, type Stack } from "./stack.ts";
 
-/** One stack a stack-based check (patches, references) checks. */
+/** One stack a check resolves: `top` (default `X4_MOD_PATH`, else vanilla) and how to build it. */
 export type CheckStackOptions = ResolveStackOptions & { top?: string };
+
+/**
+ * How a check resolves a stack: {@link resolveStack} by default. A
+ * long-lived caller (the MCP server) passes one that reuses cached stacks.
+ */
+export type StackResolver = (install: string, top: string, options: ResolveStackOptions) => Promise<Stack>;
 
 /** What the stack-based checks share: config, the stacks, their orders and the allowlist. Internal. */
 export type CheckRunsOptions = ResolveConfigOptions & {
@@ -12,6 +18,7 @@ export type CheckRunsOptions = ResolveConfigOptions & {
   stack?: CheckStackOptions | CheckStackOptions[];
   orders?: "default" | "all";
   allowlist?: string | Allowlist;
+  resolveStack?: StackResolver;
 };
 
 /** A resolved stack of a check, with what it was resolved from. Internal. */
@@ -21,15 +28,18 @@ export type CheckStack = { top: string; options: CheckStackOptions; stack: Stack
  * Resolves config and every stack a check asks for: `top` defaults to
  * `X4_MOD_PATH`, else vanilla. Throws the config and stack errors. Internal.
  */
-export async function resolveCheckStacks(options: CheckRunsOptions): Promise<{ install: string; stacks: CheckStack[] }> {
-  const config = resolveConfig(options.cwd, options);
+export async function resolveCheckStacks(
+  options: CheckRunsOptions,
+  config: ResolvedConfig = resolveConfig(options.cwd, options),
+): Promise<{ install: string; stacks: CheckStack[] }> {
+  const resolve = options.resolveStack ?? resolveStack;
   const install = requireConfigKey(config, "X4_PATH");
   const defaultTop = () =>
     config.keys.X4_MOD_PATH || config.modCandidates.length > 1 ? requireConfigKey(config, "X4_MOD_PATH") : VANILLA_ID;
   const stacks: CheckStack[] = [];
   for (const opts of Array.isArray(options.stack) ? options.stack : [options.stack ?? {}]) {
     const top = opts.top ?? defaultTop();
-    stacks.push({ top, options: opts, stack: await resolveStack(install, top, opts) });
+    stacks.push({ top, options: opts, stack: await resolve(install, top, opts) });
   }
   if (stacks.length === 0) throw new Error("a check needs at least one stack");
   return { install, stacks };
@@ -54,13 +64,14 @@ export async function stackRuns(
   s: number,
   count: number,
   orders: "default" | "all" = "default",
+  resolve: StackResolver = resolveStack,
 ): Promise<{ id: string; stack: Stack }[]> {
   const prefix = count > 1 ? `stack-${s + 1}` : "";
   const ordered = [stack];
   if (orders === "all") {
     const own = stack.layers.map((l) => l.id).join("\u0000");
     for (const order of allowedOrders(stack).orders) {
-      if (order.join("\u0000") !== own) ordered.push(await resolveStack(install, top, { ...options, order }));
+      if (order.join("\u0000") !== own) ordered.push(await resolve(install, top, { ...options, order }));
     }
   }
   return ordered.map((run, o) => ({

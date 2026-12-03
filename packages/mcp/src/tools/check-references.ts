@@ -1,12 +1,9 @@
-import { fromJsonSchema, type McpServer } from "@modelcontextprotocol/server";
-import { checkReferences, formatReport, type CheckReport } from "x4-modkit";
+import type { McpServer } from "@modelcontextprotocol/server";
+import { CHECK_REPORT_SCHEMA, checkReferences, type CheckReport } from "x4-modkit";
 import { z } from "zod";
 import type { ToolContext } from "../server.ts";
-import { decodeCursor, encodeCursor, pagedReportSchema } from "./check-patches.ts";
+import { checkInput, checkOptions, judgedRunsInput, pageReport, pagedReportSchema } from "./check-tool.ts";
 import { withModkitErrors } from "./errors.ts";
-import { stackInput } from "./stack.ts";
-
-const DEFAULT_LIMIT = 50;
 
 export function registerCheckReferencesTool(server: McpServer, context: ToolContext): void {
   server.registerTool(
@@ -22,53 +19,26 @@ export function registerCheckReferencesTool(server: McpServer, context: ToolCont
         "language, one finding naming the languages they dangle in. An entry that matched nothing where active is " +
         "stale and fails. Returns a check report (status pass, fail or not-checked with a reason); findings are paged.",
       inputSchema: z.object({
-        stack: stackInput,
-        judge: z.array(z.string()).optional().describe("The judged layers' content ids. Default: the top layer."),
-        labels: z
-          .array(z.string())
-          .optional()
-          .describe("Opaque labels; an allowlist entry with when.labels is active only when all of them are given here."),
-        orders: z
-          .enum(["default", "all"])
-          .optional()
-          .describe(
-            "default: the stack's own load order. all: also every other order the dependencies allow, judged together " +
-              "(findings name the runs that hit them; an entry is stale only if it matched nothing in every run where it was active).",
-          ),
+        ...checkInput,
+        ...judgedRunsInput,
         languages: z
           .array(z.string())
           .optional()
           .describe('The languages text references are judged in, as language file codes. Default ["044"] (English).'),
-        allowlist: z.string().optional().describe("The allowlist file. Default: x4-allowlist.json at the repo root."),
-        limit: z.number().int().min(1).optional().describe(`Findings per page (default ${DEFAULT_LIMIT}).`),
-        cursor: z.string().optional().describe("A nextCursor from an earlier call with the same arguments."),
       }),
-      outputSchema: fromJsonSchema<CheckReport & { nextCursor?: string }>(pagedReportSchema),
+      outputSchema: pagedReportSchema<CheckReport>(CHECK_REPORT_SCHEMA),
       annotations: { readOnlyHint: true, openWorldHint: false },
     },
-    ({ stack: options, judge, labels, orders, languages, allowlist, limit = DEFAULT_LIMIT, cursor }) =>
+    (args) =>
       withModkitErrors(async () => {
         const report = await checkReferences({
-          cwd: context.cwd,
-          args: context.args,
-          env: context.env,
-          pathHost: context.pathHost,
-          stack: options && {
-            ...options,
-            top: options.top === undefined ? undefined : context.nativePath(options.top),
-            extraLayers: options.extraLayers?.map(context.nativePath),
-          },
-          judge,
-          labels,
-          orders,
-          languages,
-          allowlist: allowlist === undefined ? undefined : context.nativePath(allowlist),
+          ...checkOptions(context, args),
+          judge: args.judge,
+          labels: args.labels,
+          orders: args.orders,
+          languages: args.languages,
         });
-        const start = cursor === undefined ? 0 : decodeCursor(cursor, report.findings.length);
-        const end = start + limit;
-        const page: CheckReport & { nextCursor?: string } = { ...report, findings: report.findings.slice(start, end) };
-        if (end < report.findings.length) page.nextCursor = encodeCursor(end, report.findings.length);
-        const text = formatReport(page) + (page.nextCursor ? `\nmore findings: pass cursor ${page.nextCursor}` : "");
+        const { page, text } = pageReport(report, args.limit, args.cursor);
         return { content: [{ type: "text", text }], structuredContent: page };
       }),
   );

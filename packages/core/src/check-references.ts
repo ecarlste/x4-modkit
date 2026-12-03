@@ -1,5 +1,5 @@
 import { refMatches, type Allowlist, type AllowlistEntry, type RefMatcher } from "./allowlist.ts";
-import { checkAllowlist, resolveCheckStacks, stackRuns, type CheckRunsOptions, type CheckStackOptions } from "./check-runs.ts";
+import { checkAllowlist, resolveCheckStacks, stackRuns, type CheckRunsOptions, type CheckStackOptions, type StackResolver } from "./check-runs.ts";
 import { isModkitError } from "./errors.ts";
 import { buildIdIndex, type IdIndex, type Reference } from "./id-index.ts";
 import { ID_KINDS } from "./id-kinds.ts";
@@ -101,6 +101,8 @@ export type CheckReferencesOptions = CheckRunsOptions &
     allowlist?: string | Allowlist;
     /** Top-level folders references are read from, as for `buildIdIndex`. Default `md`, `aiscripts`, `libraries`, `index`, `t` (text entries, read in `languages` only). */
     scope?: string[];
+    /** How each stack is resolved. Default `resolveStack`. */
+    resolveStack?: StackResolver;
   };
 
 /**
@@ -126,7 +128,7 @@ export async function checkReferences(options: CheckReferencesOptions): Promise<
     const runs: ReferenceRun[] = [];
     let anyJudged = false;
     for (const [s, checked] of stacks.entries()) {
-      for (const { id, stack: run } of await stackRuns(install, checked, s, stacks.length, options.orders)) {
+      for (const { id, stack: run } of await stackRuns(install, checked, s, stacks.length, options.orders, options.resolveStack)) {
         const index = await buildIdIndex(run, { languages, ...(options.scope === undefined ? {} : { scope: options.scope }) });
         const references: ResolvedReference[] = [];
         for (const reference of index.references) {

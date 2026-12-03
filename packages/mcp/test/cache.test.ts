@@ -95,6 +95,27 @@ describe("in-memory cache", () => {
     expect(await wareDefinedIn(mcp, "modb", "d")).toBe(false);
   });
 
+  test.each(["check_patches", "check_references"])("%s resolves its stack through the cache", async (tool) => {
+    await using fixture = await install();
+    await stampLoose(fixture);
+    await using mcp = await connect({ cwd: fixture.path, env: { X4_PATH: fixture.path } });
+    const version = async () => {
+      const result = await mcp.call(tool, { stack: { top: "moda" } });
+      expect(result.isError).toBeFalsy();
+      return (result.structuredContent as { stack: { layers: { id: string; version: string }[] } }).stack.layers.find((l) => l.id === "moda")
+        ?.version;
+    };
+    const contentFile = join(fixture.extension("moda"), "content.xml");
+    await utimes(contentFile, FIXTURE_MTIME, FIXTURE_MTIME);
+
+    expect(await version()).toBe("100");
+    // Same size and mtime: only a cached stack still has the old version.
+    await writeFile(contentFile, contentXml({ id: "moda", version: "200" }));
+    await utimes(contentFile, FIXTURE_MTIME, FIXTURE_MTIME);
+
+    expect(await version()).toBe("100");
+  });
+
   test("is LRU-capped: an evicted merge is merged again", async () => {
     await using fixture = await install();
     await stampLoose(fixture);

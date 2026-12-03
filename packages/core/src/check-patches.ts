@@ -7,7 +7,7 @@ import {
   type DefMatcher,
   type OpMatcher,
 } from "./allowlist.ts";
-import { checkAllowlist, resolveCheckStacks, stackRuns, type CheckStackOptions } from "./check-runs.ts";
+import { checkAllowlist, resolveCheckStacks, stackRuns, type CheckStackOptions, type StackResolver } from "./check-runs.ts";
 import type { ResolveConfigOptions } from "./config.ts";
 import { isModkitError } from "./errors.ts";
 import { DEFINITIONS } from "./id-kinds.ts";
@@ -140,7 +140,7 @@ export type CheckPatchesOptions = ResolveConfigOptions &
      * a miss on one stack isn't stale. `top` defaults to `X4_MOD_PATH`, else
      * vanilla. The report's `stack` is the first.
      */
-    stack?: PatchStackOptions | PatchStackOptions[];
+    stack?: CheckStackOptions | CheckStackOptions[];
     /**
      * `default`: each stack in its own order (the game's, or its `order`).
      * `all`: also every other order its dependencies allow
@@ -153,10 +153,9 @@ export type CheckPatchesOptions = ResolveConfigOptions &
      * file is an empty allowlist.
      */
     allowlist?: string | Allowlist;
+    /** How each stack is resolved. Default `resolveStack`. */
+    resolveStack?: StackResolver;
   };
-
-/** One stack {@link checkPatches} checks. */
-export type PatchStackOptions = CheckStackOptions;
 
 /**
  * The patch check: resolves config and each stack, merges every game path a
@@ -184,7 +183,7 @@ export async function checkPatches(options: CheckPatchesOptions): Promise<CheckR
       const { paths, languages } = await judgedFiles(checked.stack, judge);
       if (paths.length === 0 && languages.length === 0) continue;
       anyPaths = true;
-      for (const { id, stack: run } of await stackRuns(install, checked, s, stacks.length, options.orders)) {
+      for (const { id, stack: run } of await stackRuns(install, checked, s, stacks.length, options.orders, options.resolveStack)) {
         const outcomes: OpOutcome[] = [];
         const lints: DiffLint[] = [];
         for (const path of paths) {
