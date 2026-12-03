@@ -391,7 +391,7 @@ From [MCP surface](https://github.com/ecarlste/x4-modkit/issues/12), amended by 
   - Lists page with `limit` (default 50), `cursor` and `nextCursor`.
   - stdio transport. Every path argument goes through `toNativePath`.
   - **Read-only:** no writes anywhere (no temp files, no disk cache). Every tool has `readOnlyHint`, and none launches the game.
-  - **In-memory cache** of stacks, merged files and id indexes for the life of the process. It is keyed by a stack fingerprint (each source's path, size and mtime) and LRU-capped, so editing one mod's diff invalidates only that stack.
+  - **In-memory cache** of stacks, merged files and id indexes for the life of the process. It is keyed by a stack fingerprint (each source's path, size and mtime) and LRU-capped, so editing one mod's diff invalidates only that stack. The fingerprint is re-checked on every call, except on WSL for an install on a Windows drive (under the automount root): every stat there crosses drvfs, so a fingerprint is trusted for 1 s and an edit is seen once that window has passed.
   - `structuredContent` is the core result verbatim, plus `nextCursor`. The text content is `formatReport` or a short summary.
   - Errors return `isError: true` with `structuredContent: { error: { code, message, details } }` and their own published schema. A broken install is a tool error from query tools and `not-checked` from check tools.
 - The server runs `resolveConfig` on its working folder at startup and starts even with keys missing. A tool that needs a missing key returns `config-missing-key`.

@@ -14,27 +14,23 @@ import { VANILLA_ID, type Stack } from "./stack.ts";
  * reads file contents.
  */
 export async function stackFingerprint(stack: Stack): Promise<string> {
-  const lines: string[] = [];
-  const add = async (path: string) => lines.push(`${path}\t${await stamp(path)}`);
-
-  await add(join(stack.install, "version.dat"));
-  const extensions = join(stack.install, "extensions");
-  const installed = await readdir(extensions, { withFileTypes: true }).catch(() => []);
-  for (const entry of installed.sort((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0))) {
-    if (entry.isDirectory()) await add(join(extensions, entry.name, "content.xml"));
-  }
+  // Every stat starts at once (each is slow on a drvfs install); the lines
+  // keep this fixed order, so the hash doesn't depend on which finishes first.
+  const parts: Promise<string | string[]>[] = [line(join(stack.install, "version.dat")), contentXmls(stack.install)];
   for (const layer of stack.layers) {
-    lines.push(`layer\t${layer.id}\t${layer.folder}`);
+    parts.push(Promise.resolve(`layer\t${layer.id}\t${layer.folder}`));
     for (const source of layer.sources) {
-      if (source.kind === "catalog") {
-        await add(source.path);
-        await add(source.path.replace(/\.cat$/i, ".dat"));
-      } else {
-        for (const file of await looseFiles(source, layer.id === VANILLA_ID)) lines.push(file);
-      }
+      if (source.kind === "catalog") parts.push(line(source.path), line(source.path.replace(/\.cat$/i, ".dat")));
+      else parts.push(looseFiles(source, layer.id === VANILLA_ID));
     }
   }
+  const lines = (await Promise.all(parts)).flat();
   return createHash("sha256").update(lines.join("\n")).digest("hex");
+}
+
+/** A path and its stamp, as one fingerprint line. */
+async function line(path: string): Promise<string> {
+  return `${path}\t${await stamp(path)}`;
 }
 
 async function stamp(path: string): Promise<string> {
@@ -44,6 +40,15 @@ async function stamp(path: string): Promise<string> {
   } catch {
     return "-";
   }
+}
+
+/** The line of every installed extension's `content.xml`, in folder-name order. */
+async function contentXmls(install: string): Promise<string[]> {
+  const extensions = join(install, "extensions");
+  const installed = await readdir(extensions, { withFileTypes: true }).catch(() => []);
+  const folders = installed.filter((e) => e.isDirectory()).map((e) => e.name);
+  folders.sort((a, b) => (a < b ? -1 : a > b ? 1 : 0));
+  return await Promise.all(folders.map((folder) => line(join(extensions, folder, "content.xml"))));
 }
 
 /**
@@ -71,5 +76,5 @@ async function looseFiles(source: Extract<Source, { kind: "loose" }>, vanilla: b
   paths.push(source.path);
   await walk(source.path, true);
   paths.sort();
-  return await Promise.all(paths.map(async (path) => `${path}\t${await stamp(path)}`));
+  return await Promise.all(paths.map(line));
 }

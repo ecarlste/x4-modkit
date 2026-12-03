@@ -237,7 +237,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
   serialized XML) and schema answers, plus what core caches per stack object (catalog indexes, folder
   listings, id indexes, XSDs). It is keyed by `stackFingerprint(stack)` (each source's path, size and mtime,
   `version.dat` and every installed `content.xml`), re-checked on every call, so editing one mod's file
-  re-resolves only that stack. LRU-capped (`createServer({ cache: { stacks, results } })`, defaults 8 and 32).
+  re-resolves only that stack. On WSL with the install on a Windows drive (under the automount root), where
+  each stat crosses drvfs, a fingerprint is trusted for 1 s (timed by `createServer({ now })`), so an edit
+  there is seen once that window has passed (#77). `stackFingerprint` runs all its stats at once.
+  LRU-capped (`createServer({ cache: { stacks, results } })`, defaults 8 and 32).
   Nothing is written to disk. The check tools still resolve their own stacks.
 - Catalog `.dat` files stay open between reads (one handle per catalog source; idle ones close after 10 s).
   `closeCatalogs(under?)` closes them at once; `fakeInstall` and the MCP server's `close()` call it, so a
