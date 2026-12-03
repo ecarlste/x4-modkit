@@ -41,3 +41,15 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
   `writeInstall`.
 - `x4-mod-mcp` `stack` tool: layers, versions, sources, order, whether the order is verified, and the game
   version. Core errors come back as tool errors with `{ error: { code, message, details } }`.
+- `resolveStack` builds the full stack: `top` is a layer folder (e.g. the mod repo) or content id, and the stack
+  is vanilla plus every transitive `content.xml` dependency (by content id), with optional ones only when
+  installed. Dependencies load first, peers by folder name; `orderVerified` is false when the order rests on
+  ignoring case in folder names (inferred) or was forced. Options `extraLayers`, `disabled` and `order`. Each
+  extension's sources are loose, `subst_NN`, `ext_NN`. The profile's `content.xml` is never read.
+- `Layer.unread` marks, at stack time, the files the game never reads from an extension: its
+  `ui/addons/<addon>/ui.xml` and any file in a subfolder of `md/`, `libraries/` or `t/`.
+- `allowedOrders(stack, cap)` lists every order the dependencies allow, the game's own first, with `truncated`.
+- New error codes: `stack-missing-dependency` `{ dependency, requiredBy }`, `stack-dependency-cycle`
+  `{ cycle }` and `stack-invalid-order` `{ order, layers }`.
+- The `stack` tool's `stack` argument takes `extraLayers`, `disabled` and `order`, and `top` defaults to
+  `X4_MOD_PATH` (vanilla when unset).
