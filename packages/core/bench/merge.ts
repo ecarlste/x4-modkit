@@ -84,7 +84,7 @@ for (const path of [...paths].sort()) {
     const merged = await mergeDocument(stack, path, { evaluator });
     if (merged.doc) toMergedNodes(merged.doc);
     totals.ops += merged.outcomes.length;
-    diffed = merged.outcomes.length > 0;
+    diffed = merged.outcomes.some((o) => o.op === "add" || o.op === "replace" || o.op === "remove");
   } catch (error) {
     failures.push(`${path}: ${(error as Error).message}`);
   }
