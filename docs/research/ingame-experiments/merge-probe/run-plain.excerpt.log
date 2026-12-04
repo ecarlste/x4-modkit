@@ -1,0 +1,38 @@
+[FileIO ] 0.00 File I/O: Failed to verify the file signature for file '.\extensions\x4mk_m_cat\libraries\wares.xml' (error: 14)
+[=ERROR=] 0.00 WareDB::Import(): ware 'x4mk_c02' has transport type 'container' but not the corresponding transport tag 'container'
+[=ERROR=] 0.00 WareDB::Import(): ware 'x4mk_cboth' has transport type 'container' but not the corresponding transport tag 'container'
+[FileIO ] 0.00 File I/O: Failed to verify the file signature for file '.\extensions\x4mk_m_cat\libraries\wares.xml' (error: 14)
+[=ERROR=] 0.00 WareDB::Import(): ware 'x4mk_c02' has transport type 'container' but not the corresponding transport tag 'container'
+[=ERROR=] 0.00 WareDB::Import(): ware 'x4mk_cboth' has transport type 'container' but not the corresponding transport tag 'container'
+[Init   ] 0.00 Starting new game using gamestart 'x4mk_test' in 8.00 (590967)
+[FileIO ] 0.00 File I/O: Failed to verify the file signature for file '.\extensions\x4mk_m_cat\md\x4mk_cat.xml' (error: 14)
+[FileIO ] 0.00 File I/O: Failed to verify the file signature for file '.\extensions\x4mk_m_cat\md\x4mk_cat01.xml' (error: 14)
+[FileIO ] 0.00 File I/O: Failed to verify the file signature for file '.\extensions\x4mk_m_rt\md\x4mk_rsel.xml' (error: 14)
+[FileIO ] 0.00 File I/O: Failed to verify the file signature for file '.\extensions\x4mk_m_rp\extensions\x4mk_m_rt\md\x4mk_rsel.xml' (error: 14)
+[=ERROR=] 0.00 No matching node for path 'mdscript/cues/cue[@name='Run']/actions/debug_text[@comment='rs1']' in patch file 'extensions\x4mk_m_rp\extensions\x4mk_m_rt\md\x4mk_rsel.xml'. Skipping node.
+[=ERROR=] 0.00 No matching node for path 'cues/cue[@name='Run']/actions/debug_text[@comment='rs2']' in patch file 'extensions\x4mk_m_rp\extensions\x4mk_m_rt\md\x4mk_rsel.xml'. Skipping node.
+[=ERROR=] 0.00 No matching node for path './/debug_text[@comment='rs3']' in patch file 'extensions\x4mk_m_rp\extensions\x4mk_m_rt\md\x4mk_rsel.xml'. Skipping node.
+[=ERROR=] 0.00 No matching node for path 'descendant::debug_text[@comment='rs4']' in patch file 'extensions\x4mk_m_rp\extensions\x4mk_m_rt\md\x4mk_rsel.xml'. Skipping node.
+[FileIO ] 0.00 File I/O: Failed to verify the file signature for file '.\extensions\x4mk_m_rt\md\x4mk_rselctl.xml' (error: 14)
+[FileIO ] 0.00 File I/O: Failed to verify the file signature for file '.\extensions\x4mk_m_rp\extensions\x4mk_m_rt\md\x4mk_rselctl.xml' (error: 14)
+[FileIO ] 0.00 File I/O: Failed to verify the file signature for file '.\extensions\x4mk_m_host\md\x4mk_m.xml' (error: 14)
+[=ERROR=] 0.00 Property lookup failed: ware.x4mk_c01
+[=ERROR=] 0.00 extensions\x4mk_m_host\md\x4mk_m.xml(29): Warning while parsing expression: Property lookup failed
+[=ERROR=] 0.00 extensions\x4mk_m_host\md\x4mk_m.xml(29): Warning while parsing expression: Property lookup failed
+[Scripts] 2.00 *** Context:md.X4MK_CAT.From02: x4mk X4MK_CAT ext02 copy ran
+[Scripts] 2.00 *** Context:md.X4MK_CAT01.Run: x4mk X4MK_CAT01 ext01-only control ran
+[Scripts] 2.00 *** Context:md.X4MK_RSEL.Run: x4mk X4MK_RSEL begin
+[Scripts] 2.00 *** Context:md.X4MK_RSEL.Run: x4mk X4MK_RSEL rs1
+[Scripts] 2.00 *** Context:md.X4MK_RSEL.Run: x4mk X4MK_RSEL rs2
+[Scripts] 2.00 *** Context:md.X4MK_RSEL.Run: x4mk X4MK_RSEL rs3
+[Scripts] 2.00 *** Context:md.X4MK_RSEL.Run: x4mk X4MK_RSEL rs4
+[Scripts] 2.00 *** Context:md.X4MK_RSEL.Run: x4mk X4MK_RSEL end
+[Scripts] 2.00 *** Context:md.X4MK_RSELCTL.Run: x4mk X4MK_RSELCTL begin
+[Scripts] 2.00 *** Context:md.X4MK_RSELCTL.Run: x4mk X4MK_RSELCTL end
+[Scripts] 3.00 *** Context:md.X4MK_M.R_c1_betty_female: x4mk R c1_betty_female = [1]
+[Scripts] 3.00 *** Context:md.X4MK_M.R_c1_destroyer_rawname: x4mk R c1_destroyer_rawname = [{20105,3004}]
+[Scripts] 3.00 *** Context:md.X4MK_M.R_c1_destroyer_name: x4mk R c1_destroyer_name = [ARG Behemoth Main Battery]
+[Scripts] 3.00 *** Context:md.X4MK_M.R_c2_c01: x4mk R c2_c01 = [null]
+[Scripts] 3.00 *** Context:md.X4MK_M.R_c2_c02: x4mk R c2_c02 = [x4mk c02 from ext_02]
+[Scripts] 3.00 *** Context:md.X4MK_M.R_c2_cboth: x4mk R c2_cboth = [x4mk cboth from ext_02]
+[Scripts] 10.00 *** Context:md.X4MK_M.Quit: x4mk quit
