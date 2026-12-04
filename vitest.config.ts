@@ -11,7 +11,8 @@ export default defineConfig({
     projects: [
       {
         extends: true,
-        test: { name: "core", root: "./packages/core", include: ["test/**/*.test.ts"] },
+        // `*.install.test.ts` need the real install: the `install` project below, never plain `npm test`.
+        test: { name: "core", root: "./packages/core", include: ["test/**/*.test.ts"], exclude: ["**/*.install.test.ts"] },
       },
       {
         extends: true,
@@ -27,6 +28,24 @@ export default defineConfig({
         // release.test.ts spawns git dozens of times per test: 1-2 s on a Windows runner, over 5 s under load.
         test: { name: "scripts", root: "./scripts", include: ["test/**/*.test.ts"], testTimeout: 30_000 },
       },
+      // `npm run test:install` (scripts/test-install.ts) runs the real-install tests. One module graph and one file at a
+      // time, so the files share one stack and one merge of every shipped file; a full merge takes tens of seconds.
+      ...(process.env.X4_MODKIT_INSTALL
+        ? [
+            {
+              extends: true,
+              test: {
+                name: "install",
+                root: "./packages/core",
+                include: ["test/install/**/*.install.test.ts"],
+                isolate: false,
+                fileParallelism: false,
+                testTimeout: 300_000,
+                hookTimeout: 300_000,
+              },
+            },
+          ]
+        : []),
       // `npm run contract:replay` extracts the last release tag's contract tests here.
       ...(process.env.X4_MODKIT_REPLAY
         ? [{ extends: true, test: { name: "replay", root: "./contract/.replay", include: ["**/*.test.ts"] } }]

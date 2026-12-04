@@ -1,0 +1,64 @@
+{
+  "x4 800 / swi 091": {
+    "files": {
+      "aiscripts/move.seekenemies.xml": "2e42309ffa75db602b386c8bb0f911f95938850056262b6546084570ad991f9c",
+      "index/macros.xml": "6de8ba0835aaf83302fa75b5bb879183748c66f117c6b8a2abe813edc66c5d3a",
+      "libraries/factions.xml": "78d1a19ff8f553c7ff88fc1c663df2fce2ffd06efe6e3ec34dc1e8584e8f319a",
+      "libraries/god.xml": "d8191e382f510f1b081e00248cc3796b13eb566b813e0f6884bd4cd6fc8afcf7",
+      "libraries/jobs.xml": "09ae84cda2d760e88dcb267e4bac4b8f8b134aab249ce9d486955c444be76256",
+      "libraries/wares.xml": "1adc9a8ff079d30f7d9c868f9f7382ffa6e4f119e25080805752679bda444400",
+      "md/notifications.xml": "a54574609ba1034958610d7adb0918c9e90a0d9546251cb9424a65d57eb30105"
+    },
+    "outcomes": {
+      "ego_dlc_boron": {
+        "applied": 231,
+        "multi-match": 1
+      },
+      "ego_dlc_mini_01": {
+        "applied": 20,
+        "multi-match": 1
+      },
+      "ego_dlc_mini_02": {
+        "applied": 44,
+        "multi-match": 1
+      },
+      "ego_dlc_pirate": {
+        "applied": 374,
+        "multi-match": 1,
+        "shadowed": 1
+      },
+      "ego_dlc_split": {
+        "applied": 302,
+        "multi-match": 1,
+        "shadowed": 1
+      },
+      "ego_dlc_terran": {
+        "applied": 466,
+        "multi-match": 1,
+        "no-match": 5,
+        "shadowed": 5
+      },
+      "ego_dlc_timelines": {
+        "applied": 249,
+        "if-false": 19,
+        "multi-match": 1,
+        "shadowed": 4
+      },
+      "SW Interworlds": {
+        "applied": 3791,
+        "multi-match": 1333,
+        "no-match": 6,
+        "orphan": 305,
+        "shadowed": 13,
+        "unread": 55
+      },
+      "vanilla": {
+        "shadowed": 267
+      }
+    },
+    "unparsed": [
+      "assets/structures/habitat/deathstar_01.xml",
+      "ui/addons/ego_targetmonitor/non-working-ui.xml"
+    ]
+  }
+}

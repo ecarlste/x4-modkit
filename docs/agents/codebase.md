@@ -6,6 +6,7 @@ The seams and conventions to build on. Reviewers hold the code to [`CODING_STAND
 
 - `npm run typecheck`, `npm run lint`.
 - `CI=1 npm test` runs the suite once. Plain `npm test` starts Vitest in watch mode.
+- `npm run test:install` runs the opt-in real-install project against `X4_PATH` (never in `npm test` or CI). `-- --log <debuglog>` adds the game-log comparison, and `-- --update-digests` rewrites the committed digests.
 - `npm run contract` checks the contract lockfiles under `contract/`. After changing a published schema, the tool list or a public export, refresh them: `npm run schemas -w packages/core`, then `npm run contract:update`. [`docs/releasing.md`](../releasing.md) covers the gate.
 
 ## Layout
@@ -14,10 +15,11 @@ Core is `packages/core` (`x4-modkit`), mcp is `packages/mcp` (`x4-mod-mcp`), and
 
 ## Test seams
 
-A test drives only these: core's public exports (`x4-modkit`, `x4-modkit/testing`, `x4-modkit/zod`) on fake installs, MCP tool calls through `connect` in `packages/mcp/test/helpers.ts`, and an opt-in project against a real install (planned, not built yet). The one internal exception is the XPath fast path. Agree a `/tdd` seam inside this list: [Testing Decisions](../spec/x4-modkit-core-and-mcp.md#testing-decisions).
+A test drives only these: core's public exports (`x4-modkit`, `x4-modkit/testing`, `x4-modkit/zod`) on fake installs, MCP tool calls through `connect` in `packages/mcp/test/helpers.ts`, and an opt-in project against a real install. The one internal exception is the XPath fast path. Agree a `/tdd` seam inside this list: [Testing Decisions](../spec/x4-modkit-core-and-mcp.md#testing-decisions).
 
 - **Fake installs:** `x4-modkit/testing` builds them with `fakeInstall`, `layer`, `contentXml` and `diff`. Hold the install with `await using`, and write `return await` inside that scope, so the install outlives the promise.
 - **XPath:** add every new `sel`/`if` expression to `packages/core/test/xpath-corpus.ts`, where the fast path is diff-tested against the `xpath` fallback.
+- **Real install:** `packages/core/test/install/*.install.test.ts`, on 8.00 + every installed DLC + SWI (`real-stack.ts`). Its files share one merge of every shipped file. Digests are in `digests.json`, keyed by X4 and SWI versions. Its helpers that need no install, such as `log-compare.ts`, are tested on fixtures in the core project.
 - **Coverage:** `packages/core/test/coverage.test.ts` requires a named case for every merge rule, op kind, op-outcome kind and id kind. Harvested regression cases in `harvest.test.ts` are titled `<repo>#<n>: …`.
 
 ## Core

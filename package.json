@@ -14,6 +14,7 @@
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "lint": "oxlint --tsconfig tsconfig.json --deny-warnings",
     "test": "vitest",
+    "test:install": "node scripts/test-install.ts",
     "bench": "node packages/core/bench/merge.ts",
     "bench:fingerprint": "node --conditions=x4-modkit-source packages/mcp/bench/fingerprint.ts",
     "contract": "npm run build && node --conditions=x4-modkit-source scripts/contract/gate.ts",
