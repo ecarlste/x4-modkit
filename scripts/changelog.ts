@@ -61,3 +61,47 @@ export function bumpBetween(from: string, to: string): Bump | undefined {
   for (const bump of ["major", "minor", "patch"] as const) if (bumpVersion(from, bump) === parseVersion(to).join(".")) return bump;
   return undefined;
 }
+
+export type AddedLine = {
+  /** 1-based line number in the new CHANGELOG.md. */
+  line: number;
+  text: string;
+};
+
+/** The lines a unified diff of CHANGELOG.md adds outside `## Unreleased`, given the changelog after the diff. */
+export function misplacedEntries(changelog: string, diff: string): AddedLine[] {
+  const [start, end] = unreleasedLines(changelog);
+  return addedLines(diff).filter(({ line }) => line < start || line > end);
+}
+
+/** The first and last 1-based line of `## Unreleased`, heading included; [0, -1] when there is none. */
+function unreleasedLines(changelog: string): [number, number] {
+  const lines = changelog.split("\n");
+  const start = lines.findIndex((l) => UNRELEASED.test(l));
+  if (start < 0) return [0, -1];
+  const next = lines.findIndex((l, i) => i > start && l.startsWith("## "));
+  return [start + 1, next < 0 ? lines.length : next];
+}
+
+/** The lines a unified diff adds, numbered in the new file. */
+function addedLines(diff: string): AddedLine[] {
+  const added: AddedLine[] = [];
+  let line = 0;
+  let inHunk = false;
+  for (const l of diff.split("\n")) {
+    const hunk = /^@@ -\d+(?:,\d+)? \+(\d+)(?:,\d+)? @@/.exec(l);
+    if (hunk) {
+      line = Number(hunk[1]);
+      inHunk = true;
+    } else if (!inHunk) {
+      continue;
+    } else if (l.startsWith("+")) {
+      added.push({ line: line++, text: l.slice(1) });
+    } else if (l.startsWith(" ")) {
+      line++;
+    } else if (!l.startsWith("-") && !l.startsWith("\\")) {
+      inHunk = false;
+    }
+  }
+  return added;
+}
