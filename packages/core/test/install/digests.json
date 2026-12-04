@@ -11,49 +11,38 @@
     },
     "outcomes": {
       "ego_dlc_boron": {
-        "applied": 231,
-        "multi-match": 1
+        "applied": 232
       },
       "ego_dlc_mini_01": {
-        "applied": 20,
-        "multi-match": 1
+        "applied": 21
       },
       "ego_dlc_mini_02": {
-        "applied": 44,
-        "multi-match": 1
+        "applied": 45
       },
       "ego_dlc_pirate": {
-        "applied": 374,
-        "multi-match": 1,
+        "applied": 375,
         "shadowed": 1
       },
       "ego_dlc_split": {
-        "applied": 302,
-        "multi-match": 1,
+        "applied": 303,
         "shadowed": 1
       },
       "ego_dlc_terran": {
-        "applied": 466,
-        "multi-match": 1,
+        "applied": 467,
         "no-match": 5,
-        "shadowed": 5
+        "shadowed": 1
       },
       "ego_dlc_timelines": {
-        "applied": 249,
+        "applied": 250,
         "if-false": 19,
-        "multi-match": 1,
         "shadowed": 4
       },
       "SW Interworlds": {
-        "applied": 3791,
-        "multi-match": 1333,
+        "applied": 5123,
         "no-match": 6,
-        "orphan": 305,
+        "orphan": 306,
         "shadowed": 13,
         "unread": 55
-      },
-      "vanilla": {
-        "shadowed": 267
       }
     },
     "unparsed": [
