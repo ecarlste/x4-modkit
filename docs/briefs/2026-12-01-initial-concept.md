@@ -2,6 +2,8 @@
 
 Dec 1, 2026 · @Erik
 
+> **Brief, frozen as written.** Fed: [Map: x4-modkit core + MCP spec](https://github.com/ecarlste/x4-modkit/issues/1) → [Spec: x4-modkit core and x4-mod-mcp](https://github.com/ecarlste/x4-modkit/issues/37). Also feeds the v2 map, with [the v1 review](2026-12-04-v1-review.md).
+
 ## Summary
 
 The portfolio pieces don't need to be invented: the building blocks already exist across four X4 repos, each built separately in each repo. Pull them into one shared package, put an MCP on top, turn the written-down lessons into skills with evals, and add agents for testing and porting.
