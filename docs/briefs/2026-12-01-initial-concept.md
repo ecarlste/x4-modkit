@@ -2,7 +2,7 @@
 
 Dec 1, 2026 · @Erik
 
-> **Brief, frozen as written.** Fed: [Map: x4-modkit core + MCP spec](https://github.com/ecarlste/x4-modkit/issues/1) → [Spec: x4-modkit core and x4-mod-mcp](https://github.com/ecarlste/x4-modkit/issues/37). Also feeds the v2 map, with [the v1 review](2026-12-04-v1-review.md).
+> **Brief, frozen at merge.** Fed: [Map: x4-modkit core + MCP spec](https://github.com/ecarlste/x4-modkit/issues/1) → [Spec: x4-modkit core and x4-mod-mcp](https://github.com/ecarlste/x4-modkit/issues/37). Also feeds the v2 map, with [the v1 review](2026-12-04-v1-review.md).
 
 ## Summary
 
