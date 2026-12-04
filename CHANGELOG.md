@@ -6,6 +6,12 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## Unreleased
 
+### Added
+
+- `x4-mod-mcp` sends MCP server instructions on initialize: use its tools instead of grepping game files or
+  searching the web, in the order `config` → `stack` → lookups (`get_merged_file`, `find_id`, `schema`,
+  `list_files`) → checks (`check_patches`, `check_references`, `read_log`).
+
 ## [1.0.0] - 2026-12-04
 
 ### Added
