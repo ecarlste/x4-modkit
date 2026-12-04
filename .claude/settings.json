@@ -1,4 +1,7 @@
 {
+  "enabledPlugins": {
+    "x4-modkit@x4-modkit": false
+  },
   "hooks": {
     "SessionStart": [
       {
