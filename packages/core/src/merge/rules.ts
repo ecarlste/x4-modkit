@@ -84,6 +84,22 @@ const RULE_ROWS = [
       "x4-swi-bounty-hunter#26 (in-game log: Error loading MD file extensions\\<folder>\\md\\...: Ignoring root node 'diff'); harvest.test.ts",
   },
   {
+    id: "catalog-overlay",
+    summary:
+      "When an extension ships a path in more than one of its ext_NN catalogs (its own file, or one at extensions/<folder>/<rel>), only the highest-numbered catalog's copy is read: it replaces the others whole, by path, and the lower copies contribute nothing. Its loose copy is not a catalog and still contributes (L5).",
+    status: "verified",
+    evidence:
+      "#65 C2 (an extension's ext_01 and ext_02: ext_01's diff never applied, its md copy never loaded, an ext_01-only file loaded); merge-layers.test.ts",
+  },
+  {
+    id: "vanilla-catalog-overlay",
+    summary:
+      "catalog-overlay for vanilla's NN catalogs: the top catalog's copy replaces the lower ones whole.",
+    status: "inferred",
+    evidence:
+      "#65 C1 (vanilla 8.00: 05's entity_betty_macro and 07's weapon_arg_l_destroyer_01_mk1_macro win, which append would give too: every lower copy's definitions are a subset of the top one's, so no shipped path tells them apart); by the same file system as C2",
+  },
+  {
     id: "ext-diff-file",
     summary:
       "A file at extensions/<folder>/<rel> whose target is itself a <diff> patches or appends to that diff document, as the game's file system would.",
@@ -93,16 +109,16 @@ const RULE_ROWS = [
   {
     id: "ext-multi-copy",
     summary:
-      "When an extension ships a path in more than one of its own sources, a file at extensions/<folder>/<rel> patches its top copy: the one read first (packed by default, loose with preferLooseFiles, by #14 L5).",
+      "When an extension ships a path both loose and packed, a file at extensions/<folder>/<rel> patches its top copy: the one read first (packed by default, loose with preferLooseFiles, by #14 L5).",
     status: "inferred",
     evidence: "#44 (no probe); merge-layers.test.ts",
   },
   {
     id: "vanilla-top-first",
     summary:
-      "When the base game ships a path in more than one of its own sources, the copy from its top source is read first (the highest-numbered catalog; the loose file with preferLooseFiles) and the others contribute after it by rules 1-3, as an extension's copies do (#14 L5).",
+      "When the base game ships a path both loose and packed, the copy from its top source is read first (its top catalog's, by catalog-overlay; the loose file with preferLooseFiles) and the other contributes after it by rules 1-3, as an extension's copies do (#14 L5).",
     status: "inferred",
-    evidence: "#14 L5 (verified for extensions only); merge-layers.test.ts",
+    evidence: "#14 L5 (verified for extensions only; 8.00 ships no base path both loose and packed); merge-layers.test.ts",
   },
   {
     id: "non-xml",
@@ -138,9 +154,10 @@ const RULE_ROWS = [
   },
   {
     id: "relative-sel",
-    summary: "A sel is evaluated from a void context, so a relative sel matches nothing (no-match), like a relative if.",
-    status: "inferred",
-    evidence: "#43; by analogy with #14 RIF",
+    summary:
+      "A sel is evaluated from a void context, so a relative sel matches nothing (no-match, logged as No matching node), whatever its form, like a relative if.",
+    status: "verified",
+    evidence: "#65 R (mdscript/…, cues/…, .//…, descendant::…; control applied); merged-file.test.ts",
   },
   {
     id: "root-replace-multi",
