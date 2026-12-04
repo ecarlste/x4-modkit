@@ -8,6 +8,7 @@ The seams and conventions to build on. Reviewers hold the code to [`CODING_STAND
 - `CI=1 npm test` runs the suite once. Plain `npm test` starts Vitest in watch mode.
 - `npm run test:install` runs the opt-in real-install project against `X4_PATH` (never in `npm test` or CI). `-- --log <debuglog>` adds the game-log comparison, and `-- --update-digests` rewrites the committed digests.
 - `npm run contract` checks the contract lockfiles under `contract/`. After changing a published schema, the tool list or a public export, refresh them: `npm run schemas -w packages/core`, then `npm run contract:update`. [`docs/releasing.md`](../releasing.md) covers the gate.
+- `scripts/merge-into-integration.sh [--wait-ci] <branch> [integration-branch]` merges a ticket branch into a spec's integration branch, checks it (lint, typecheck, tests, contract gate and replay) and pushes it. The integration branch defaults to the branch's upstream. It works in `.claude/worktrees/<integration-branch>`, which it creates on first use and which stays until the spec is done. On a conflict, leftover conflict markers or a failing check it stops without pushing; fix it in that worktree, commit, and rerun. `--wait-ci` then waits for the pushed commit's CI run and fails if it fails.
 
 ## Layout
 
