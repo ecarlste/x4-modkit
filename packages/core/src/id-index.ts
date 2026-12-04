@@ -305,10 +305,11 @@ export async function findId(
       wanted,
       language,
     );
+    const key = idKey(row, wanted);
     const references = index.references.filter(
       (r) =>
         r.kind === row.kind &&
-        r.id === wanted &&
+        idKey(row, r.id) === key &&
         (r.language === undefined || r.language === language),
     );
     if (definition || references.length > 0 || options.kind !== undefined) {
@@ -342,6 +343,11 @@ export async function findId(
     }
   }
   return index.unparsed.length > 0 ? { id, kinds: matches, unparsed: [...index.unparsed] } : { id, kinds: matches };
+}
+
+/** The key an id is looked up by: folded to lower case for a kind whose ids match without case. */
+function idKey(row: IdKind, id: string): string {
+  return row.ignoreCase ? id.toLowerCase() : id;
 }
 
 function kindRow(kind: string): IdKind {
@@ -483,7 +489,7 @@ async function build(
   // Index kinds: entries from the merged index; files read when first needed.
   const entries = new Map<string, IndexEntry[]>();
   for (const row of indexed)
-    entries.set(row.kind, await readIndex(stack, row.definition.index!));
+    entries.set(row.kind, await readIndex(stack, row));
   const files = new Map<
     string,
     Promise<Map<string, Definition[]> | undefined | "unparsed">
@@ -524,13 +530,14 @@ async function build(
         broken,
       },
     ];
-    const exact = list.find((e) => !e.pattern && e.name === id);
+    const key = idKey(row, id);
+    const exact = list.find((e) => !e.pattern && idKey(row, e.name) === key);
     if (exact) {
       const defs = await fileDefinitions(row, exact.file);
       if (!defs) return brokenAt(exact, "missing-file");
       if (defs === "unparsed") return brokenAt(exact, "unparsed-file");
-      return defs.has(id)
-        ? withEntry(defs.get(id)!, exact)
+      return defs.has(key)
+        ? withEntry(defs.get(key)!, exact)
         : brokenAt(exact, "not-in-file");
     }
     // An exact entry wins over a glob; the catch-all `*` counts only if its file defines the id.
@@ -540,7 +547,7 @@ async function build(
       ...globs.filter((g) => g.name === "*"),
     ]) {
       const defs = await fileDefinitions(row, e.file);
-      if (defs instanceof Map && defs.has(id)) return withEntry(defs.get(id)!, e);
+      if (defs instanceof Map && defs.has(key)) return withEntry(defs.get(key)!, e);
     }
     const glob = globs.find((g) => g.name !== "*");
     if (!glob) return [];
@@ -571,7 +578,7 @@ async function build(
           found.push(...((await textOf(l)).definitions.get(id) ?? []));
         return found;
       }
-      return definitions.get(kind)?.get(id) ?? [];
+      return definitions.get(kind)?.get(idKey(row, id)) ?? [];
     },
     ids(kind, language) {
       const cacheKey = `${kind}\0${language ?? ""}`;
@@ -589,18 +596,23 @@ async function build(
               .sort(([, a], [, b]) => a[0] - b[0] || a[1] - b[1])
               .map(([id]) => id);
           }
+          // Each list's first definition carries the id as the file spells it; the map key may be folded.
           if (!("index" in row.definition))
-            return [...(definitions.get(kind)?.keys() ?? [])].sort();
-          const ids = new Set<string>();
+            return [...(definitions.get(kind)?.values() ?? [])].map((d) => d[0]!.id).sort();
+          // By lookup key, so one id an exact entry and a glob name in different case is listed once,
+          // spelled as its file defines it when a glob's file was read, else as the exact entry names it.
+          const ids = new Map<string, string>();
           for (const e of entries.get(kind) ?? []) {
-            if (!e.pattern) ids.add(e.name);
-            else {
+            if (!e.pattern) {
+              if (!ids.has(idKey(row, e.name))) ids.set(idKey(row, e.name), e.name);
+            } else {
               const defs = await fileDefinitions(row, e.file);
-              for (const name of defs instanceof Map ? defs.keys() : [])
-                if (e.pattern.test(name)) ids.add(name);
+              // Each list's first definition carries the id as the file spells it; the map key may be folded.
+              for (const [first] of defs instanceof Map ? defs.values() : [])
+                if (e.pattern.test(first!.id)) ids.set(idKey(row, first!.id), first!.id);
             }
           }
-          return [...ids].sort();
+          return [...ids.values()].sort();
         })();
         idLists.set(cacheKey, list);
       }
@@ -609,12 +621,15 @@ async function build(
   };
 }
 
-/** The entries of a merged index file: `<entry name value>` children of its root, value made a game path. */
+/**
+ * The entries of an index kind's merged index file: `<entry name value>`
+ * children of its root, value made a game path. A glob entry matches as {@link idKey} does.
+ */
 async function readIndex(
   stack: Stack,
-  gamePath: string,
+  row: IdKind,
 ): Promise<IndexEntry[]> {
-  const { doc } = await mergeDocument(stack, gamePath);
+  const { doc } = await mergeDocument(stack, row.definition.index!);
   const entries: IndexEntry[] = [];
   walk(doc, (el, path) => {
     if (el.parentNode !== doc?.documentElement || el.tagName !== "entry")
@@ -628,22 +643,22 @@ async function readIndex(
     entries.push({
       name,
       file,
-      ...(isGlob ? { pattern: globPattern(name) } : {}),
+      ...(isGlob ? { pattern: globPattern(row, name) } : {}),
       entry: { at: { ...el.at }, path, name, value },
     });
   });
   return entries;
 }
 
-function globPattern(glob: string): RegExp {
+function globPattern(row: IdKind, glob: string): RegExp {
   const source = glob
     .replace(/[.+^${}()|[\]\\]/g, "\\$&")
     .replaceAll("*", ".*")
     .replaceAll("?", ".");
-  return new RegExp(`^${source}$`);
+  return new RegExp(`^${source}$`, row.ignoreCase ? "i" : "");
 }
 
-/** Adds the definitions a row finds in one merged file, in document order. */
+/** Adds the definitions a row finds in one merged file, in document order, keyed by {@link idKey}. */
 function collectDefinitions(
   doc: XDocument,
   row: IdKind,
@@ -671,9 +686,10 @@ function collectDefinitions(
       if (script === null) return;
       id = `${script}.${name}`;
     }
-    const list = into.get(id) ?? [];
+    const lookup = idKey(row, id);
+    const list = into.get(lookup) ?? [];
     list.push({ kind: row.kind, id, at: { ...el.at }, path });
-    into.set(id, list);
+    into.set(lookup, list);
   });
 }
 
