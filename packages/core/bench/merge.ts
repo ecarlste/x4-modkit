@@ -10,10 +10,10 @@
  * `X4_PATH` comes from `resolveConfig` (arguments, environment, `x4.env`).
  * `<top>` (a folder or content id, e.g. "SW Interworlds") defaults to
  * `X4_MOD_PATH`, else every installed `ego_dlc_*` is stacked on vanilla.
- * Without `X4_PATH` it says so and exits 0.
+ * Without `X4_PATH` it says so and exits 0. It prints the load average before
+ * and after, and warns when the machine is too busy for the timings to hold.
  */
-import { readdir } from "node:fs/promises";
-import { join } from "node:path";
+import { defaultTop, reportLoad } from "../../../scripts/bench.ts";
 import { listSourceFiles, resolveConfig, resolveStack, type Stack } from "../src/index.ts";
 import { mergeDocument, toMergedNodes } from "../src/merge/merged-file.ts";
 import { xpathEvaluator } from "../src/xml/evaluate.ts";
@@ -39,13 +39,11 @@ if (!install) {
 }
 top ??= config.keys.X4_MOD_PATH?.value;
 if (!top) {
-  // Every installed Egosoft DLC: the last one on top, the rest as extra layers.
-  const folders = (await readdir(join(install, "extensions"), { withFileTypes: true }).catch(() => []))
-    .filter((d) => d.isDirectory() && d.name.startsWith("ego_dlc_"))
-    .map((d) => join(install, "extensions", d.name));
-  top = folders.pop() ?? "vanilla";
-  extra.push(...folders);
+  const fallback = await defaultTop(install);
+  top = fallback.top;
+  extra.push(...fallback.extra);
 }
+reportLoad("before");
 
 let stack: Stack;
 try {
@@ -125,6 +123,7 @@ console.log(`peak RSS: ${(process.resourceUsage().maxRSS / 1024).toFixed(0)} MB`
 console.log(`failed: ${failures.length}`);
 for (const f of failures.slice(0, 10)) console.log(`  ${f}`);
 if (failures.length > 10) console.log(`  … and ${failures.length - 10} more`);
+reportLoad("after");
 
 /** An expression with its literals and numbers blanked, to count shapes. */
 function shape(expression: string): string {
