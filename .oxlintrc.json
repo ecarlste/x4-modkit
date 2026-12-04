@@ -8,5 +8,30 @@
     "typescript/no-floating-promises": "error",
     "typescript/no-misused-promises": "error"
   },
+  "overrides": [
+    {
+      // Tests drive a package's public exports or its MCP tool calls, never its internal
+      // modules (spec "Testing Decisions", docs/spec/x4-modkit-core-and-mcp.md).
+      "files": ["packages/*/test/**"],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "patterns": [
+              {
+                "group": ["**/src", "**/src/**"],
+                "message": "Tests must import the package's public exports, not its internal modules."
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      // The spec's one exception: the XPath fast path is tested against its internal evaluator.
+      "files": ["packages/core/test/xpath-fast-path.test.ts"],
+      "rules": { "no-restricted-imports": "off" }
+    }
+  ],
   "ignorePatterns": ["**/dist/**"]
 }
