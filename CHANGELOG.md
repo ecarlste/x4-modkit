@@ -310,6 +310,13 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Vanilla's own copies of a path now merge top source first, as an extension's do (#14 L5): the
   highest-numbered catalog first, the loose file first with `preferLooseFiles`. New inferred rule
   `vanilla-top-first`.
+- When an extension ships a path in more than one of its `ext_NN` catalogs (its own file, or one at
+  `extensions/<folder>/<rel>`), only the highest-numbered catalog's copy contributes. The lower ones are listed as
+  contributions under the new verified rule `catalog-overlay` and never read. Before, every copy contributed
+  (#65 C2). Vanilla's `NN` catalogs follow the same rule under the new inferred `vanilla-catalog-overlay` (#65 C1
+  can't tell it from append). A layer's loose and packed copies still both contribute: `vanilla-top-first` and
+  `ext-multi-copy` now cover only that case.
+- Rule `relative-sel` is now verified in game (#65 R): a relative `sel` matches nothing, whatever its form.
 - With `orders: "all"`, a check that found more allowed orders than it judges (100 per stack) says so:
   `CheckReport.ordersTruncated: true`, and a line in `formatReport`.
 - A file that isn't well-formed no longer stops whole-stack operations (real installs ship some, e.g. SWI's

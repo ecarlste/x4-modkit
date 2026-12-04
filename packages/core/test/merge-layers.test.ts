@@ -297,7 +297,50 @@ describe("source order within a layer", () => {
     }
   });
 
-  test("vanilla follows the same rule (inferred): its top source's copy first, loose on top with preferLooseFiles", async () => {
+  test("C2 (#65): an extension's ext_02 copy replaces its ext_01 copy whole; ext_01's is never read", async () => {
+    const wares = (n: string) =>
+      diff({ op: "add", sel: "/wares", content: `<ware id="x4mk_c${n}"/><ware id="x4mk_cboth" name="ext_${n}"/>` });
+    const script = (cue: string) => `<mdscript name="X4MK_CAT"><cues><cue name="${cue}"/></cues></mdscript>`;
+    await using install = await fakeInstall({
+      vanilla: layer({ catalogs: [{ "libraries/wares.xml": "<wares/>" }] }),
+      extensions: {
+        x4mk_m_cat: layer({
+          content: contentXml({ id: "x4mk_m_cat" }),
+          catalogs: [
+            { "libraries/wares.xml": wares("01"), "md/x4mk_cat.xml": script("From01"), "md/x4mk_cat01.xml": script("Only01") },
+            { "libraries/wares.xml": wares("02"), "md/x4mk_cat.xml": script("From02") },
+          ],
+        }),
+      },
+    });
+    const stack = await resolveStack(install.path, "x4mk_m_cat");
+
+    const lib = await mergedFile(stack, "libraries/wares.xml");
+    expect(mergedXml(lib)).toBe('<wares><ware id="x4mk_c02"/><ware id="x4mk_cboth" name="ext_02"/></wares>');
+    expect(lib.outcomes.map((o) => o.kind)).toEqual(["applied"]);
+    expect(lib.rules).toEqual([]);
+
+    const md = await mergedFile(stack, "md/x4mk_cat.xml");
+    expect(mergedXml(md)).toBe(script("From02"));
+    expect(md.rules).toEqual([]);
+    expect(mergedXml(await mergedFile(stack, "md/x4mk_cat01.xml"))).toBe(script("Only01"));
+  });
+
+  test("C1 (#65): vanilla's top catalog copy wins, as on 8.00's entity_betty_macro; the lower ones are dropped (inferred)", async () => {
+    const PATH = "assets/characters/unique/macros/entity_betty_macro.xml";
+    const betty = (female: string) =>
+      `<macros><macro name="entity_betty_macro" class="computer"><properties><identification${female}/></properties></macro></macros>`;
+    await using install = await fakeInstall({
+      vanilla: layer({ catalogs: [{ [PATH]: betty("") }, {}, {}, {}, { [PATH]: betty(' female="1"') }] }),
+    });
+
+    const file = await mergedFile(await resolveStack(install.path, "vanilla"), PATH);
+
+    expect(mergedXml(file)).toBe(betty(' female="1"'));
+    expect(ruleIds(file)).toEqual(["vanilla-catalog-overlay"]);
+  });
+
+  test("vanilla's loose copy still contributes beside its top catalog copy (inferred), on top with preferLooseFiles", async () => {
     const PATH = "libraries/x4mk_l5.xml";
     const copy = (name: string) => `<r><${name}/></r>`;
     await using install = await fakeInstall({
@@ -305,8 +348,8 @@ describe("source order within a layer", () => {
     });
 
     for (const [preferLooseFiles, order] of [
-      [false, "<two/><one/><loose/>"],
-      [true, "<loose/><two/><one/>"],
+      [false, "<two/><loose/>"],
+      [true, "<loose/><two/>"],
     ] as const) {
       const file = await mergedFile(await resolveStack(install.path, "vanilla", { preferLooseFiles }), PATH);
 
@@ -383,7 +426,30 @@ describe("extension patching: extensions/<folder>/<rel>", () => {
     expect(ruleIds(file)).toEqual(["ext-diff-file"]);
   });
 
-  test("an extension shipping the path in several of its sources is patched in its top copy (inferred)", async () => {
+  test("C2 (#65) applied to extensions/<folder>/<rel>: only the patching layer's ext_02 copy patches", async () => {
+    const PATH = "md/x.xml";
+    await using install = await fakeInstall({
+      vanilla: layer({ catalogs: [{ "md/other.xml": "<x/>" }] }),
+      extensions: {
+        target: layer({ content: contentXml({ id: "target" }), loose: { [PATH]: '<mdscript name="X"><cues/></mdscript>' } }),
+        mod: layer({
+          content: contentXml({ id: "mod", dependencies: ["target"] }),
+          catalogs: [
+            { [`extensions/target/${PATH}`]: diff({ op: "add", sel: "//cues", content: "<from01/>" }) },
+            { [`extensions/target/${PATH}`]: diff({ op: "add", sel: "//cues", content: "<from02/>" }) },
+          ],
+        }),
+      },
+    });
+
+    const file = await mergedFile(await resolveStack(install.path, "mod"), `extensions/target/${PATH}`);
+
+    expect(mergedXml(file)).toBe('<mdscript name="X"><cues><from02/></cues></mdscript>');
+    expect(file.outcomes.map((o) => o.kind)).toEqual(["applied"]);
+    expect(file.rules).toEqual([]);
+  });
+
+  test("an extension shipping the path both loose and packed is patched in its top copy (inferred)", async () => {
     const PATH = "md/x.xml";
     const copy = (cue: string) => `<mdscript name="X"><cues><cue name="${cue}"/></cues></mdscript>`;
     await using install = await fakeInstall({

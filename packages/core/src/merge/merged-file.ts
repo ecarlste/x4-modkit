@@ -36,7 +36,8 @@ export type MergedDocument = {
  * Merges one game path through the stack into the own DOM, the way the game
  * loads it:
  *
- * 1. vanilla's copies, its top source first as for an extension (for a language file
+ * 1. vanilla's copies, its top source first as for an extension, each layer's
+ *    top catalog copy replacing its lower ones (for a language file
  *    `t/0001-lL.xml`, each layer that doesn't ship one contributes its
  *    neutral `t/0001.xml` instead: rule 4);
  * 2. every `subst_` file at the path, from any layer, replaces it whole (rule 5);
@@ -156,6 +157,17 @@ async function shipsFile(layer: Layer, gamePath: string): Promise<boolean> {
   return false;
 }
 
+/**
+ * catalog-overlay: the layer's highest-numbered catalog (not a `subst_`) that
+ * ships `gamePath`. Its copy replaces every lower catalog's, by path.
+ */
+async function topCatalog(layer: Layer, gamePath: string): Promise<Source | undefined> {
+  for (const source of layer.sources.toReversed()) {
+    if (source.kind === "catalog" && !isSubst(source) && (await hasSourceFile(source, gamePath))) return source;
+  }
+  return undefined;
+}
+
 /** One parsed copy that contributes as a whole: a file, or a `subst_` replacement. */
 type Unit = { doc: XDocument; contribution?: FileContribution };
 
@@ -228,12 +240,20 @@ class Merge {
     if (owner) {
       // The copy from the layer's top source is read first and wins (L5): the
       // packed copy by default, the loose one with preferLooseFiles. The game
-      // still reads the others after it: an extension's as separate copies,
-      // vanilla's merged into one (inferred for vanilla). A layer's subst_
+      // still reads the loose and packed copies both: an extension's as
+      // separate copies, vanilla's merged into one (inferred for vanilla).
+      // Among the catalogs, only the top one's copy is read at all
+      // (catalog-overlay; vanilla-catalog-overlay, inferred). A layer's subst_
       // files target the game root, never its own copy.
       let doc: XDocument | undefined;
+      const top = await topCatalog(owner, ownRel);
       for (const source of owner.sources.toReversed()) {
         if (isSubst(source)) continue;
+        if (source.kind === "catalog" && source !== top) {
+          const passed = await this.passOver(owner, source, ownRel, "catalog-overlay");
+          if (passed) own.push(passed);
+          continue;
+        }
         const file = await this.read(owner, source, ownRel, this.gamePath);
         if (!file) continue;
         own.push(file.contribution);
@@ -254,9 +274,7 @@ class Merge {
       for (const source of layer.sources) {
         if (!isSubst(source)) continue;
         if (looseWins) {
-          if ((await readSourceFile(source, slot.path)) !== undefined) {
-            this.contributions.push({ at: { layer: layer.id, source: source.name, gamePath: slot.path }, rule: "5-loose" });
-          }
+          await this.passOver(layer, source, slot.path, "5-loose");
           continue;
         }
         const file = await this.read(layer, source, slot.path, slot.path);
@@ -271,8 +289,13 @@ class Merge {
     if (owner?.id === VANILLA_ID) return units;
     for (const layer of this.stack.layers) {
       if (layer === owner) continue;
+      const top = await topCatalog(layer, slot.path);
       for (const source of layer.sources) {
         if (isSubst(source)) continue;
+        if (source.kind === "catalog" && source !== top) {
+          await this.passOver(layer, source, slot.path, "catalog-overlay");
+          continue;
+        }
         const file = await this.read(layer, source, slot.path, slot.path);
         if (!file) continue;
         if (owner) this.relied.add("ext-folder");
@@ -284,6 +307,24 @@ class Merge {
       }
     }
     return units;
+  }
+
+  /**
+   * Records a source's copy of `file` that the game never reads, under `rule`
+   * (`catalog-overlay` or `5-loose`), and returns its contribution; nothing if
+   * the source has no such file.
+   */
+  private async passOver(
+    layer: Layer,
+    source: Source,
+    file: string,
+    rule: "catalog-overlay" | "5-loose",
+  ): Promise<FileContribution | undefined> {
+    if (!(await hasSourceFile(source, file))) return undefined;
+    const contribution: FileContribution = { at: { layer: layer.id, source: source.name, gamePath: file }, rule };
+    this.contributions.push(contribution);
+    if (rule === "catalog-overlay" && layer.id === VANILLA_ID) this.relied.add("vanilla-catalog-overlay");
+    return contribution;
   }
 
   /**
