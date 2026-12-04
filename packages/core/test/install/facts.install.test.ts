@@ -7,13 +7,13 @@
  */
 import { describe, expect, test } from "vitest";
 import { checkReferences, judgeOutcomes, mergedText, summarizeStack, type CheckReport, type Finding } from "x4-modkit";
-import { mergeEveryShippedFile, realStack, realStackOptions, SWI_ID } from "./real-stack.ts";
+import { allOutcomes, realStack, realStackOptions, SWI_ID, swiLayer } from "./real-stack.ts";
 
 const TIMELINES = "ego_dlc_timelines";
 
 async function judged(judge: string[]): Promise<CheckReport> {
   const stack = await realStack();
-  const outcomes = (await mergeEveryShippedFile()).flatMap((r) => r.file?.outcomes ?? []);
+  const outcomes = await allOutcomes();
   return judgeOutcomes([{ id: "default", stack: summarizeStack(stack), outcomes }], { entries: [] }, { judge });
 }
 
@@ -60,9 +60,11 @@ describe("text", () => {
     for (const language of ["044", "049"]) {
       const text = await mergedText(stack, language);
       const winners = new Map(text.entries.map((e) => [`${e.page},${e.t}`, e]));
-      const overridden = text.overwritten.filter((l) => l.at.layer !== SWI_ID && winners.get(`${l.page},${l.t}`)?.at.layer === SWI_ID);
+      const overridden = new Set(
+        text.overwritten.filter((l) => l.at.layer !== SWI_ID && winners.get(`${l.page},${l.t}`)?.at.layer === SWI_ID).map((l) => `${l.page},${l.t}`),
+      );
 
-      expect(overridden, language).toHaveLength(161);
+      expect(overridden.size, language).toBe(161);
     }
   });
 
@@ -99,8 +101,7 @@ describe("references", () => {
     );
 
   test("SWI's md/temp/, md/test/, libraries/backup/ and t/tmp/ are unread", async () => {
-    const stack = await realStack();
-    const swi = stack.layers.find((l) => l.id === SWI_ID)!;
+    const swi = await swiLayer();
     const folders = new Set(swi.unread.map((u) => u.gamePath.split("/").slice(0, -1).join("/")));
 
     expect([...folders].sort()).toEqual(["libraries/backup", "md/temp", "md/test", "t/tmp", "ui/addons/ego_targetmonitor"]);
@@ -114,15 +115,18 @@ describe("references", () => {
   });
 
   test("base md/'s dangling macro references are info under the judged-layer rule", async () => {
-    const found = references(await referenceReport(), "vanilla", "macro", "md/");
+    const r = await referenceReport();
+    const found = references(r, "vanilla", "macro", "md/");
 
+    expect(r.status).not.toBe("not-checked");
     expect(found.length).toBeGreaterThan(0);
     expect(found.filter((f) => f.verdict !== "info" || f.why !== "not-judged-layer")).toEqual([]);
   });
 
   // Fails today: the base game defines `Cluster_23_macro` (maps/xu_ep2_universe/clusters.xml) and its md/ references
   // `cluster_23_macro`, but core resolves macro ids case-sensitively, so dozens of cluster and sector macros dangle.
-  // When macro ids resolve without case, this starts passing and Vitest flags it: drop `.fails`.
+  // When macro ids resolve without case, this starts passing and Vitest flags it: drop `.fails`. The test above checks
+  // that the same report ran, so this fails on the count, not on a broken check.
   test.fails("base md/ has about 10 dangling macro references", async () => {
     const found = references(await referenceReport(), "vanilla", "macro", "md/");
 

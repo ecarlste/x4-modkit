@@ -7,13 +7,13 @@
  */
 import { readdir } from "node:fs/promises";
 import { basename, join } from "node:path";
-import { listSourceFiles, mergedFile, resolveConfig, resolveStack, type Layer, type MergedFile, type Stack } from "x4-modkit";
+import { listSourceFiles, mergedFile, resolveConfig, resolveStack, type Layer, type MergedFile, type OpOutcome, type Stack } from "x4-modkit";
 
 /** The total conversion the facts and digests are about. Its content id. */
 export const SWI_ID = "SW Interworlds";
 
 /** The install, from `X4_PATH`. Throws with the places it looked when the key is missing. */
-export function installPath(): string {
+function installPath(): string {
   const config = resolveConfig(process.cwd());
   const install = config.keys.X4_PATH?.value;
   if (!install) {
@@ -50,14 +50,15 @@ export async function swiLayer(): Promise<Layer> {
   return (await realStack()).layers.find((l) => l.id === SWI_ID)!;
 }
 
-/** The key of committed digests and facts: the game and SWI versions. */
+/** The key of committed digests: the game and SWI versions, then each DLC's, since every installed DLC is in the stack. */
 export async function versionKey(): Promise<string> {
   const stack = await realStack();
-  return `x4 ${stack.gameVersion.trim()} / swi ${(await swiLayer()).version}`;
+  const dlc = stack.layers.filter((l) => l.id.startsWith("ego_dlc_")).map((l) => `${l.id.slice("ego_dlc_".length)} ${l.version}`);
+  return `x4 ${stack.gameVersion.trim()} / swi ${(await swiLayer()).version} / dlc ${dlc.sort().join(", ")}`;
 }
 
 /** One merged game path, or the error its merge threw. */
-export type MergeResult = { path: string; file?: MergedFile; error?: unknown };
+type MergeResult = { gamePath: string; file?: MergedFile; error?: unknown };
 
 let mergesPromise: Promise<MergeResult[]> | undefined;
 
@@ -83,11 +84,16 @@ export function mergeEveryShippedFile(): Promise<MergeResult[]> {
     const results: MergeResult[] = [];
     for (const path of [...paths].sort()) {
       try {
-        results.push({ path, file: await mergedFile(stack, path) });
+        results.push({ gamePath: path, file: await mergedFile(stack, path) });
       } catch (error) {
-        results.push({ path, error });
+        results.push({ gamePath: path, error });
       }
     }
     return results;
   })());
+}
+
+/** Every op outcome of {@link mergeEveryShippedFile}, in path order. */
+export async function allOutcomes(): Promise<OpOutcome[]> {
+  return (await mergeEveryShippedFile()).flatMap((r) => r.file?.outcomes ?? []);
 }

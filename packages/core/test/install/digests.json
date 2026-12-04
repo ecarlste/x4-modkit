@@ -1,5 +1,5 @@
 {
-  "x4 800 / swi 091": {
+  "x4 800 / swi 091 / dlc boron 800, mini_01 800, mini_02 800, pirate 800, split 800, terran 800, timelines 800": {
     "files": {
       "aiscripts/move.seekenemies.xml": "2e42309ffa75db602b386c8bb0f911f95938850056262b6546084570ad991f9c",
       "index/macros.xml": "6de8ba0835aaf83302fa75b5bb879183748c66f117c6b8a2abe813edc66c5d3a",

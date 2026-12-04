@@ -13,7 +13,7 @@ export type LogComparison = {
   /** Diff errors the game logged that core has no skipped op for. */
   onlyInLog: LogLine[];
   /** Skipped ops in diff files the launch never read, so not expected in its log. */
-  notRead: OpOutcome[];
+  notReadThisLaunch: OpOutcome[];
 };
 
 /**
@@ -37,12 +37,12 @@ export function compareLog(stack: Stack, outcomes: OpOutcome[], log: Log): LogCo
   const read = trace.length === 0 ? undefined : new Set([...trace.map((r) => r.path), ...skips.map((l) => l.known!.file ?? "")].map(normalize));
 
   const expected = new Map<string, OpOutcome[]>();
-  const notRead: OpOutcome[] = [];
+  const notReadThisLaunch: OpOutcome[] = [];
   for (const o of outcomes) {
     if (!LOGGED_SKIPS.has(o.kind) || (o.silent && SILENCEABLE.has(o.kind))) continue;
     const folder = folders.get(o.at.layer);
     const file = folder === undefined ? o.at.gamePath : `extensions/${folder}/${o.at.gamePath}`;
-    if (read && !read.has(normalize(file))) notRead.push(o);
+    if (read && !read.has(normalize(file))) notReadThisLaunch.push(o);
     else push(expected, key(o.kind, file, o.sel), o);
   }
 
@@ -51,7 +51,7 @@ export function compareLog(stack: Stack, outcomes: OpOutcome[], log: Log): LogCo
     const k = key(line.known!.kind, line.known!.file ?? "", line.known!.sel ?? "");
     if (!expected.get(k)?.shift()) onlyInLog.push(line);
   }
-  return { onlyInCore: [...expected.values()].flat(), onlyInLog, notRead };
+  return { onlyInCore: [...expected.values()].flat(), onlyInLog, notReadThisLaunch };
 }
 
 /** `8.00` → `800`, as `version.dat` writes it. */

@@ -18,14 +18,14 @@ describe("invariants on the real stack", () => {
     const thrown = results.filter((r) => r.error !== undefined && !isModkitError(r.error, "install-xml-parse"));
 
     expect(results.length).toBeGreaterThan(100);
-    expect(thrown.map((r) => `${r.path}: ${String(r.error)}`)).toEqual([]);
+    expect(thrown.map((r) => `${r.gamePath}: ${String(r.error)}`)).toEqual([]);
   });
 
   test("every op of every diff file gets exactly one outcome", async () => {
     const stack = await realStack();
     const results = await mergeEveryShippedFile();
     // A file that isn't well-formed stops its path's merge, so its ops get no outcome.
-    const unparsed = new Set(results.flatMap((r) => (isModkitError(r.error, "install-xml-parse") ? [r.path] : [])));
+    const unparsed = new Set(results.flatMap((r) => (isModkitError(r.error, "install-xml-parse") ? [r.gamePath] : [])));
     const seen = new Map<string, number[]>();
     for (const { file } of results) {
       for (const o of file?.outcomes ?? []) {

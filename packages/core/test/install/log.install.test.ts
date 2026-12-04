@@ -12,19 +12,23 @@ import { join } from "node:path";
 import { describe, expect, test } from "vitest";
 import { fileReadTrace, readLog, readSourceFile, resolveConfig, type OpOutcome, type Stack } from "x4-modkit";
 import { compareLog } from "./log-compare.ts";
-import { mergeEveryShippedFile, realStack } from "./real-stack.ts";
+import { allOutcomes, realStack } from "./real-stack.ts";
 
 const logPath = resolveConfig(process.cwd()).keys.X4_LOG?.value;
 
 describe.skipIf(!logPath)("against the game's debug log", () => {
   test("core's skipped ops match the game's logged diff errors one for one", async () => {
     const stack = await realStack();
-    const outcomes = (await mergeEveryShippedFile()).flatMap((r) => r.file?.outcomes ?? []);
+    const outcomes = await allOutcomes();
     const log = await readLog(logPath!);
     expect(fileReadTrace(log.lines).length, "the launch needs -debug all, so its log traces the files it read").toBeGreaterThan(0);
 
-    const { onlyInCore, onlyInLog } = compareLog(stack, outcomes, log);
+    const { onlyInCore, onlyInLog, notReadThisLaunch } = compareLog(stack, outcomes, log);
     const unsettled = await onBasePathsInSeveralCatalogs(stack, onlyInCore);
+    console.log(
+      `log comparison: ${notReadThisLaunch.length} skips in diff files the launch never read; ` +
+        `${unsettled.size} skips only core reports, on base paths in several catalogs (#65), left out`,
+    );
 
     expect(onlyInLog.map((l) => `${logPath}:${l.line}: ${l.text}`)).toEqual([]);
     expect(onlyInCore.filter((o) => !unsettled.has(o)).map(describeOutcome)).toEqual([]);
@@ -49,14 +53,14 @@ describe.skipIf(!logPath)("against the game's debug log", () => {
  * nothing: #65 settles that rule in-game. Until then these are left out.
  */
 async function onBasePathsInSeveralCatalogs(stack: Stack, outcomes: OpOutcome[]): Promise<Set<OpOutcome>> {
-  const several = new Map<string, boolean>();
+  const inSeveral = new Map<string, boolean>();
   for (const { target } of outcomes) {
-    if (several.has(target)) continue;
+    if (inSeveral.has(target)) continue;
     let copies = 0;
     for (const source of stack.layers[0]!.sources) if (await readSourceFile(source, target)) copies++;
-    several.set(target, copies > 1);
+    inSeveral.set(target, copies > 1);
   }
-  return new Set(outcomes.filter((o) => several.get(o.target)));
+  return new Set(outcomes.filter((o) => inSeveral.get(o.target)));
 }
 
 function describeOutcome(o: OpOutcome): string {

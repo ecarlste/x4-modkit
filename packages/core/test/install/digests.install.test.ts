@@ -43,7 +43,7 @@ async function digest(): Promise<Digest> {
     const layer = (outcomes[o.at.layer] ??= {});
     layer[o.kind] = (layer[o.kind] ?? 0) + 1;
   }
-  const unparsed = results.filter((r) => isModkitError(r.error, "install-xml-parse")).map((r) => r.path);
+  const unparsed = results.filter((r) => isModkitError(r.error, "install-xml-parse")).map((r) => r.gamePath);
   return { files, outcomes: sortKeys(outcomes), unparsed: unparsed.sort() };
 }
 

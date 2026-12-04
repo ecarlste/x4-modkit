@@ -47,7 +47,7 @@ describe("compareLog: core's skipped ops against the game's logged diff errors",
       `[=ERROR=] 0.00 Multiple matching nodes for path '//ware[@id='b']' in patch file 'extensions\\mod_folder\\libraries\\wares.xml'. Skipping node.`,
     ]);
 
-    expect(compareLog(stack, outcomes, log)).toEqual({ onlyInCore: [], onlyInLog: [], notRead: [] });
+    expect(compareLog(stack, outcomes, log)).toEqual({ onlyInCore: [], onlyInLog: [], notReadThisLaunch: [] });
   });
 
   test("a skip only core reports, and one only the game logged, are both returned", async () => {
@@ -78,7 +78,7 @@ describe("compareLog: core's skipped ops against the game's logged diff errors",
     const result = compareLog(stack, outcomes, log);
 
     expect(result).toMatchObject({ onlyInCore: [], onlyInLog: [] });
-    expect(result.notRead).toHaveLength(2);
+    expect(result.notReadThisLaunch).toHaveLength(2);
   });
 
   test("a diff file the log names in a skip counts as read, though its read isn't traced", async () => {
@@ -94,7 +94,7 @@ describe("compareLog: core's skipped ops against the game's logged diff errors",
     expect(compareLog(stack, outcomes, log)).toMatchObject({
       onlyInCore: [{ kind: "multi-match" }],
       onlyInLog: [],
-      notRead: [],
+      notReadThisLaunch: [],
     });
   });
 
