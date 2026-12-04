@@ -13,7 +13,7 @@
 
 ### Issue tracker
 
-Issues are tracked in GitHub Issues for this repo, via the `gh` CLI. See `docs/agents/issue-tracker.md`.
+Issues are tracked in GitHub Issues for this repo, via the `gh` CLI. See `docs/agents/issue-tracker.md`, also before publishing or changing a spec.
 
 ### Triage labels
 
