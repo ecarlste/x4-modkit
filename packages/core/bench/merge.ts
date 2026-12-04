@@ -4,8 +4,10 @@
  *
  * Target (8.00 + DLC + SWI, cold, including catalog reading): full merge of
  * every diffed file ≤ 15 s; any single `mergedFile` ≤ 2 s; 90th-percentile
- * file ≤ 50 ms. It merges every XML file an extension ships, then reports the
- * target over the ones with diff ops, and the whole run beside it.
+ * file ≤ 50 ms. Cold means an empty OS file cache, not the first minutes after
+ * a Windows boot (see the spec). It merges every XML file an extension ships,
+ * then reports the target over the ones with diff ops, and the whole run beside
+ * it.
  *
  * `X4_PATH` comes from `resolveConfig` (arguments, environment, `x4.env`).
  * `<top>` (a folder or content id, e.g. "SW Interworlds") defaults to

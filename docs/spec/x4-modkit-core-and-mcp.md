@@ -259,6 +259,7 @@ From [XML library and selector subset](https://github.com/ecarlste/x4-modkit/iss
   - Order labels are float gap labels, assigned lazily to runs of new siblings, with a full relabel only when a gap runs out.
   - Before handing an expression to npm `xpath`, core inserts the missing space in `or.='…'`, which the game accepts.
 - **Speed target** (8.00 + DLC + SWI, cold, **including catalog reading**): full merge of every diffed file ≤ 15 s; any single `mergedFile` ≤ 2 s; 90th-percentile file ≤ 50 ms. Prototypes measured 6.4 s for the merge, plus about 0.8 s for catalog indexes and a few seconds of reads.
+  - "Cold" means an empty OS file cache, as after emptying the Windows standby list. It does not cover the first minutes after Windows boots. On WSL, a run started right after a boot missed the single-file target because one `open()` of a vanilla `.dat` stalled for 4.1 s on the Windows side. Opening other unopened `.dat` files a few minutes later took 3 ms, and core opens each `.dat` once and keeps the handle, so core cannot avoid the stall ([#104](https://github.com/ecarlste/x4-modkit/issues/104)).
 
 ### Id index
 
