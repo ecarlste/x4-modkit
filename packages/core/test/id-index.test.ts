@@ -352,6 +352,24 @@ describe("findId: macros resolve through the merged index (inferred)", () => {
       entry: { name: "Sector_*" },
     });
   });
+
+  test("a macro an exact entry and a glob both name, in different case, is listed once", async () => {
+    await using install = await fakeInstall({
+      vanilla: layer({
+        catalogs: [
+          {
+            "index/macros.xml":
+              '<index><entry name="cluster_23_macro" value="maps\\clusters"/><entry name="cluster_*" value="maps\\clusters"/></index>',
+            "maps/clusters.xml": '<macros><macro name="Cluster_23_macro"/></macros>',
+          },
+        ],
+      }),
+    });
+
+    const index = await buildIdIndex(await resolveStack(install.path), { kinds: ["macro"] });
+
+    expect(index.definitions.map((d) => [d.id, d.entry?.name])).toEqual([["Cluster_23_macro", "cluster_23_macro"]]);
+  });
 });
 
 describe("findId: MD, aiscripts and expression references", () => {

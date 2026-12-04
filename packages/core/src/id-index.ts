@@ -305,10 +305,11 @@ export async function findId(
       wanted,
       language,
     );
+    const key = idKey(row, wanted);
     const references = index.references.filter(
       (r) =>
         r.kind === row.kind &&
-        idKey(row, r.id) === idKey(row, wanted) &&
+        idKey(row, r.id) === key &&
         (r.language === undefined || r.language === language),
     );
     if (definition || references.length > 0 || options.kind !== undefined) {
@@ -488,7 +489,7 @@ async function build(
   // Index kinds: entries from the merged index; files read when first needed.
   const entries = new Map<string, IndexEntry[]>();
   for (const row of indexed)
-    entries.set(row.kind, await readIndex(stack, row.definition.index!, row.ignoreCase === true));
+    entries.set(row.kind, await readIndex(stack, row));
   const files = new Map<
     string,
     Promise<Map<string, Definition[]> | undefined | "unparsed">
@@ -595,18 +596,23 @@ async function build(
               .sort(([, a], [, b]) => a[0] - b[0] || a[1] - b[1])
               .map(([id]) => id);
           }
+          // Each list's first definition carries the id as the file spells it; the map key may be folded.
           if (!("index" in row.definition))
             return [...(definitions.get(kind)?.values() ?? [])].map((d) => d[0]!.id).sort();
-          const ids = new Set<string>();
+          // By lookup key, so one id an exact entry and a glob name in different case is listed once,
+          // spelled as its file defines it when a glob's file was read, else as the exact entry names it.
+          const ids = new Map<string, string>();
           for (const e of entries.get(kind) ?? []) {
-            if (!e.pattern) ids.add(e.name);
-            else {
+            if (!e.pattern) {
+              if (!ids.has(idKey(row, e.name))) ids.set(idKey(row, e.name), e.name);
+            } else {
               const defs = await fileDefinitions(row, e.file);
+              // Each list's first definition carries the id as the file spells it; the map key may be folded.
               for (const [first] of defs instanceof Map ? defs.values() : [])
-                if (e.pattern.test(first!.id)) ids.add(first!.id);
+                if (e.pattern.test(first!.id)) ids.set(idKey(row, first!.id), first!.id);
             }
           }
-          return [...ids].sort();
+          return [...ids.values()].sort();
         })();
         idLists.set(cacheKey, list);
       }
@@ -616,15 +622,14 @@ async function build(
 }
 
 /**
- * The entries of a merged index file: `<entry name value>` children of its
- * root, value made a game path. With `ignoreCase`, a glob entry matches without case.
+ * The entries of an index kind's merged index file: `<entry name value>`
+ * children of its root, value made a game path. A glob entry matches as {@link idKey} does.
  */
 async function readIndex(
   stack: Stack,
-  gamePath: string,
-  ignoreCase: boolean,
+  row: IdKind,
 ): Promise<IndexEntry[]> {
-  const { doc } = await mergeDocument(stack, gamePath);
+  const { doc } = await mergeDocument(stack, row.definition.index!);
   const entries: IndexEntry[] = [];
   walk(doc, (el, path) => {
     if (el.parentNode !== doc?.documentElement || el.tagName !== "entry")
@@ -638,19 +643,19 @@ async function readIndex(
     entries.push({
       name,
       file,
-      ...(isGlob ? { pattern: globPattern(name, ignoreCase) } : {}),
+      ...(isGlob ? { pattern: globPattern(row, name) } : {}),
       entry: { at: { ...el.at }, path, name, value },
     });
   });
   return entries;
 }
 
-function globPattern(glob: string, ignoreCase: boolean): RegExp {
+function globPattern(row: IdKind, glob: string): RegExp {
   const source = glob
     .replace(/[.+^${}()|[\]\\]/g, "\\$&")
     .replaceAll("*", ".*")
     .replaceAll("?", ".");
-  return new RegExp(`^${source}$`, ignoreCase ? "i" : "");
+  return new RegExp(`^${source}$`, row.ignoreCase ? "i" : "");
 }
 
 /** Adds the definitions a row finds in one merged file, in document order, keyed by {@link idKey}. */
@@ -681,9 +686,10 @@ function collectDefinitions(
       if (script === null) return;
       id = `${script}.${name}`;
     }
-    const list = into.get(idKey(row, id)) ?? [];
+    const lookup = idKey(row, id);
+    const list = into.get(lookup) ?? [];
     list.push({ kind: row.kind, id, at: { ...el.at }, path });
-    into.set(idKey(row, id), list);
+    into.set(lookup, list);
   });
 }
 
