@@ -199,6 +199,21 @@ describe("mergedFile", () => {
       expect(kinds(file)).toEqual(["if-false", "if-false", "if-false", "if-false", "if-false"]);
       expect(actionsOf(file)).toBe(actions("rif1", "rif2", "rif3", "rif4", "rif4sib"));
     });
+
+    test("R (#65): a relative sel matches nothing, whatever its form; a later absolute op still applies", async () => {
+      const file = await patch(
+        script("rs1", "rs2", "rs3", "rs4", "ctl"),
+        { op: "remove", sel: "mdscript/cues/cue[@name='Run']/actions/debug_text[@comment='rs1']" },
+        { op: "remove", sel: "cues/cue[@name='Run']/actions/debug_text[@comment='rs2']" },
+        { op: "remove", sel: ".//debug_text[@comment='rs3']" },
+        { op: "remove", sel: "descendant::debug_text[@comment='rs4']" },
+        { op: "remove", sel: marker("ctl") },
+      );
+
+      expect(kinds(file)).toEqual(["no-match", "no-match", "no-match", "no-match", "applied"]);
+      expect(actionsOf(file)).toBe(actions("rs1", "rs2", "rs3", "rs4"));
+      expect(file.rules).toEqual([]);
+    });
   });
 
   describe("ops", () => {
@@ -472,13 +487,6 @@ describe("mergedFile", () => {
 
       expect(kinds(file)).toEqual(["bad-sel", "bad-sel"]);
       expect(mergedXml(file)).toBe('<r a="1"/>');
-    });
-
-    test("a relative sel matches nothing", async () => {
-      const file = await patch("<r><a/></r>", { op: "remove", sel: "r/a" }, { op: "remove", sel: "not-relative" });
-
-      expect(file.outcomes).toMatchObject([{ kind: "no-match", matched: 0 }, { kind: "no-match" }]);
-      expect(file.rules.map((r) => r.id)).toEqual(["relative-sel"]);
     });
 
     test("a root replace with several elements inserts them all, in order", async () => {
