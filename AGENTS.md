@@ -22,3 +22,7 @@ Uses the five default triage labels: `needs-triage`, `needs-info`, `ready-for-ag
 ### Domain docs
 
 Single-context: one `GLOSSARY.md` and `docs/adr/` at the repo root. See `docs/agents/domain.md`.
+
+### Codebase
+
+Before changing code under `packages/`, read `docs/agents/codebase.md`: its seams, test seams and commands.
