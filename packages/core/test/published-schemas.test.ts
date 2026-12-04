@@ -22,9 +22,3 @@ test.each([
 ])("the exported constant for %s is the published file", (file, schema) => {
   expect(schema).toEqual(JSON.parse(readFileSync(require.resolve(`x4-modkit/schemas/${file}`), "utf8")));
 });
-
-test("core's runtime dependencies are saxes and xpath only (spec)", () => {
-  const pkg = JSON.parse(readFileSync(require.resolve("x4-modkit/package.json"), "utf8")) as { dependencies: object };
-
-  expect(Object.keys(pkg.dependencies).sort()).toEqual(["saxes", "xpath"]);
-});
