@@ -110,6 +110,7 @@ describe("merge-into-integration.sh", () => {
       "npm run typecheck",
       "npm test",
       "npm run contract",
+      "npm run contract:replay",
     ]);
     // Git Bash reports $PWD as /c/..., so match the worktree's path below the main checkout.
     for (const call of calls) expect(call.split(" ")[0]).toMatch(/\/main\/\.claude\/worktrees\/feat\/spec$/);
@@ -155,6 +156,44 @@ describe("merge-into-integration.sh", () => {
     expect(git(origin, "rev-parse", integration)).toBe(git(integrationWorktree, "rev-parse", "HEAD"));
     expect(git(origin, "show", `${integration}:a.txt`)).toBe("both");
     expect(calls.map((c) => c.split(" ").slice(1).join(" "))).toContain("npm test");
+  });
+
+  test("a rerun before the conflict is resolved says the merge is still in progress", async () => {
+    await using dir = await mkdtempDisposable(join(tmpdir(), "x4-merge-"));
+    const { main, ticket, run } = await repos(dir.path);
+    await commit(ticket, { "a.txt": "ticket\n" }, "ticket 1");
+    await commit(main, { "a.txt": "other\n" }, "other ticket");
+    git(main, "push", "-q", "origin", `HEAD:${integration}`);
+    git(main, "reset", "-q", "--hard", "origin/main");
+    await run(main, ["ticket/1", integration]);
+
+    const { status, output } = await run(main, ["ticket/1", integration]);
+
+    expect(status).not.toBe(0);
+    expect(output).toMatch(/merge is in progress/);
+  });
+
+  test("merges a branch that is only on origin", async () => {
+    await using dir = await mkdtempDisposable(join(tmpdir(), "x4-merge-"));
+    const { origin, main, ticket, run } = await repos(dir.path);
+    await commit(ticket, { "b.txt": "b\n" }, "ticket 1");
+    const ticketHead = git(ticket, "rev-parse", "HEAD");
+    git(ticket, "push", "-q", "origin", "HEAD:ticket/remote");
+
+    const { status, output } = await run(main, ["ticket/remote", integration]);
+
+    expect(status, output).toBe(0);
+    expect(git(origin, "rev-parse", `${integration}^2`)).toBe(ticketHead);
+  });
+
+  test("rejects an unknown option", async () => {
+    await using dir = await mkdtempDisposable(join(tmpdir(), "x4-merge-"));
+    const { main, run } = await repos(dir.path);
+
+    const { status, output } = await run(main, ["--wait", "ticket/1"]);
+
+    expect(status).not.toBe(0);
+    expect(output).toMatch(/usage/);
   });
 
   test("refuses to push conflict markers the branch committed", async () => {

@@ -17,6 +17,7 @@ args=()
 for arg in "$@"; do
   case "$arg" in
     --wait-ci) wait_ci=1 ;;
+    -*) die "unknown option $arg; usage: merge-into-integration.sh [--wait-ci] <branch> [integration-branch]" ;;
     *) args+=("$arg") ;;
   esac
 done
@@ -55,13 +56,19 @@ fi
   die "$integration is checked out in the main checkout ($main_dir), which this script never changes. Switch that checkout back to main, then rerun."
 w() { git -C "$worktree" "$@"; }
 
+w rev-parse --quiet --verify MERGE_HEAD >/dev/null &&
+  die "a merge is in progress in the integration worktree ($worktree). Resolve its conflicts and commit it there, then rerun."
 dirty=$(w status --porcelain | tr -d '\r')
 [ -z "$dirty" ] || die "the integration worktree ($worktree) has uncommitted changes, so nothing was merged:
 $(printf '%s\n' "$dirty" | sed 's/^/  /')
 Commit or discard them there, then rerun."
 
 w pull --quiet --ff-only origin "$integration" || die "could not fast-forward $integration to origin/$integration"
-if ! w merge --quiet --no-ff --no-edit "$branch"; then
+# A branch that only exists on origin, such as one pushed from another machine, merges from there.
+source=$branch
+w show-ref --verify --quiet "refs/heads/$branch" || ! w show-ref --verify --quiet "refs/remotes/origin/$branch" ||
+  source="origin/$branch"
+if ! w merge --quiet --no-ff --no-edit "$source"; then
   conflicts=$(w diff --name-only --diff-filter=U | tr -d '\r')
   [ -n "$conflicts" ] || die "could not merge $branch into $integration"
   die "merging $branch left conflicts in these files, unpushed in $worktree:
@@ -69,9 +76,8 @@ $(printf '%s\n' "$conflicts" | sed 's/^/  /')
 Resolve them there and commit the merge, then rerun this script to check and push it."
 fi
 
-# A branch can commit markers that merge cleanly. Same pattern as CI's conflict-markers job, on the files this merge changes.
-markers=$(w diff -z --name-only --diff-filter=d "origin/$integration" HEAD |
-  xargs -0 -r git -C "$worktree" grep -nE '^(<<<<<<<|=======|>>>>>>>)( |$)' -- | tr -d '\r')
+# A branch can commit markers that merge cleanly. The same scan as CI's conflict-markers job.
+markers=$(w grep -nE '^(<<<<<<<|=======|>>>>>>>)( |$)' | tr -d '\r')
 [ -z "$markers" ] || die "conflict markers are left in the merge, unpushed in $worktree:
 $(printf '%s\n' "$markers" | sed 's/^/  /')
 Fix them on $branch, or in the integration worktree, and commit; then rerun this script."
@@ -87,7 +93,7 @@ if [ "$(cat "$stamp" 2>/dev/null)" != "$lockfile" ]; then
   npm ci || die "npm ci failed in $worktree"
   echo "$lockfile" > "$stamp"
 fi
-for check in "npm run lint" "npm run typecheck" "env CI=1 npm test" "npm run contract"; do
+for check in "npm run lint" "npm run typecheck" "env CI=1 npm test" "npm run contract" "npm run contract:replay"; do
   echo "Running $check"
   $check || die "$check failed; the merge is unpushed in $worktree"
 done
