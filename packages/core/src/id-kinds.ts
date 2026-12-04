@@ -79,6 +79,11 @@ export type IdKind = {
   shadowing: boolean;
   /** Ids that are keywords, never references (faction `player`). */
   notReferences: readonly string[];
+  /**
+   * Ids of this kind match without case: in the merged index's entries, in the
+   * defining file and in references (`cluster_23_macro` names `Cluster_23_macro`).
+   */
+  ignoreCase?: true;
   status: RuleStatus;
   evidence: string;
 };
@@ -118,9 +123,11 @@ const ID_KIND_ROWS = [
     prefixes: ["macro"],
     shadowing: true,
     notReferences: [],
+    ignoreCase: true,
     status: "inferred",
     evidence:
-      "#32 (macro index scale: exact, glob and catch-all entries); not verified in game that macros resolve only through the index",
+      "#32 (macro index scale: exact, glob and catch-all entries); not verified in game that macros resolve only through the index; " +
+      "#105 (without case: 8.00 + DLC ship 689 macro references that differ from their definition only in case, e.g. md/ cluster_23_macro for Cluster_23_macro)",
   },
   {
     kind: "component",

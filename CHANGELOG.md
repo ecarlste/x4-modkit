@@ -11,6 +11,14 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - `x4-mod-mcp` sends MCP server instructions on initialize: use its tools instead of grepping game files or
   searching the web, in the order `config` → `stack` → lookups (`get_merged_file`, `find_id`, `schema`,
   `list_files`) → checks (`check_patches`, `check_references`, `read_log`).
+- `IdKind.ignoreCase`: the kind's ids match without case. Set on `macro` only, the one kind the base game
+  references in another case (8.00 + DLC: 689 references such as md/'s `cluster_23_macro` for
+  `Cluster_23_macro`; no other kind has any).
+
+### Fixed
+
+- Macro ids resolve without case in `findId`, `buildIdIndex` and `checkReferences`: in the index entry, its
+  file and references. Dozens of base-game cluster and sector macro references no longer dangle.
 
 ## [1.0.0] - 2026-12-04
 

@@ -353,6 +353,7 @@ export type IdKind = {
     prefixes: readonly string[];
     shadowing: boolean;
     notReferences: readonly string[];
+    ignoreCase?: true;
     status: RuleStatus;
     evidence: string;
 };

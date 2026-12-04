@@ -316,6 +316,42 @@ describe("findId: macros resolve through the merged index (inferred)", () => {
       entry: { name: "character_*" },
     });
   });
+
+  test("macro ids resolve without case: in the index entry, its file and references", async () => {
+    await using install = await fakeInstall({
+      vanilla: layer({
+        catalogs: [
+          {
+            "index/macros.xml": [
+              "<index>",
+              '<entry name="cluster_23_macro" value="maps\\xu_ep2_universe\\clusters"/>',
+              '<entry name="Sector_*" value="maps\\xu_ep2_universe\\sectors"/>',
+              "</index>",
+            ].join("\n"),
+            "maps/xu_ep2_universe/clusters.xml": '<macros><macro name="Cluster_23_macro"/></macros>',
+            "maps/xu_ep2_universe/sectors.xml": '<macros><macro name="Sector_A_macro"/></macros>',
+            "md/base.xml":
+              '<mdscript name="Base"><cues><cue name="Start"><actions><set_value name="$x" exact="macro.cluster_23_macro"/></actions></cue></cues></mdscript>',
+            "libraries/jobs.xml": '<jobs><job id="j"><ship macro="CLUSTER_23_MACRO"/><ship macro="sector_a_macro"/></job></jobs>',
+          },
+        ],
+      }),
+    });
+    const stack = await resolveStack(install.path);
+
+    const cluster = (await findId(stack, "cluster_23_macro", { kind: "macro" })).kinds[0];
+    expect(cluster?.definition).toMatchObject({
+      id: "Cluster_23_macro",
+      at: { gamePath: "maps/xu_ep2_universe/clusters.xml" },
+      entry: { name: "cluster_23_macro" },
+    });
+    expect(cluster?.definition?.broken).toBeUndefined();
+    expect(cluster?.references.map((r) => r.id)).toEqual(["CLUSTER_23_MACRO", "cluster_23_macro"]);
+    expect((await findId(stack, "SECTOR_A_MACRO", { kind: "macro" })).kinds[0]?.definition).toMatchObject({
+      id: "Sector_A_macro",
+      entry: { name: "Sector_*" },
+    });
+  });
 });
 
 describe("findId: MD, aiscripts and expression references", () => {

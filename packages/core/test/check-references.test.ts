@@ -75,6 +75,20 @@ describe("checkReferences", () => {
     expect(dangling(report)).toEqual([["macro", "ship_b", "mod", "libraries/jobs.xml", "unallowed", undefined]]);
   });
 
+  test("a macro reference that differs from its definition only in case resolves; a ware's still dangles", async () => {
+    await using install = await modInstall(
+      { "libraries/jobs.xml": '<jobs><job id="j"><ship macro="cluster_23_macro"/><basket wares="[Food]"/></job></jobs>' },
+      {
+        "index/macros.xml": '<index><entry name="Cluster_23_macro" value="maps\\clusters"/></index>',
+        "maps/clusters.xml": '<macros><macro name="Cluster_23_macro"/></macros>',
+      },
+    );
+
+    const report = await checkReferences({ cwd: install.path, env: { X4_PATH: install.path }, stack: { top: "mod" } });
+
+    expect(dangling(report)).toEqual([["ware", "Food", "mod", "libraries/jobs.xml", "unallowed", undefined]]);
+  });
+
   test("references built from variables are skipped silently", async () => {
     await using install = await modInstall({
       "md/mod.xml": script("Mod", "ware.{$name}", "ware.food_{$x}", "$ship.macro", "macro.{$m}", "ware.food"),

@@ -308,7 +308,7 @@ export async function findId(
     const references = index.references.filter(
       (r) =>
         r.kind === row.kind &&
-        r.id === wanted &&
+        idKey(row, r.id) === idKey(row, wanted) &&
         (r.language === undefined || r.language === language),
     );
     if (definition || references.length > 0 || options.kind !== undefined) {
@@ -342,6 +342,11 @@ export async function findId(
     }
   }
   return index.unparsed.length > 0 ? { id, kinds: matches, unparsed: [...index.unparsed] } : { id, kinds: matches };
+}
+
+/** The key an id is looked up by: folded to lower case for a kind whose ids match without case. */
+function idKey(row: IdKind, id: string): string {
+  return row.ignoreCase ? id.toLowerCase() : id;
 }
 
 function kindRow(kind: string): IdKind {
@@ -483,7 +488,7 @@ async function build(
   // Index kinds: entries from the merged index; files read when first needed.
   const entries = new Map<string, IndexEntry[]>();
   for (const row of indexed)
-    entries.set(row.kind, await readIndex(stack, row.definition.index!));
+    entries.set(row.kind, await readIndex(stack, row.definition.index!, row.ignoreCase === true));
   const files = new Map<
     string,
     Promise<Map<string, Definition[]> | undefined | "unparsed">
@@ -524,13 +529,14 @@ async function build(
         broken,
       },
     ];
-    const exact = list.find((e) => !e.pattern && e.name === id);
+    const key = idKey(row, id);
+    const exact = list.find((e) => !e.pattern && idKey(row, e.name) === key);
     if (exact) {
       const defs = await fileDefinitions(row, exact.file);
       if (!defs) return brokenAt(exact, "missing-file");
       if (defs === "unparsed") return brokenAt(exact, "unparsed-file");
-      return defs.has(id)
-        ? withEntry(defs.get(id)!, exact)
+      return defs.has(key)
+        ? withEntry(defs.get(key)!, exact)
         : brokenAt(exact, "not-in-file");
     }
     // An exact entry wins over a glob; the catch-all `*` counts only if its file defines the id.
@@ -540,7 +546,7 @@ async function build(
       ...globs.filter((g) => g.name === "*"),
     ]) {
       const defs = await fileDefinitions(row, e.file);
-      if (defs instanceof Map && defs.has(id)) return withEntry(defs.get(id)!, e);
+      if (defs instanceof Map && defs.has(key)) return withEntry(defs.get(key)!, e);
     }
     const glob = globs.find((g) => g.name !== "*");
     if (!glob) return [];
@@ -571,7 +577,7 @@ async function build(
           found.push(...((await textOf(l)).definitions.get(id) ?? []));
         return found;
       }
-      return definitions.get(kind)?.get(id) ?? [];
+      return definitions.get(kind)?.get(idKey(row, id)) ?? [];
     },
     ids(kind, language) {
       const cacheKey = `${kind}\0${language ?? ""}`;
@@ -590,14 +596,14 @@ async function build(
               .map(([id]) => id);
           }
           if (!("index" in row.definition))
-            return [...(definitions.get(kind)?.keys() ?? [])].sort();
+            return [...(definitions.get(kind)?.values() ?? [])].map((d) => d[0]!.id).sort();
           const ids = new Set<string>();
           for (const e of entries.get(kind) ?? []) {
             if (!e.pattern) ids.add(e.name);
             else {
               const defs = await fileDefinitions(row, e.file);
-              for (const name of defs instanceof Map ? defs.keys() : [])
-                if (e.pattern.test(name)) ids.add(name);
+              for (const [first] of defs instanceof Map ? defs.values() : [])
+                if (e.pattern.test(first!.id)) ids.add(first!.id);
             }
           }
           return [...ids].sort();
@@ -609,10 +615,14 @@ async function build(
   };
 }
 
-/** The entries of a merged index file: `<entry name value>` children of its root, value made a game path. */
+/**
+ * The entries of a merged index file: `<entry name value>` children of its
+ * root, value made a game path. With `ignoreCase`, a glob entry matches without case.
+ */
 async function readIndex(
   stack: Stack,
   gamePath: string,
+  ignoreCase: boolean,
 ): Promise<IndexEntry[]> {
   const { doc } = await mergeDocument(stack, gamePath);
   const entries: IndexEntry[] = [];
@@ -628,22 +638,22 @@ async function readIndex(
     entries.push({
       name,
       file,
-      ...(isGlob ? { pattern: globPattern(name) } : {}),
+      ...(isGlob ? { pattern: globPattern(name, ignoreCase) } : {}),
       entry: { at: { ...el.at }, path, name, value },
     });
   });
   return entries;
 }
 
-function globPattern(glob: string): RegExp {
+function globPattern(glob: string, ignoreCase: boolean): RegExp {
   const source = glob
     .replace(/[.+^${}()|[\]\\]/g, "\\$&")
     .replaceAll("*", ".*")
     .replaceAll("?", ".");
-  return new RegExp(`^${source}$`);
+  return new RegExp(`^${source}$`, ignoreCase ? "i" : "");
 }
 
-/** Adds the definitions a row finds in one merged file, in document order. */
+/** Adds the definitions a row finds in one merged file, in document order, keyed by {@link idKey}. */
 function collectDefinitions(
   doc: XDocument,
   row: IdKind,
@@ -671,9 +681,9 @@ function collectDefinitions(
       if (script === null) return;
       id = `${script}.${name}`;
     }
-    const list = into.get(id) ?? [];
+    const list = into.get(idKey(row, id)) ?? [];
     list.push({ kind: row.kind, id, at: { ...el.at }, path });
-    into.set(id, list);
+    into.set(idKey(row, id), list);
   });
 }
 

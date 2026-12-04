@@ -134,7 +134,11 @@ const OUTCOMES: Record<string, Case[]> = {
 const LIBRARY_KINDS = c(ID, "component, loadout and job ids: each defined in its file and referenced by its attributes");
 const SCRIPT_KINDS = c(ID, "MD scripts, cues (keyed Script.Cue) and aiscripts are defined by name");
 const ID_KIND_CASES: Record<(typeof ID_KINDS)[number]["kind"], Case[]> = {
-  macro: [c(ID, "an exact entry defines the macro in its file; the entry rides along"), S29],
+  macro: [
+    c(ID, "an exact entry defines the macro in its file; the entry rides along"),
+    c(ID, "macro ids resolve without case: in the index entry, its file and references"),
+    S29,
+  ],
   component: [LIBRARY_KINDS],
   ware: [c(ID, "a ware's winning definition, a shadowed copy and references, each with layer from provenance"), L2],
   faction: [c(ID, "faction keywords player and ownerless are not references")],
