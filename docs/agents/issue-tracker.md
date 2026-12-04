@@ -1,6 +1,6 @@
 # Issue tracker: GitHub
 
-Issues and specs for this repo live as GitHub issues. Use the `gh` CLI for all operations.
+Issues for this repo live as GitHub issues, and each spec is published as one too (see **Specs**). Use the `gh` CLI for all operations.
 
 ## Conventions
 
@@ -29,6 +29,14 @@ GitHub shares one number space across issues and PRs, so a bare `#42` may be eit
 ## When a skill says "publish to the issue tracker"
 
 Create a GitHub issue.
+
+## Specs
+
+A spec's canonical copy is its file under `docs/spec/`. The spec issue is a snapshot taken when the spec is published, and it parents the implementation tickets.
+
+- **Publish**: open the issue body with a banner that links the file, says the text below is a snapshot that is not kept in sync, and says the issue parents the implementation tickets. [#37](https://github.com/ecarlste/x4-modkit/issues/37) shows the wording.
+- **Change**: edit the file only, in the PR that makes the change.
+- **Read**: when a commit or ticket names a spec issue, read the spec from its file.
 
 ## When a skill says "fetch the relevant ticket"
 
