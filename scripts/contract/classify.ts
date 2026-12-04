@@ -163,8 +163,7 @@ function narrowed(comparison: Comparison): ChangeKind {
 
 function compareNode(rawBefore: unknown, rawAfter: unknown, where: string, comparison: Comparison): void {
   if (isDeepStrictEqual(rawBefore, rawAfter) && !hasRef(rawBefore)) return;
-  const before = resolve(rawBefore, comparison.beforeRoot);
-  const after = resolve(rawAfter, comparison.afterRoot);
+  const [before, after] = asUnions(resolve(rawBefore, comparison.beforeRoot), resolve(rawAfter, comparison.afterRoot));
   const key = `${refOf(rawBefore) ?? where}|${refOf(rawAfter) ?? where}`;
   if (refOf(rawBefore) || refOf(rawAfter)) {
     if (comparison.seen.has(key)) return;
@@ -285,6 +284,24 @@ function compareObject(before: Schema, after: Schema, node: NodeComparison): voi
   compareNode(ea ?? true, eb ?? true, `${node.where}{*}`, node);
 }
 
+/**
+ * When one side is an `anyOf` and the other has no union, the plain side as
+ * an `anyOf` of itself (annotations kept outside), so a schema widened into a
+ * union that keeps it reads as a branch added, and the reverse as branches
+ * removed. Not `oneOf`: a branch added there can overlap the old schema and
+ * reject values it accepted, so that stays breaking.
+ */
+function asUnions(before: Schema | boolean, after: Schema | boolean): [Schema | boolean, Schema | boolean] {
+  if (typeof before !== "object" || typeof after !== "object" || "oneOf" in before || "oneOf" in after) return [before, after];
+  if ("anyOf" in before === "anyOf" in after) return [before, after];
+  const wrap = (s: Schema): Schema => {
+    const [outer, inner]: [Schema, Schema] = [{}, {}];
+    for (const [k, v] of Object.entries(s)) (ANNOTATIONS.has(k) || IGNORED.has(k) ? outer : inner)[k] = v;
+    return { ...outer, anyOf: [inner] };
+  };
+  return "anyOf" in after ? [wrap(before), after] : [before, wrap(after)];
+}
+
 function compareUnion(before: Schema, after: Schema, node: NodeComparison): void {
   for (const key of ["anyOf", "oneOf"] as const) {
     const a = before[key] as unknown[] | undefined;
@@ -302,6 +319,12 @@ function compareUnion(before: Schema, after: Schema, node: NodeComparison): void
         if (tag) i = b.findIndex((x, j) => !used.has(j) && isDeepStrictEqual(discriminator(resolve(x, node.afterRoot)), tag));
       }
       if (i < 0 && a.length === b.length) i = a.indexOf(branch);
+      if (i < 0) {
+        // The one unused branch of the same type, e.g. the object a widened union kept.
+        const type = typeOf(resolve(branch, node.beforeRoot));
+        const same = b.flatMap((x, j) => (!used.has(j) && isDeepStrictEqual(typeOf(resolve(x, node.afterRoot)), type) ? [j] : []));
+        if (type !== undefined && same.length === 1) i = same[0]!;
+      }
       if (i >= 0 && used.has(i)) i = -1;
       return i;
     };
@@ -323,6 +346,11 @@ function compareUnion(before: Schema, after: Schema, node: NodeComparison): void
     if (!a || !b || a.length !== b.length) node.add("breaking", "allOf changed");
     else a.forEach((x, i) => compareNode(x, b[i], `${node.where}&${i}`, node));
   }
+}
+
+/** A schema's `type` keyword, if it has one. */
+function typeOf(s: Schema | boolean): unknown {
+  return typeof s === "object" ? s.type : undefined;
 }
 
 /** The `{ property: const }` pair that tells a union branch apart, if any. */

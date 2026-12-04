@@ -2,7 +2,7 @@ import { mkdir, mkdtempDisposable, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, test } from "vitest";
-import { contentXml, diff, fakeInstall, layer } from "x4-modkit/testing";
+import { contentXml, diff, fakeInstall, layer, writeLayer } from "x4-modkit/testing";
 import { connect, farSide } from "./helpers.ts";
 
 async function install(ops = 1) {
@@ -93,6 +93,69 @@ describe("check_patches tool", () => {
       entries: { inactive: [{ index: 0 }] },
     });
     expect(labelled.structuredContent).toMatchObject({ status: "pass", counts: { allowed: 1, inactive: 0 } });
+  });
+
+  describe("several stacks judged together", () => {
+    /** mod optionally depends on swi; swi adds /r/s, which mod removes: a miss only when swi is disabled. */
+    async function optionalSwi() {
+      return await fakeInstall({
+        vanilla: layer({ catalogs: [{ "md/a.xml": "<r><a/></r>" }] }),
+        extensions: {
+          swi: layer({ content: contentXml({ id: "swi" }), loose: { "md/a.xml": diff({ op: "add", sel: "/r", content: "<s/>" }) } }),
+          mod: layer({
+            content: contentXml({ id: "mod", dependencies: [{ id: "swi", optional: true }] }),
+            loose: { "md/a.xml": diff({ op: "remove", sel: "/r/s" }) },
+          }),
+        },
+      });
+    }
+    const entry = { op: { layer: "mod", file: "md/a.xml", sel: "/r/s", outcome: "no-match" }, reason: "s comes from swi" };
+
+    test("an entry is stale only if it matched nothing in any of the stacks", async () => {
+      await using fixture = await optionalSwi();
+      await using dir = await mkdtempDisposable(join(tmpdir(), "x4-mcp-"));
+      const path = join(dir.path, "al.json");
+      await writeFile(path, JSON.stringify({ entries: [entry] }));
+      await using mcp = await connect({ cwd: dir.path, env: { X4_PATH: fixture.path } });
+
+      const full = await mcp.call("check_patches", { stack: { top: "mod" }, allowlist: path });
+      const both = await mcp.call("check_patches", {
+        stack: [{ top: "mod" }, { top: "mod", disabled: ["swi"] }],
+        allowlist: path,
+      });
+
+      expect(full.structuredContent).toMatchObject({ status: "fail", entries: { stale: [{ index: 0 }] } });
+      expect(both.isError).toBeFalsy();
+      expect(both.structuredContent).toMatchObject({
+        status: "pass",
+        stack: { order: ["vanilla", "swi", "mod"] },
+        runs: [
+          { id: "stack-1", order: ["vanilla", "swi", "mod"] },
+          { id: "stack-2", order: ["vanilla", "mod"] },
+        ],
+        findings: [{ verdict: "allowed", runs: ["stack-2"] }],
+        entries: { stale: [] },
+      });
+    });
+
+    test("every stack's paths go through toNativePath", async () => {
+      await using fixture = await optionalSwi();
+      await using dir = await mkdtempDisposable(join(tmpdir(), "x4-mcp-"));
+      const side = farSide(dir.path);
+      const mod2 = join(dir.path, "e", "mod2");
+      await writeLayer(mod2, layer({ content: contentXml({ id: "mod2", dependencies: ["mod"] }) }));
+      await using mcp = await connect({ cwd: dir.path, env: { X4_PATH: fixture.path }, pathHost: side.pathHost });
+
+      const result = await mcp.call("check_patches", { stack: [{ top: "mod" }, { top: side.foreign(mod2) }] });
+
+      expect(result.isError).toBeFalsy();
+      expect(result.structuredContent).toMatchObject({
+        runs: [
+          { id: "stack-1", order: ["vanilla", "swi", "mod"] },
+          { id: "stack-2", order: ["vanilla", "swi", "mod", "mod2"] },
+        ],
+      });
+    });
   });
 
   test("the allowlist path goes through toNativePath", async () => {

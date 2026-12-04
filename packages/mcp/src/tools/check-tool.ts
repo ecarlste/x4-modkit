@@ -1,9 +1,9 @@
 import { fromJsonSchema, type JsonSchemaType } from "@modelcontextprotocol/server";
-import { formatReport, type CheckReport, type LogCheckReport, type ResolveConfigOptions, type StackResolver } from "x4-modkit";
+import { formatReport, type CheckReport, type CheckStackOptions, type LogCheckReport, type ResolveConfigOptions, type StackResolver } from "x4-modkit";
 import { z } from "zod";
 import type { ToolContext } from "../server.ts";
 import { cursorInput, DEFAULT_LIMIT, limitInput, pageLists } from "./paging.ts";
-import { nativeStackOptions, stackInput } from "./stack.ts";
+import { nativeStackOptions, stackInput, stackOptionsInput } from "./stack.ts";
 
 /** A check report schema plus `nextCursor`: the output schema of a check tool. */
 export function pagedReportSchema<R extends CheckReport>(schema: Record<string, unknown>) {
@@ -16,9 +16,8 @@ export function pagedReportSchema<R extends CheckReport>(schema: Record<string, 
   } as JsonSchemaType);
 }
 
-/** The arguments every check tool takes. */
+/** The arguments every check tool takes, beside its `stack`. */
 export const checkInput = {
-  stack: stackInput,
   labels: z
     .array(z.string())
     .optional()
@@ -28,8 +27,15 @@ export const checkInput = {
   cursor: cursorInput,
 };
 
-/** The arguments of the checks that judge layers over one or more load orders (patches, references). */
+/** The arguments of the checks that judge layers over one or more stacks and load orders (patches, references). */
 export const judgedRunsInput = {
+  stack: z
+    .union([stackOptionsInput, z.array(stackOptionsInput).min(1)])
+    .optional()
+    .describe(
+      "The stack, or several judged together (e.g. one with an optional dependency disabled and one without): " +
+        "an entry is stale only if it matched nothing in any of them. The report's stack is the first.",
+    ),
   judge: z.array(z.string()).optional().describe("The judged layers' content ids. Default: the top layer."),
   orders: z
     .enum(["default", "all"])
@@ -40,20 +46,27 @@ export const judgedRunsInput = {
     ),
 };
 
+/** A check tool's `stack` argument: one stack, or (patches, references) several. */
+type StackArgument = z.infer<typeof stackInput> | z.infer<typeof stackOptionsInput>[];
+/** The core `stack` option for a `stack` argument: an array stays an array. */
+type NativeStacks<S> = S extends unknown[] ? CheckStackOptions[] : CheckStackOptions | undefined;
+
 /**
  * The core check options a check tool's common arguments give: config from
  * the server, paths made native, stacks resolved through the server's cache.
  */
-export function checkOptions(
+export function checkOptions<S extends StackArgument>(
   context: ToolContext,
-  args: { stack?: z.infer<typeof stackInput>; allowlist?: string },
-): ResolveConfigOptions & { cwd: string; stack?: ReturnType<typeof nativeStackOptions>; allowlist?: string; resolveStack: StackResolver } {
+  args: { stack?: S; allowlist?: string },
+): ResolveConfigOptions & { cwd: string; stack?: NativeStacks<S>; allowlist?: string; resolveStack: StackResolver } {
   return {
     cwd: context.cwd,
     args: context.args,
     env: context.env,
     pathHost: context.pathHost,
-    stack: nativeStackOptions(context, args.stack),
+    stack: (Array.isArray(args.stack)
+      ? args.stack.map((s) => nativeStackOptions(context, s)!)
+      : nativeStackOptions(context, args.stack as z.infer<typeof stackInput>)) as NativeStacks<S>,
     allowlist: args.allowlist === undefined ? undefined : context.nativePath(args.allowlist),
     resolveStack: (install, top, options) => context.stacks.stack(install, top, options),
   };
