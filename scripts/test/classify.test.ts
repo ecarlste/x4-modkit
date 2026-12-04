@@ -93,6 +93,29 @@ describe("JSON Schema, direction-aware", () => {
     expect(changes).toEqual([{ kind: "additive", where: 'x|kind="b"', message: "property y added" }]);
   });
 
+  test("a schema widened into a union that keeps it: additive for an input, breaking for an output; the reverse narrows", () => {
+    const one = { type: "object", properties: { top: str } };
+    const many = { anyOf: [one, { type: "array", items: one }] };
+    expect(compareSchemas(obj({ s: one }), obj({ s: many }), "input", "x")).toEqual([
+      { kind: "additive", where: "x.s", message: "anyOf branch #1 added" },
+    ]);
+    expect(kind(obj({ s: one }), obj({ s: many }), "output")).toBe("breaking");
+    expect(kind(obj({ s: many }), obj({ s: one }), "input")).toBe("breaking");
+    expect(kind(obj({ s: many }), obj({ s: one }), "output")).toBe("additive");
+  });
+
+  test("a schema widened into a oneOf stays breaking for an input: an overlapping branch can reject what it accepted", () => {
+    const one = { type: "object", properties: { top: str } };
+    expect(kind(obj({ s: one }), obj({ s: { oneOf: [one, { type: "object" }] } }), "input")).toBe("breaking");
+  });
+
+  test("a change inside the kept branch of a widened union is still found", () => {
+    const one = (extra: Record<string, unknown>) => ({ type: "object", properties: { top: str, ...extra } });
+    const changes = compareSchemas(one({ gone: str }), { anyOf: [one({}), { type: "array" }] }, "input", "x");
+    expect(worst(changes)).toBe("breaking");
+    expect(changes).toContainEqual({ kind: "breaking", where: "x|#0", message: "property gone removed" });
+  });
+
   test("type widening and narrowing follow direction; integer -> number widens", () => {
     expect(kind({ type: "integer" }, { type: "number" }, "input")).toBe("additive");
     expect(kind({ type: "integer" }, { type: "number" }, "output")).toBe("breaking");

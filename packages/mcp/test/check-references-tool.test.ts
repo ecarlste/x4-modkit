@@ -79,6 +79,36 @@ describe("check_references tool", () => {
     expect(labelled.structuredContent).toMatchObject({ status: "pass", counts: { allowed: 1 } });
   });
 
+  test("with several stacks, an entry is stale only if it matched nothing in any of them", async () => {
+    /** mod optionally depends on swi, which defines the ware mod names: it dangles only with swi disabled. */
+    await using fixture = await fakeInstall({
+      vanilla: layer({ catalogs: [{ "libraries/wares.xml": '<wares><ware id="food"/></wares>' }] }),
+      extensions: {
+        swi: layer({ content: contentXml({ id: "swi" }), loose: { "libraries/wares.xml": '<wares><ware id="swi_ware"/></wares>' } }),
+        mod: layer({
+          content: contentXml({ id: "mod", dependencies: [{ id: "swi", optional: true }] }),
+          loose: { "md/mod.xml": '<mdscript name="Mod"><cues><cue name="C"><actions><set_value name="$x" exact="ware.swi_ware"/></actions></cue></cues></mdscript>' },
+        }),
+      },
+    });
+    await using dir = await mkdtempDisposable(join(tmpdir(), "x4-mcp-"));
+    const path = join(dir.path, "al.json");
+    await writeFile(path, JSON.stringify({ entries: [{ ref: { layer: "mod", kind: "ware", id: "swi_ware" }, reason: "from swi" }] }));
+    await using mcp = await connect({ cwd: dir.path, env: { X4_PATH: fixture.path } });
+
+    const full = await mcp.call("check_references", { stack: { top: "mod" }, allowlist: path });
+    const both = await mcp.call("check_references", { stack: [{ top: "mod" }, { top: "mod", disabled: ["swi"] }], allowlist: path });
+
+    expect(full.structuredContent).toMatchObject({ status: "fail", entries: { stale: [{ index: 0 }] } });
+    expect(both.isError).toBeFalsy();
+    expect(both.structuredContent).toMatchObject({
+      status: "pass",
+      runs: [{ id: "stack-1" }, { id: "stack-2" }],
+      findings: [{ verdict: "allowed", runs: ["stack-2"] }],
+      entries: { stale: [] },
+    });
+  });
+
   test("the allowlist path goes through toNativePath", async () => {
     await using fixture = await install();
     await using dir = await mkdtempDisposable(join(tmpdir(), "x4-mcp-"));

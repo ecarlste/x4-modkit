@@ -14,28 +14,29 @@ import { z } from "zod";
 import type { ToolContext } from "../server.ts";
 import { withModkitErrors } from "./errors.ts";
 
-/** The `stack` argument every stack-based tool takes. */
-export const stackInput = z
-  .object({
-    top: z
-      .string()
-      .optional()
-      .describe('The top layer: a layer folder or content id. Default X4_MOD_PATH, else "vanilla".'),
-    extraLayers: z
-      .array(z.string())
-      .optional()
-      .describe("Peers to add beside top (layer folders or content ids); their dependencies come too."),
-    disabled: z
-      .array(z.string())
-      .optional()
-      .describe("Content ids to leave out, with any dependency only they bring in."),
-    order: z
-      .array(z.string())
-      .optional()
-      .describe("An explicit load order: every non-vanilla layer's content id, lowest first, respecting dependencies."),
-    preferLooseFiles: z.boolean().optional().describe("Mirror -prefersinglefiles: loose files beat each layer's catalogs."),
-  })
-  .optional();
+/** One stack's options: its top layer and how to build it. */
+export const stackOptionsInput = z.object({
+  top: z
+    .string()
+    .optional()
+    .describe('The top layer: a layer folder or content id. Default X4_MOD_PATH, else "vanilla".'),
+  extraLayers: z
+    .array(z.string())
+    .optional()
+    .describe("Peers to add beside top (layer folders or content ids); their dependencies come too."),
+  disabled: z
+    .array(z.string())
+    .optional()
+    .describe("Content ids to leave out, with any dependency only they bring in."),
+  order: z
+    .array(z.string())
+    .optional()
+    .describe("An explicit load order: every non-vanilla layer's content id, lowest first, respecting dependencies."),
+  preferLooseFiles: z.boolean().optional().describe("Mirror -prefersinglefiles: loose files beat each layer's catalogs."),
+});
+
+/** The `stack` argument every stack-based tool takes (the patch and reference checks also take several). */
+export const stackInput = stackOptionsInput.optional();
 
 /** The stack summary every stack-based result repeats: core's schema for a check report's `stack`. */
 export const stackSummary = z.fromJSONSchema(

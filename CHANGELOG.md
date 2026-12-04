@@ -289,6 +289,11 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - `x4-modkit/zod` exports `openEnum(known)`: a zod string marked `x-open-enum`, the helper behind core's
   published schemas and the MCP output schemas (#68). `zod` is an optional peer dependency of `x4-modkit`;
   only this entry imports it.
+- The MCP `check_patches` and `check_references` tools take `stack` as one stack or an array of them judged
+  together, as core's `checkPatches` and `checkReferences` do: an allowlist entry is stale only if it matched
+  nothing in any of them (e.g. SWI `disabled` and the full stack at once) (#67).
+- The contract checker reads a schema widened into an `anyOf` that still holds it as a branch added: additive
+  for an input, breaking for an output.
 
 ### Changed
 

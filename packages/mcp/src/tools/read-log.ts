@@ -4,6 +4,7 @@ import { z } from "zod";
 import type { ToolContext } from "../server.ts";
 import { checkInput, checkOptions, pageReport, pagedReportSchema } from "./check-tool.ts";
 import { withModkitErrors } from "./errors.ts";
+import { stackInput } from "./stack.ts";
 
 const scopeInput = z
   .union([
@@ -33,6 +34,7 @@ export function registerReadLogTool(server: McpServer, context: ToolContext): vo
         "findings are paged.",
       inputSchema: z.object({
         ...checkInput,
+        stack: stackInput,
         path: z.string().optional().describe("The debug log. Default X4_LOG."),
         scope: scopeInput,
         levels: z.array(z.string()).optional().describe('The levels judged: "error", "warning", "info". Default ["error"].'),

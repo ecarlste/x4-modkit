@@ -372,7 +372,7 @@ type OpOutcome = {
 
 ### MCP server
 
-From [MCP surface](https://github.com/ecarlste/x4-modkit/issues/12), amended by [Report and error format](https://github.com/ecarlste/x4-modkit/issues/31) and [Reference checker and dead-content lint](https://github.com/ecarlste/x4-modkit/issues/32):
+From [MCP surface](https://github.com/ecarlste/x4-modkit/issues/12), amended by [Report and error format](https://github.com/ecarlste/x4-modkit/issues/31), [Reference checker and dead-content lint](https://github.com/ecarlste/x4-modkit/issues/32) and [Decide whether the MCP check tools take several stacks](https://github.com/ecarlste/x4-modkit/issues/67):
 
 | Tool | Core function | Notes |
 |---|---|---|
@@ -380,14 +380,14 @@ From [MCP surface](https://github.com/ecarlste/x4-modkit/issues/12), amended by 
 | `stack` | `resolveStack` | Layers, versions, order, whether the order is verified, game version. |
 | `list_files` | `listFiles` | Game paths for a glob, the contributing layers and the rule each used. |
 | `get_merged_file` | `mergedFile` | Optional `sel` slice, or ~40k-char pieces with a cursor and the total size. `provenance: true` adds `mk:layer`/`mk:src` on the root and where the layer changes. Outcome counts by layer always; `outcomes: true` for the paged list. |
-| `check_patches` | `checkPatches` | Reports everything. `orders`. |
-| `check_references` | `checkReferences` | `orders`, `languages`. |
+| `check_patches` | `checkPatches` | Reports everything. `orders`. `stack` may be an array, judged together. |
+| `check_references` | `checkReferences` | `orders`, `languages`. `stack` may be an array, judged together. |
 | `find_id` | `findId` | Paged references, near matches on a miss. |
 | `schema` | `schema` | Parent path, or game path + diff `sel`. |
 | `read_log` | `checkLog` + log reader | `path` (default `X4_LOG`, never guessed), `scope`, `labels`, `levels`, `trace`. Returns header, judged lines tagged with their layer, and optionally the file-read trace. |
 
 - **Shared conventions:**
-  - Every tool except `config` and `schema` takes an optional `stack` object (`top`, `extraLayers`, `disabled`, `order`, `preferLooseFiles`). `top` defaults from config. Every result repeats the stack summary it used.
+  - Every tool except `config` and `schema` takes an optional `stack` object (`top`, `extraLayers`, `disabled`, `order`, `preferLooseFiles`). `check_patches` and `check_references` also take an array of them, judged together as core does: an allowlist entry is stale only if it matched nothing in any of them. `top` defaults from config. Every result repeats the stack summary it used.
   - Lists page with `limit` (default 50), `cursor` and `nextCursor`.
   - stdio transport. Every path argument goes through `toNativePath`.
   - **Read-only:** no writes anywhere (no temp files, no disk cache). Every tool has `readOnlyHint`, and none launches the game.
