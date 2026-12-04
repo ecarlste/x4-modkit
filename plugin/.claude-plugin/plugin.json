@@ -2,7 +2,9 @@
   "name": "x4-modkit",
   "version": "1.0.0",
   "description": "Inspect and check X4: Foundations mods against the game, its DLC and total conversions, through the x4-mod-mcp server.",
-  "author": { "name": "Erik S. Carlsten" },
+  "author": {
+    "name": "Erik S. Carlsten"
+  },
   "license": "MIT",
   "repository": "https://github.com/ecarlste/x4-modkit"
 }
