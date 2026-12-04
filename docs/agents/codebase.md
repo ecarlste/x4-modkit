@@ -1,0 +1,42 @@
+# Codebase
+
+The seams and conventions to build on. Reviewers hold the code to [`CODING_STANDARDS.md`](../../CODING_STANDARDS.md).
+
+## Commands
+
+- `npm run typecheck`, `npm run lint`.
+- `CI=1 npm test` runs the suite once. Plain `npm test` starts Vitest in watch mode.
+- `npm run contract` checks the contract lockfiles under `contract/`. After changing a published schema, the tool list or a public export, refresh them: `npm run schemas -w packages/core`, then `npm run contract:update`. [`docs/releasing.md`](../releasing.md) covers the gate.
+
+## Layout
+
+Core is `packages/core` (`x4-modkit`), mcp is `packages/mcp` (`x4-mod-mcp`), and `plugin/` holds the Claude Code plugin manifests. Each package exports its `src/` entry points under the `x4-modkit-source` condition, so tests and typecheck run on source with no build. Imports name the file with its extension: `./x.ts`.
+
+## Test seams
+
+A test drives only these: core's public exports (`x4-modkit`, `x4-modkit/testing`, `x4-modkit/zod`) on fake installs, MCP tool calls through `connect` in `packages/mcp/test/helpers.ts`, and an opt-in project against a real install (planned, not built yet). The one internal exception is the XPath fast path. Agree a `/tdd` seam inside this list: [Testing Decisions](../spec/x4-modkit-core-and-mcp.md#testing-decisions).
+
+- **Fake installs:** `x4-modkit/testing` builds them with `fakeInstall`, `layer`, `contentXml` and `diff`. Hold the install with `await using`, and write `return await` inside that scope, so the install outlives the promise.
+- **XPath:** add every new `sel`/`if` expression to `packages/core/test/xpath-corpus.ts`, where the fast path is diff-tested against the `xpath` fallback.
+- **Coverage:** `packages/core/test/coverage.test.ts` requires a named case for every merge rule, op kind, op-outcome kind and id kind. Harvested regression cases in `harvest.test.ts` are titled `<repo>#<n>: …`.
+
+## Core
+
+- **Config:** `resolveConfig(cwd, { args?, env?, pathHost? })` never throws; tests pass `env: {}` to keep the real environment out. `requireConfigKey` throws `config-missing-key`. `toNativePath` and the path hosts are in `src/paths.ts`.
+- **Errors:** `ModkitError<C>` is in `src/errors.ts`. A new code is a key in `ModkitErrorDetailsMap` plus its entry in `MODKIT_ERROR_CODES`. `isModkitError(e, code?)` narrows.
+- **Merge:** under `src/merge/`. `mergeDocument` is in `merged-file.ts`; the rule table `MERGE_RULES` in `rules.ts` gives each rule a status and its evidence. The XPath fast path is `src/xml/fast-path.ts`.
+- **Id kinds:** the table is `ID_KINDS` in `src/id-kinds.ts`.
+- **Checks:** `src/check-runs.ts` resolves what every check shares: config, stacks and top layer, load orders and their run ids, the allowlist. `src/report.ts` has `FindingSet`, `EntryUsage`, `buildReport` and `formatReport`.
+  - To add a finding subject kind: a member of `FindingSubject` and a case in `describeSubject` (`src/report.ts`), and its schema plus a `SUBJECT_KINDS` entry in `packages/core/scripts/schemas.ts`.
+  - To add an allowlist matcher: `AllowlistMatcher` and `MATCHERS` in `src/allowlist.ts`, and `matchers` in `packages/core/scripts/schemas.ts`.
+
+## MCP tools
+
+Each tool is `packages/mcp/src/tools/<name>.ts` exporting `register…Tool(server, context)`, called from `src/server.ts`. The shared plumbing, all under `src/tools/`:
+
+- `withModkitErrors` (`errors.ts`) wraps every tool body, turning a `ModkitError` into a tool error.
+- `stack.ts`: `stackInput`, `stackSummary`, and `stackFromInput(context, …)`, which resolves through the cache (`context.stacks`). Cache a derived result with `context.stacks.memo`.
+- `paging.ts`: `limitInput`, `cursorInput`, `encodeCursor`/`decodeCursor`, `pageLists`.
+- `check-tool.ts`: `checkInput`, `judgedRunsInput`, `checkOptions`, `pageReport`, `pagedReportSchema`.
+- `open-enum.ts`: `idKind`, `opOutcomeKind`, built on `openEnum` from `x4-modkit/zod`.
+- Every path argument goes through `context.nativePath`.
