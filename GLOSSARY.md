@@ -112,6 +112,10 @@ _Avoid_: Severity, status
 One point the patch reviewer raises about a change to a mod's patches or allowlist: where it is, the rule it rests on, whether it blocks the change or only suggests, and a proposed fix. It is advice, and it never fails a check.
 _Avoid_: Finding (that is what a check observes), review comment, issue
 
+**Lesson**:
+A written-down behaviour of X4, learned from a named bug, in-game run or vanilla precedent, that a skill teaches and an eval case tests.
+_Avoid_: Gotcha, rule (a rule is how a skill states a lesson), best practice
+
 **Game test**:
 One entry in a test extension's list of tests: an id, and the in-game steps that end in exactly one test result for each time it runs.
 _Avoid_: Self-test, test case, scenario (a Gherkin scenario is a test plan, not a test)
