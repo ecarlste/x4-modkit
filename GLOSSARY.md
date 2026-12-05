@@ -107,3 +107,51 @@ _Avoid_: Issue, error, problem
 **Verdict**:
 How a check judges a finding: unallowed (it counts against the check), allowed (an allowlist entry accepts it), or info (it is reported but can never fail the check).
 _Avoid_: Severity, status
+
+**Game test**:
+One entry in a test extension's list of tests: an id, and the in-game steps that end in exactly one test result for each time it runs.
+_Avoid_: Self-test, test case, scenario (a Gherkin scenario is a test plan, not a test)
+
+**Test result**:
+What a game test reports for one run: pass, fail or skip, with a detail.
+_Avoid_: Verdict (that is how a check judges a finding), outcome
+
+**Test extension**:
+A mod's extension that holds its game tests and exists only for test runs. It is never shipped with the mod.
+_Avoid_: Test mod, check helper
+
+**Test profile**:
+A numbered game profile that the runner owns outright. Each run, it switches on exactly the layer stack and the test extension, and nothing else.
+_Avoid_: Personal folder, test save
+
+**Harness extension**:
+x4-modkit's own extension that starts the test game and drives a test extension's game tests one at a time, reporting each test result in one shared log grammar.
+_Avoid_: Test framework, autostart (that is one part of it)
+
+**Test tier**:
+A named set of a mod's game tests and the gamestart they run on, such as a fast tier for every change and a full one before a release.
+_Avoid_: Run kind, suite, test level
+
+**In-game run**:
+One launch of the game in a test profile, from start until the game quits or is killed. Unless it is a manual run, the harness extension drives it.
+_Avoid_: Game run, test run, session
+
+**Manual run**:
+An in-game run that a human plays, without the harness extension. Its log is still checked and kept.
+_Avoid_: Trial, hand test
+
+**Partial run**:
+An in-game run of a hand-picked selection of game tests rather than a whole test tier. It never gives a tier's verdict.
+_Avoid_: Only run, subset run
+
+**Playthrough**:
+The player's own game in their real profile. Nothing in x4-modkit launches it, changes it or keeps its logs.
+_Avoid_: Real game, manual run
+
+**Run record**:
+What one in-game run leaves behind: its whole debug log, and a summary of what ran (commit, layer stack, tier or selection), how it ended, and its check reports. Nothing deletes it automatically.
+_Avoid_: Run log, results file
+
+**Run archive**:
+The machine-local collection of every run record, grouped by mod, outside every repo and outside the install.
+_Avoid_: Log history, backup
