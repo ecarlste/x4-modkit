@@ -116,6 +116,10 @@ _Avoid_: Finding (that is what a check observes), review comment, issue
 A written-down behaviour of X4, learned from a named bug, in-game run or vanilla precedent, that a skill teaches and an eval case tests.
 _Avoid_: Gotcha, rule (a rule is how a skill states a lesson), best practice
 
+**Eval case**:
+One task given to Claude with the graders that score its answer, citing the lesson rules it exercises and the bug or run it came from. It runs offline, never in the game.
+_Avoid_: Game test (that runs in the game), benchmark, test case
+
 **Game test**:
 One entry in a test extension's list of tests: an id, and the in-game steps that end in exactly one test result for each time it runs.
 _Avoid_: Self-test, test case, scenario (a Gherkin scenario is a test plan, not a test)
