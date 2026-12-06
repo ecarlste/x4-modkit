@@ -8,6 +8,12 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Added
 
+- `x4-mod-runner`, the game-test runner's package and CLI, at the lockstep version. `x4-mod-runner preflight` says
+  whether a run could start: it refuses (exit 2) a missing `X4_EXE`, a missing profile root, a running X4 (named
+  and left alone), a non-numeric test profile id and an `X4_EXE` this platform can't launch, and reports the
+  install's `version.dat` and any leftover deploy without touching it. It owns the defaults for `X4_EXE`
+  (`X4_nonsteam.exe` if present, else `X4.exe`), `X4_PROFILE_ROOT` (Documents as Windows resolves it, plus
+  `Egosoft\X4`), `X4_TEST_PROFILE_ID` (`90000101`) and `X4_RUN_ARCHIVE`.
 - `x4.env` keys for `x4-mod-runner`: `X4_EXE`, `X4_PROFILE_ROOT`, `X4_TEST_PROFILE_ID`, `X4_RUN_ARCHIVE`,
   `X4_GAME_LOCK_WAIT`, `X4_GAME_LOCK_STALE`, `X4_GAME_LOCK_POLL` and `X4_GAME_LOCK_BUDGET`. `resolveConfig`
   resolves them with the usual precedence into `ResolvedConfig.runnerKeys` (explicit values via

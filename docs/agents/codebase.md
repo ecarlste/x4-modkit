@@ -12,15 +12,17 @@ The seams and conventions to build on. Reviewers hold the code to [`CODING_STAND
 
 ## Layout
 
-Core is `packages/core` (`x4-modkit`), mcp is `packages/mcp` (`x4-mod-mcp`), and `plugin/` holds the Claude Code plugin manifests. Each package exports its `src/` entry points under the `x4-modkit-source` condition, so tests and typecheck run on source with no build. Imports name the file with its extension: `./x.ts`.
+Core is `packages/core` (`x4-modkit`), mcp is `packages/mcp` (`x4-mod-mcp`), the runner is `packages/runner` (`x4-mod-runner`, a CLI only: no library exports), and `plugin/` holds the Claude Code plugin manifests. Each package exports its `src/` entry points under the `x4-modkit-source` condition, so tests and typecheck run on source with no build. Imports name the file with its extension: `./x.ts`.
 
 ## Test seams
 
-A test drives only these: core's public exports (`x4-modkit`, `x4-modkit/testing`, `x4-modkit/zod`) on fake installs, MCP tool calls through `connect` in `packages/mcp/test/helpers.ts`, and an opt-in project against a real install. The one internal exception is the XPath fast path. Agree a `/tdd` seam inside this list: [Testing Decisions](../spec/x4-modkit-core-and-mcp.md#testing-decisions).
+A test drives only these: core's public exports (`x4-modkit`, `x4-modkit/testing`, `x4-modkit/zod`) on fake installs, MCP tool calls through `connect` in `packages/mcp/test/helpers.ts`, the runner's CLI through `runner` in `packages/runner/test/helpers.ts`, and an opt-in project against a real install. The one internal exception is the XPath fast path. Agree a `/tdd` seam inside this list: [Testing Decisions](../spec/x4-modkit-core-and-mcp.md#testing-decisions).
 
 - **Fake installs:** `x4-modkit/testing` builds them with `fakeInstall`, `layer`, `contentXml` and `diff`. Hold the install with `await using`, and write `return await` inside that scope, so the install outlives the promise.
 - **XPath:** add every new `sel`/`if` expression to `packages/core/test/xpath-corpus.ts`, where the fast path is diff-tested against the `xpath` fallback.
 - **Real install:** `packages/core/test/install/*.install.test.ts`, on 8.00 + every installed DLC + SWI (`real-stack.ts`). Its files share one merge of every shipped file. Digests are in `digests.json`, keyed by X4 and SWI versions. Its helpers that need no install, such as `log-compare.ts`, are tested on fixtures in the core project.
+- **Runner CLI:** `runner(args, { cwd, env })` spawns the CLI from source with a bare environment (home and XDG folders inside `cwd`; pass every key in `env`). Run it from `repo()`, a temp folder with `.git`, so config lookups stop there. The **fake game** (`test/fake-game/game.ts`) is a Node single executable that `test/global-setup.ts` builds once per run; `addFakeGame(folder, name)` hard-links it into a test's own fake install, and `X4_FAKE_GAME_SCRIPT` names its case script (`FakeGameScript`: log lines, waits, hang, exit). `startGame` keeps one running. Only tests about X4 detection or the default exe name it `X4*`: on Windows the probe sees every `X4*` process, which is also why the runner project runs its files one at a time there.
+- **Packed tarballs:** each package's `packed-bin.test.ts` packs through `packWorkspaces` (`scripts/pack.ts`), which takes turns on a lock so two packs never rebuild core's `dist/` at once.
 - **Coverage:** `packages/core/test/coverage.test.ts` requires a named case for every merge rule, op kind, op-outcome kind and id kind. Harvested regression cases in `harvest.test.ts` are titled `<repo>#<n>: …`.
 
 ## Core
@@ -43,3 +45,11 @@ Each tool is `packages/mcp/src/tools/<name>.ts` exporting `register…Tool(serve
 - `check-tool.ts`: `checkInput`, `judgedRunsInput`, `checkOptions`, `pageReport`, `pagedReportSchema`.
 - `open-enum.ts`: `idKind`, `opOutcomeKind`, built on `openEnum` from `x4-modkit/zod`.
 - Every path argument goes through `context.nativePath`.
+
+## Runner
+
+`packages/runner/src`: `bin.ts` → `cli.ts` (`main(argv, io)` dispatches commands; anything thrown before a run exits 2). Exit codes are `EXIT` in `exit-codes.ts`; throw `CouldNotRun` for a refusal outside preflight.
+
+- **Settings:** `resolveSettings(cwd)` (`settings.ts`) reads core's `runnerKeys` and applies the runner's defaults: `X4_EXE`, `X4_PROFILE_ROOT` (Documents from the registry, through interop on WSL: `windows.ts`), `X4_TEST_PROFILE_ID` (`DEFAULT_TEST_PROFILE_ID`) and `X4_RUN_ARCHIVE`.
+- **Process seam:** `process.ts`. `planLaunch(exe, host)` returns a `ProcessSide` (`running`, `launch`, `kill`) or a refusal. A Windows executable (`MZ`) gets the Windows side (`tasklist`/`taskkill`, `.exe` through interop on WSL) and is refused on plain POSIX; anything else gets the POSIX side, which exists for the fake game and sees only processes of that very exe.
+- **Preflight:** `preflight(settings)` (`preflight.ts`) only looks, collecting every refusal; `formatPreflight` renders it.
