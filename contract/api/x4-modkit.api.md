@@ -872,6 +872,7 @@ export function resolveConfig(cwd: string, options?: ResolveConfigOptions): Reso
 // @public (undocumented)
 export type ResolveConfigOptions = {
     args?: Partial<Record<ConfigKey, string>>;
+    runnerArgs?: Partial<Record<RunnerConfigKey, string>>;
     env?: Record<string, string | undefined>;
     pathHost?: PathHost;
 };
@@ -879,6 +880,7 @@ export type ResolveConfigOptions = {
 // @public (undocumented)
 export type ResolvedConfig = {
     keys: Partial<Record<ConfigKey, ResolvedKey>>;
+    runnerKeys?: Partial<Record<RunnerConfigKey, ResolvedKey>>;
     searched: string[];
     modCandidates: string[];
 };
@@ -908,6 +910,12 @@ export type ResolveStackOptions = {
 
 // @public
 export type RuleStatus = "verified" | "documented" | "inferred";
+
+// @public
+export const RUNNER_CONFIG_KEYS: readonly ["X4_EXE", "X4_PROFILE_ROOT", "X4_TEST_PROFILE_ID", "X4_RUN_ARCHIVE", "X4_GAME_LOCK_WAIT", "X4_GAME_LOCK_STALE", "X4_GAME_LOCK_POLL", "X4_GAME_LOCK_BUDGET"];
+
+// @public (undocumented)
+export type RunnerConfigKey = (typeof RUNNER_CONFIG_KEYS)[number];
 
 // @public
 export type RunProblem = "no-run-start" | "no-run-end" | "missing-results" | (string & {});

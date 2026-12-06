@@ -149,6 +149,69 @@ describe("resolveConfig per-user file", () => {
   });
 });
 
+describe("resolveConfig runner keys", () => {
+  const runnerKeys = [
+    "X4_EXE",
+    "X4_PROFILE_ROOT",
+    "X4_TEST_PROFILE_ID",
+    "X4_RUN_ARCHIVE",
+    "X4_GAME_LOCK_WAIT",
+    "X4_GAME_LOCK_STALE",
+    "X4_GAME_LOCK_POLL",
+    "X4_GAME_LOCK_BUDGET",
+  ] as const;
+
+  test.for(runnerKeys)("%s resolves from every source with the usual precedence", async (key) => {
+    await using tmp = await mkdtempDisposable(join(tmpdir(), "x4-config-"));
+    const { main, worktree } = await makeWorktree(tmp.path);
+    const repoFile = join(worktree, "x4.env");
+    const mainFile = join(main, "x4.env");
+    const userFile = join(tmp.path, "xdg", "x4-modkit", "x4.env");
+    await mkdir(dirname(userFile), { recursive: true });
+    const xdg = { XDG_CONFIG_HOME: join(tmp.path, "xdg") };
+    const resolveKey = (args: Record<string, string>, env: Record<string, string>) =>
+      resolveConfig(worktree, { runnerArgs: args, env: { ...xdg, ...env } }).runnerKeys?.[key];
+
+    await writeFile(userFile, `${key}=user\n`);
+    expect(resolveKey({}, {})).toEqual({ value: "user", source: { kind: "user-file", path: userFile } });
+    await writeFile(mainFile, `${key}=main\n`);
+    expect(resolveKey({}, {})).toEqual({ value: "main", source: { kind: "main-checkout-file", path: mainFile } });
+    await writeFile(repoFile, `${key}=repo\n`);
+    expect(resolveKey({}, {})).toEqual({ value: "repo", source: { kind: "repo-file", path: repoFile } });
+    expect(resolveKey({}, { [key]: "env" })).toEqual({ value: "env", source: { kind: "environment" } });
+    expect(resolveKey({ [key]: "arg" }, { [key]: "env" })).toEqual({ value: "arg", source: { kind: "argument" } });
+  });
+
+  test("a runner key left unset everywhere is absent, not defaulted", async () => {
+    await using tmp = await mkdtempDisposable(join(tmpdir(), "x4-config-"));
+    await mkdir(join(tmp.path, ".git"));
+
+    const config = resolveConfig(tmp.path, { env: {} });
+
+    expect(config.runnerKeys).toEqual({});
+  });
+
+  test("a runner key is not one of the core keys", async () => {
+    await using tmp = await mkdtempDisposable(join(tmpdir(), "x4-config-"));
+
+    const config = resolveConfig(tmp.path, { env: { X4_EXE: "/games/x4/X4.exe" } });
+
+    expect(config.keys).toEqual({});
+  });
+
+  test("a runner path key is made native for the path host", async () => {
+    await using tmp = await mkdtempDisposable(join(tmpdir(), "x4-config-"));
+
+    const config = resolveConfig(tmp.path, {
+      env: { X4_EXE: "E:\\Games\\X4\\X4_nonsteam.exe", X4_TEST_PROFILE_ID: "4242" },
+      pathHost: { kind: "wsl", automountRoot: "/mnt/" },
+    });
+
+    expect(config.runnerKeys?.X4_EXE?.value).toBe("/mnt/e/Games/X4/X4_nonsteam.exe");
+    expect(config.runnerKeys?.X4_TEST_PROFILE_ID?.value).toBe("4242");
+  });
+});
+
 describe("resolveConfig X4_MOD_PATH discovery", () => {
   test("the single content.xml at the repo root makes the root the mod folder", async () => {
     await using tmp = await mkdtempDisposable(join(tmpdir(), "x4-config-"));
