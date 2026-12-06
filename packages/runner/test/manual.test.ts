@@ -73,4 +73,39 @@ describe("manual", () => {
     expect(start.snapshot.md).toBe("<mdscript name=\"MyMod\"/>\n");
     expect(existsSync(s.deployed)).toBe(false);
   });
+
+  test("rewrites the test profile's content.xml whole each run: the layer stack on, every other extension off", async () => {
+    await using s = await setup();
+    await mkdir(s.profile);
+    await writeFile(join(s.profile, "content.xml"), '<content><extension id="playthrough_mod" enabled="true"/><extension id="gone" enabled="true"/></content>\n');
+    const game = await s.script({ snapshot: { content: join(s.profile, "content.xml") } });
+
+    const result = runner(["manual"], { cwd: s.cwd.path, env: { ...s.env, X4_FAKE_GAME_SCRIPT: game.path } });
+
+    expect(result.code).toBe(0);
+    expect(game.started().snapshot.content).toBe(
+      [
+        '<?xml version="1.0" encoding="utf-8"?>',
+        "<content>",
+        '  <extension id="ego_dlc_split" enabled="true"/>',
+        '  <extension id="mymod" enabled="true"/>',
+        '  <extension id="playthrough_mod" enabled="false"/>',
+        "</content>",
+        "",
+      ].join("\n"),
+    );
+  });
+
+  test("keeps only the first launch's config.xml, forcing uisafemode false on every later launch", async () => {
+    await using s = await setup();
+    const config = "<config>\n  <uisafemode>true</uisafemode>\n  <volume_master>0.3</volume_master>\n</config>\n";
+    const first = await s.script({ config, snapshot: { config: join(s.profile, "config.xml") } });
+    const second = await s.script({ config: "<config>the playthrough's</config>\n", snapshot: { config: join(s.profile, "config.xml") } });
+
+    expect(runner(["manual"], { cwd: s.cwd.path, env: { ...s.env, X4_FAKE_GAME_SCRIPT: first.path } }).code).toBe(0);
+    expect(runner(["manual"], { cwd: s.cwd.path, env: { ...s.env, X4_FAKE_GAME_SCRIPT: second.path } }).code).toBe(0);
+
+    expect(first.started().snapshot.config).toBe(config);
+    expect(second.started().snapshot.config).toBe("<config>\n  <uisafemode>false</uisafemode>\n  <volume_master>0.3</volume_master>\n</config>\n");
+  });
 });

@@ -6,6 +6,7 @@ import { deployMod } from "./deploy.ts";
 import { CouldNotRun, EXIT } from "./exit-codes.ts";
 import { takeGameLock } from "./game-lock.ts";
 import { formatPreflight, preflight } from "./preflight.ts";
+import { prepareTestProfile, profileFolder } from "./profile.ts";
 import type { RunnerSettings } from "./settings.ts";
 
 /** How often the runner looks at a launched game: its exit first, then its log. */
@@ -36,7 +37,8 @@ export async function manualRun(settings: RunnerSettings, options: ManualRunOpti
     log(formatPreflight(checked));
     return EXIT.couldNotRun;
   }
-  const deploy = deployMod(settings.install, { id: stack.top, folder: stack.layers.at(-1)!.folder });
+  prepareTestProfile(profileFolder(settings.profileRoot!, settings.profileId), stack);
+  const deploy = deployMod(settings.install, { id: stack.top, folder: stack.layers.find((l) => l.id === stack.top)!.folder });
   try {
     const game = checked.side.launch(launchArgs(settings.profileId), { ...options.env, ...lock.childEnv(options.env) });
     log(`Launched ${settings.exe} in test profile ${settings.profileId}. Quit the game when you're done.`);
@@ -67,5 +69,9 @@ async function exitOf(game: ChildProcess): Promise<void> {
   });
   let done = false;
   void exited.then(() => (done = true));
-  while (!done) await Promise.race([exited, sleep(POLL_MS)]);
+  while (!done) {
+    const tick = new AbortController();
+    await Promise.race([exited, sleep(POLL_MS, undefined, { signal: tick.signal }).catch(() => {})]);
+    tick.abort();
+  }
 }
