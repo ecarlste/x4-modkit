@@ -8,6 +8,7 @@ import {
   type Direction,
   type Lockfiles,
   type PluginSnapshot,
+  type RunnerCliSnapshot,
   type ToolSnapshot,
 } from "../contract/classify.ts";
 
@@ -289,5 +290,145 @@ describe("plugin.json", () => {
       { kind: "breaking", where: "plugin.json mcpServer x4-modkit", message: "MCP server key removed" },
       { kind: "additive", where: "plugin.json mcpServer x4", message: "MCP server key added" },
     ]);
+  });
+});
+
+describe("runner/cli.json", () => {
+  const cli = (extra: Partial<RunnerCliSnapshot> = {}): RunnerCliSnapshot => ({
+    bin: "x4-mod-runner",
+    commands: [
+      { name: "preflight", positionals: [], options: [] },
+      {
+        name: "attach",
+        positionals: ["run-id"],
+        options: [
+          { name: "result", type: "string", required: true, values: ["pass", "fail"] },
+          { name: "note", type: "string" },
+        ],
+      },
+    ],
+    exitCodes: { "0": "passed", "1": "failed", "2": "couldNotRun" },
+    ...extra,
+  });
+  const change = (before: RunnerCliSnapshot, after: RunnerCliSnapshot) =>
+    classifyContract(new Map([["runner/cli.json", JSON.stringify(before)]]), new Map([["runner/cli.json", JSON.stringify(after)]]));
+  const attach = (options: RunnerCliSnapshot["commands"][number]["options"], positionals = ["run-id"]) =>
+    cli({ commands: [{ name: "attach", positionals, options }] });
+  const [result, note] = cli().commands[1]!.options as [never, never];
+
+  test("a removed command is breaking; an added one additive", () => {
+    expect(change(cli(), cli({ commands: cli().commands.slice(1) }))).toEqual([
+      { kind: "breaking", where: "runner/cli.json preflight", message: "command removed" },
+    ]);
+    expect(change(cli({ commands: cli().commands.slice(1) }), cli())).toEqual([
+      { kind: "additive", where: "runner/cli.json preflight", message: "command added" },
+    ]);
+  });
+
+  test("a removed flag is breaking; an optional one added is additive, a required one breaking", () => {
+    const only = (options: never[]) => change(attach([result, note]), attach(options));
+    expect(only([result])).toEqual([{ kind: "breaking", where: "runner/cli.json attach --note", message: "flag removed" }]);
+    expect(worst(only([result, note, { name: "json", type: "boolean" } as never]))).toBe("additive");
+    expect(worst(only([result, note, { name: "why", type: "string", required: true } as never]))).toBe("breaking");
+  });
+
+  test("a flag's type, values, multiplicity and need: narrowing breaks, widening is additive", () => {
+    const with_ = (o: Record<string, unknown>) => attach([{ ...(result as object), ...o } as never, note]);
+    expect(worst(change(attach([result, note]), with_({ type: "boolean" })))).toBe("breaking");
+    expect(worst(change(attach([result, note]), with_({ values: ["pass"] })))).toBe("breaking");
+    expect(worst(change(attach([result, note]), with_({ values: ["pass", "fail", "skip"] })))).toBe("additive");
+    expect(worst(change(attach([result, note]), with_({ required: false })))).toBe("additive");
+    expect(worst(change(with_({ required: false }), attach([result, note])))).toBe("breaking");
+    expect(worst(change(attach([result, note]), with_({ multiple: true })))).toBe("additive");
+    expect(worst(change(with_({ multiple: true }), attach([result, note])))).toBe("breaking");
+  });
+
+  test("a changed number of positionals is breaking; renaming one is cosmetic", () => {
+    expect(worst(change(attach([result, note]), attach([result, note], [])))).toBe("breaking");
+    expect(worst(change(attach([result, note]), attach([result, note], ["id"])))).toBe("cosmetic");
+  });
+
+  test("an exit code removed or changed in meaning is breaking; one added is additive; the bin renamed breaks", () => {
+    expect(worst(change(cli(), cli({ exitCodes: { "0": "passed", "1": "failed" } })))).toBe("breaking");
+    expect(worst(change(cli(), cli({ exitCodes: { "0": "passed", "1": "couldNotRun", "2": "failed" } })))).toBe("breaking");
+    expect(worst(change(cli(), cli({ exitCodes: { ...cli().exitCodes, "3": "partial" } })))).toBe("additive");
+    expect(worst(change(cli(), cli({ bin: "x4-runner" })))).toBe("breaking");
+  });
+});
+
+describe("runner name lockfiles: harness, log grammar, game lock", () => {
+  const change = (path: string, before: unknown, after: unknown) =>
+    classifyContract(new Map([[path, JSON.stringify(before)]]), new Map([[path, JSON.stringify(after)]]));
+  const harness = { extensionId: "x4modkit_harness", mdScript: "X4Modkit_Harness", cues: ["Info", "Ready", "Report", "Run", "Test_Ended"] };
+
+  test("a renamed cue is breaking", () => {
+    expect(change("runner/harness.json", harness, { ...harness, cues: ["Info", "Ready", "Report", "Run", "Test_Done"] })).toEqual([
+      { kind: "breaking", where: "runner/harness.json cues", message: "Test_Ended removed" },
+      { kind: "additive", where: "runner/harness.json cues", message: "Test_Done added" },
+    ]);
+  });
+
+  test("a new cue is additive; a renamed extension id or MD script is breaking", () => {
+    expect(worst(change("runner/harness.json", harness, { ...harness, cues: [...harness.cues, "Skip"] }))).toBe("additive");
+    expect(change("runner/harness.json", harness, { ...harness, mdScript: "Harness" })).toEqual([
+      { kind: "breaking", where: "runner/harness.json mdScript", message: "X4Modkit_Harness -> Harness" },
+    ]);
+  });
+
+  test("a log line form removed is breaking; one added is additive", () => {
+    const grammar = { lines: ["run start: <n> tests", "run end: <p> passed, <f> failed, <s> skipped"], results: ["PASS", "FAIL", "SKIP"] };
+    expect(worst(change("runner/log-grammar.json", grammar, { ...grammar, lines: grammar.lines.slice(1) }))).toBe("breaking");
+    expect(worst(change("runner/log-grammar.json", grammar, { ...grammar, results: ["PASS", "FAIL", "SKIP", "XFAIL"] }))).toBe("additive");
+  });
+
+  test("a game lock value changed or a key dropped is breaking; a key added is additive", () => {
+    const lock = { file: "game.lock", keys: ["token", "what"], heartbeatSeconds: 10 };
+    expect(worst(change("runner/game-lock.json", lock, { ...lock, heartbeatSeconds: 30 }))).toBe("breaking");
+    expect(worst(change("runner/game-lock.json", lock, { ...lock, keys: ["token"] }))).toBe("breaking");
+    expect(worst(change("runner/game-lock.json", lock, { ...lock, queue: "game.queue" }))).toBe("additive");
+  });
+});
+
+describe("runner schemas: the run summary and tests.xsd", () => {
+  const change = (path: string, before: string, after: string) => classifyContract(new Map([[path, before]]), new Map([[path, after]]));
+
+  test("the run summary is an output: a closed enum gaining a value breaks, a new optional field is additive", () => {
+    const summary = (endReason: unknown, extra = {}) => JSON.stringify(obj({ endReason, ...extra }, ["endReason"]));
+    const path = "runner/run-summary.schema.json";
+    expect(worst(change(path, summary({ enum: ["normal"] }), summary({ enum: ["normal", "odd"] })))).toBe("breaking");
+    expect(worst(change(path, summary(str), summary(str, { hint: str })))).toBe("additive");
+  });
+
+  const xsd = (tier: string) => `<?xml version="1.0"?>
+<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema">
+  <!-- tests.xml -->
+  <xs:complexType name="tier">
+    <xs:annotation>
+      <xs:documentation>A test tier.</xs:documentation>
+    </xs:annotation>
+${tier}
+  </xs:complexType>
+</xs:schema>
+`;
+  const name = `    <xs:attribute name="name" type="name" use="required"/>`;
+  const path = "runner/tests.xsd";
+
+  test("a comment or documentation change is cosmetic", () => {
+    expect(change(path, xsd(name), xsd(name).replace("A test tier.", "A tier of tests.").replace("tests.xml", "tests.xml!"))).toEqual([
+      { kind: "cosmetic", where: path, message: "documentation changed" },
+    ]);
+  });
+
+  test("an optional attribute or element added is additive", () => {
+    expect(worst(change(path, xsd(name), xsd(`${name}\n    <xs:attribute name="timing" type="name" default="default"/>`)))).toBe("additive");
+    expect(worst(change(path, xsd(name), xsd(`${name}\n    <xs:element name="note" type="xs:string" minOccurs="0"/>`)))).toBe("additive");
+  });
+
+  test("an attribute removed, a required one added or a restriction changed is breaking", () => {
+    const timing = `    <xs:attribute name="timing" type="name"/>`;
+    expect(worst(change(path, xsd(`${name}\n${timing}`), xsd(name)))).toBe("breaking");
+    expect(worst(change(path, xsd(name), xsd(`${name}\n    <xs:attribute name="gamestart" type="name" use="required"/>`)))).toBe("breaking");
+    expect(worst(change(path, xsd(name), xsd(name.replace('type="name"', 'type="mdName"'))))).toBe("breaking");
+    expect(worst(change(path, xsd(`${name}\n${timing}`), xsd(`${timing}\n${name}`)))).toBe("breaking");
   });
 });

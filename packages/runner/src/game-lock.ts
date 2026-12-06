@@ -19,6 +19,13 @@ export const GAME_QUEUE_FOLDER = "game.queue";
 /** The variable a holder hands its token down in. */
 export const GAME_LOCK_TOKEN_ENV = "X4_GAME_LOCK_TOKEN";
 
+/** The lock's and each ticket's `key=value` lines, in pirates' order. */
+export const GAME_LOCK_KEYS = ["token", "what", "repo", "branch", "pid", "host", "started", "heartbeat"] as const;
+/** The longest a holder goes between heartbeats, in seconds (shorter when `stale`/6 is). */
+export const GAME_LOCK_HEARTBEAT_SECONDS = 10;
+/** A ticket's name in the line: its place, counting up, zero-padded to this many digits. */
+export const GAME_LOCK_TICKET_DIGITS = 6;
+
 /** `X4_GAME_LOCK_WAIT`, `_STALE` and `_POLL`, in seconds, with pirates' defaults. */
 export type GameLockSettings = {
   /** How long to wait in line. `undefined` (unset): no limit. `0` refuses at once if the lock is held or anyone is in line. */
@@ -245,7 +252,7 @@ function startHeartbeat(file: string, holder: Holder, stale: number): () => void
       holder.beat++;
       tryReplace(file, holder); // a reader holding it open (Windows): the next beat will do
     },
-    Math.min(10, stale / 6) * 1000,
+    Math.min(GAME_LOCK_HEARTBEAT_SECONDS, stale / 6) * 1000,
   );
   timer.unref();
   return () => clearInterval(timer);
@@ -253,18 +260,17 @@ function startHeartbeat(file: string, holder: Holder, stale: number): () => void
 
 /** The lock's lines, in pirates' order. */
 function lockText(holder: Holder): string {
-  return (
-    [
-      `token=${holder.token}`,
-      `what=${holder.what}`,
-      `repo=${holder.repo}`,
-      `branch=${holder.branch}`,
-      `pid=${process.pid}`,
-      `host=${hostKind()}`,
-      `started=${holder.started}`,
-      `heartbeat=${holder.beat} ${utcNow()}`,
-    ].join("\n") + "\n"
-  );
+  const values: Record<(typeof GAME_LOCK_KEYS)[number], string | number> = {
+    token: holder.token,
+    what: holder.what,
+    repo: holder.repo,
+    branch: holder.branch,
+    pid: process.pid,
+    host: hostKind(),
+    started: holder.started,
+    heartbeat: `${holder.beat} ${utcNow()}`,
+  };
+  return GAME_LOCK_KEYS.map((key) => `${key}=${values[key]}`).join("\n") + "\n";
 }
 
 /**
@@ -326,7 +332,7 @@ function joinLine(queue: string, holder: Holder): string {
   }
   for (;;) {
     const last = lineTickets(queue).at(-1);
-    const ticket = join(queue, String((last ? Number(basename(last)) : 0) + 1).padStart(6, "0"));
+    const ticket = join(queue, String((last ? Number(basename(last)) : 0) + 1).padStart(GAME_LOCK_TICKET_DIGITS, "0"));
     try {
       writeFileSync(ticket, lockText(holder), { flag: "wx" });
       return ticket;

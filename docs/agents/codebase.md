@@ -8,7 +8,7 @@ The seams and conventions to build on. Reviewers hold the code to [`CODING_STAND
 - `CI=1 npm test` runs the suite once. Plain `npm test` starts Vitest in watch mode.
 - `npm run test:install` runs the opt-in real-install project against `X4_PATH` (never in `npm test` or CI). `-- --log <debuglog>` adds the game-log comparison, and `-- --update-digests` rewrites the committed digests.
 - `npm run test:real-game` runs the opt-in real-game project (never in `npm test` or CI): it launches X4 on `X4_PATH`'s install (8.00 NoSteam) through `run --tier smoke` with the runner's own config keys (`X4_EXE`, `X4_PROFILE_ROOT`, ...), runs the tiny test extension's tier and checks a normal end, its PASS, FAIL, SKIP and `Info` line, and the install left as it was. It holds the game lock for a few minutes.
-- `npm run contract` checks the contract lockfiles under `contract/`. After changing a published schema, the tool list or a public export, refresh them: `npm run schemas -w packages/core`, then `npm run contract:update`. [`docs/releasing.md`](../releasing.md) covers the gate.
+- `npm run contract` checks the contract lockfiles under `contract/`. After changing a published schema, the tool list, a public export or the runner's contract (its commands, flags, summary schema, lock, harness names or log grammar), refresh them: `npm run schemas -w packages/core` (or `-w packages/runner`), then `npm run contract:update`. [`docs/releasing.md`](../releasing.md) covers the gate.
 - `scripts/merge-into-integration.sh [--wait-ci] <branch> [integration-branch]` merges a ticket branch into a spec's integration branch, checks it (lint, typecheck, tests, contract gate and replay) and pushes it. The integration branch defaults to the branch's upstream. It works in `.claude/worktrees/<integration-branch>`, which it creates on first use and which stays until the spec is done. On a conflict, leftover conflict markers or a failing check it stops without pushing; fix it in that worktree, commit, and rerun. `--wait-ci` then waits for the pushed commit's CI run and fails if it fails.
 
 ## Layout
@@ -50,7 +50,9 @@ Each tool is `packages/mcp/src/tools/<name>.ts` exporting `register…Tool(serve
 
 ## Runner
 
-`packages/runner/src`: `bin.ts` → `cli.ts` (`main(argv, io)` dispatches commands; anything thrown before a run exits 2). Exit codes are `EXIT` in `exit-codes.ts`; throw `CouldNotRun` for a refusal outside preflight.
+`packages/runner/src`: `bin.ts` → `cli.ts` (`main(argv, io)` dispatches commands; anything thrown before a run exits 2). Each command's positionals and flags are a `COMMANDS` entry in `commands.ts`, which `cli.ts` parses through: a new command or flag goes there. Exit codes are `EXIT` in `exit-codes.ts`; throw `CouldNotRun` for a refusal outside preflight.
+
+- **Contract:** `scripts/contract/runner.ts` snapshots `COMMANDS`, `EXIT`, the game lock's constants (`GAME_LOCK_KEYS` and the rest in `game-lock.ts`), the shipped harness's names (`HARNESS_CUES`), `LOG_GRAMMAR`, the summary schema and `tests.xsd` into `contract/runner/`. Change any of them, then `npm run contract:update`.
 
 - **Settings:** `resolveSettings(cwd)` (`settings.ts`) reads core's `runnerKeys` and applies the runner's defaults: `X4_EXE`, `X4_PROFILE_ROOT` (Documents from the registry, through interop on WSL: `windows.ts`), `X4_TEST_PROFILE_ID` (`DEFAULT_TEST_PROFILE_ID`) and `X4_RUN_ARCHIVE`.
 - **Process seam:** `process.ts`. `planLaunch(exe, host)` returns a `ProcessSide` (`running`, `launch`, `kill`) or a refusal. A Windows executable (`MZ`) gets the Windows side (`tasklist`/`taskkill`, `.exe` through interop on WSL) and is refused on plain POSIX; anything else gets the POSIX side, which exists for the fake game and sees only processes of that very exe.

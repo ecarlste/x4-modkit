@@ -10,6 +10,28 @@ import type { DeclaredTest, DeclaredTier, TestPlan } from "./tests-xml.ts";
 /** The harness extension's content id: its folder name in the install. Contract. */
 export const HARNESS_ID = "x4modkit_harness";
 
+/** The harness's MD script name. Contract. */
+export const HARNESS_SCRIPT = "X4Modkit_Harness";
+
+/** The cues a test extension uses: it signals Report, Info and Ready, listens to Test_Ended and reads Run. Contract. */
+export const HARNESS_CUES = ["Info", "Ready", "Report", "Run", "Test_Ended"] as const;
+
+/**
+ * The log grammar: every line the harness logs, after the mod's marker. `<result>` is one of
+ * {@link LOG_RESULTS} (another word counts as FAIL). Contract: core's `checkGameTests` judges these.
+ */
+export const LOG_GRAMMAR = [
+  "<marker> run start: <n> tests",
+  "<marker> run info: <text>",
+  "<marker> test <id>: start",
+  "<marker> test <id>: <result>: <detail>",
+  "<marker> test <id>: info: <text>",
+  "<marker> run end: <p> passed, <f> failed, <s> skipped",
+] as const;
+
+/** A test's results, as `Report` takes them and the log grammar writes them. Contract. */
+export const LOG_RESULTS = ["PASS", "FAIL", "SKIP"] as const;
+
 /** The harness's MD file and Lua autostart, relative to its folder. */
 export const HARNESS_MD = "md/x4modkit_harness.xml";
 export const HARNESS_LUA = "ui/x4modkit_harness.lua";
