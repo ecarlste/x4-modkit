@@ -26,11 +26,15 @@ export function evalArgs(extra: string[], outputDir: string): string[] {
     // The pass bar decides, per suite; the CLI's own threshold is one overall score.
     "--threshold",
     "0",
-    // Our own cases' scaffold scripts: the patch-reviewer cases build a git repo with a base commit and a change.
+    // Our own cases' scaffold scripts: the patch-reviewer cases build a git repo with a base commit and a change,
+    // the x4-ingame-selftest cases a minimal test extension.
     "--scaffold",
     // The patch reviewer reads its scope with git. Any Bash grant runs under the OS sandbox (bubblewrap and socat on Linux).
+    // The x4-ingame-selftest cases write and edit the test extension's files; each case's allowed_tools still decides.
     "--allow-tools",
     "Bash(git:*)",
+    "Write",
+    "Edit",
     "--output-dir",
     outputDir,
     ...defaults.flat(),
