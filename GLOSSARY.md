@@ -167,3 +167,15 @@ _Avoid_: Run log, results file
 **Run archive**:
 The machine-local collection of every run record, grouped by mod, outside every repo and outside the install.
 _Avoid_: Log history, backup
+
+**Game-test runner**:
+x4-modkit's program that makes every in-game run: it takes the game lock, prepares the test profile, launches the game, ends the run, and leaves its run record.
+_Avoid_: Test runner (too general), play script, harness (that is the harness extension, inside the game)
+
+**Game lock**:
+The claim one tool holds on an install while it uses the game, with a first-come line of tools waiting for it, so only one launches the game at a time.
+_Avoid_: Game mutex, install lock
+
+**End reason**:
+How an in-game run ended: normally, by timeout, by the game exiting early or failing to launch, or by the player dying or a new game starting.
+_Avoid_: Exit status, outcome
