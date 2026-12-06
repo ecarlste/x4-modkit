@@ -141,8 +141,16 @@ x4-modkit's own extension that starts the test game and drives a test extension'
 _Avoid_: Test framework, autostart (that is one part of it)
 
 **Test tier**:
-A named set of a mod's game tests and the gamestart they run on, such as a fast tier for every change and a full one before a release.
+A named set of a mod's game tests, the gamestart they run on and the timing scale they run at, such as a fast tier for every change and a full one before a release.
 _Avoid_: Run kind, suite, test level
+
+**Test limit**:
+The most game time a game test may take at one timing scale before the harness extension fails it.
+_Avoid_: Timeout (that is how a whole in-game run ends), deadline
+
+**Timing scale**:
+The mod's own name for how fast its timers run in a test tier, such as shortened timers for a fast tier and the real ones before a release. Game tests read it; time warp does not change it.
+_Avoid_: Speed (that is whether a test runs under time warp), SETA, fast mode
 
 **In-game run**:
 One launch of the game in a test profile, from start until the game quits or is killed. Unless it is a manual run, the harness extension drives it.
