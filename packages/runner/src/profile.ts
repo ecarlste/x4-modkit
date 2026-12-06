@@ -14,14 +14,14 @@ export function profileFolder(profileRoot: string, profileId: string): string {
 
 /**
  * Prepares the test profile for a launch of `stack`: rewrites its
- * `content.xml` whole, every extension in the install listed, the stack's on
- * and every other off; forces `uisafemode` false in a `config.xml` an earlier
+ * `content.xml` whole, every extension in the install listed, the stack's and
+ * `alsoOn` (the test extension, the harness) on and every other off; forces `uisafemode` false in a `config.xml` an earlier
  * launch left (the first launch writes its own, which is kept from then on);
  * and deletes the last launch's debug log, so a missing log means this launch wrote none.
  */
-export function prepareTestProfile(folder: string, stack: Stack): void {
+export function prepareTestProfile(folder: string, stack: Stack, alsoOn: string[] = []): void {
   mkdirSync(folder, { recursive: true });
-  const on = new Set(stack.layers.map((l) => l.id).filter((id) => id !== VANILLA_ID));
+  const on = new Set([...stack.layers.map((l) => l.id).filter((id) => id !== VANILLA_ID), ...alsoOn]);
   const ids = [...new Set([...installedExtensionIds(stack.install), ...on])].sort();
   const lines = ids.map((id) => `  <extension id="${escapeAttribute(id)}" enabled="${on.has(id)}"/>`);
   replaceFile(join(folder, "content.xml"), ['<?xml version="1.0" encoding="utf-8"?>', "<content>", ...lines, "</content>", ""].join("\n"));
@@ -49,7 +49,8 @@ function installedExtensionIds(install: string): string[] {
   return entries.filter((e) => e.isDirectory()).flatMap((e) => contentId(join(extensions, e.name)) ?? []);
 }
 
-function contentId(folder: string): string | undefined {
+/** The content id in `folder`'s `content.xml`, if it has one. */
+export function contentId(folder: string): string | undefined {
   let id: string | undefined;
   const parser = new SaxesParser();
   parser.on("opentag", (node) => {

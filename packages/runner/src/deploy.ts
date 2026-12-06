@@ -8,6 +8,7 @@
 // the manifest last, so a run killed at any point leaves a leftover deploy the next run (or `clean`) can finish.
 import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmdirSync, rmSync, writeFileSync } from "node:fs";
 import { basename, isAbsolute, join, normalize, relative, sep } from "node:path";
+import { SaxesParser } from "saxes";
 import { CouldNotRun } from "./exit-codes.ts";
 import { localClock, runIdFromClock } from "./run-record.ts";
 
@@ -94,6 +95,7 @@ export function deploy(install: string, sources: DeploySource[]): Deploy {
       mkdirSync(folder);
       writeFileSync(join(folder, DEPLOY_MARKER), `${runId}\n`);
       cpSync(source.folder, folder, { recursive: true, filter: (path) => keep(source.folder, path) });
+      if (source.disable) switchOff(join(folder, "content.xml"));
     }
   } catch (error) {
     const report = result.cleanup();
@@ -232,6 +234,27 @@ function readManifest(path: string): Manifest | undefined {
   } catch {
     return undefined;
   }
+}
+
+/**
+ * Rewrites the `enabled` attribute of a `content.xml`'s root element to `"0"`,
+ * adding it when absent, and leaves every other byte as it was.
+ */
+function switchOff(path: string): void {
+  const text = readFileSync(path, "utf8");
+  let end: number | undefined;
+  const parser = new SaxesParser();
+  parser.on("opentag", () => {
+    end ??= parser.position;
+  });
+  parser.write(text).close();
+  const start = end === undefined ? -1 : text.lastIndexOf("<content", end);
+  if (end === undefined || start < 0) throw new Error(`${path} has no <content> root element`);
+  const tag = text.slice(start, end);
+  const forced = /\senabled\s*=\s*(["'])[^"']*\1/.test(tag)
+    ? tag.replace(/\senabled\s*=\s*(["'])[^"']*\1/, ' enabled="0"')
+    : tag.replace(/^<content/, '<content enabled="0"');
+  writeFileSync(path, text.slice(0, start) + forced + text.slice(end));
 }
 
 /** Whether `source`, inside the extension folder `root`, belongs in the deploy. */

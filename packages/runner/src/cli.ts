@@ -18,7 +18,7 @@ const USAGE = `Usage: x4-mod-runner <command>
 Commands:
   preflight   Take the game lock, check whether a run could start, and report the install, profile and any leftover deploy.
   manual [--json]
-              Take the game lock, deploy the mod and launch the game in the test profile without the harness;
+              Take the game lock, deploy the mod (and its test extension) and launch the game in the test profile without the harness;
               when you quit, clean up, check the log and leave a run record. --json prints the record's summary.
   attach <run-id> --result pass|fail [--note <text>]
               Write your verdict on a manual run into its run record's summary.

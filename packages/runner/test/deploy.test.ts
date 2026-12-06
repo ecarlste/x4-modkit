@@ -4,6 +4,7 @@ import { join, relative } from "node:path";
 import { describe, expect, test } from "vitest";
 import { runner, startGame, startRunner, until } from "./helpers.ts";
 import { LOG_HEADER, readSummary, setup } from "./run-setup.ts";
+import { testsDoc } from "./tests-xml-cases.ts";
 
 /** Every file under `folder`, by its relative path, as bytes (base64). */
 function tree(folder: string): Record<string, string> {
@@ -97,6 +98,68 @@ describe("deploy", () => {
     });
   });
 
+
+  test.skipIf(process.platform === "win32").each(["SIGINT", "SIGTERM"] as const)(
+    "on %s kills the game, removes the deploy, restores the stash, deletes the manifest and lets the lock go",
+    async (signal) => {
+      await using s = await setup();
+      await playthroughCopy(s.deployed);
+      const before = tree(s.deployed);
+      const game = await s.script({ steps: [{ log: LOG_HEADER }, { log: "[General] 0.00 started" }, { hang: true }] });
+
+      const run = startRunner(["manual"], { cwd: s.cwd.path, env: { ...s.env, X4_FAKE_GAME_SCRIPT: game.path } });
+      await until(() => existsSync(join(s.profile, "debuglog.txt")), "the game to start");
+      process.kill(run.pid, signal);
+      const result = await run.done;
+
+      expect(result.code).toBeNull();
+      expect(alive(game.started().pid)).toBe(false);
+      expect(tree(s.deployed)).toEqual(before);
+      expect(existsSync(join(s.install.path, "x4modkit.deploy.json"))).toBe(false);
+      expect(existsSync(join(s.install.path, "x4modkit.stash"))).toBe(false);
+      expect(existsSync(join(s.install.path, "game.lock"))).toBe(false);
+    },
+  );
+
+  test('deploys the repo\'s test extension with enabled="0" forced in its content.xml, switched on only in the test profile; the mod keeps its own', async () => {
+    await using s = await setup();
+    const modContent = '<?xml version="1.0" encoding="utf-8"?>\n<content id="mymod" version="100" name="mymod" enabled="1">\n  <dependency id="ego_dlc_split"/>\n</content>\n';
+    await writeFile(join(s.mod, "content.xml"), modContent);
+    const tests = join(s.mod, "tests", "mymod_tests");
+    await mkdir(join(tests, "md"), { recursive: true });
+    await writeFile(
+      join(tests, "content.xml"),
+      '<?xml version="1.0" encoding="utf-8"?>\n<!-- <content enabled="1"> -->\n<content id="mymod_tests" name="My tests" enabled = \'true\' version="100">\n  <dependency id="mymod"/>\n</content>\n',
+    );
+    await writeFile(join(tests, "tests.xml"), testsDoc(`<tier name="fast" gamestart="mymod_test_start"/>\n  <test id="t" cue="md.T.Run" tiers="fast"><limit timing="default" value="1min"/></test>`));
+    await writeFile(join(tests, "md", "tests.xml"), '<mdscript name="T"/>\n');
+    const deployedTests = join(s.install.path, "extensions", "mymod_tests");
+    const game = await s.script({
+      snapshot: {
+        mod: join(s.deployed, "content.xml"),
+        nested: join(s.deployed, "tests", "mymod_tests"),
+        tests: join(deployedTests, "content.xml"),
+        testsMd: join(deployedTests, "md", "tests.xml"),
+        marker: join(deployedTests, ".x4modkit-deploy"),
+        profile: join(s.profile, "content.xml"),
+      },
+    });
+
+    const result = runner(["manual"], { cwd: s.cwd.path, env: { ...s.env, X4_FAKE_GAME_SCRIPT: game.path } });
+
+    expect(result.stderr).not.toContain("x4-mod-runner:");
+    expect(result.code).toBe(0);
+    const { snapshot } = game.started();
+    expect(snapshot.mod).toBe(modContent);
+    expect(snapshot.nested).toBeNull();
+    expect(snapshot.tests).toBe(
+      '<?xml version="1.0" encoding="utf-8"?>\n<!-- <content enabled="1"> -->\n<content id="mymod_tests" name="My tests" enabled="0" version="100">\n  <dependency id="mymod"/>\n</content>\n',
+    );
+    expect(snapshot.testsMd).toBe('<mdscript name="T"/>\n');
+    expect(snapshot.marker).toMatch(/^\d{8}-\d{6}\n$/);
+    expect(snapshot.profile).toContain('<extension id="mymod_tests" enabled="true"/>');
+    expect(existsSync(deployedTests)).toBe(false);
+  });
 });
 
 describe("clean", () => {
