@@ -7,7 +7,7 @@ import { evalArgs, runEvals } from "../evals/run.ts";
 const fixture = join(import.meta.dirname, "fixtures/aggregate-result.json");
 
 describe("the paid eval run's arguments", () => {
-  test("cap the cost, keep the report local, pin both models, and let cases build their git repo and read it with git", () => {
+  test("cap the cost, keep the report local, pin both models, and let cases build their workspace, read git and write files", () => {
     expect(evalArgs([], "evals/results/x")).toEqual([
       "plugin",
       "eval",
@@ -21,6 +21,8 @@ describe("the paid eval run's arguments", () => {
       "--scaffold",
       "--allow-tools",
       "Bash(git:*)",
+      "Write",
+      "Edit",
       "--output-dir",
       "evals/results/x",
       "--max-cost-usd",

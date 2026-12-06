@@ -34,6 +34,12 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
   `aiscripts/`: interrupt handler order, `shoot_at` only in visible attention, `abort_called_scripts resume`,
   `type="internal"` order params, turrets in burst damage, and patching 8.00's out-of-sight fighter combat.
   Each rule has a `x4-aiscripts/<slug>` id. Expressions defer to `x4-md-cues`.
+- Plugin skill `/x4-modkit:x4-ingame-selftest`, which Claude loads when it writes a test extension, its
+  `tests.xml` or its MD test cues. It teaches the harness interface (`Report`, `Info`, `Ready`, `Test_Ended`,
+  `tests.xml` entries with a limit per timing scale, `speed="realtime"` instead of toggling SETA), the fixture
+  rules (credited kills, player ships via a faction owner, fixed loadouts, uncapturable victims, hull floors,
+  hostility before an attack, a marine for claims) and asserting on literal text. 17 graded rules, each with a
+  `x4-ingame-selftest/<slug>` id and an eval case, and 3 ungraded ones for proving a test.
 - Plugin skill `/x4-modkit:x4-md-cues`, which Claude loads when it writes or patches an MD script under `md/`
   or a script expression: self-resetting cues and their delay, listener resets, instantiated sub-cues, cue
   timing, non-event conditions, `@` and `?`, unit values, properties checked against `scriptproperties.xml`,
