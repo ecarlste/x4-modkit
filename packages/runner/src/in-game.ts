@@ -57,12 +57,15 @@ export async function manualRun(settings: RunnerSettings, options: InGameRunOpti
  * exit code: 0 both passed, 1 tests or the log failed (or the run ended
  * otherwise than normally), 2 it couldn't run.
  */
-export async function tierRun(settings: RunnerSettings, tierName: string, options: InGameRunOptions): Promise<number> {
-  return await inGameRun(settings, options, tierName);
+export async function tierRun(settings: RunnerSettings, tier: TierChoice, options: InGameRunOptions): Promise<number> {
+  return await inGameRun(settings, options, tier);
 }
 
-/** What a tier run needs from preflight's `tests.xml`. */
-type TierPlan = { plan: TestPlan; tier: DeclaredTier; selection: string[] };
+/** The tier a run names, and with `only` the ids of a partial run's selection. */
+export type TierChoice = { name: string; only?: string[] };
+
+/** What a tier run needs from preflight's `tests.xml`. `partial`: the selection is `--only`'s, not the whole tier. */
+type TierPlan = { plan: TestPlan; tier: DeclaredTier; selection: string[]; partial: boolean };
 
 /**
  * The shared flow. Inside the lock hold it copies the debug log into a new
@@ -70,11 +73,11 @@ type TierPlan = { plan: TestPlan; tier: DeclaredTier; selection: string[] };
  * the log and writes the record's summary. SIGINT or SIGTERM kills the game
  * and runs the same steps, then ends the process by that signal.
  */
-async function inGameRun(settings: RunnerSettings, options: InGameRunOptions, tierName: string | undefined): Promise<number> {
+async function inGameRun(settings: RunnerSettings, options: InGameRunOptions, choice: TierChoice | undefined): Promise<number> {
   const { log } = options;
   const stack = await modStack(settings, options);
   const modFolder = stack.layers.find((l) => l.id === stack.top)!.folder;
-  const what = tierName === undefined ? "manual" : `run --tier ${tierName}`;
+  const what = choice === undefined ? "manual" : `run --tier ${choice.name}${choice.only ? " --only" : ""}`;
   const lock = await takeGameLock(settings.install, { what, settings: settings.lock, env: options.env, cwd: options.cwd, log });
   const heldAt = performance.now();
   const interrupts = catchInterrupts(log);
@@ -86,7 +89,7 @@ async function inGameRun(settings: RunnerSettings, options: InGameRunOptions, ti
         log(formatPreflight(checked));
         return EXIT.couldNotRun;
       }
-      const tier = tierName === undefined ? undefined : tierPlan(checked, tierName);
+      const tier = choice && tierPlan(checked, choice);
       const leftover = checked.leftoverDeploy && undoLeftoverDeploy(settings.install, log);
       if (interrupts.signal) return EXIT.couldNotRun;
       const profile = profileFolder(settings.profileRoot!, settings.profileId);
@@ -130,12 +133,15 @@ async function inGameRun(settings: RunnerSettings, options: InGameRunOptions, ti
 }
 
 /** The tier to run from preflight's test extension, or why it can't run. */
-function tierPlan(checked: PreflightResult, name: string): TierPlan {
+function tierPlan(checked: PreflightResult, { name, only }: TierChoice): TierPlan {
   const plan = checked.testExtension?.plan;
   if (!plan) throw new CouldNotRun(`run --tier needs a test extension: a folder in the repo with content.xml and tests.xml`);
   const tier = plan.tiers.find((t) => t.name === name);
   if (!tier) throw new CouldNotRun(`No tier ${JSON.stringify(name)} in ${join(checked.testExtension!.folder, "tests.xml")}: it declares ${plan.tiers.map((t) => t.name).join(", ")}`);
-  return { plan, tier, selection: tierTests(plan, tier).map((t) => t.id) };
+  const ids = tierTests(plan, tier).map((t) => t.id);
+  const unknown = only?.find((id) => !ids.includes(id));
+  if (unknown !== undefined) throw new CouldNotRun(`No test ${JSON.stringify(unknown)} in tier ${name}: --only takes ids of the tier's tests (${ids.join(", ")})`);
+  return { plan, tier, selection: only ? ids.filter((id) => only.includes(id)) : ids, partial: only !== undefined };
 }
 
 /** A launch that ended, and the record it started. */

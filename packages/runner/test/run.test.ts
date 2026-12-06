@@ -94,6 +94,9 @@ describe("run --tier", () => {
   test.each([
     [[], "run needs a tier"],
     [["--tier", "nightly"], 'No tier "nightly"'],
+    [["--only", "capture"], "--only needs --tier"],
+    [["--tier", "fast", "--only", "capture,nope"], 'No test "nope" in tier fast'],
+    [["--tier", "fast", "--only", "slow"], 'No test "slow" in tier fast'],
   ])("refuses run %j with exit 2", async (args, message) => {
     await using s = await runSetup();
     const game = await s.script({}, fastRun("PASS: ok", "PASS: ok"));
