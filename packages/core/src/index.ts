@@ -103,6 +103,8 @@ export {
   type FindingSubject,
   type FindingWhy,
   type FormatReportOptions,
+  type RunProblem,
+  type TestResult,
   type Verdict,
 } from "./report.ts";
 export {
@@ -144,3 +146,4 @@ export {
   type LogCheckReport,
   type LogSummary,
 } from "./check-log.ts";
+export { judgeGameTests, type JudgeGameTestsOptions } from "./check-game-tests.ts";

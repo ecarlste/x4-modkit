@@ -220,7 +220,7 @@ const reference = z.object({
 const _reference: SameType<z.infer<typeof reference>, Reference> = true;
 
 // The discriminator literals are marked by hand: openEnum is a z.string(), which would stop the union discriminating.
-const SUBJECT_KINDS = ["op", "lint", "log", "reference"];
+const SUBJECT_KINDS = ["op", "lint", "log", "reference", "test", "run"];
 const subject = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("op").meta({ "x-open-enum": SUBJECT_KINDS }), outcome: opOutcome }),
   z.object({ kind: z.literal("lint").meta({ "x-open-enum": SUBJECT_KINDS }), lint: diffLint }),
@@ -231,20 +231,33 @@ const subject = z.discriminatedUnion("kind", [
     idKind: openEnum(ID_KIND_NAMES),
     languages: z.array(z.string()).optional(),
   }),
+  z.object({
+    kind: z.literal("test").meta({ "x-open-enum": SUBJECT_KINDS }),
+    id: z.string(),
+    result: openEnum(["PASS", "FAIL", "SKIP"]).optional(),
+    detail: z.string(),
+    line: int.optional(),
+  }),
+  z.object({
+    kind: z.literal("run").meta({ "x-open-enum": SUBJECT_KINDS }),
+    problem: openEnum(["no-run-start", "no-run-end", "missing-results"]).optional(),
+    detail: z.string(),
+    line: int.optional(),
+  }),
 ]);
 
 const finding = z.object({
   verdict: z.enum(["unallowed", "allowed", "info"]),
   subject,
   entry: entryRefSchema.optional(),
-  why: openEnum(["not-judged-layer", "if-false", "silent", "identical", "lint"]).optional(),
+  why: openEnum(["not-judged-layer", "if-false", "silent", "identical", "lint", "run-info", "test-info"]).optional(),
   runs: z.array(z.string()),
 });
 const _finding: SameType<z.infer<typeof finding>, Finding> = true;
 
 const count = int.nonnegative();
 const checkReport = z.object({
-  check: openEnum(["patches", "log", "references"]),
+  check: openEnum(["patches", "log", "references", "game-tests"]),
   status: z.enum(["pass", "fail", "not-checked"]),
   reason: z.object({ code: openEnum([...MODKIT_ERROR_CODES, "nothing-to-check"]), details: z.record(z.string(), z.unknown()) }).optional(),
   modkit: z.object({ version: z.string() }),

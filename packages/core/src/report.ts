@@ -9,7 +9,7 @@ import type { DiffLint, Location, OpOutcome, OpOutcomeKind } from "./merge/types
 import type { StackSummary } from "./stack.ts";
 
 /** Which check made a report. An open enum. */
-export type CheckName = "patches" | "log" | "references" | (string & {});
+export type CheckName = "patches" | "log" | "references" | "game-tests" | (string & {});
 
 /** `fail` when any run has an unallowed finding or any op/ref/def entry is stale. Closed. */
 export type CheckStatus = "pass" | "fail" | "not-checked";
@@ -20,8 +20,22 @@ export type CheckStatus = "pass" | "fail" | "not-checked";
  */
 export type Verdict = "unallowed" | "allowed" | "info";
 
-/** Why a finding is `info`. An open enum. `lint`: a lint that never fails the check (`diff.xsd` conformance). */
-export type FindingWhy = "not-judged-layer" | "if-false" | "silent" | "identical" | "lint" | (string & {});
+/**
+ * Why a finding is `info`. An open enum. `lint`: a lint that never fails the check (`diff.xsd` conformance).
+ * `run-info`, `test-info`: a harness `run info` or `test <id>: info` line, reported and never judged.
+ */
+export type FindingWhy = "not-judged-layer" | "if-false" | "silent" | "identical" | "lint" | "run-info" | "test-info" | (string & {});
+
+/**
+ * What is wrong with an in-game run as a whole, by the harness log grammar. An open enum.
+ * - `no-run-start`: no `run start` line;
+ * - `no-run-end`: no `run end` line;
+ * - `missing-results`: fewer test results than `run start` announced.
+ */
+export type RunProblem = "no-run-start" | "no-run-end" | "missing-results" | (string & {});
+
+/** What a game test reported: `PASS`, `FAIL` or `SKIP`. An open enum: a result the harness logs in another word counts as `FAIL`. */
+export type TestResult = "PASS" | "FAIL" | "SKIP" | (string & {});
 
 /** An allowlist entry, by its index in the file. */
 export type EntryRef = { index: number; reason: string; issue?: string };
@@ -35,12 +49,19 @@ export type EntryRef = { index: number; reason: string; issue?: string };
  * - `reference`: a dangling reference: an id of kind `idKind` that nothing in
  *   the stack defines. For a kind defined per language (text), `languages`
  *   names the judged languages it dangles in.
+ * - `test`: a game test's line in the harness log grammar: its test result
+ *   and detail; with no `result`, an info line (`why: "test-info"`) or a
+ *   test that started and never reported. `line` is the log line. Never allowlistable.
+ * - `run`: an in-game run as a whole: a `run info` line (`why: "run-info"`),
+ *   or a `problem` with the run. Never allowlistable.
  */
 export type FindingSubject =
   | { kind: "op"; outcome: OpOutcome }
   | { kind: "lint"; lint: DiffLint }
   | { kind: "log"; line: LogLine }
-  | { kind: "reference"; reference: Reference; idKind: IdKindName; languages?: string[] };
+  | { kind: "reference"; reference: Reference; idKind: IdKindName; languages?: string[] }
+  | { kind: "test"; id: string; result?: TestResult; detail: string; line?: number }
+  | { kind: "run"; problem?: RunProblem; detail: string; line?: number };
 
 export type Finding = {
   verdict: Verdict;
