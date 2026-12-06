@@ -28,6 +28,7 @@ Paths in the Tests column are relative to `packages/core/test/` (core) or `packa
 | `tools/offline-check/temp-tree.mjs` (test fixtures) | `x4-modkit/testing` (`fakeInstall`, `layer`, `diff`, `contentXml`) | replaced | core `testing.test.ts` |
 | `tools/log-reader/cli.mjs` + `known-harmless.json` | `readLog`, `checkLog` / MCP `read_log`, and `log` allowlist entries (`where` folds into `reason`) | covered | core `read-log.test.ts`, `check-log.test.ts`, `judge-log.test.ts`; mcp `read-log-tool.test.ts`; core `harvest.test.ts` "x4-headhunter-swi-patch#34" |
 | `hh-copy` inline markers | none | out of scope (repo-specific) | — |
+| `CODING_STANDARDS.md` diff rules (small ops on `@name`-keyed sels, attribute replaces, remove + add to wrap, no copies) | `x4-diff-patch` rules `name-keyed-sel`, `attribute-replace`, `add-beside`, `remove-and-add-to-wrap`; `no-copies` is taught but ungraded (judgement) | covered | `evals/x4-diff-patch/` cases tagged `source:x4-headhunter-swi-patch/CODING_STANDARDS.md`, `#29`; structural lint `scripts/test/plugin-lint.test.ts` |
 | `selftest/`, `checks/hh_swi_selftest_*`, the `spec/42-self-test-runner` runner | `x4-mod-runner` + harness extension, tests declared in `tests.xml` | planned | — |
 | `docs/agents/selftest-lessons.md`, `selftest-implementer.md` | `x4-ingame-selftest` and `x4-md-cues` rules; lessons as eval sources | planned | — |
 | `tools/selftest/repo.test.mjs` (self-reset `<delay>`, `@`/`?`, credited kill) | skill rules and eval cases; the repo's own lint stays | partly (repo-specific remainder) | — |
@@ -67,6 +68,7 @@ Paths in the Tests column are relative to `packages/core/test/` (core) or `packa
 | `tests/game/features/*.feature`, `check_test_plan.py` | none: test plans are the repo's own convention | repo-specific | — |
 | `docs/research/aiscript-gotchas.md` | `x4-aiscripts` skill rules `narrow-handlers-first`, `shoot-at-in-visible-attention`, `abort-called-scripts-resume`; the shield-delay lesson and the probe-round notes are not taught (in-game tuning, workflow) | covered | `evals/x4-aiscripts/` cases tagged `source:x4-pirates-life-mod#205`, `#207`; structural lint `scripts/test/plugin-lint.test.ts` |
 | first-run notes (`automated-game-testing.md`) | `x4-aiscripts/internal-params-without-text`; the rest go to `x4-md-cues` and `x4-ingame-selftest` rules | partly (the `x4-md-cues` and `x4-ingame-selftest` rules are planned) | `evals/x4-aiscripts/internal-params-without-text` |
+| `docs/PROJECT.md` lowercase filenames, `tests/mod-xml.bats` (`--` in comments), `tests/python/test_texts.py` (parentheses) | `x4-diff-patch` rules `lowercase-file-names`, `no-double-hyphen-in-comments`, `escape-parentheses`; the repo's own checks stay | partly (repo-specific remainder) | `evals/x4-diff-patch/` cases tagged `source:x4-pirates-life-mod/docs/PROJECT.md`, `#23`, `#79` |
 | `check-lowercase-paths`, `check-debug-tags`, `check-doc-*`, `check-settings-defaults`, `check-readme-settings` | none | repo-specific | — |
 
 ## ship-builder
