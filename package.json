@@ -17,6 +17,8 @@
     "test:install": "node scripts/test-install.ts",
     "bench": "node packages/core/bench/merge.ts",
     "bench:fingerprint": "node --conditions=x4-modkit-source packages/mcp/bench/fingerprint.ts",
+    "evals": "node scripts/evals/run.ts",
+    "evals:bar": "node scripts/evals/pass-bar.ts",
     "contract": "npm run build && node --conditions=x4-modkit-source scripts/contract/gate.ts",
     "contract:update": "npm run build && node --conditions=x4-modkit-source scripts/contract/gate.ts --update",
     "contract:replay": "node scripts/contract/replay.ts",
