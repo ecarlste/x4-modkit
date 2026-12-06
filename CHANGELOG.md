@@ -8,6 +8,12 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Added
 
+- `x4-mod-runner`, the game-test runner's package and CLI, at the lockstep version. `x4-mod-runner preflight` says
+  whether a run could start: it refuses (exit 2) a missing `X4_EXE`, a missing profile root, a running X4 (named
+  and left alone), a non-numeric test profile id and an `X4_EXE` this platform can't launch, and reports the
+  install's `version.dat` and any leftover deploy without touching it. It owns the defaults for `X4_EXE`
+  (`X4_nonsteam.exe` if present, else `X4.exe`), `X4_PROFILE_ROOT` (Documents as Windows resolves it, plus
+  `Egosoft\X4`), `X4_TEST_PROFILE_ID` (`90000101`) and `X4_RUN_ARCHIVE`.
 - Plugin skill `/x4-modkit:x4-aiscripts`, which Claude loads when it writes or patches a file under
   `aiscripts/`: interrupt handler order, `shoot_at` only in visible attention, `abort_called_scripts resume`,
   `type="internal"` order params, turrets in burst damage, and patching 8.00's out-of-sight fighter combat.
