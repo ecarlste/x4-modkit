@@ -3,7 +3,8 @@ import { CouldNotRun, EXIT } from "./exit-codes.ts";
 import { describeGameLock, takeGameLock } from "./game-lock.ts";
 import { manualRun } from "./manual.ts";
 import { formatPreflight, preflight } from "./preflight.ts";
-import { resolveSettings } from "./settings.ts";
+import { attachHumanResult } from "./run-record.ts";
+import { resolveRunArchive, resolveSettings } from "./settings.ts";
 
 export type CliIo = {
   cwd: string;
@@ -19,6 +20,8 @@ Commands:
   manual [--json]
               Take the game lock, deploy the mod and launch the game in the test profile without the harness;
               when you quit, clean up, check the log and leave a run record. --json prints the record's summary.
+  attach <run-id> --result pass|fail [--note <text>]
+              Write your verdict on a manual run into its run record's summary.
   lock        Show who holds the game lock and who is waiting in line.
 
 Exit codes: 0 passed, 1 tests or the log failed, 2 couldn't run.`;
@@ -49,6 +52,21 @@ export async function main(argv: string[], io: CliIo): Promise<number> {
       const { values } = parseArgs({ args: rest, options: { json: { type: "boolean" } }, strict: true });
       const settings = resolveSettings(io.cwd, { env: io.env });
       return await manualRun(settings, { cwd: io.cwd, env: io.env, out: io.out, log: io.err, json: values.json ?? false });
+    }
+    if (command === "attach") {
+      const { values, positionals } = parseArgs({
+        args: rest,
+        options: { result: { type: "string" }, note: { type: "string" } },
+        allowPositionals: true,
+        strict: true,
+      });
+      const [runId, ...extra] = positionals;
+      if (runId === undefined || extra.length) throw new CouldNotRun(`attach needs a run id: x4-mod-runner attach <run-id> --result pass|fail [--note <text>]`);
+      if (values.result !== "pass" && values.result !== "fail") throw new CouldNotRun(`--result takes pass or fail, not ${JSON.stringify(values.result ?? "")}`);
+      const archive = resolveRunArchive(io.cwd, { env: io.env });
+      const folder = attachHumanResult(archive, runId, { result: values.result, ...(values.note !== undefined && { note: values.note }) });
+      io.out(`Attached ${values.result} to the run record ${folder}`);
+      return EXIT.passed;
     }
     if (command === "lock") {
       parseArgs({ args: rest, options: {}, strict: true });

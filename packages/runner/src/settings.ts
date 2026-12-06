@@ -76,6 +76,17 @@ export function resolveSettings(cwd: string, options: SettingsOptions = {}): Run
   };
 }
 
+/**
+ * `X4_RUN_ARCHIVE` with its default, for commands that need only the run
+ * archive (`attach`): no `X4_PATH` needed.
+ */
+export function resolveRunArchive(cwd: string, options: SettingsOptions = {}): string {
+  const env = options.env ?? process.env;
+  const host = options.host ?? currentPathHost();
+  const config = resolveConfig(cwd, { env, pathHost: host });
+  return config.runnerKeys?.X4_RUN_ARCHIVE?.value ?? defaultRunArchive(host, env);
+}
+
 function defaultExe(install: string): string {
   const noSteam = join(install, "X4_nonsteam.exe");
   return existsSync(noSteam) ? noSteam : join(install, "X4.exe");

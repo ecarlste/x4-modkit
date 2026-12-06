@@ -119,3 +119,16 @@ export function readRunSummary(folder: string): RunSummary {
     throw new CouldNotRun(`Can't read the run record's summary ${path}: ${(error as Error).message}`, { cause: error });
   }
 }
+
+/**
+ * Writes a human's verdict on a manual run into its record's summary,
+ * replacing any earlier one. Returns the record's folder.
+ */
+export function attachHumanResult(archive: string, runId: string, human: Omit<HumanResult, "at">): string {
+  const folder = findRunRecord(archive, runId);
+  const summary = readRunSummary(folder);
+  if (summary.kind !== "manual") throw new CouldNotRun(`Run ${runId} is a ${summary.kind} run: attach takes a manual run's record`);
+  const { humanResult: _, checks, ...rest } = summary;
+  writeRunSummary(folder, { ...rest, humanResult: { ...human, at: new Date().toISOString() }, checks });
+  return folder;
+}
