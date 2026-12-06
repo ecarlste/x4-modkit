@@ -41,3 +41,13 @@ MCP has no official contract-testing guidance. Tools that have appeared (mcpdrif
 ## Amendment: open enums
 
 _2026-12-02, from [Report and error format](https://github.com/ecarlste/x4-modkit/issues/31)._ Some enums in contract outputs are **open**: `CheckReport.check`, `Finding.subject.kind`, `OpOutcome.kind`, `Finding.why`, `ModkitError.code` and `CheckReport.reason.code`. Consumers must handle values they don't know. The JSON Schemas mark them with `x-open-enum`, and the contract checker classifies widening an open enum as additive, not breaking. Every other enum (for example `verdict` and `status`) is closed, and widening it is a breaking change.
+
+## Amendment: plugin skills and agents
+
+_2026-12-05, from [Are skill names, agent names and rule ids contract](https://github.com/ecarlste/x4-modkit/issues/137)._ The Claude Code plugin's names join the contract as **item 6: plugin skill and agent names, and how each can be invoked.** This covers the plugin name and its MCP server key, which together form the `mcp__plugin_x4-modkit_x4-modkit__*` tool prefix. It also covers each skill's name, including whether the user and the model can invoke it, and each subagent's name. Callers depend on all of these: users type `/x4-modkit:<skill>`, mod repos name agents in their own agent docs, and permission allowlists match the tool prefix.
+
+- **Breaking:** removing or renaming any of these names, or narrowing who can invoke a skill or agent.
+- **Additive:** a new skill or agent.
+- **Not contract:** skill and agent text (`SKILL.md` bodies, descriptions, agent prompts), adding or dropping rules, an agent's tool list, and **rule ids** such as `x4-diff-patch/root-replace-readd`. Rule ids appear only in prose output and in this repo's own eval cases. They are kept stable by convention, and renaming one is a `### Changed` entry.
+- **Gate:** a `contract/plugin.json` lockfile snapshots the plugin name, the server key, the skill names with their invocation flags, and the agent names. The checker diffs it as above. Descriptions, prompts and rule ids stay out of the snapshot.
+- **Evals sit outside the gate.** A model-graded score is neither deterministic nor free. The structural eval lint is an ordinary test under `npm test`. It fails local and CI builds, but it is not part of the contract gate.

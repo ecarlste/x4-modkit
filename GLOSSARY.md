@@ -89,7 +89,7 @@ Content in a layer that has no effect in game: shadowed definitions and unread f
 _Avoid_: Unused content
 
 **Contract**:
-The surface of x4-modkit and its MCP server that consumers depend on and that a minor or patch release never breaks.
+The surface of x4-modkit's packages and Claude Code plugin that consumers depend on and that a minor or patch release never breaks.
 _Avoid_: API (when meaning the whole surface), interface
 
 **Breaking change**:
