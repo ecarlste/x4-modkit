@@ -20,5 +20,7 @@
       "model": true
     }
   ],
-  "agents": []
+  "agents": [
+    "patch-reviewer"
+  ]
 }
