@@ -50,4 +50,5 @@ Skills are `plugin/skills/<name>/SKILL.md`, agents `plugin/agents/<name>.md`, an
 
 - **Rules:** every bullet under a skill's `## Rules` heading starts with its id, `` - `slug`: Imperative, because reason. ``; add ` (ungraded)` after the id for a rule no offline case can grade. It is cited as `<skill>/<slug>`.
 - **Cases:** `prompt.md` frontmatter carries `plugins: ["../../../plugin"]` (the suite sits outside the plugin), one `source:` tag and a `rule:<skill>/<slug>` tag per rule it exercises. Every graded rule needs a case. Check a suite loads, for free, with `claude plugin eval --trust-plugin --no-publish --case none .` from the repo root.
+- **Agents:** a `tools` list without Edit or Write, and `skills:` entries by their full `x4-modkit:<skill>` name; the lint checks both.
 - **Contract:** `contract/plugin.json` snapshots the plugin's names (`pluginSnapshot`); a new skill or agent needs `npm run contract:update`.

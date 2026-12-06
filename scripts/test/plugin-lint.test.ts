@@ -26,6 +26,7 @@ async function lint(files: Record<string, string>): Promise<string[]> {
 }
 
 const clean = {
+  "plugin/.claude-plugin/plugin.json": JSON.stringify({ name: "x4-modkit" }),
   "plugin/skills/x4-demo/SKILL.md": skill("x4-demo", ["- `narrow-first`: Put narrow handlers first, because only the first runs."]),
   "evals/x4-demo/narrow-first/prompt.md": evalCase("rule:x4-demo/narrow-first", "source:x4-pirates-life-mod#205"),
 };
@@ -33,6 +34,12 @@ const clean = {
 describe("the structural lint", () => {
   test("a skill whose every gradable rule has a sourced case passes", async () => {
     expect(await lint(clean)).toEqual([]);
+  });
+
+  test("a plugin with no manifest name fails", async () => {
+    expect(await lint({ ...clean, "plugin/.claude-plugin/plugin.json": "{}" })).toEqual([
+      "plugin/.claude-plugin/plugin.json: missing, or has no name",
+    ]);
   });
 
   test("a rule id used twice in one skill fails", async () => {
@@ -76,6 +83,7 @@ describe("the structural lint", () => {
   test("cases are also read from case.yaml, and the suite's mocks/ and results/ are not cases", async () => {
     expect(
       await lint({
+        "plugin/.claude-plugin/plugin.json": clean["plugin/.claude-plugin/plugin.json"],
         "plugin/skills/x4-demo/SKILL.md": clean["plugin/skills/x4-demo/SKILL.md"],
         "evals/x4-demo/narrow-first/case.yaml": 'schema_version: "1.1"\nname: c\ntags: ["rule:x4-demo/narrow-first", "source:x4-modkit#128"]\n',
         "evals/mocks/x4-modkit/get_merged_file.md": evalCase(),
@@ -156,6 +164,15 @@ describe("the structural lint on agents", () => {
     ]);
     expect(await lint({ ...clean, "plugin/agents/runner.md": agent("game-test-runner", "Bash, Write") })).toEqual([
       "plugin/agents/runner.md: tools includes Write; agents only read and report",
+    ]);
+  });
+
+  test("an agent's skills: entries must name the plugin's skills by their x4-modkit: name", async () => {
+    const preloads = (skills: string) => `---\nname: patch-reviewer\ndescription: d\ntools: Read\nskills: ${skills}\n---\n\nReview.\n`;
+    expect(await lint({ ...clean, "plugin/agents/patch-reviewer.md": preloads("[x4-modkit:x4-demo]") })).toEqual([]);
+    expect(await lint({ ...clean, "plugin/agents/patch-reviewer.md": preloads("[x4-demo, x4-modkit:x4-nope]") })).toEqual([
+      "plugin/agents/patch-reviewer.md: skills: x4-demo isn't x4-modkit:<skill>; write x4-modkit:x4-demo",
+      "plugin/agents/patch-reviewer.md: skills: x4-modkit:x4-nope names no skill in the plugin, and the CLI drops it silently",
     ]);
   });
 

@@ -1,7 +1,8 @@
 // The structural lint over the plugin and its eval suite (spec "Structural lint"). It runs as
 // an ordinary Vitest test (scripts/test/plugin-lint.test.ts), so it fails every build, but it
 // is not part of the contract gate.
-import { relative } from "node:path";
+import { existsSync, readFileSync } from "node:fs";
+import { join, relative } from "node:path";
 import { readAgents, readEvalCases, readSkills, type Frontmatter } from "./read.ts";
 
 export type LintInput = { plugin: string; evals: string };
@@ -45,6 +46,11 @@ export function lintPlugin({ plugin, evals }: LintInput): string[] {
     }
   }
 
+  const manifest = join(plugin, ".claude-plugin", "plugin.json");
+  const pluginName = existsSync(manifest) ? (JSON.parse(readFileSync(manifest, "utf8")) as { name?: string }).name : undefined;
+  if (!pluginName) problems.push(`${at(manifest)}: missing, or has no name`);
+  const skillNames = new Set(skills.map((s) => `${pluginName}:${s.dir}`));
+
   for (const agent of readAgents(plugin)) {
     const report = (message: string) => problems.push(`${at(agent.path)}: ${message}`);
     const data = frontmatterData(agent.frontmatter, report);
@@ -54,6 +60,11 @@ export function lintPlugin({ plugin, evals }: LintInput): string[] {
     const tools = toolList(data.tools);
     if (!tools) report("tools is missing, so the agent inherits Edit and Write");
     else for (const tool of WRITING_TOOLS) if (tools.some((t) => t === tool || t.startsWith(`${tool}(`))) report(`tools includes ${tool}; agents only read and report`);
+    // The CLI drops a `skills:` entry that doesn't resolve with only a debug-log warning (#150).
+    for (const entry of toolList(data.skills) ?? []) {
+      if (!entry.startsWith(`${pluginName}:`)) report(`skills: ${entry} isn't ${pluginName}:<skill>; write ${pluginName}:${entry}`);
+      else if (!skillNames.has(entry)) report(`skills: ${entry} names no skill in the plugin, and the CLI drops it silently`);
+    }
   }
 
   const cited = new Set<string>();
@@ -91,7 +102,7 @@ function nonEmpty(value: unknown): value is string {
   return typeof value === "string" && value.trim() !== "";
 }
 
-/** An agent's `tools`, written as a comma-separated string or a YAML list; undefined when absent. */
+/** An agent's `tools` or `skills`, written as a comma-separated string or a YAML list; undefined when absent. */
 function toolList(value: unknown): string[] | undefined {
   if (value === undefined || value === null) return undefined;
   const items = Array.isArray(value) ? value.map(String) : String(value).split(",");
