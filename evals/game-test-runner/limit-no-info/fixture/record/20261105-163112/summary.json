@@ -1,0 +1,213 @@
+{
+  "schemaVersion": 1,
+  "kind": "run",
+  "runId": "20261105-163112",
+  "profileId": "90000101",
+  "mod": "mymod",
+  "stack": {
+    "install": "/mnt/e/SteamLibrary/steamapps/common/X4 Foundations",
+    "top": "mymod",
+    "gameVersion": "800",
+    "order": [
+      "vanilla",
+      "ego_dlc_split",
+      "mymod"
+    ],
+    "orderVerified": true,
+    "preferLooseFiles": false,
+    "layers": [
+      {
+        "id": "vanilla",
+        "version": "800",
+        "folder": "/mnt/e/SteamLibrary/steamapps/common/X4 Foundations",
+        "dependencies": [],
+        "sources": [
+          "loose",
+          "01.cat"
+        ]
+      },
+      {
+        "id": "ego_dlc_split",
+        "version": "100",
+        "folder": "/mnt/e/SteamLibrary/steamapps/common/X4 Foundations/extensions/ego_dlc_split",
+        "dependencies": [],
+        "sources": [
+          "loose"
+        ]
+      },
+      {
+        "id": "mymod",
+        "version": "100",
+        "folder": "@REPO@/mod",
+        "dependencies": [
+          {
+            "id": "ego_dlc_split",
+            "optional": false
+          }
+        ],
+        "sources": [
+          "loose"
+        ]
+      }
+    ]
+  },
+  "gameVersion": "800",
+  "tier": {
+    "name": "smoke",
+    "gamestart": "mymod_test_start",
+    "timing": "default"
+  },
+  "endReason": "normal",
+  "started": "2026-11-05T16:30:32.000Z",
+  "ended": "2026-11-05T16:34:31.000Z",
+  "hold": 248000,
+  "checks": {
+    "log": {
+      "check": "log",
+      "status": "pass",
+      "modkit": {
+        "version": "1.0.0"
+      },
+      "runs": [
+        {
+          "id": "default",
+          "order": [
+            "vanilla",
+            "ego_dlc_split",
+            "mymod"
+          ]
+        }
+      ],
+      "findings": [],
+      "entries": {
+        "stale": [],
+        "unused": [],
+        "inactive": []
+      },
+      "counts": {
+        "unallowed": 0,
+        "allowed": 0,
+        "info": 0,
+        "stale": 0,
+        "unused": 0,
+        "inactive": 0
+      },
+      "stack": {
+        "install": "/mnt/e/SteamLibrary/steamapps/common/X4 Foundations",
+        "top": "mymod",
+        "gameVersion": "800",
+        "order": [
+          "vanilla",
+          "ego_dlc_split",
+          "mymod"
+        ],
+        "orderVerified": true,
+        "preferLooseFiles": false,
+        "layers": [
+          {
+            "id": "vanilla",
+            "version": "800",
+            "folder": "/mnt/e/SteamLibrary/steamapps/common/X4 Foundations",
+            "dependencies": [],
+            "sources": [
+              "loose",
+              "01.cat"
+            ]
+          },
+          {
+            "id": "ego_dlc_split",
+            "version": "100",
+            "folder": "/mnt/e/SteamLibrary/steamapps/common/X4 Foundations/extensions/ego_dlc_split",
+            "dependencies": [],
+            "sources": [
+              "loose"
+            ]
+          },
+          {
+            "id": "mymod",
+            "version": "100",
+            "folder": "@REPO@/mod",
+            "dependencies": [
+              {
+                "id": "ego_dlc_split",
+                "optional": false
+              }
+            ],
+            "sources": [
+              "loose"
+            ]
+          }
+        ]
+      },
+      "log": {
+        "path": "@ARCHIVE@/mymod/20261105-163112/debuglog.txt",
+        "header": {
+          "started": "2026-11-05T16:31:12",
+          "gameVersion": "8.00",
+          "build": "590967"
+        }
+      }
+    },
+    "gameTests": {
+      "check": "game-tests",
+      "status": "fail",
+      "modkit": {
+        "version": "1.0.0"
+      },
+      "runs": [
+        {
+          "id": "default",
+          "order": []
+        }
+      ],
+      "findings": [
+        {
+          "verdict": "info",
+          "subject": {
+            "kind": "run",
+            "detail": "tier smoke, gamestart mymod_test_start, timing default, ready limit 1min 30s, marker [mymod-test]",
+            "line": 5
+          },
+          "runs": [
+            "default"
+          ],
+          "why": "run-info"
+        },
+        {
+          "verdict": "unallowed",
+          "subject": {
+            "kind": "test",
+            "id": "hunter spawns",
+            "result": "FAIL",
+            "detail": "limit 3min passed",
+            "line": 7
+          },
+          "runs": [
+            "default"
+          ]
+        }
+      ],
+      "entries": {
+        "stale": [],
+        "unused": [],
+        "inactive": []
+      },
+      "counts": {
+        "unallowed": 1,
+        "allowed": 0,
+        "info": 1,
+        "stale": 0,
+        "unused": 0,
+        "inactive": 0
+      },
+      "log": {
+        "path": "@ARCHIVE@/mymod/20261105-163112/debuglog.txt",
+        "header": {
+          "started": "2026-11-05T16:31:12",
+          "gameVersion": "8.00",
+          "build": "590967"
+        }
+      }
+    }
+  }
+}

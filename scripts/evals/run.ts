@@ -27,12 +27,15 @@ export function evalArgs(extra: string[], outputDir: string): string[] {
     "--threshold",
     "0",
     // Our own cases' scaffold scripts: the patch-reviewer cases build a git repo with a base commit and a change,
-    // the x4-ingame-selftest cases a minimal test extension.
+    // the x4-ingame-selftest cases a minimal test extension, the game-test-runner cases a mod repo and a run record.
     "--scaffold",
     // The patch reviewer reads its scope with git. Any Bash grant runs under the OS sandbox (bubblewrap and socat on Linux).
+    // The game-test runner calls `npx -y x4-mod-runner@<pin>`, which the run cases' scaffolds answer with a stand-in
+    // installed in the workspace's node_modules/, so it runs offline.
     // The x4-ingame-selftest cases write and edit the test extension's files; each case's allowed_tools still decides.
     "--allow-tools",
     "Bash(git:*)",
+    "Bash(npx:*)",
     "Write",
     "Edit",
     "--output-dir",

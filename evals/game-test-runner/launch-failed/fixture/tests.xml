@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<tests marker="[mymod-test]">
+  <ready limit="90s"/>
+  <tier name="smoke" gamestart="mymod_test_start"/>
+  <test id="board filled" cue="md.MyMod_Tests.Board_Filled" tiers="smoke">
+    <limit timing="default" value="1min"/>
+  </test>
+</tests>

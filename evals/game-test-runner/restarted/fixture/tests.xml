@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<tests marker="[mymod-test]">
+  <ready limit="90s"/>
+  <tier name="smoke" gamestart="mymod_test_start"/>
+  <test id="escort follows player" cue="md.MyMod_Tests.Escort_Follows" tiers="smoke">
+    <limit timing="default" value="2min"/>
+  </test>
+  <test id="payout" cue="md.MyMod_Tests.Payout" tiers="smoke">
+    <limit timing="default" value="1min"/>
+  </test>
+</tests>
