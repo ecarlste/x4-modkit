@@ -170,7 +170,8 @@ The `x4-modkit` Claude Code plugin grows from MCP-only into a plugin with **four
 From [Plugin skills and subagents packaging](https://github.com/ecarlste/x4-modkit/issues/120) and the [ADR 0002 plugin amendment](../adr/0002-versioning-and-contract.md):
 
 - Skills live at `plugin/skills/<name>/SKILL.md` and agents at `plugin/agents/<name>.md`, discovered by convention next to `.mcp.json`. The manifest doesn't list them. `claude plugin validate` runs in CI.
-- Names: skills `/x4-modkit:x4-md-cues`, `/x4-modkit:x4-diff-patch`, `/x4-modkit:x4-ingame-selftest`, `/x4-modkit:x4-aiscripts`; agents `x4-modkit:patch-reviewer`, `x4-modkit:game-test-runner`. The plugin's MCP tools are `mcp__plugin_x4-modkit_x4-modkit__*`, which is the name agents use in `tools`.
+- Names: skills `/x4-modkit:x4-md-cues`, `/x4-modkit:x4-diff-patch`, `/x4-modkit:x4-ingame-selftest`, `/x4-modkit:x4-aiscripts`; agents `x4-modkit:patch-reviewer`, `x4-modkit:game-test-runner`. The plugin's MCP tools are `mcp__plugin_x4-modkit_x4-modkit__*`, which is the name agents use in `tools`; a plugin agent's `tools` resolves its own server's wildcard (checked on 2.1.322 in [#150](https://github.com/ecarlste/x4-modkit/issues/150)), and the bare server key `mcp__x4-modkit__*` resolves to nothing.
+- Agent files name skills by their full `x4-modkit:` name: in `skills:` the bare name also preloads, but a name that doesn't resolve is dropped with only a debug-log warning. A skill's `agent:` must use the full `x4-modkit:<agent>` name: a bare name silently runs on `general-purpose`. No skill forks into an agent today.
 - Plugin agents ignore `permissionMode`, `hooks` and `mcpServers`, so confinement lives in each agent's `tools` list and prompt.
 - The plugin ships no hooks.
 
@@ -184,7 +185,7 @@ From [Skill boundaries and content](https://github.com/ecarlste/x4-modkit/issues
 - **Triggering:** all four are model-invoked by their descriptions and user-invocable. Descriptions name the files: MD scripts under `md/`; diff files, `content.xml` and `t/`; a test extension and its `tests.xml`; `aiscripts/`.
 - **Content rules:** a skill teaches only lessons with a source (a named bug, run or vanilla precedent), never X4 knowledge from memory. Only lessons that generalise beyond one mod. Rules are phrased for any base layer, with SWI as the worked example. A version-dependent rule names the version it was tested on. Provenance stays out of the skill text and lives on the eval cases.
 - **`x4-md-cues`:** MD cue semantics, plus the script expression language shared with AI scripts and `readtext` lookups. Lessons M1–M29. Out: M30–M32 (Head Hunter internals) and M33 (unconfirmed).
-- **`x4-diff-patch`:** how an extension's files reach the game: diff ops and selectors, `content.xml` dependencies, file paths and case, `t/` text files, and op placement in vanilla MD. Lessons D1–D21, including the op-shape rules D15–D17 that the patch reviewer relies on. D17 (near-copies) is judgement and exempt from offline coverage.
+- **`x4-diff-patch`:** how an extension's files reach the game: diff ops and selectors, `content.xml` dependencies, file paths and case, `t/` text files, and op placement in vanilla MD. Lessons D1–D21, including the op-shape rules D15–D17 that the patch reviewer relies on. D17 (near-copies) is judgement and exempt from offline coverage. It also holds `narrow-allowlist-entry`, the allowlist entry quality the patch reviewer judges (from [Patch reviewer's job](https://github.com/ecarlste/x4-modkit/issues/123) and the [allowlist model](https://github.com/ecarlste/x4-modkit/issues/9)), so an allowlist note cites an `x4-diff-patch` rule id like every other note.
 - **`x4-ingame-selftest`:** from [x4-ingame-selftest skill content and evals](https://github.com/ecarlste/x4-modkit/issues/136). It teaches the harness interface itself, since the harness has no MCP description to hold it.
   - Harness rules: `declare-in-tests-xml` (S19), `instantiate-test-cue`, `signal-ready`, `report-once`, `info-live-state` (S8), `fail-fast-missing-fixture` (S7), `clean-up-on-test-ended` (S16), `never-toggle-seta` (S9), `no-own-limit-or-quit`.
   - Fixture rules: `credited-kill-strike` (S3), `player-ship-via-faction-owner` (S4), `fixed-loadout` (S5), `victim-not-capturable` (S6), `min-hull-on-fixtures` (S7, the test's own ships only), `hostile-before-attack` (S12), `claim-needs-marine` (S13).
@@ -206,8 +207,8 @@ From [Patch reviewer's job](https://github.com/ecarlste/x4-modkit/issues/123):
 - **Step 1, checks:** `check_patches` and `check_references` over the whole stack (a change can break an op that didn't change). Their verdicts are reported as returned, never judged again.
 - **Step 2, judgement on changed ops and entries only:** intent; op shape (exact `@name`-keyed selectors, attribute `replace` over element `replace`, remove + add over wrapping); selector robustness against base updates (positional `[n]`, leaning on a block SWI replaces); `if`/`silent` use (guarded re-add after a root `<replace>`, no `silent` hiding an op that should fail); near-copies via `<replace>` need a marker saying why no smaller op works; allowlist entry quality (a reason that explains, a regex that isn't too broad, an issue link where a fix is planned).
 - **Out of its scope:** MD and AI-script logic inside an added block; it at most marks it "outside review".
-- **Tools:** the plugin MCP wildcard, Read, Grep, Glob and Bash. The prompt confines Bash to git reads. It preloads `x4-diff-patch` through `skills:`, so its prompt holds only procedure and output shape.
-- **Returns:** a one-line verdict per check, linking into its check report; then review notes, each with file and line, `blocking` or `suggestion`, the `x4-diff-patch` rule id and a proposed fix. A blocking note means "fix this or say why not before the PR". Neither kind is enforced or fails anything.
+- **Tools:** the plugin MCP wildcard, Read, Grep, Glob and Bash. The prompt confines Bash to git reads. It preloads `x4-modkit:x4-diff-patch` through `skills:`, so its prompt holds only procedure and output shape.
+- **Returns:** a one-line verdict per check, linking into its check report (a check report from MCP has no address of its own, so the link is a pointer to each unallowed finding by the file, line and run id the report gives it); then review notes, each with file and line, `blocking` or `suggestion`, the `x4-diff-patch` rule id and a proposed fix. A blocking note means "fix this or say why not before the PR". Neither kind is enforced or fails anything.
 
 ### Game-test model and the `game-tests` check
 
@@ -222,14 +223,14 @@ From [Game-test model](https://github.com/ecarlste/x4-modkit/issues/126):
   - `test <id>: info: <text>` (reported, never judged)
   - `run end: P passed, F failed, S skipped`
 - **Core gains a fourth check**, `checkGameTests(opts)`, built on a pure judge over read log lines, alongside `checkLog`. Core stays read-only.
-  - `CheckReport.check` gains `game-tests` and `Finding.subject.kind` gains `test`, with `{ kind: "test", id, result, detail }`. Both enums are open, so this is additive.
-  - FAIL → `unallowed`; PASS and SKIP → `info`.
-  - A test that started with no result, a missing `run end`, or fewer results than `run start` announced → `unallowed`.
+  - `CheckReport.check` gains `game-tests` and `Finding.subject.kind` gains `test`, with `{ kind: "test", id, result, detail }`, and `run`, with `{ kind: "run", problem?, detail }`, for the run as a whole. `run`'s `problem` is an open enum: `no-run-start`, `no-run-end`, `missing-results`. `Finding.why` gains `run-info` and `test-info` for the grammar's `run info` and `test <id>: info` lines. All of these enums are open, so this is additive.
+  - FAIL → `unallowed`; PASS and SKIP → `info`; `run info` and `test <id>: info` lines → `info`.
+  - A test that started with no result → `unallowed` on its `test` finding. A missing `run start`, a missing `run end`, or fewer results than `run start` announced → `unallowed` on a `run` finding.
   - Its report shapes, schemas and `formatReport` rendering follow the other checks. Test results aren't allowlistable.
 - **An in-game run passes** only when both its `log` and `game-tests` reports pass and it is not a partial run. Each launch is one entry in `runs[]`. JUnit and Markdown are renderings of these reports.
 - **Expected-log-line assertions** get no assertion type: behaviour assertions become MD tests (a hook sets state, a test checks it), and bounty-hunter's `CapErrors` need nothing, since `checkLog` reports lines naming another layer as `info`.
 - **Test tiers:** a named set of tests, their gamestart and timing scale. Each test tags its tiers; tier names are the mod's own.
-- **Launch kinds:** an in-game run (harness-driven by default), a manual run (no harness, `log` check only, a human may attach a result), and the playthrough, which is never launched, touched or archived.
+- **Launch kinds:** an in-game run (harness-driven by default), a manual run (no harness, `log` check only, a human may attach a result; the repo's test extension is deployed too, switched on only in the test profile, so its cues can be played by hand), and the playthrough, which is never launched, touched or archived.
 
 ### Harness extension and `tests.xml`
 
@@ -261,20 +262,21 @@ From [ADR 0004](../adr/0004-game-test-runner-package-and-game-lock.md), [Runner 
 - One Node program on WSL (launching through interop) or Windows (natively), no PowerShell. Paths go through `PathHost`. Launching, probing for running X4 processes and killing sit behind one process seam (`tasklist`/`taskkill` on the Windows side). An `X4_EXE` that can't be launched from the current platform is refused at preflight; a real X4 on plain Linux stays unsupported.
 - **Commands:**
   - `run --tier <name> [--only <ids>]`
-  - `manual`: take the lock, prepare the profile and deploy without the harness, launch, wait for the human to quit, archive the record with its `log` check
+  - `manual`: take the lock, prepare the profile and deploy the mod and the repo's test extension (switched on only in the test profile) without the harness, launch, wait for the human to quit, archive the record with its `log` check
   - `preflight`
   - `lock`: the holder and the line
   - `attach <run-id> --result pass|fail [--note]`: writes `humanResult` into that record's summary
   - `clean`: undo a leftover deploy without a run
-- **Output:** readable progress by default; `--json` prints the run record's summary; `--junit <path>` and `--markdown <path>` write those renderings.
+- **Output:** readable progress by default; `--json` prints the run record's summary on stdout, and `Run record: <folder>` on stderr with the progress, since the summary doesn't name its folder; `--junit <path>` and `--markdown <path>` write those renderings.
 - **Exit codes:** 0 passed, 1 tests or log failed, 2 couldn't run (preflight, lock wait, config).
 - **Config keys** join `x4.env` with the usual precedence, resolved through core's config resolution, and its JSON Schema widens (additive):
   - `X4_EXE`: default `X4_nonsteam.exe` under `X4_PATH` if it exists, else `X4.exe`.
   - `X4_PROFILE_ROOT`: default the Windows Documents folder resolved as Windows does (following OneDrive and other redirects; on WSL a registry read through interop) plus `\Egosoft\X4`.
   - `X4_TEST_PROFILE_ID`: numeric, one modkit default shared by every repo.
   - `X4_RUN_ARCHIVE`: default `$XDG_STATE_HOME/x4-modkit/runs`, `%LOCALAPPDATA%` on Windows.
-  - `X4_GAME_LOCK_WAIT`, `X4_GAME_LOCK_STALE`, `X4_GAME_LOCK_POLL` with pirates' defaults, and `X4_GAME_LOCK_BUDGET` (default `5min`).
-- **Preflight** (exit 2 on refusal) refuses: a missing exe ("`X4_EXE` not found: <path>", never by its name); a missing profile root (says to set `X4_PROFILE_ROOT`); any X4 process running, which it names and leaves to the human; an invalid `tests.xml`. It reports the install's `version.dat` (no version gate), the kill limit, the hold estimate against the budget, any leftover deploy (without fixing it), and warns when the test extension's source `content.xml` says `enabled="true"`.
+  - `X4_GAME_LOCK_WAIT`, `X4_GAME_LOCK_STALE`, `X4_GAME_LOCK_POLL` with pirates' defaults, and `X4_GAME_LOCK_BUDGET` (default `5min`, or bare seconds). A lock setting that isn't seconds, or a budget that isn't a duration, is refused (exit 2) as the settings resolve, before the lock is taken.
+  - MCP's `get_config` shows the runner's keys too: its `keys` output gains each one as an optional field (additive), unset when the runner's default applies.
+- **Preflight** (exit 2 on refusal) refuses: a missing exe ("`X4_EXE` not found: <path>", never by its name); a missing profile root (says to set `X4_PROFILE_ROOT`); any X4 process running, which it names and leaves to the human; an invalid `tests.xml`; an `X4_TEST_PROFILE_ID` that isn't a number (X4 falls back to the playthrough's profile for any other `-personalfolderid`). It reports the install's `version.dat` (no version gate), the kill limit, the hold estimate against the budget, any leftover deploy (without fixing it), and warns when the test extension's source `content.xml` says `enabled="true"`.
 - **Test profile:** a numeric `-personalfolderid` profile the runner owns. Every run it rewrites `content.xml` whole (the layer stack plus the test extension and harness on, everything else off) and forces `uisafemode` false. Only the first launch's `config.xml` is kept.
 - **Launch:** `-skipintro -debug all -logfile debuglog.txt -scriptlogfiles -personalfolderid <id>`.
 - **End of run:** poll every 2 s, checking process exit *before* reading the log.
@@ -286,6 +288,7 @@ From [ADR 0004](../adr/0004-game-test-runner-package-and-game-lock.md), [Runner 
   | No log within 60 s of launch | Kills the game | launch failed |
   | The run passes its kill limit | Kills the game | timeout |
   | `Player has died`, or a second `Starting new game` | Kills the game | player died / restarted |
+  | SIGINT or SIGTERM reaches the runner | Kills the game, cleans up, then ends by that signal | interrupted |
 
   "Exited early" and "launch failed" carry a hint: an `X4_EXE` that hands the launch to Steam loses the runner's arguments (use a NoSteam copy or a DRM-free install), or `X4_PROFILE_ROOT` is wrong.
 - **Kill limit:** from `tests.xml` at 1×: 60 s launch, the ready limit, 5 s settle, the selected tests' limits at the tier's timing, 3 s per test, and a 60 s margin.
@@ -325,9 +328,9 @@ From [Game-test model](https://github.com/ecarlste/x4-modkit/issues/126), [Game 
 
 From [Runner architecture](https://github.com/ecarlste/x4-modkit/issues/127), [x4-ingame-selftest skill content and evals](https://github.com/ecarlste/x4-modkit/issues/136) and [Game-test runner subagent evals](https://github.com/ecarlste/x4-modkit/issues/141):
 
-- `x4-modkit:game-test-runner`, running in the background, model `inherit`. Tools: Bash, Read, Grep, Glob; no Edit or Write. It preloads `x4-ingame-selftest` and `x4-md-cues`.
+- `x4-modkit:game-test-runner`, running in the background, model `inherit`. Tools: Bash, Read, Grep, Glob; no Edit or Write. It preloads `x4-modkit:x4-ingame-selftest` and `x4-modkit:x4-md-cues`.
 - It calls `npx -y x4-mod-runner@<version>` through Bash, the version pinned in its prompt and bumped by the release script like `plugin/.mcp.json`. It never starts the game any other way, never edits the mod repo and never touches the playthrough.
-- **Two modes:** run then report; or `explain run <run-id>` on an existing record, with the same diagnosis and no launch.
+- **Two modes:** run then report; or `explain run <run-id>` on an existing record, with the same diagnosis and no launch. Asked to run with no tier named, it runs `preflight`, reports the tiers it lists and stops: preflight launches nothing, but it takes the game lock while it checks (as every preflight does), so it can wait behind another tool's run.
 - **Report:** the verdict; failed or missing tests with their details; unallowed log lines; the end reason; the record path; and a likely cause. On exit 2 it reports why and doesn't retry in a loop.
 - **Evidence table:** its prompt maps a pattern in the run record to a rule id, and it cites a rule only through a row. Starting rows:
 
@@ -348,11 +351,11 @@ From [Runner architecture](https://github.com/ecarlste/x4-modkit/issues/127), [x
 From [Claude Code plugin evals](https://github.com/ecarlste/x4-modkit/issues/119), [Eval design](https://github.com/ecarlste/x4-modkit/issues/125), [x4-ingame-selftest skill content and evals](https://github.com/ecarlste/x4-modkit/issues/136) and [Game-test runner subagent evals](https://github.com/ecarlste/x4-modkit/issues/141):
 
 - **Harness:** `claude plugin eval`. Its Δ compares the whole plugin with no plugin, so it means "x4-modkit installed vs bare Claude". Per-skill numbers come from grouping cases. There is no per-skill ablation.
-- **Layout:** `evals/` at the repo root, never shipped, run with `--eval-dir evals`. Suites `evals/<skill-or-agent>/<case>/` for the four skills, `patch-reviewer` and `game-test-runner`; shared mocks in `evals/mocks/`.
+- **Layout:** `evals/` at the repo root, never shipped, run with `--eval-dir evals`. Suites `evals/<skill-or-agent>/<case>/` for the four skills, `patch-reviewer` and `game-test-runner`. Each case carries its own mocks under `<case>/mocks/x4-modkit/`, even where two cases' mocks are the same: on 2.1.322 `claude plugin eval` documents only `<eval dir>/mocks/` and a case's own, and though a shared folder loads beside a case's, which file wins when both hold the same `<tool>.md` is undocumented and can't be checked without a paid run. A mock is the check verdict its case grades against, so keeping it in the case keeps each case readable on its own.
 - **Always mocked and offline:** MCP calls return hand-written minimal snippets; no game files are committed and no case uses a real install.
 - **Tags:** every case carries `rule:<skill>/<slug>` for each rule it exercises and one `source:` (`source:x4-headhunter-swi-patch#21`, a named run, or `source:x4-modkit#128` for pure-contract rules). A case without a source isn't allowed.
 - **Coverage:** every offline-gradable rule id has at least one case. Ungradable rules are exempt. `x4-aiscripts` gets its 6 cases and no padding; `x4-ingame-selftest` about 17–20, one or more per rule.
-- **Graders:** deterministic first (`regex` over written files or the last message, `file_exists`, `tool_used`, `tool_order`), an `llm` rubric only where no pattern can tell right from wrong. `tool_used: Skill` / `Agent` graders are unscored plugin-fired indicators. Text-only graders read files or the final answer, not the trace.
+- **Graders:** deterministic first (`regex` over written files or the last message, `file_exists`, `tool_used`, `tool_order`), an `llm` rubric only where no pattern can tell right from wrong. `tool_used: Skill` / `Agent` graders are unscored plugin-fired indicators. Text-only graders read files or the final answer, not the trace. `tool_used` and `tool_order` count a subagent's tool calls too, so a `tool_used` Edit/Write `max: 0` also covers the agent under test (checked on 2.1.322 in [#150](https://github.com/ecarlste/x4-modkit/issues/150)).
 - **`x4-ingame-selftest` cases** scaffold a minimal test extension (`content.xml`, `tests.xml`, one MD script) and ask for a task. `regex` over files for most rules; `llm` only for `info-live-state` and `assert-literal-text`. No mocks.
 - **Patch-reviewer cases** scaffold a git repo with a base commit and a diff change, mock `check_patches`/`check_references` verdicts, and grade with: an Agent indicator on `x4-modkit:patch-reviewer`; a `regex` for the expected `x4-diff-patch` rule id; an `llm` rubric for severity, file and line, and fix; no Edit or Write. Clean cases expect no blocking notes.
 - **Game-test-runner cases:**
@@ -376,6 +379,7 @@ A Vitest test under `npm test`, so it fails local builds, CI on every push and P
 - every offline-gradable rule id has a case citing it;
 - every evidence-table row in the runner subagent's prompt names an existing rule id that a `game-test-runner` case cites;
 - neither agent's `tools` includes Edit or Write;
+- every `skills:` entry in an agent file names an existing skill by its `x4-modkit:` name, since the CLI drops an unknown one silently;
 - every fixture run-record summary validates against the runner's summary schema.
 
 ### Contract, versioning and release
@@ -453,7 +457,7 @@ Confirmed with the owner for this spec. The [core and MCP spec's seams](x4-modki
 
 ## Further Notes
 
-- **Smoke tests first.** Before the agents are built, an implementation ticket confirms on CLI 2.1.322 or later: whether a plugin agent's `tools` resolves its own server's MCP wildcard; whether `skills:` needs the `x4-modkit:` prefix; whether a skill's `agent:` can name a plugin agent; whether `npx -y` with a matching local install stays offline inside the eval sandbox; whether the sandbox runs here (Linux needs `bwrap` and `socat`); and whether subagent tool calls appear in the trace graders read. If the runner stub can't work, every `game-test-runner` case falls back to the explain shape.
+- **Smoke tests, done in [#150](https://github.com/ecarlste/x4-modkit/issues/150) on CLI 2.1.322**, with a throwaway plugin against a scripted local stand-in for the Messages API, so no model was paid for: a plugin agent's `tools` resolves its own server's MCP wildcard; `skills:` takes the prefixed or the bare name; a skill's `agent:` needs the prefixed name; `tool_used`/`tool_order` see subagent tool calls. Still open: the eval sandbox refuses every Bash-granted run here because `socat` is missing (`bwrap` is present), so `npx -y` with a matching local install was checked only outside it, against an unreachable registry and a read-only home, where it ran the local stub offline. Run cases stay planned; the first run with `socat` installed confirms them, and if the stub fails inside the sandbox every `game-test-runner` case falls back to the explain shape.
 - **ADR 0004 clarified, not contradicted:** "plain Linux is refused" is implemented as refusing an `X4_EXE` the platform can't launch. The process seam's POSIX side exists for the fake-game tests; a real X4 on plain Linux remains unsupported.
 - **Unreconciled evidence:** headhunter's earlier report of MD running from a profile's `extensions\` doesn't match the four-launch experiment; the decision doesn't depend on which is right, since even that report lost Lua `require` and loose text.
 - **Lessons are version-bound:** pirates' first runs were on 9.00 and everything else on 8.00; no lesson was rechecked on the other version, so rules name the version they were tested on.

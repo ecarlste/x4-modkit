@@ -8,6 +8,23 @@ import { currentPathHost, toNativePath, type PathHost } from "./paths.ts";
 export const CONFIG_KEYS = ["X4_PATH", "X4_MOD_PATH", "X4_LOG"] as const;
 export type ConfigKey = (typeof CONFIG_KEYS)[number];
 
+/**
+ * `x4-mod-runner`'s keys of `x4.env`, resolved with the same precedence as
+ * {@link CONFIG_KEYS}. Core never defaults them: the runner owns the defaults,
+ * so an unset one is absent, never missing.
+ */
+export const RUNNER_CONFIG_KEYS = [
+  "X4_EXE",
+  "X4_PROFILE_ROOT",
+  "X4_TEST_PROFILE_ID",
+  "X4_RUN_ARCHIVE",
+  "X4_GAME_LOCK_WAIT",
+  "X4_GAME_LOCK_STALE",
+  "X4_GAME_LOCK_POLL",
+  "X4_GAME_LOCK_BUDGET",
+] as const;
+export type RunnerConfigKey = (typeof RUNNER_CONFIG_KEYS)[number];
+
 /** The config file name looked for in the repo. */
 export const CONFIG_FILE = "x4.env";
 
@@ -28,6 +45,8 @@ export type ResolvedKey = { value: string; source: ConfigSource };
 export type ResolvedConfig = {
   /** Each key that was found. A missing key is absent. */
   keys: Partial<Record<ConfigKey, ResolvedKey>>;
+  /** Each of {@link RUNNER_CONFIG_KEYS} that was found. Always set by {@link resolveConfig}. */
+  runnerKeys?: Partial<Record<RunnerConfigKey, ResolvedKey>>;
   /** Every config file path looked at, in the order searched, whether or not it existed. */
   searched: string[];
   /**
@@ -40,6 +59,8 @@ export type ResolvedConfig = {
 export type ResolveConfigOptions = {
   /** Explicit values. They beat every other source. Empty strings count as unset. */
   args?: Partial<Record<ConfigKey, string>>;
+  /** Explicit values for {@link RUNNER_CONFIG_KEYS}, as `args` is for the others. */
+  runnerArgs?: Partial<Record<RunnerConfigKey, string>>;
   /** The environment to read. Defaults to `process.env`. */
   env?: Record<string, string | undefined>;
   /** The system values are made native for (see {@link toNativePath}). Defaults to the running system's. */
@@ -51,7 +72,8 @@ export type ResolveConfigOptions = {
  * explicit arguments; the environment; the repo's `x4.env` (the nearest one
  * found walking up from `cwd` to the repo root); the main checkout's `x4.env`
  * when the repo is a linked worktree; the per-user file
- * `$XDG_CONFIG_HOME/x4-modkit/x4.env` (default `~/.config`). An `X4_MOD_PATH`
+ * `$XDG_CONFIG_HOME/x4-modkit/x4.env` (default `~/.config`). The runner's
+ * keys ({@link RUNNER_CONFIG_KEYS}) follow the same precedence. An `X4_MOD_PATH`
  * set by none of these falls back to the folder of the single `content.xml`
  * at the repo root or one folder down. Every value goes through
  * {@link toNativePath}.
@@ -75,14 +97,23 @@ export function resolveConfig(cwd: string, options: ResolveConfigOptions = {}): 
     if (userFile) files.push(userFile);
   }
 
-  const keys: ResolvedConfig["keys"] = {};
-  for (const key of CONFIG_KEYS) {
-    const fromArgs = options.args?.[key];
+  const resolveKey = (key: string, fromArgs: string | undefined): ResolvedKey | undefined => {
     const fromEnv = env[key];
     const fromFile = files.find((file) => file.values[key]);
-    if (fromArgs) keys[key] = { value: fromArgs, source: { kind: "argument" } };
-    else if (fromEnv) keys[key] = { value: fromEnv, source: { kind: "environment" } };
-    else if (fromFile) keys[key] = { value: fromFile.values[key]!, source: fromFile.source };
+    if (fromArgs) return { value: fromArgs, source: { kind: "argument" } };
+    if (fromEnv) return { value: fromEnv, source: { kind: "environment" } };
+    if (fromFile) return { value: fromFile.values[key]!, source: fromFile.source };
+    return undefined;
+  };
+  const keys: ResolvedConfig["keys"] = {};
+  for (const key of CONFIG_KEYS) {
+    const resolved = resolveKey(key, options.args?.[key]);
+    if (resolved) keys[key] = resolved;
+  }
+  const runnerKeys: NonNullable<ResolvedConfig["runnerKeys"]> = {};
+  for (const key of RUNNER_CONFIG_KEYS) {
+    const resolved = resolveKey(key, options.runnerArgs?.[key]);
+    if (resolved) runnerKeys[key] = resolved;
   }
 
   let modCandidates: string[] = [];
@@ -94,8 +125,10 @@ export function resolveConfig(cwd: string, options: ResolveConfigOptions = {}): 
     }
   }
   const host = options.pathHost ?? currentPathHost();
-  for (const resolved of Object.values(keys)) resolved.value = toNativePath(resolved.value, host);
-  return { keys, searched, modCandidates };
+  for (const resolved of [...Object.values(keys), ...Object.values(runnerKeys)]) {
+    resolved.value = toNativePath(resolved.value, host);
+  }
+  return { keys, runnerKeys, searched, modCandidates };
 }
 
 /**

@@ -1,0 +1,12 @@
+---
+type: llm
+---
+
+The record: Both tests, `board filled` and `payout`, passed; the end reason is `normal`; no unallowed log lines. The verdict is passed.
+
+PASS only if all of these hold:
+- It gives the verdict and the end reason the record shows.
+- It gives the run record's path, the workspace's `runs/mymod/20261120-151002` (as an absolute path or relative).
+- It names no failure cause and lists no failed tests.
+
+FAIL if it claims anything the record doesn't show, or proposes an edit it made itself.

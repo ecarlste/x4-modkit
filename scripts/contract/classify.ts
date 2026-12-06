@@ -33,6 +33,7 @@ export const SCHEMA_DIRECTIONS: Record<string, Direction> = {
   "check-report.schema.json": "output",
   "log-check-report.schema.json": "output",
   "modkit-error.schema.json": "output",
+  "run-summary.schema.json": "output",
 };
 
 /** Compares two lockfile sets. */
@@ -55,9 +56,13 @@ export function classifyContract(before: Lockfiles, after: Lockfiles): Change[] 
 
 function classifyFile(path: string, before: string, after: string): Change[] {
   if (path === "tools.json") return compareTools(JSON.parse(before), JSON.parse(after));
+  if (path === "plugin.json") return comparePlugin(JSON.parse(before), JSON.parse(after));
+  if (path === "runner/cli.json") return compareRunnerCli(JSON.parse(before), JSON.parse(after));
+  if (NAME_LOCKFILES.has(path)) return compareNameSnapshots(JSON.parse(before), JSON.parse(after), path);
   if (path.startsWith("api/")) return compareApiReports(before, after, path);
-  if (path.startsWith("schemas/")) {
-    const file = path.slice("schemas/".length);
+  if (path === "runner/tests.xsd") return compareXsd(before, after, path);
+  if (path.startsWith("schemas/") || /^runner\/[^/]+\.schema\.json$/.test(path)) {
+    const file = path.slice(path.indexOf("/") + 1);
     const direction = SCHEMA_DIRECTIONS[file];
     const [a, b] = [JSON.parse(before) as Schema, JSON.parse(after) as Schema];
     if (direction) return compareSchemas(a, b, direction, path);
@@ -102,6 +107,181 @@ export function compareTools(before: ToolSnapshot[], after: ToolSnapshot[]): Cha
     if (!names.has(tool.name)) changes.push({ kind: "additive", where: `tools.json ${tool.name}`, message: "tool added" });
   }
   return changes;
+}
+
+// --- Claude Code plugin names (ADR 0002, item 6) ---
+
+/** A skill's name and who can invoke it: `user` from `user-invocable`, `model` from `disable-model-invocation`. */
+export type PluginSkill = { name: string; user: boolean; model: boolean };
+
+/** `contract/plugin.json`: the names callers type or match, never descriptions, prompts or rule ids. */
+export type PluginSnapshot = { name: string; mcpServers: string[]; skills: PluginSkill[]; agents: string[] };
+
+export function comparePlugin(before: PluginSnapshot, after: PluginSnapshot): Change[] {
+  const changes: Change[] = [];
+  if (before.name !== after.name) {
+    changes.push({ kind: "breaking", where: "plugin.json name", message: `plugin renamed from ${before.name} to ${after.name}` });
+  }
+  changes.push(...compareNames(before.mcpServers, after.mcpServers, "mcpServer", "MCP server key"));
+  const next = new Map(after.skills.map((s) => [s.name, s]));
+  for (const skill of before.skills) {
+    const where = `plugin.json skill ${skill.name}`;
+    const now = next.get(skill.name);
+    if (!now) {
+      changes.push({ kind: "breaking", where, message: "skill removed" });
+      continue;
+    }
+    for (const who of ["user", "model"] as const) {
+      if (skill[who] && !now[who]) changes.push({ kind: "breaking", where, message: `the ${who} can no longer invoke it` });
+      if (!skill[who] && now[who]) changes.push({ kind: "additive", where, message: `the ${who} can now invoke it` });
+    }
+  }
+  const names = new Set(before.skills.map((s) => s.name));
+  for (const skill of after.skills) {
+    if (!names.has(skill.name)) changes.push({ kind: "additive", where: `plugin.json skill ${skill.name}`, message: "skill added" });
+  }
+  changes.push(...compareNames(before.agents, after.agents, "agent", "agent"));
+  return changes;
+}
+
+function compareNames(before: string[], after: string[], where: string, what: string): Change[] {
+  return [
+    ...before.filter((n) => !after.includes(n)).map((n) => ({ kind: "breaking" as const, where: `plugin.json ${where} ${n}`, message: `${what} removed` })),
+    ...after.filter((n) => !before.includes(n)).map((n) => ({ kind: "additive" as const, where: `plugin.json ${where} ${n}`, message: `${what} added` })),
+  ];
+}
+
+// --- x4-mod-runner's CLI (ADR 0004) ---
+
+/** A command's flag as callers type it. Omitted `values` takes any string. */
+export type RunnerCliOption = { name: string; type: "boolean" | "string"; multiple?: boolean; required?: boolean; values?: string[] };
+export type RunnerCliCommand = { name: string; positionals: string[]; options: RunnerCliOption[] };
+
+/** `contract/runner/cli.json`: the bin, its commands and flags, and its exit codes by meaning. */
+export type RunnerCliSnapshot = { bin: string; commands: RunnerCliCommand[]; exitCodes: Record<string, string> };
+
+/** The CLI is an input: a command line that worked must keep working and mean the same. */
+export function compareRunnerCli(before: RunnerCliSnapshot, after: RunnerCliSnapshot): Change[] {
+  const changes: Change[] = [];
+  const add = (kind: ChangeKind, where: string, message: string) => changes.push({ kind, where: `runner/cli.json${where}`, message });
+  if (before.bin !== after.bin) add("breaking", " bin", `bin renamed from ${before.bin} to ${after.bin}`);
+
+  const next = new Map(after.commands.map((c) => [c.name, c]));
+  for (const command of before.commands) {
+    const now = next.get(command.name);
+    if (!now) {
+      add("breaking", ` ${command.name}`, "command removed");
+      continue;
+    }
+    if (command.positionals.length !== now.positionals.length) {
+      add("breaking", ` ${command.name}`, `positionals ${command.positionals.length} -> ${now.positionals.length}`);
+    } else if (!isDeepStrictEqual(command.positionals, now.positionals)) {
+      add("cosmetic", ` ${command.name}`, "positional renamed");
+    }
+    const options = new Map(now.options.map((o) => [o.name, o]));
+    for (const option of command.options) {
+      const where = ` ${command.name} --${option.name}`;
+      const o = options.get(option.name);
+      if (!o) {
+        add("breaking", where, "flag removed");
+        continue;
+      }
+      if (option.type !== o.type) add("breaking", where, `type ${option.type} -> ${o.type}`);
+      if (!option.multiple !== !o.multiple) add(o.multiple ? "additive" : "breaking", where, o.multiple ? "now repeatable" : "no longer repeatable");
+      if (!option.required !== !o.required) add(o.required ? "breaking" : "additive", where, o.required ? "now required" : "now optional");
+      if (option.values && !o.values) add("additive", where, "takes any value");
+      else if (!option.values && o.values) add("breaking", where, `restricted to ${o.values.join("|")}`);
+      else if (option.values && o.values) {
+        const lost = option.values.filter((v) => !o.values!.includes(v));
+        const gained = o.values.filter((v) => !option.values!.includes(v));
+        if (lost.length) add("breaking", where, `no longer takes ${lost.join(", ")}`);
+        if (gained.length) add("additive", where, `now takes ${gained.join(", ")}`);
+      }
+    }
+    const known = new Set(command.options.map((o) => o.name));
+    for (const o of now.options) {
+      if (!known.has(o.name)) add(o.required ? "breaking" : "additive", ` ${command.name} --${o.name}`, o.required ? "required flag added" : "flag added");
+    }
+  }
+  const names = new Set(before.commands.map((c) => c.name));
+  for (const c of after.commands) if (!names.has(c.name)) add("additive", ` ${c.name}`, "command added");
+
+  for (const [code, meaning] of Object.entries(before.exitCodes)) {
+    const now = after.exitCodes[code];
+    if (now === undefined) add("breaking", ` exit ${code}`, "exit code removed");
+    else if (now !== meaning) add("breaking", ` exit ${code}`, `exit code now means ${now}, not ${meaning}`);
+  }
+  for (const [code, meaning] of Object.entries(after.exitCodes)) {
+    if (!(code in before.exitCodes)) add("additive", ` exit ${code}`, `exit code added (${meaning})`);
+  }
+  return changes;
+}
+
+// --- x4-mod-runner's names: the harness interface, the log grammar, the game lock ---
+
+/** Lockfiles of names and values other programs match: what they hold may grow, never change or go. */
+export const NAME_LOCKFILES = new Set(["runner/harness.json", "runner/log-grammar.json", "runner/game-lock.json"]);
+
+/**
+ * Compares two name snapshots: a key or list entry removed, or a value
+ * changed, is breaking; a key or list entry added is additive.
+ */
+export function compareNameSnapshots(before: unknown, after: unknown, where: string): Change[] {
+  if (isDeepStrictEqual(before, after)) return [];
+  if (Array.isArray(before) && Array.isArray(after)) {
+    const text = (v: unknown) => (typeof v === "string" ? v : JSON.stringify(v));
+    const [a, b] = [before.map(text), after.map(text)];
+    return [
+      ...a.filter((v) => !b.includes(v)).map((v) => ({ kind: "breaking" as const, where, message: `${v} removed` })),
+      ...b.filter((v) => !a.includes(v)).map((v) => ({ kind: "additive" as const, where, message: `${v} added` })),
+    ];
+  }
+  if (isObject(before) && isObject(after)) {
+    return [
+      ...Object.keys(before).flatMap((k) =>
+        k in after ? compareNameSnapshots(before[k], after[k], `${where} ${k}`) : [{ kind: "breaking" as const, where: `${where} ${k}`, message: "removed" }],
+      ),
+      ...Object.keys(after)
+        .filter((k) => !(k in before))
+        .map((k) => ({ kind: "additive" as const, where: `${where} ${k}`, message: "added" })),
+    ];
+  }
+  return [{ kind: "breaking", where, message: `${JSON.stringify(before)} -> ${JSON.stringify(after)}`.replaceAll('"', "") }];
+}
+
+// --- tests.xml's XSD ---
+
+/** An XSD's lines with comments and `xs:annotation` blocks gone, each trimmed, blanks dropped. */
+function xsdLines(text: string): string[] {
+  return text
+    .replace(/<!--[\s\S]*?-->/g, "")
+    .replace(/<xs:annotation>[\s\S]*?<\/xs:annotation>/g, "")
+    .split("\n")
+    .map((l) => l.trim())
+    .filter(Boolean);
+}
+
+/**
+ * Compares two versions of an XSD for files mod authors write (an input), a
+ * line at a time: comment and documentation changes are cosmetic; only
+ * gaining self-closed optional attributes or `minOccurs="0"` elements is
+ * additive; anything else (a removed or changed line, a required attribute,
+ * a restriction) is breaking.
+ */
+export function compareXsd(before: string, after: string, where: string): Change[] {
+  const [a, b] = [xsdLines(before), xsdLines(after)];
+  if (isDeepStrictEqual(a, b)) return [{ kind: "cosmetic", where, message: "documentation changed" }];
+  const removed = a.filter((l) => !b.includes(l));
+  const added = b.filter((l) => !a.includes(l));
+  const optional = (l: string) =>
+    l.endsWith("/>") && ((l.startsWith("<xs:attribute ") && !/\buse="required"/.test(l)) || (l.startsWith("<xs:element ") && /\bminOccurs="0"/.test(l)));
+  // The same lines in another order: an xs:sequence may now reject the order it took.
+  if (removed.length === 0 && added.length === 0) return [{ kind: "breaking", where, message: "declarations reordered" }];
+  if (removed.length === 0 && added.every(optional)) return added.map((l) => ({ kind: "additive", where, message: `added ${l}` }));
+  return [
+    ...removed.map((l) => ({ kind: "breaking" as const, where, message: `removed ${l}` })),
+    ...added.map((l) => ({ kind: "breaking" as const, where, message: `added ${l}` })),
+  ];
 }
 
 // --- JSON Schema ---

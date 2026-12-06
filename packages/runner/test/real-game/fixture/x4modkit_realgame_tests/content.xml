@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The real-game project's tiny test extension: its own quiet gamestart and three tests, one PASS, one FAIL (after an
+     Info line) and one SKIP. x4-mod-runner deploys it with enabled="0" and switches it on in the test profile. -->
+<content id="x4modkit_realgame_tests" name="x4-modkit real-game tests" description="Test-only: the game tests of x4-modkit's real-game project. Starts a test game automatically." author="x4-modkit" version="100" date="2026-12-05" save="0" enabled="0">
+  <dependency id="x4modkit_harness" name="x4-modkit harness"/>
+  <dependency id="x4modkit_realgame" name="x4-modkit real-game mod"/>
+</content>

@@ -1,0 +1,4 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The real-game project's tiny mod: one MD cue that sets a value the test extension reads. Never for play. -->
+<content id="x4modkit_realgame" name="x4-modkit real-game mod" description="Test-only: the mod under test in x4-modkit's real-game project." author="x4-modkit" version="100" date="2026-12-05" save="0" enabled="1">
+</content>

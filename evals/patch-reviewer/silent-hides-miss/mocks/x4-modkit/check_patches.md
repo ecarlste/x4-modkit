@@ -1,0 +1,4 @@
+---
+---
+
+{"check": "patches", "status": "pass", "modkit": {"version": "1.0.0"}, "stack": {"install": "/x4", "top": "mymod", "gameVersion": "8.00", "order": ["SW Interworlds", "mymod"], "orderVerified": true, "preferLooseFiles": false, "layers": []}, "runs": [{"id": "run-1", "order": ["SW Interworlds", "mymod"]}], "findings": [{"verdict": "info", "subject": {"kind": "op", "outcome": {"kind": "no-match", "op": "remove", "sel": "//cue[@name='OnShipKilled']/conditions/check_value[@value='$Watched.count gt 0']", "silent": true, "matched": 0, "at": {"layer": "mymod", "source": "md/hooks.xml", "gamePath": "md/hooks.xml", "line": 6}, "target": "md/hooks.xml", "opIndex": 0}}}], "entries": {"stale": [], "unused": [], "inactive": []}, "counts": {"unallowed": 0, "allowed": 0, "info": 1, "stale": 0, "unused": 0, "inactive": 0}}

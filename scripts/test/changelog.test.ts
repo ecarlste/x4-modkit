@@ -50,7 +50,13 @@ describe("misplacedEntries", () => {
     expect(misplacedEntries(changelog, diff)).toEqual([{ line: 13, text: "- old thing" }]);
   });
 
-  test("with no ## Unreleased heading, every added line is misplaced", () => {
+  test("a line added to the preamble above the first ## heading is in place: it belongs to no release", () => {
+    const diff = ["diff --git a/CHANGELOG.md b/CHANGELOG.md", "@@ -2,0 +2 @@", "+All notable changes to these packages."].join("\n");
+    const withIntro = changelog.replace("# Changelog\n", "# Changelog\nAll notable changes to these packages.\n");
+    expect(misplacedEntries(withIntro, diff)).toEqual([]);
+  });
+
+  test("with no ## Unreleased heading, every added line below the preamble is misplaced", () => {
     const released = changelog.replace("## Unreleased", "## [1.1.0] - 2026-02-01");
     const diff = ["@@ -6,0 +7 @@", "+- new thing"].join("\n");
     expect(misplacedEntries(released, diff)).toEqual([{ line: 7, text: "- new thing" }]);

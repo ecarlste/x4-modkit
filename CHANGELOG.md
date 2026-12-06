@@ -1,6 +1,6 @@
 # Changelog
 
-All notable changes to `x4-modkit` and `x4-mod-mcp` are documented here. Both packages share one version.
+All notable changes to `x4-modkit`, `x4-mod-mcp` and `x4-mod-runner` are documented here. The packages share one version.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow strict
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html) (see `docs/adr/0002-versioning-and-contract.md`).
 
@@ -8,12 +8,103 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Added
 
+- `x4-mod-runner`, the game-test runner's package and CLI, at the lockstep version. `x4-mod-runner preflight` says
+  whether a run could start: it refuses (exit 2) a missing `X4_EXE`, a missing profile root, a running X4 (named
+  and left alone), a non-numeric test profile id and an `X4_EXE` this platform can't launch, and reports the
+  install's `version.dat` and any leftover deploy without touching it. It owns the defaults for `X4_EXE`
+  (`X4_nonsteam.exe` if present, else `X4.exe`), `X4_PROFILE_ROOT` (Documents as Windows resolves it, plus
+  `Egosoft\X4`), `X4_TEST_PROFILE_ID` (`90000101`) and `X4_RUN_ARCHIVE`.
+- `x4-mod-runner` publishes `schemas/tests.xsd`, the schema of a test extension's `tests.xml` (`<tests marker>`,
+  `<ready limit>`, `<tier name gamestart timing hold>`, `<test id cue tiers speed>` with `<limit timing value>` and
+  `<param name value>`). `preflight` finds the repo's test extension, refuses an invalid `tests.xml` (exit 2),
+  reports each tier's kill limit and hold estimate against `X4_GAME_LOCK_BUDGET` (default `5min`, over it only
+  warns), and warns when the test extension's source `content.xml` is switched on.
+- `x4-mod-runner manual` makes a manual run: it takes the game lock, rewrites the test profile's `content.xml`
+  whole (the mod's layer stack on, every other extension off), forces `uisafemode` false in a `config.xml` an
+  earlier launch wrote, deploys the mod's working tree into the install's `extensions\`, launches with
+  `-skipintro -debug all -logfile debuglog.txt -scriptlogfiles -personalfolderid <id>`, waits for you to quit, and
+  removes the deploy inside the hold, also on SIGINT/SIGTERM (after killing the game). It leaves a run record in
+  `X4_RUN_ARCHIVE`, `<mod>/<run id>/`: the whole `debuglog.txt` and `summary.json`, whose schema it publishes as
+  `schemas/run-summary.schema.json` (run id from the log's clock, profile id, the mod's commit, branch and dirty
+  flag, the stack, game version, end reason, wall-clock start and end, `hold`, and the `log` check report). Exit
+  0 when the log check passes, 1 when it fails, 2 when the game wrote no log. `--json` prints the summary on stdout and the record's folder on stderr.
+- `x4-mod-runner run --tier <name>` runs a test tier in the game. It ships the harness extension
+  (`x4modkit_harness`, MD script `X4Modkit_Harness`, cues `Report`, `Info`, `Ready`, `Test_Ended` and `Run`) and
+  deploys it fresh with the mod and its test extension, generating the run's parameters (`Run.$tier`,
+  `$gamestart`, `$timing`, `$marker`, `$selection`, the tier's test entries) and the Lua autostart's gamestart line
+  into the deployed copy only, with no comments. The harness waits for `Ready`, runs each test with its entry in
+  `event.param`, owns its limit and SETA, keeps the player alive, logs in the game-tests log grammar and quits.
+  The runner ends the run on `run end` or kills the game past the tier's kill limit (`timeout`), and judges the
+  record with both the `log` and `game-tests` checks: exit 0 when both pass, 1 when tests or the log fail or the
+  run timed out. The summary gains `kind: "run"`, `tier` (name, gamestart, timing) and `checks.gameTests`.
+- `x4-mod-runner attach <run-id> --result pass|fail [--note <text>]` writes your verdict on a manual run into its
+  record's summary as `humanResult`.
+- Plugin skill `/x4-modkit:x4-aiscripts`, which Claude loads when it writes or patches a file under
+  `aiscripts/`: interrupt handler order, `shoot_at` only in visible attention, `abort_called_scripts resume`,
+  `type="internal"` order params, turrets in burst damage, and patching 8.00's out-of-sight fighter combat.
+  Each rule has a `x4-aiscripts/<slug>` id. Expressions defer to `x4-md-cues`.
+- Plugin skill `/x4-modkit:x4-ingame-selftest`, which Claude loads when it writes a test extension, its
+  `tests.xml` or its MD test cues. It teaches the harness interface (`Report`, `Info`, `Ready`, `Test_Ended`,
+  `tests.xml` entries with a limit per timing scale, `speed="realtime"` instead of toggling SETA), the fixture
+  rules (credited kills, player ships via a faction owner, fixed loadouts, uncapturable victims, hull floors,
+  hostility before an attack, a marine for claims) and asserting on literal text. 17 graded rules, each with a
+  `x4-ingame-selftest/<slug>` id and an eval case, and 3 ungraded ones for proving a test.
+- Plugin skill `/x4-modkit:x4-md-cues`, which Claude loads when it writes or patches an MD script under `md/`
+  or a script expression: self-resetting cues and their delay, listener resets, instantiated sub-cues, cue
+  timing, non-event conditions, `@` and `?`, unit values, properties checked against `scriptproperties.xml`,
+  0 read as null, table keys, wrecks and `isoperational`, spawned ships, and `readtext` ids. 29 rules, each
+  with a `x4-md-cues/<slug>` id and an eval case.
+- Plugin skill `/x4-modkit:x4-diff-patch`, which Claude loads when it writes a diff patch, `content.xml` or a
+  `t/` file: `<diff>` roots, `--` in comments, selectors that match exactly one node on the merged stack, op
+  shape (name-keyed sels, attribute replaces, add over replace, remove + add to wrap), guarded re-adds after
+  a root `<replace>`, dependencies by content id, paths under `extensions/<folder>/`, lowercase file names,
+  `t/` overrides and escaped parentheses, and inserts before vanilla MD catch-alls. Each rule has a
+  `x4-diff-patch/<slug>` id; the patch reviewer will cite them.
+- Plugin agent `x4-modkit:patch-reviewer`, which Claude calls after changing diff patches or `x4-allowlist.json`
+  and before a PR. Read-only: it reviews the changes since the merge-base with the default branch, uncommitted
+  ones included, or the paths named; runs `check_patches` (every allowed load order) and `check_references`
+  over the whole stack and reports their verdicts as returned; and returns review notes on the changed ops and
+  allowlist entries, each with file and line, `blocking` or `suggestion`, an `x4-diff-patch/<slug>` rule id
+  and a proposed fix. The notes are advice and fail nothing.
+- Plugin agent `x4-modkit:game-test-runner`, which Claude calls in the background to run a mod's test tier (or
+  some of its tests) in X4, or to explain an existing run record (`explain run <run-id>`) with no launch. It calls
+  only `npx -y x4-mod-runner@<version>`, pinned in its prompt and set by `npm run release` beside the MCP server's
+  pin (`release.yml` verifies both), runs the game at most once per request and never retries a run that couldn't
+  start. It reports the verdict, failed or missing tests, unallowed log lines, the end reason, the run record's
+  path and a likely cause, citing an `x4-ingame-selftest` or `x4-md-cues` rule only through a row of the evidence
+  table in its prompt, else "unknown" with a next step. Read-only: no Edit or Write, and it never touches the
+  playthrough.
+- `contract/plugin.json`: the plugin name, MCP server key, skill names with who can invoke each, and agent
+  names are now contract (ADR 0002, item 6). The contract gate treats a removed or renamed name, or a
+  narrowed invocation, as breaking.
+- `x4-mod-runner` joins the contract gate and the lockstep release (ADR 0002 item 5, ADR 0004). `contract/runner/`
+  snapshots its CLI (commands, flags, exit codes), the `--json` run summary schema, the game lock protocol, the
+  harness interface (extension id, MD script and cue names), the `tests.xml` XSD and the log grammar; a removed
+  command or flag, a renamed cue or a dropped log line form is breaking. `npm run release` sets its version and
+  its exact dependency on core, and `release.yml` publishes it after `x4-modkit`, beside `x4-mod-mcp`.
+- `x4.env` keys for `x4-mod-runner`: `X4_EXE`, `X4_PROFILE_ROOT`, `X4_TEST_PROFILE_ID`, `X4_RUN_ARCHIVE`,
+  `X4_GAME_LOCK_WAIT`, `X4_GAME_LOCK_STALE`, `X4_GAME_LOCK_POLL` and `X4_GAME_LOCK_BUDGET`. `resolveConfig`
+  resolves them with the usual precedence into `ResolvedConfig.runnerKeys` (explicit values via
+  `ResolveConfigOptions.runnerArgs`), and never defaults them: the runner does. New exports
+  `RUNNER_CONFIG_KEYS` and `RunnerConfigKey`. The `x4.env` JSON Schema and `x4.env.example` describe them,
+  and the `config` tool reports those that are set under `keys`; an unset one is never `missing`.
 - `x4-mod-mcp` sends MCP server instructions on initialize: use its tools instead of grepping game files or
   searching the web, in the order `config` → `stack` → lookups (`get_merged_file`, `find_id`, `schema`,
   `list_files`) → checks (`check_patches`, `check_references`, `read_log`).
 - `IdKind.ignoreCase`: the kind's ids match without case. Set on `macro` only, the one kind the base game
   references in another case (8.00 + DLC: 689 references such as md/'s `cluster_23_macro` for
   `Cluster_23_macro`; no other kind has any).
+- A fourth check, `game-tests`: `checkGameTests(opts)` reads a debug log (`path`, else `X4_LOG`) and
+  `judgeGameTests(lines, { marker })` judges the harness log grammar purely. A `FAIL` (or any result other
+  than `PASS` and `SKIP`) is `unallowed`; `PASS` and `SKIP` are `info`; `run info` and `test <id>: info`
+  lines are `info` (`why` `run-info`, `test-info`). A test that started and never reported, a missing
+  `run start` or `run end`, and fewer test results than `run start` announced are `unallowed`. Test results
+  are not allowlistable. `inGameRunPassed({ log, gameTests, partial })` is the in-game run pass rule: both
+  checks pass and the run is not a partial run.
+- Open-enum values: `CheckReport.check` `game-tests`; `Finding.subject.kind` `test`
+  (`{ kind: "test", id, result?, detail, line? }`) and `run` (`{ kind: "run", problem?, detail, line? }`,
+  `problem` one of `no-run-start`, `no-run-end`, `missing-results`); `Finding.why` `run-info` and
+  `test-info`. `formatReport` renders them.
 
 ### Fixed
 

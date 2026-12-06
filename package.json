@@ -7,7 +7,8 @@
   },
   "workspaces": [
     "packages/core",
-    "packages/mcp"
+    "packages/mcp",
+    "packages/runner"
   ],
   "scripts": {
     "build": "npm run build --workspaces",
@@ -15,8 +16,11 @@
     "lint": "oxlint --tsconfig tsconfig.json --deny-warnings",
     "test": "vitest",
     "test:install": "node scripts/test-install.ts",
+    "test:real-game": "node scripts/test-real-game.ts",
     "bench": "node packages/core/bench/merge.ts",
     "bench:fingerprint": "node --conditions=x4-modkit-source packages/mcp/bench/fingerprint.ts",
+    "evals": "node scripts/evals/run.ts",
+    "evals:bar": "node scripts/evals/pass-bar.ts",
     "contract": "npm run build && node --conditions=x4-modkit-source scripts/contract/gate.ts",
     "contract:update": "npm run build && node --conditions=x4-modkit-source scripts/contract/gate.ts --update",
     "contract:replay": "node scripts/contract/replay.ts",
@@ -28,6 +32,9 @@
     "oxlint": "1.96.0",
     "oxlint-tsgolint": "7.0.2009",
     "typescript": "^7.0.2",
-    "vitest": "^5.1.2"
+    "vitest": "^5.1.2",
+    "xmllint-wasm": "5.3.0",
+    "yaml": "^2.9.1",
+    "zod": "^4.6.7"
   }
 }

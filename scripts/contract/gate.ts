@@ -2,7 +2,7 @@
 //
 //   npm run contract                 check: lockfiles fresh, and a break since the last
 //                                    release tag is declared under ### Breaking
-//   npm run contract -- --update     regenerate contract/{tools.json,api,schemas}
+//   npm run contract -- --update     regenerate contract/{tools.json,plugin.json,api,schemas,runner}
 //   npm run contract -- --base <ref> compare against <ref> instead of the last release tag
 //   npm run contract -- --release vX.Y.Z
 //                                    release.yml: refuse a bump smaller than the changes
@@ -18,7 +18,7 @@ import { filesAt, lastReleaseTag } from "./git.ts";
 
 /** Lockfile paths under `contract/`. Tests and the replay folder are not lockfiles. */
 export function isLockfile(path: string): boolean {
-  return path === "tools.json" || /^(api|schemas)\/[^/]+$/.test(path);
+  return path === "tools.json" || path === "plugin.json" || /^(api|schemas|runner)\/[^/]+$/.test(path);
 }
 
 /** The lockfiles that differ between what's committed and what the code generates. */

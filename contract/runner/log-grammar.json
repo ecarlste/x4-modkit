@@ -1,0 +1,15 @@
+{
+  "lines": [
+    "<marker> run start: <n> tests",
+    "<marker> run info: <text>",
+    "<marker> test <id>: start",
+    "<marker> test <id>: <result>: <detail>",
+    "<marker> test <id>: info: <text>",
+    "<marker> run end: <p> passed, <f> failed, <s> skipped"
+  ],
+  "results": [
+    "PASS",
+    "FAIL",
+    "SKIP"
+  ]
+}

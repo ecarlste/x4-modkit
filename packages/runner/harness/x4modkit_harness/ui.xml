@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<addon name="x4modkit_harness">
+  <environment type="menus">
+    <file name="ui/x4modkit_harness.lua"/>
+  </environment>
+</addon>

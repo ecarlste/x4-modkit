@@ -1,0 +1,239 @@
+{
+  "schemaVersion": 1,
+  "kind": "run",
+  "runId": "20261118-132644",
+  "profileId": "90000101",
+  "mod": "mymod",
+  "stack": {
+    "install": "/mnt/e/SteamLibrary/steamapps/common/X4 Foundations",
+    "top": "mymod",
+    "gameVersion": "800",
+    "order": [
+      "vanilla",
+      "ego_dlc_split",
+      "mymod"
+    ],
+    "orderVerified": true,
+    "preferLooseFiles": false,
+    "layers": [
+      {
+        "id": "vanilla",
+        "version": "800",
+        "folder": "/mnt/e/SteamLibrary/steamapps/common/X4 Foundations",
+        "dependencies": [],
+        "sources": [
+          "loose",
+          "01.cat"
+        ]
+      },
+      {
+        "id": "ego_dlc_split",
+        "version": "100",
+        "folder": "/mnt/e/SteamLibrary/steamapps/common/X4 Foundations/extensions/ego_dlc_split",
+        "dependencies": [],
+        "sources": [
+          "loose"
+        ]
+      },
+      {
+        "id": "mymod",
+        "version": "100",
+        "folder": "@REPO@/mod",
+        "dependencies": [
+          {
+            "id": "ego_dlc_split",
+            "optional": false
+          }
+        ],
+        "sources": [
+          "loose"
+        ]
+      }
+    ]
+  },
+  "gameVersion": "800",
+  "tier": {
+    "name": "smoke",
+    "gamestart": "mymod_test_start",
+    "timing": "default"
+  },
+  "endReason": "normal",
+  "started": "2026-11-18T13:26:04.000Z",
+  "ended": "2026-11-18T13:27:30.000Z",
+  "hold": 95000,
+  "checks": {
+    "log": {
+      "check": "log",
+      "status": "pass",
+      "modkit": {
+        "version": "1.0.0"
+      },
+      "runs": [
+        {
+          "id": "default",
+          "order": [
+            "vanilla",
+            "ego_dlc_split",
+            "mymod"
+          ]
+        }
+      ],
+      "findings": [],
+      "entries": {
+        "stale": [],
+        "unused": [],
+        "inactive": []
+      },
+      "counts": {
+        "unallowed": 0,
+        "allowed": 0,
+        "info": 0,
+        "stale": 0,
+        "unused": 0,
+        "inactive": 0
+      },
+      "stack": {
+        "install": "/mnt/e/SteamLibrary/steamapps/common/X4 Foundations",
+        "top": "mymod",
+        "gameVersion": "800",
+        "order": [
+          "vanilla",
+          "ego_dlc_split",
+          "mymod"
+        ],
+        "orderVerified": true,
+        "preferLooseFiles": false,
+        "layers": [
+          {
+            "id": "vanilla",
+            "version": "800",
+            "folder": "/mnt/e/SteamLibrary/steamapps/common/X4 Foundations",
+            "dependencies": [],
+            "sources": [
+              "loose",
+              "01.cat"
+            ]
+          },
+          {
+            "id": "ego_dlc_split",
+            "version": "100",
+            "folder": "/mnt/e/SteamLibrary/steamapps/common/X4 Foundations/extensions/ego_dlc_split",
+            "dependencies": [],
+            "sources": [
+              "loose"
+            ]
+          },
+          {
+            "id": "mymod",
+            "version": "100",
+            "folder": "@REPO@/mod",
+            "dependencies": [
+              {
+                "id": "ego_dlc_split",
+                "optional": false
+              }
+            ],
+            "sources": [
+              "loose"
+            ]
+          }
+        ]
+      },
+      "log": {
+        "path": "@ARCHIVE@/mymod/20261118-132644/debuglog.txt",
+        "header": {
+          "started": "2026-11-18T13:26:44",
+          "gameVersion": "8.00",
+          "build": "590967"
+        }
+      }
+    },
+    "gameTests": {
+      "check": "game-tests",
+      "status": "fail",
+      "modkit": {
+        "version": "1.0.0"
+      },
+      "runs": [
+        {
+          "id": "default",
+          "order": []
+        }
+      ],
+      "findings": [
+        {
+          "verdict": "info",
+          "subject": {
+            "kind": "run",
+            "detail": "tier smoke, gamestart mymod_test_start, timing default, ready limit 1min 30s, marker [mymod-test]",
+            "line": 5
+          },
+          "runs": [
+            "default"
+          ],
+          "why": "run-info"
+        },
+        {
+          "verdict": "info",
+          "subject": {
+            "kind": "test",
+            "id": "capture stops turrets",
+            "detail": "phase board: 6 marines aboard target PIR-9, target operational, hull 42 %, owner pirate",
+            "line": 7
+          },
+          "runs": [
+            "default"
+          ],
+          "why": "test-info"
+        },
+        {
+          "verdict": "info",
+          "subject": {
+            "kind": "test",
+            "id": "capture stops turrets",
+            "detail": "phase captured: target PIR-9 operational, owner player, 4 marines left",
+            "line": 8
+          },
+          "runs": [
+            "default"
+          ],
+          "why": "test-info"
+        },
+        {
+          "verdict": "unallowed",
+          "subject": {
+            "kind": "test",
+            "id": "capture stops turrets",
+            "result": "FAIL",
+            "detail": "2 turret bursts after the capture, expected 0",
+            "line": 9
+          },
+          "runs": [
+            "default"
+          ]
+        }
+      ],
+      "entries": {
+        "stale": [],
+        "unused": [],
+        "inactive": []
+      },
+      "counts": {
+        "unallowed": 1,
+        "allowed": 0,
+        "info": 3,
+        "stale": 0,
+        "unused": 0,
+        "inactive": 0
+      },
+      "log": {
+        "path": "@ARCHIVE@/mymod/20261118-132644/debuglog.txt",
+        "header": {
+          "started": "2026-11-18T13:26:44",
+          "gameVersion": "8.00",
+          "build": "590967"
+        }
+      }
+    }
+  }
+}
