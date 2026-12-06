@@ -5,7 +5,7 @@ import { SaxesParser } from "saxes";
 import { describe, expect, test } from "vitest";
 import { contentXml } from "x4-modkit/testing";
 import { runner } from "./helpers.ts";
-import { LOG_HEADER, readSummary, setup } from "./run-setup.ts";
+import { LOG_HEADER, parseSummary, readSummary, setup } from "./run-setup.ts";
 
 const MARKER = "[mymod-test]";
 const HARNESS_SOURCE = join(import.meta.dirname, "../harness/x4modkit_harness");
@@ -209,5 +209,35 @@ describe("run --tier", () => {
     expect(deployedMd).toContain(`<set_value name="$timing" exact="'real'"/>`);
     expect(deployedMd).toContain(`$cue = md.MyMod_Tests.Slow, $speed = 'seta', $limit = null, $limittext = null,`);
     expect(readSummary(join(s.archive, "mymod", "20261205-140322")).tier).toEqual({ name: "full", gamestart: "mymod_full_start", timing: "real" });
+  });
+});
+
+describe("run --json", () => {
+  test.each([
+    ["passing", fastRun("PASS: ok", "PASS: ok"), 0, { endReason: "normal", checks: { gameTests: { status: "pass" } } }],
+    ["failing", fastRun("PASS: ok", "FAIL: the ship got away"), 1, { endReason: "normal", checks: { gameTests: { status: "fail" } } }],
+    ["couldn't run (no log)", undefined, 2, { endReason: "launch-failed", checks: { log: { status: "not-checked" }, gameTests: { status: "not-checked" } } }],
+  ])("prints the record's summary, valid against its schema, for a %s run", async (_, lines, code, expected) => {
+    await using s = await runSetup();
+    const game = lines ? await s.script({}, lines) : await s.script({ steps: [] });
+
+    const result = runner(["run", "--tier", "fast", "--json"], { cwd: s.cwd.path, env: { ...s.env, X4_FAKE_GAME_SCRIPT: game.path } });
+
+    expect(result.code).toBe(code);
+    const summary = parseSummary(result.stdout);
+    expect(summary).toMatchObject({ kind: "run", ...expected });
+    const [runId] = readdirSync(join(s.archive, "mymod"));
+    expect(summary).toEqual(readSummary(join(s.archive, "mymod", runId!)));
+  });
+
+  test("prints nothing on stdout when the run can't start, saying why on stderr", async () => {
+    await using s = await runSetup();
+    const game = await s.script({}, fastRun("PASS: ok", "PASS: ok"));
+
+    const result = runner(["run", "--tier", "nightly", "--json"], { cwd: s.cwd.path, env: { ...s.env, X4_FAKE_GAME_SCRIPT: game.path } });
+
+    expect(result.code).toBe(2);
+    expect(result.stdout).toBe("");
+    expect(result.stderr).toContain('No tier "nightly"');
   });
 });

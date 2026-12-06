@@ -17,9 +17,10 @@ const USAGE = `Usage: x4-mod-runner <command>
 
 Commands:
   preflight   Take the game lock, check whether a run could start, and report the install, profile and any leftover deploy.
-  run --tier <name>
+  run --tier <name> [--json]
               Take the game lock, deploy the mod, its test extension and the harness, launch the game on the tier's gamestart and let
-              the harness run the tier's tests; then clean up and judge the record with the log and game-tests checks.
+              the harness run the tier's tests; then clean up and judge the record with the log and game-tests checks. --json prints
+              the record's summary.
   manual [--json]
               Take the game lock, deploy the mod (and its test extension) and launch the game in the test profile without the harness;
               when you quit, clean up, check the log and leave a run record. --json prints the record's summary.
@@ -53,10 +54,10 @@ export async function main(argv: string[], io: CliIo): Promise<number> {
       return result.refusals.length ? EXIT.couldNotRun : EXIT.passed;
     }
     if (command === "run") {
-      const { values } = parseArgs({ args: rest, options: { tier: { type: "string" } }, strict: true });
+      const { values } = parseArgs({ args: rest, options: { tier: { type: "string" }, json: { type: "boolean" } }, strict: true });
       if (values.tier === undefined) throw new CouldNotRun(`run needs a tier: x4-mod-runner run --tier <name>`);
       const settings = resolveSettings(io.cwd, { env: io.env });
-      return await tierRun(settings, values.tier, { cwd: io.cwd, env: io.env, out: io.out, log: io.err });
+      return await tierRun(settings, values.tier, { cwd: io.cwd, env: io.env, out: io.out, log: io.err, json: values.json ?? false });
     }
     if (command === "manual") {
       const { values } = parseArgs({ args: rest, options: { json: { type: "boolean" } }, strict: true });

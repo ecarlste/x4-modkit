@@ -63,7 +63,12 @@ const SUMMARY_SCHEMA = JSON.parse(readFileSync(join(import.meta.dirname, "../sch
 
 /** Reads a run record's summary, checking it against the published schema. */
 export function readSummary(record: string): Record<string, any> {
-  const summary = JSON.parse(readFileSync(join(record, "summary.json"), "utf8"));
+  return parseSummary(readFileSync(join(record, "summary.json"), "utf8"));
+}
+
+/** Parses a summary printed as JSON (`--json`), checking it against the published schema. */
+export function parseSummary(text: string): Record<string, any> {
+  const summary = JSON.parse(text);
   fromJSONSchema(SUMMARY_SCHEMA).parse(summary);
   return summary;
 }
