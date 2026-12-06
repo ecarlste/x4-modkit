@@ -28,7 +28,10 @@ export type Skill = {
   unnamed: string[];
 };
 
-export type Agent = { path: string; frontmatter: Frontmatter };
+/** One row of an agent prompt's evidence table: the rule ids (`<skill>/<slug>` in backticks) in its last cell. */
+export type EvidenceRow = { row: number; ids: string[] };
+
+export type Agent = { path: string; frontmatter: Frontmatter; evidence: EvidenceRow[] };
 
 export type EvalCase = { path: string; frontmatter: Frontmatter; tags: string[] };
 
@@ -79,7 +82,44 @@ export function readSkills(plugin: string): Skill[] {
 
 /** Agent files: every `.md` under `plugin/agents/`, at any depth. */
 export function readAgents(plugin: string): Agent[] {
-  return markdownFiles(join(plugin, "agents")).map((path) => ({ path, frontmatter: frontmatterOf(readFileSync(path, "utf8")).frontmatter }));
+  return markdownFiles(join(plugin, "agents")).map((path) => {
+    const { frontmatter, body } = frontmatterOf(readFileSync(path, "utf8"));
+    return { path, frontmatter, evidence: evidenceRows(body) };
+  });
+}
+
+const RULE_ID = /`([a-z0-9]+(?:-[a-z0-9]+)*\/[a-z0-9]+(?:-[a-z0-9]+)*)`/g;
+
+/**
+ * The rows of the Markdown table under an agent prompt's `## Evidence table` heading (spec "Game-test runner
+ * subagent"): it maps evidence in a run record to the rule ids the agent may cite, in each row's last cell.
+ */
+export function evidenceRows(body: string): EvidenceRow[] {
+  const rows: EvidenceRow[] = [];
+  let inTable = false;
+  let header = true;
+  for (const line of body.split(/\r?\n/)) {
+    if (/^## /.test(line)) inTable = /^## Evidence table\s*$/.test(line);
+    if (!inTable || !line.startsWith("|")) continue;
+    if (header || /^\|[\s:|-]+\|\s*$/.test(line)) {
+      header = false;
+      continue;
+    }
+    const cells = line.split("|").slice(1, -1);
+    const last = cells[cells.length - 1] ?? "";
+    rows.push({ row: rows.length + 1, ids: [...last.matchAll(RULE_ID)].map((m) => m[1]!) });
+  }
+  return rows;
+}
+
+/** Every `summary.json` under `evals/` (outside the suite's `mocks/` and `results/`): the fixture run records' summaries. */
+export function fixtureSummaries(evals: string): string[] {
+  if (!existsSync(evals)) return [];
+  return readdirSync(evals, { withFileTypes: true, recursive: true })
+    .filter((e) => e.isFile() && e.name === "summary.json")
+    .map((e) => join(e.parentPath, e.name))
+    .filter((path) => !/^(mocks|results)\//.test(relative(evals, path).replaceAll("\\", "/")))
+    .sort();
 }
 
 /** The plugin's agent name for an agent file: frontmatter `name`, else the file name; subfolders add segments. */
