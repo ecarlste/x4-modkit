@@ -2,12 +2,18 @@ import { existsSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { planLaunch, probeSide, type ProcessSide } from "./process.ts";
 import type { RunnerSettings } from "./settings.ts";
+import { formatDuration, parseDuration } from "./duration.ts";
+import { findTestExtensions } from "./test-extension.ts";
+import { holdEstimate, killLimit, readTestsXml, TESTS_XML, tierTests, type TestPlan } from "./tests-xml.ts";
 
 /** The deploy manifest a run writes into the install, and deletes last when it cleans up. */
 export const DEPLOY_MANIFEST = "x4modkit.deploy.json";
 
 /** A leftover deploy: a manifest a dead run never deleted. */
 export type LeftoverDeploy = { manifest: string; runId?: string };
+
+/** The repo's test extension, and its plan when its `tests.xml` is valid. */
+export type FoundTestExtension = { folder: string; plan?: TestPlan };
 
 /** What preflight found. A run can start only when `refusals` is empty. */
 export type PreflightResult = {
@@ -19,6 +25,16 @@ export type PreflightResult = {
   leftoverDeploy?: LeftoverDeploy;
   /** The side that would launch the game, when it can be launched. */
   side?: ProcessSide;
+  testExtension?: FoundTestExtension;
+  /** What a run could start with but the human should fix, each a sentence. */
+  warnings: string[];
+  /** `X4_GAME_LOCK_BUDGET` in ms, when it is a duration. */
+  holdBudget?: number;
+};
+
+export type PreflightOptions = {
+  /** The folder the runner runs from: its repo is searched for the test extension. */
+  cwd: string;
 };
 
 /**
@@ -26,8 +42,9 @@ export type PreflightResult = {
  * left alone, and a leftover deploy is reported, not undone. There is no
  * version gate.
  */
-export function preflight(settings: RunnerSettings): PreflightResult {
+export function preflight(settings: RunnerSettings, options: PreflightOptions): PreflightResult {
   const refusals: string[] = [];
+  const warnings: string[] = [];
   let side: ProcessSide | undefined;
   if (!isFile(settings.exe)) {
     refusals.push(`X4_EXE not found: ${settings.exe}`);
@@ -58,7 +75,22 @@ export function preflight(settings: RunnerSettings): PreflightResult {
     refusals.push(`X4 is running: ${p.name} (pid ${p.pid}). Quit it first; the runner leaves it alone.`);
   }
 
-  return { settings, refusals, ...gameVersion(settings.install), ...leftoverDeploy(settings.install), ...(side && { side }) };
+  const holdBudget = parseBudget(settings.holdBudget);
+  if (holdBudget === undefined) refusals.push(`X4_GAME_LOCK_BUDGET must be a duration such as 5min, not ${JSON.stringify(settings.holdBudget)}`);
+
+  const testExtension = checkTestExtension(options.cwd, refusals);
+  const plan = testExtension?.plan;
+  if (plan && holdBudget !== undefined) {
+    for (const tier of plan.tiers) {
+      const estimate = holdEstimate(plan, tier);
+      if (tier.hold === "long" || estimate <= holdBudget) continue;
+      warnings.push(
+        `tier ${tier.name}'s hold estimate, ${formatDuration(estimate)}, is over the ${formatDuration(holdBudget)} budget (X4_GAME_LOCK_BUDGET). A tier is one launch and one hold: move slow tests out of it.`,
+      );
+    }
+  }
+
+  return { settings, refusals, warnings, ...(holdBudget !== undefined && { holdBudget }), ...(testExtension && { testExtension }), ...gameVersion(settings.install), ...leftoverDeploy(settings.install), ...(side && { side }) };
 }
 
 /** Readable preflight output: the settings and findings, then each refusal. */
@@ -77,11 +109,46 @@ export function formatPreflight(result: PreflightResult): string {
         ? `${result.leftoverDeploy.manifest}${result.leftoverDeploy.runId ? ` (run ${result.leftoverDeploy.runId})` : ""}, left as found`
         : "none",
     ],
+    ["Test extension", result.testExtension?.folder ?? "none found"],
+    ...(result.testExtension?.plan ? tierRows(result.testExtension.plan, result.holdBudget) : []),
   ];
   const width = Math.max(...rows.map(([label]) => label.length)) + 1;
-  const lines = rows.map(([label, value]) => `  ${`${label}:`.padEnd(width)} ${value}`);
+  const lines = [
+    ...rows.map(([label, value]) => `  ${`${label}:`.padEnd(width)} ${value}`),
+    ...result.warnings.map((warning) => `Warning: ${warning}`),
+  ];
   if (result.refusals.length === 0) return [...lines, "Preflight passed: a run can start."].join("\n");
   return [...lines, "Preflight refused:", ...result.refusals.map((r) => `  - ${r}`)].join("\n");
+}
+
+/** One row a tier: its tests, kill limit, and hold estimate against the budget. */
+function tierRows(plan: TestPlan, budget: number | undefined): [string, string][] {
+  return plan.tiers.map((tier) => {
+    const count = tierTests(plan, tier).length;
+    const tests = `${count} test${count === 1 ? "" : "s"} on gamestart ${tier.gamestart}, timing ${tier.timing}`;
+    const against = tier.hold === "long" ? ` (hold="long": no budget)` : budget === undefined ? "" : ` of the ${formatDuration(budget)} budget`;
+    return [`Tier ${tier.name}`, `${tests}; kill limit ${formatDuration(killLimit(plan, tier))}, hold estimate ${formatDuration(holdEstimate(plan, tier))}${against}`];
+  });
+}
+
+/** A duration such as `5min`, or a bare number of seconds as pirates' lock settings take. */
+function parseBudget(text: string): number | undefined {
+  return /^\d+$/.test(text) ? Number(text) * 1000 : parseDuration(text);
+}
+
+function checkTestExtension(cwd: string, refusals: string[]): FoundTestExtension | undefined {
+  const [folder, ...more] = findTestExtensions(cwd);
+  if (folder === undefined) return undefined;
+  if (more.length) {
+    refusals.push(`More than one test extension in the repo (a folder with content.xml and ${TESTS_XML}): ${[folder, ...more].join(", ")}. Keep one.`);
+    return undefined;
+  }
+  const read = readTestsXml(join(folder, TESTS_XML));
+  if ("problems" in read) {
+    refusals.push(...read.problems.map((problem) => `Invalid ${join(folder, TESTS_XML)}: ${problem}`));
+    return { folder };
+  }
+  return { folder, plan: read.plan };
 }
 
 /** `"800"` → `"8.00 (version.dat 800)"`; anything else as written. */

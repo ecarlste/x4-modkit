@@ -27,7 +27,7 @@ export function main(argv: string[], io: CliIo): number {
     }
     if (command === "preflight") {
       parseArgs({ args: rest, options: {}, strict: true });
-      const result = preflight(resolveSettings(io.cwd, { env: io.env }));
+      const result = preflight(resolveSettings(io.cwd, { env: io.env }), { cwd: io.cwd });
       (result.refusals.length ? io.err : io.out)(formatPreflight(result));
       return result.refusals.length ? EXIT.couldNotRun : EXIT.passed;
     }
