@@ -12,7 +12,7 @@ import {
   type RefMatcher,
 } from "../src/allowlist.ts";
 import type { LogCheckReport } from "../src/check-log.ts";
-import { CONFIG_FILE, CONFIG_KEYS, type ConfigSource } from "../src/config.ts";
+import { CONFIG_FILE, CONFIG_KEYS, RUNNER_CONFIG_KEYS, type ConfigSource } from "../src/config.ts";
 import { MODKIT_ERROR_CODES } from "../src/errors.ts";
 import type { Reference } from "../src/id-index.ts";
 import { ID_KINDS } from "../src/id-kinds.ts";
@@ -299,12 +299,33 @@ const CONFIG_PRECEDENCE = [
 const _precedence: Exclude<ConfigSource["kind"], (typeof CONFIG_PRECEDENCE)[number]> extends never ? true : false =
   true;
 
-const CONFIG_KEY_DESCRIPTIONS: Record<(typeof CONFIG_KEYS)[number], string> = {
+const ALL_CONFIG_KEYS = [...CONFIG_KEYS, ...RUNNER_CONFIG_KEYS];
+
+const CONFIG_KEY_DESCRIPTIONS: Record<(typeof ALL_CONFIG_KEYS)[number], string> = {
   X4_PATH: "The game folder: the base game's catalogs plus extensions/.",
   X4_MOD_PATH:
     "The mod under development (a folder holding content.xml). Optional when the repo has a single content.xml " +
     "at its root or one folder down (source content-xml).",
   X4_LOG: "The debug log of one launch.",
+  X4_EXE:
+    "x4-mod-runner: the game executable to launch. Unset, the runner uses X4_nonsteam.exe under X4_PATH if it " +
+    "exists, else X4.exe.",
+  X4_PROFILE_ROOT:
+    "x4-mod-runner: the folder holding X4's profiles. Unset, the runner uses the Windows Documents folder " +
+    "(following redirects) plus \\Egosoft\\X4.",
+  X4_TEST_PROFILE_ID:
+    "x4-mod-runner: the numeric -personalfolderid of the test profile the runner owns. Unset, the runner uses " +
+    "one modkit default shared by every repo.",
+  X4_RUN_ARCHIVE:
+    "x4-mod-runner: the folder run records are archived in. Unset, the runner uses " +
+    "$XDG_STATE_HOME/x4-modkit/runs (%LOCALAPPDATA% on Windows).",
+  X4_GAME_LOCK_WAIT: "x4-mod-runner: how long a run waits for the game lock. Unset, the runner's default.",
+  X4_GAME_LOCK_STALE:
+    "x4-mod-runner: how old the game lock's heartbeat must be before it is taken over as stale. Unset, the " +
+    "runner's default.",
+  X4_GAME_LOCK_POLL: "x4-mod-runner: how often a waiting run checks the game lock. Unset, the runner's default.",
+  X4_GAME_LOCK_BUDGET:
+    "x4-mod-runner: the game lock hold budget; a run over it only warns. Unset, the runner uses 5min.",
 };
 
 /**
@@ -315,7 +336,7 @@ const CONFIG_KEY_DESCRIPTIONS: Record<(typeof CONFIG_KEYS)[number], string> = {
 const X4_ENV_SCHEMA = {
   ...jsonSchemaOf(
     z
-      .object(Object.fromEntries(CONFIG_KEYS.map((key) => [key, z.string().describe(CONFIG_KEY_DESCRIPTIONS[key]).optional()])))
+      .object(Object.fromEntries(ALL_CONFIG_KEYS.map((key) => [key, z.string().describe(CONFIG_KEY_DESCRIPTIONS[key]).optional()])))
       .catchall(z.string())
       .meta({
         title: `${CONFIG_FILE} keys`,
