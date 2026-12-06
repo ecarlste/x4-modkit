@@ -6,6 +6,8 @@ import {
   compareTools,
   worst,
   type Direction,
+  type Lockfiles,
+  type PluginSnapshot,
   type ToolSnapshot,
 } from "../contract/classify.ts";
 
@@ -244,5 +246,48 @@ describe("lockfile sets", () => {
     const before = new Map([["schemas/allowlist.schema.json", JSON.stringify(obj({ a: str }))]]);
     const after = new Map([["schemas/allowlist.schema.json", JSON.stringify(obj({ a: str, b: str }, ["b"]))]]);
     expect(worst(classifyContract(before, after))).toBe("breaking");
+  });
+});
+
+describe("plugin.json", () => {
+  const snapshot = (skills: { name: string; user: boolean; model: boolean }[], extra: Partial<PluginSnapshot> = {}): Lockfiles =>
+    new Map([["plugin.json", JSON.stringify({ name: "x4-modkit", mcpServers: ["x4-modkit"], skills, agents: [], ...extra })]]);
+  const aiscripts = { name: "x4-aiscripts", user: true, model: true };
+  const change = (before: Lockfiles, after: Lockfiles) => classifyContract(before, after);
+
+  test("renaming a skill is breaking", () => {
+    expect(change(snapshot([aiscripts]), snapshot([{ ...aiscripts, name: "x4-ai-scripts" }]))).toEqual([
+      { kind: "breaking", where: "plugin.json skill x4-aiscripts", message: "skill removed" },
+      { kind: "additive", where: "plugin.json skill x4-ai-scripts", message: "skill added" },
+    ]);
+  });
+
+  test("narrowing who can invoke a skill is breaking; widening it is additive", () => {
+    expect(change(snapshot([aiscripts]), snapshot([{ ...aiscripts, user: false }]))).toEqual([
+      { kind: "breaking", where: "plugin.json skill x4-aiscripts", message: "the user can no longer invoke it" },
+    ]);
+    expect(change(snapshot([aiscripts]), snapshot([{ ...aiscripts, model: false }]))).toEqual([
+      { kind: "breaking", where: "plugin.json skill x4-aiscripts", message: "the model can no longer invoke it" },
+    ]);
+    expect(change(snapshot([{ ...aiscripts, model: false }]), snapshot([aiscripts]))).toEqual([
+      { kind: "additive", where: "plugin.json skill x4-aiscripts", message: "the model can now invoke it" },
+    ]);
+  });
+
+  test("adding a skill or an agent is additive; removing an agent is breaking", () => {
+    const md = { name: "x4-md-cues", user: true, model: true };
+    expect(worst(change(snapshot([aiscripts]), snapshot([aiscripts, md])))).toBe("additive");
+    expect(change(snapshot([]), snapshot([], { agents: ["patch-reviewer"] }))).toEqual([
+      { kind: "additive", where: "plugin.json agent patch-reviewer", message: "agent added" },
+    ]);
+    expect(worst(change(snapshot([], { agents: ["patch-reviewer"] }), snapshot([])))).toBe("breaking");
+  });
+
+  test("renaming the plugin or its MCP server key is breaking", () => {
+    expect(worst(change(snapshot([]), snapshot([], { name: "x4-kit" })))).toBe("breaking");
+    expect(change(snapshot([]), snapshot([], { mcpServers: ["x4"] }))).toEqual([
+      { kind: "breaking", where: "plugin.json mcpServer x4-modkit", message: "MCP server key removed" },
+      { kind: "additive", where: "plugin.json mcpServer x4", message: "MCP server key added" },
+    ]);
   });
 });

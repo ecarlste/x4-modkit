@@ -55,6 +55,7 @@ export function classifyContract(before: Lockfiles, after: Lockfiles): Change[] 
 
 function classifyFile(path: string, before: string, after: string): Change[] {
   if (path === "tools.json") return compareTools(JSON.parse(before), JSON.parse(after));
+  if (path === "plugin.json") return comparePlugin(JSON.parse(before), JSON.parse(after));
   if (path.startsWith("api/")) return compareApiReports(before, after, path);
   if (path.startsWith("schemas/")) {
     const file = path.slice("schemas/".length);
@@ -102,6 +103,48 @@ export function compareTools(before: ToolSnapshot[], after: ToolSnapshot[]): Cha
     if (!names.has(tool.name)) changes.push({ kind: "additive", where: `tools.json ${tool.name}`, message: "tool added" });
   }
   return changes;
+}
+
+// --- Claude Code plugin names (ADR 0002, item 6) ---
+
+/** A skill's name and who can invoke it: `user` from `user-invocable`, `model` from `disable-model-invocation`. */
+export type PluginSkill = { name: string; user: boolean; model: boolean };
+
+/** `contract/plugin.json`: the names callers type or match, never descriptions, prompts or rule ids. */
+export type PluginSnapshot = { name: string; mcpServers: string[]; skills: PluginSkill[]; agents: string[] };
+
+export function comparePlugin(before: PluginSnapshot, after: PluginSnapshot): Change[] {
+  const changes: Change[] = [];
+  if (before.name !== after.name) {
+    changes.push({ kind: "breaking", where: "plugin.json name", message: `plugin renamed from ${before.name} to ${after.name}` });
+  }
+  changes.push(...compareNames(before.mcpServers, after.mcpServers, "mcpServer", "MCP server key"));
+  const next = new Map(after.skills.map((s) => [s.name, s]));
+  for (const skill of before.skills) {
+    const where = `plugin.json skill ${skill.name}`;
+    const now = next.get(skill.name);
+    if (!now) {
+      changes.push({ kind: "breaking", where, message: "skill removed" });
+      continue;
+    }
+    for (const who of ["user", "model"] as const) {
+      if (skill[who] && !now[who]) changes.push({ kind: "breaking", where, message: `the ${who} can no longer invoke it` });
+      if (!skill[who] && now[who]) changes.push({ kind: "additive", where, message: `the ${who} can now invoke it` });
+    }
+  }
+  const names = new Set(before.skills.map((s) => s.name));
+  for (const skill of after.skills) {
+    if (!names.has(skill.name)) changes.push({ kind: "additive", where: `plugin.json skill ${skill.name}`, message: "skill added" });
+  }
+  changes.push(...compareNames(before.agents, after.agents, "agent", "agent"));
+  return changes;
+}
+
+function compareNames(before: string[], after: string[], where: string, what: string): Change[] {
+  return [
+    ...before.filter((n) => !after.includes(n)).map((n) => ({ kind: "breaking" as const, where: `plugin.json ${where} ${n}`, message: `${what} removed` })),
+    ...after.filter((n) => !before.includes(n)).map((n) => ({ kind: "additive" as const, where: `plugin.json ${where} ${n}`, message: `${what} added` })),
+  ];
 }
 
 // --- JSON Schema ---

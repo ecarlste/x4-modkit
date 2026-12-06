@@ -1,6 +1,6 @@
 // Generates the contract lockfiles from the current code: the MCP tools/list
-// snapshot, api-extractor reports (from the built .d.ts: run `npm run build`
-// first) and core's published JSON Schemas. Run under
+// snapshot, the plugin's names (plugin/), api-extractor reports (from the built
+// .d.ts: run `npm run build` first) and core's published JSON Schemas. Run under
 // `node --conditions=x4-modkit-source` so the workspace packages load from source.
 import { mkdtempSync, readdirSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -8,6 +8,7 @@ import { join } from "node:path";
 import { Client, InMemoryTransport } from "@modelcontextprotocol/client";
 import apiExtractor from "@microsoft/api-extractor";
 import { createServer } from "x4-mod-mcp";
+import { pluginSnapshot } from "../plugin/read.ts";
 import type { Lockfiles, ToolSnapshot } from "./classify.ts";
 
 const { Extractor, ExtractorConfig, ExtractorLogLevel } = apiExtractor;
@@ -24,6 +25,7 @@ export const API_ENTRY_POINTS = [
 export async function currentSurface(root: string): Promise<Lockfiles> {
   const files: Lockfiles = new Map();
   files.set("tools.json", `${JSON.stringify(await toolsSnapshot(root), null, 2)}\n`);
+  files.set("plugin.json", `${JSON.stringify(pluginSnapshot(join(root, "plugin")), null, 2)}\n`);
   for (const { report, text } of apiReports(root)) files.set(`api/${report}.api.md`, text);
   const schemas = join(root, "packages/core/schemas");
   for (const file of readdirSync(schemas).sort()) {

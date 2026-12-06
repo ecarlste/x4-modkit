@@ -4,6 +4,7 @@ import { describe, expect, test } from "vitest";
 import { classifyContract } from "../contract/classify.ts";
 import { isLockfile, readCommitted } from "../contract/gate.ts";
 import { toolsSnapshot } from "../contract/surface.ts";
+import { pluginSnapshot } from "../plugin/read.ts";
 
 const root = join(import.meta.dirname, "../../");
 const committed = readCommitted(root);
@@ -29,6 +30,10 @@ describe("contract lockfiles", () => {
     expect(JSON.parse(committed.get("tools.json")!)).toEqual(JSON.parse(JSON.stringify(await toolsSnapshot(root))));
   });
 
+  test("plugin.json is what plugin/ holds (npm run contract:update)", () => {
+    expect(JSON.parse(committed.get("plugin.json") ?? "null")).toEqual(pluginSnapshot(join(root, "plugin")));
+  });
+
   test("the schema lockfiles are core's published schemas", () => {
     for (const [path, text] of committed) {
       if (!path.startsWith("schemas/")) continue;
@@ -39,6 +44,7 @@ describe("contract lockfiles", () => {
   test("only lockfiles are read: tests and the replay folder are not", () => {
     expect(isLockfile("tools.json")).toBe(true);
     expect(isLockfile("api/x4-modkit.api.md")).toBe(true);
+    expect(isLockfile("plugin.json")).toBe(true);
     expect(isLockfile("tests/core.test.ts")).toBe(false);
     expect(isLockfile(".replay/core.test.ts")).toBe(false);
   });

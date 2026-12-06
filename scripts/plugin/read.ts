@@ -12,6 +12,7 @@
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join, relative } from "node:path";
 import { parse } from "yaml";
+import type { PluginSnapshot } from "../contract/classify.ts";
 
 export type Frontmatter = { data: Record<string, unknown> } | { error: string };
 
@@ -128,4 +129,29 @@ function markdownFiles(dir: string): string[] {
     .filter((e) => e.isFile() && e.name.endsWith(".md"))
     .map((e) => join(e.parentPath, e.name))
     .sort();
+}
+
+/** The plugin's contract names (ADR 0002, item 6), for `contract/plugin.json`. */
+export function pluginSnapshot(plugin: string): PluginSnapshot {
+  const manifest = JSON.parse(readFileSync(join(plugin, ".claude-plugin", "plugin.json"), "utf8")) as { name: string };
+  const mcp = join(plugin, ".mcp.json");
+  const servers = existsSync(mcp) ? (JSON.parse(readFileSync(mcp, "utf8")) as { mcpServers?: object }).mcpServers ?? {} : {};
+  const byName = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0);
+  return {
+    name: manifest.name,
+    mcpServers: Object.keys(servers).sort(byName),
+    skills: readSkills(plugin)
+      .map(({ dir, frontmatter }) => {
+        const data = "data" in frontmatter ? frontmatter.data : {};
+        return {
+          name: typeof data.name === "string" ? data.name : dir,
+          user: data["user-invocable"] !== false,
+          model: data["disable-model-invocation"] !== true,
+        };
+      })
+      .sort((a, b) => byName(a.name, b.name)),
+    agents: readAgents(plugin)
+      .map((agent) => agentName(plugin, agent))
+      .sort(byName),
+  };
 }
