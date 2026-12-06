@@ -8,6 +8,11 @@
       "name": "x4-aiscripts",
       "user": true,
       "model": true
+    },
+    {
+      "name": "x4-diff-patch",
+      "user": true,
+      "model": true
     }
   ],
   "agents": []

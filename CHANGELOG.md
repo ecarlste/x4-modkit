@@ -12,6 +12,12 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
   `aiscripts/`: interrupt handler order, `shoot_at` only in visible attention, `abort_called_scripts resume`,
   `type="internal"` order params, turrets in burst damage, and patching 8.00's out-of-sight fighter combat.
   Each rule has a `x4-aiscripts/<slug>` id. Expressions defer to `x4-md-cues`.
+- Plugin skill `/x4-modkit:x4-diff-patch`, which Claude loads when it writes a diff patch, `content.xml` or a
+  `t/` file: `<diff>` roots, `--` in comments, selectors that match exactly one node on the merged stack, op
+  shape (name-keyed sels, attribute replaces, add over replace, remove + add to wrap), guarded re-adds after
+  a root `<replace>`, dependencies by content id, paths under `extensions/<folder>/`, lowercase file names,
+  `t/` overrides and escaped parentheses, and inserts before vanilla MD catch-alls. Each rule has a
+  `x4-diff-patch/<slug>` id; the patch reviewer will cite them.
 - `contract/plugin.json`: the plugin name, MCP server key, skill names with who can invoke each, and agent
   names are now contract (ADR 0002, item 6). The contract gate treats a removed or renamed name, or a
   narrowed invocation, as breaking.
