@@ -5,6 +5,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { SaxesParser } from "saxes";
 import { describe, expect, test } from "vitest";
+import { LOG_GRAMMAR, LOG_RESULTS } from "../src/harness.ts";
 
 const HARNESS = join(import.meta.dirname, "../harness/x4modkit_harness");
 
@@ -54,6 +55,20 @@ describe("the harness extension", () => {
     expect(has(named("Log"), "debug_text", { text: "Run.$marker + ' ' + $Text" })).toBe(true);
     expect(readFileSync(join(HARNESS, "ui.xml"), "utf8")).toContain('<file name="ui/x4modkit_harness.lua"/>');
     expect(readFileSync(join(HARNESS, "ui", "x4modkit_harness.lua"), "utf8")).toMatch(/^local gamestart = nil$/m);
+  });
+
+  test("every line it logs is in the contract's log grammar, every result one of its results", () => {
+    const forms = LOG_GRAMMAR.map((form) => {
+      const pattern = form
+        .replace(/^<marker> /, "")
+        .split(/(<\w+>)/)
+        .map((part) => (part === "<result>" ? `(${[...LOG_RESULTS, "%s"].join("|")})` : /^<\w+>$/.test(part) ? ".+" : part.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")))
+        .join("");
+      return new RegExp(`^${pattern}$`);
+    });
+    const lines = logged(md).map((value) => /^'([^']*)'/.exec(value)?.[1]);
+    expect(lines.length).toBeGreaterThan(10);
+    for (const line of lines) expect(forms.some((f) => f.test(line ?? "")), line).toBe(true);
   });
 
   test("Report counts one result from the running test, an unknown $result as FAIL, and logs a late or second report", () => {

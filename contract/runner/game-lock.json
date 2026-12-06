@@ -1,0 +1,22 @@
+{
+  "lockFile": "game.lock",
+  "queueFolder": "game.queue",
+  "ticketDigits": 6,
+  "keys": [
+    "token",
+    "what",
+    "repo",
+    "branch",
+    "pid",
+    "host",
+    "started",
+    "heartbeat"
+  ],
+  "heartbeatSeconds": 10,
+  "tokenEnv": "X4_GAME_LOCK_TOKEN",
+  "defaults": {
+    "X4_GAME_LOCK_WAIT": "none",
+    "X4_GAME_LOCK_STALE": 60,
+    "X4_GAME_LOCK_POLL": 5
+  }
+}

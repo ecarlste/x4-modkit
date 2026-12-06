@@ -1,0 +1,92 @@
+{
+  "bin": "x4-mod-runner",
+  "commands": [
+    {
+      "name": "preflight",
+      "positionals": [],
+      "options": []
+    },
+    {
+      "name": "run",
+      "positionals": [],
+      "options": [
+        {
+          "name": "tier",
+          "type": "string",
+          "required": true
+        },
+        {
+          "name": "only",
+          "type": "string",
+          "multiple": true
+        },
+        {
+          "name": "json",
+          "type": "boolean"
+        },
+        {
+          "name": "junit",
+          "type": "string"
+        },
+        {
+          "name": "markdown",
+          "type": "string"
+        }
+      ]
+    },
+    {
+      "name": "manual",
+      "positionals": [],
+      "options": [
+        {
+          "name": "json",
+          "type": "boolean"
+        },
+        {
+          "name": "junit",
+          "type": "string"
+        },
+        {
+          "name": "markdown",
+          "type": "string"
+        }
+      ]
+    },
+    {
+      "name": "attach",
+      "positionals": [
+        "run-id"
+      ],
+      "options": [
+        {
+          "name": "result",
+          "type": "string",
+          "required": true,
+          "values": [
+            "pass",
+            "fail"
+          ]
+        },
+        {
+          "name": "note",
+          "type": "string"
+        }
+      ]
+    },
+    {
+      "name": "clean",
+      "positionals": [],
+      "options": []
+    },
+    {
+      "name": "lock",
+      "positionals": [],
+      "options": []
+    }
+  ],
+  "exitCodes": {
+    "0": "passed",
+    "1": "failed",
+    "2": "couldNotRun"
+  }
+}

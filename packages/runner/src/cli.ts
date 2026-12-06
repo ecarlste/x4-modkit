@@ -1,4 +1,4 @@
-import { parseArgs } from "node:util";
+import { isCommand, parseCommand } from "./commands.ts";
 import { CouldNotRun, EXIT } from "./exit-codes.ts";
 import { describeGameLock, takeGameLock } from "./game-lock.ts";
 import { manualRun, tierRun, undoLeftoverDeploy } from "./in-game.ts";
@@ -36,9 +36,6 @@ Output of run and manual (readable progress and result by default):
 
 Exit codes: 0 passed, 1 tests or the log failed, 2 couldn't run.`;
 
-/** The output flags of an in-game run (`run`, `manual`). */
-const OUTPUT_OPTIONS = { json: { type: "boolean" }, junit: { type: "string" }, markdown: { type: "string" } } as const;
-
 function outputOptions(values: { json?: boolean; junit?: string; markdown?: string }) {
   return {
     json: values.json ?? false,
@@ -55,8 +52,9 @@ export async function main(argv: string[], io: CliIo): Promise<number> {
       (command === undefined ? io.err : io.out)(USAGE);
       return command === undefined ? EXIT.couldNotRun : EXIT.passed;
     }
+    if (!isCommand(command)) throw new CouldNotRun(`Unknown command: ${command}\n\n${USAGE}`);
+    const { values, positionals } = parseCommand(command, rest);
     if (command === "preflight") {
-      parseArgs({ args: rest, options: {}, strict: true });
       const settings = resolveSettings(io.cwd, { env: io.env });
       await using _lock = await takeGameLock(settings.install, {
         what: "preflight",
@@ -70,37 +68,30 @@ export async function main(argv: string[], io: CliIo): Promise<number> {
       return result.refusals.length ? EXIT.couldNotRun : EXIT.passed;
     }
     if (command === "run") {
-      const { values } = parseArgs({ args: rest, options: { tier: { type: "string" }, only: { type: "string", multiple: true }, ...OUTPUT_OPTIONS }, strict: true });
-      if (values.tier === undefined) {
-        throw new CouldNotRun(values.only ? `--only needs --tier: x4-mod-runner run --tier <name> --only <ids>` : `run needs a tier: x4-mod-runner run --tier <name>`);
+      const { tier, only: onlyFlags } = values as { tier?: string; only?: string[] };
+      if (tier === undefined) {
+        throw new CouldNotRun(onlyFlags ? `--only needs --tier: x4-mod-runner run --tier <name> --only <ids>` : `run needs a tier: x4-mod-runner run --tier <name>`);
       }
       // Test ids never hold a comma, so `--only a,b` and `--only a --only b` both select a and b.
-      const only = values.only?.flatMap((ids) => ids.split(",")).map((id) => id.trim());
+      const only = onlyFlags?.flatMap((ids) => ids.split(",")).map((id) => id.trim());
       const settings = resolveSettings(io.cwd, { env: io.env });
-      return await tierRun(settings, { name: values.tier, ...(only && { only }) }, { cwd: io.cwd, env: io.env, out: io.out, log: io.err, ...outputOptions(values) });
+      return await tierRun(settings, { name: tier, ...(only && { only }) }, { cwd: io.cwd, env: io.env, out: io.out, log: io.err, ...outputOptions(values) });
     }
     if (command === "manual") {
-      const { values } = parseArgs({ args: rest, options: OUTPUT_OPTIONS, strict: true });
       const settings = resolveSettings(io.cwd, { env: io.env });
       return await manualRun(settings, { cwd: io.cwd, env: io.env, out: io.out, log: io.err, ...outputOptions(values) });
     }
     if (command === "attach") {
-      const { values, positionals } = parseArgs({
-        args: rest,
-        options: { result: { type: "string" }, note: { type: "string" } },
-        allowPositionals: true,
-        strict: true,
-      });
+      const { result, note } = values as { result?: string; note?: string };
       const [runId, ...extra] = positionals;
       if (runId === undefined || extra.length) throw new CouldNotRun(`attach needs a run id: x4-mod-runner attach <run-id> --result pass|fail [--note <text>]`);
-      if (values.result !== "pass" && values.result !== "fail") throw new CouldNotRun(`--result takes pass or fail, not ${JSON.stringify(values.result ?? "")}`);
+      if (result !== "pass" && result !== "fail") throw new CouldNotRun(`--result takes pass or fail, not ${JSON.stringify(result ?? "")}`);
       const archive = resolveRunArchive(io.cwd, { env: io.env });
-      const folder = attachHumanResult(archive, runId, { result: values.result, ...(values.note !== undefined && { note: values.note }) });
-      io.out(`Attached ${values.result} to the run record ${folder}`);
+      const folder = attachHumanResult(archive, runId, { result, ...(note !== undefined && { note }) });
+      io.out(`Attached ${result} to the run record ${folder}`);
       return EXIT.passed;
     }
     if (command === "clean") {
-      parseArgs({ args: rest, options: {}, strict: true });
       const settings = resolveSettings(io.cwd, { env: io.env });
       await using _lock = await takeGameLock(settings.install, { what: "clean", settings: settings.lock, env: io.env, cwd: io.cwd, log: io.err });
       const running = runningX4(settings);
@@ -111,13 +102,9 @@ export async function main(argv: string[], io: CliIo): Promise<number> {
       if (!undoLeftoverDeploy(settings.install, io.out)) io.out(`No leftover deploy in ${settings.install}.`);
       return EXIT.passed;
     }
-    if (command === "lock") {
-      parseArgs({ args: rest, options: {}, strict: true });
-      const settings = resolveSettings(io.cwd, { env: io.env });
-      io.out(describeGameLock(settings.install, settings.lock));
-      return EXIT.passed;
-    }
-    throw new CouldNotRun(`Unknown command: ${command}\n\n${USAGE}`);
+    const settings = resolveSettings(io.cwd, { env: io.env });
+    io.out(describeGameLock(settings.install, settings.lock));
+    return EXIT.passed;
   } catch (error) {
     // Whatever stops a command before its run is "couldn't run", never "failed".
     const expected = error instanceof CouldNotRun || (error as { code?: string }).code?.startsWith("ERR_PARSE_ARGS");

@@ -1,0 +1,11 @@
+{
+  "extensionId": "x4modkit_harness",
+  "mdScript": "X4Modkit_Harness",
+  "cues": [
+    "Info",
+    "Ready",
+    "Report",
+    "Run",
+    "Test_Ended"
+  ]
+}
