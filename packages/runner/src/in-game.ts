@@ -22,7 +22,7 @@ import { takeGameLock } from "./game-lock.ts";
 import { HARNESS_ID, harnessFolder, writeRunParameters } from "./harness.ts";
 import { catchInterrupts } from "./interrupt.ts";
 import { launchAndWait, timings, type Launched } from "./launch.ts";
-import { formatPreflight, preflight, type PreflightResult } from "./preflight.ts";
+import { formatPreflight, HOLD_BUDGET_FIX, preflight, type PreflightResult } from "./preflight.ts";
 import { contentId, DEBUG_LOG, prepareTestProfile, profileFolder } from "./profile.ts";
 import { RUN_LOG_FILE, RUN_SUMMARY_VERSION, startRunRecord, writeRunSummary, type RepoState, type RunSummary, type RunTier } from "./run-record.ts";
 import type { RunnerSettings } from "./settings.ts";
@@ -64,8 +64,11 @@ export async function tierRun(settings: RunnerSettings, tier: TierChoice, option
 /** The tier a run names, and with `only` the ids of a partial run's selection. */
 export type TierChoice = { name: string; only?: string[] };
 
-/** What a tier run needs from preflight's `tests.xml`. `partial`: the selection is `--only`'s, not the whole tier. */
-type TierPlan = { plan: TestPlan; tier: DeclaredTier; selection: string[]; partial: boolean };
+/**
+ * What a tier run needs from preflight's `tests.xml`. `partial`: the selection is `--only`'s, not the whole tier.
+ * The kill limit and hold estimate (ms) cover the selected tests only.
+ */
+type TierPlan = { plan: TestPlan; tier: DeclaredTier; selection: string[]; partial: boolean; killLimit: number; holdEstimate: number };
 
 /**
  * The shared flow. Inside the lock hold it copies the debug log into a new
@@ -81,6 +84,7 @@ async function inGameRun(settings: RunnerSettings, options: InGameRunOptions, ch
   const lock = await takeGameLock(settings.install, { what, settings: settings.lock, env: options.env, cwd: options.cwd, log });
   const heldAt = performance.now();
   const interrupts = catchInterrupts(log);
+  let budget: number | undefined;
   try {
     let run: Run;
     try {
@@ -90,6 +94,8 @@ async function inGameRun(settings: RunnerSettings, options: InGameRunOptions, ch
         return EXIT.couldNotRun;
       }
       const tier = choice && tierPlan(checked, choice);
+      if (tier && tier.tier.hold !== "long") budget = checked.holdBudget;
+      if (tier) log(formatEstimates(tier, checked.holdBudget!));
       const leftover = checked.leftoverDeploy && undoLeftoverDeploy(settings.install, log);
       if (interrupts.signal) return EXIT.couldNotRun;
       const profile = profileFolder(settings.profileRoot!, settings.profileId);
@@ -105,8 +111,6 @@ async function inGameRun(settings: RunnerSettings, options: InGameRunOptions, ch
         if (interrupts.signal) return EXIT.couldNotRun;
         const env = { ...options.env, ...lock.childEnv(options.env) };
         const times = timings(options.env);
-        const limit = tier && killLimit(tier.plan, tier.tier, tier.selection);
-        if (tier) log(formatTierEstimate(tier, limit!, checked.holdBudget!));
         const launched = await launchAndWait({
           side: checked.side,
           settings,
@@ -115,7 +119,7 @@ async function inGameRun(settings: RunnerSettings, options: InGameRunOptions, ch
           interrupts,
           log,
           timings: times,
-          ...(tier && { watch: { marker: tier.plan.marker, killLimit: times.killLimit ?? limit! } }),
+          ...(tier && { watch: { marker: tier.plan.marker, killLimit: times.killLimit ?? tier.killLimit } }),
         });
         run = { ...launched, record: startRunRecord(settings.runArchive, stack.top, launched.runId, join(profile, DEBUG_LOG)) };
         if (tier) run.tier = tier;
@@ -128,7 +132,12 @@ async function inGameRun(settings: RunnerSettings, options: InGameRunOptions, ch
       lock.release();
     }
     const hold = Math.round(performance.now() - heldAt);
-    return await finishRecord(settings, stack, run, hold, options);
+    const exit = await finishRecord(settings, stack, run, hold, options);
+    // The budget only warns: never a refusal, never another exit code. Manual runs and hold="long" tiers have none.
+    if (budget !== undefined && hold > budget) {
+      log(`Warning: this run held the game lock ${formatDuration(hold)}, over the ${formatDuration(budget)} budget (X4_GAME_LOCK_BUDGET). ${HOLD_BUDGET_FIX}`);
+    }
+    return exit;
   } finally {
     interrupts.reraise();
   }
@@ -143,14 +152,29 @@ function tierPlan(checked: PreflightResult, { name, only }: TierChoice): TierPla
   const ids = tierTests(plan, tier).map((t) => t.id);
   const unknown = only?.find((id) => !ids.includes(id));
   if (unknown !== undefined) throw new CouldNotRun(`No test ${JSON.stringify(unknown)} in tier ${name}: --only takes ids of the tier's tests (${ids.join(", ")})`);
-  return { plan, tier, selection: only ? ids.filter((id) => only.includes(id)) : ids, partial: only !== undefined };
+  const selection = only ? ids.filter((id) => only.includes(id)) : ids;
+  return {
+    plan,
+    tier,
+    selection,
+    partial: only !== undefined,
+    killLimit: killLimit(plan, tier, selection),
+    holdEstimate: holdEstimate(plan, tier, selection),
+  };
 }
 
-/** The run's kill limit and hold estimate against the budget, and for a partial run how much of the tier it runs. */
-function formatTierEstimate({ plan, tier, selection, partial }: TierPlan, limit: number, budget: number): string {
-  const estimate = holdEstimate(plan, tier, selection);
-  const against = tier.hold === "long" ? ` (hold="long": no budget)` : ` of the ${formatDuration(budget)} budget`;
-  return `Kill limit ${formatDuration(limit)}, hold estimate ${formatDuration(estimate)}${against}${partial ? ` (${ofTier({ plan, tier, selection })})` : ""}`;
+/**
+ * The run's kill limit and hold estimate against the budget, and for a partial run how much of the tier it runs;
+ * then a warning when the estimate is over the budget, unless the tier is `hold="long"`.
+ */
+function formatEstimates(run: TierPlan, budget: number): string {
+  const long = run.tier.hold === "long";
+  const against = long ? ` (hold="long": no budget)` : ` of the ${formatDuration(budget)} budget`;
+  const lines = [`Kill limit ${formatDuration(run.killLimit)}, hold estimate ${formatDuration(run.holdEstimate)}${against}${run.partial ? ` (${ofTier(run)})` : ""}`];
+  if (!long && run.holdEstimate > budget) {
+    lines.push(`Warning: the hold estimate, ${formatDuration(run.holdEstimate)}, is over the ${formatDuration(budget)} budget (X4_GAME_LOCK_BUDGET). ${HOLD_BUDGET_FIX}`);
+  }
+  return lines.join("\n");
 }
 
 /** `"1 of tier fast's 2 tests"`. */
