@@ -66,6 +66,15 @@ export type BuildIdIndexOptions = {
 export const CHECK_REPORT_SCHEMA: Record<string, unknown>;
 
 // @public
+export function checkGameTests(options: CheckGameTestsOptions): Promise<LogCheckReport>;
+
+// @public (undocumented)
+export type CheckGameTestsOptions = ResolveConfigOptions & JudgeGameTestsOptions & {
+    cwd: string;
+    path?: string;
+};
+
+// @public
 export function checkLog(options: CheckLogOptions): Promise<LogCheckReport>;
 
 // @public (undocumented)
@@ -80,7 +89,7 @@ export type CheckLogOptions = ResolveConfigOptions & Omit<JudgeLogOptions, "stac
 };
 
 // @public
-export type CheckName = "patches" | "log" | "references" | (string & {});
+export type CheckName = "patches" | "log" | "references" | "game-tests" | (string & {});
 
 // @public
 export function checkPatches(options: CheckPatchesOptions): Promise<CheckReport>;
@@ -319,10 +328,21 @@ export type FindingSubject = {
     reference: Reference;
     idKind: IdKindName;
     languages?: string[];
+} | {
+    kind: "test";
+    id: string;
+    result?: TestResult;
+    detail: string;
+    line?: number;
+} | {
+    kind: "run";
+    problem?: RunProblem;
+    detail: string;
+    line?: number;
 };
 
 // @public
-export type FindingWhy = "not-judged-layer" | "if-false" | "silent" | "identical" | "lint" | (string & {});
+export type FindingWhy = "not-judged-layer" | "if-false" | "silent" | "identical" | "lint" | "run-info" | "test-info" | (string & {});
 
 // @public
 export function formatReport(report: CheckReport, options?: FormatReportOptions): string;
@@ -372,7 +392,25 @@ export type IdKindMatch = {
 export type IdKindName = "macro" | "component" | "ware" | "faction" | "loadout" | "job" | "md-script" | "md-cue" | "aiscript" | "text" | (string & {});
 
 // @public
+export function inGameRunPassed(run: InGameRunReports): boolean;
+
+// @public
+export type InGameRunReports = {
+    log: CheckReport;
+    gameTests: CheckReport;
+    partial: boolean;
+};
+
+// @public
 export function isModkitError<C extends ModkitErrorCode>(error: unknown, code?: C): error is ModkitError<C>;
+
+// @public
+export function judgeGameTests(lines: LogLine[], options: JudgeGameTestsOptions): CheckReport;
+
+// @public (undocumented)
+export type JudgeGameTestsOptions = {
+    marker: string;
+};
 
 // @public
 export function judgeLog(lines: LogLine[], allowlist: Allowlist, options?: JudgeLogOptions): CheckReport;
@@ -872,6 +910,9 @@ export type ResolveStackOptions = {
 export type RuleStatus = "verified" | "documented" | "inferred";
 
 // @public
+export type RunProblem = "no-run-start" | "no-run-end" | "missing-results" | (string & {});
+
+// @public
 export function schema(stack: Stack, query: SchemaQuery): Promise<SchemaResult>;
 
 // @public
@@ -980,6 +1021,9 @@ export type StackSummary = {
 
 // @public (undocumented)
 export function summarizeStack(stack: Stack): StackSummary;
+
+// @public
+export type TestResult = "PASS" | "FAIL" | "SKIP" | (string & {});
 
 // @public
 export type TextEntry = {

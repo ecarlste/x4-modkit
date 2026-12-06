@@ -14,6 +14,17 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - `IdKind.ignoreCase`: the kind's ids match without case. Set on `macro` only, the one kind the base game
   references in another case (8.00 + DLC: 689 references such as md/'s `cluster_23_macro` for
   `Cluster_23_macro`; no other kind has any).
+- A fourth check, `game-tests`: `checkGameTests(opts)` reads a debug log (`path`, else `X4_LOG`) and
+  `judgeGameTests(lines, { marker })` judges the harness log grammar purely. A `FAIL` (or any result other
+  than `PASS` and `SKIP`) is `unallowed`; `PASS` and `SKIP` are `info`; `run info` and `test <id>: info`
+  lines are `info` (`why` `run-info`, `test-info`). A test that started and never reported, a missing
+  `run start` or `run end`, and fewer test results than `run start` announced are `unallowed`. Test results
+  are not allowlistable. `inGameRunPassed({ log, gameTests, partial })` is the in-game run pass rule: both
+  checks pass and the run is not a partial run.
+- Open-enum values: `CheckReport.check` `game-tests`; `Finding.subject.kind` `test`
+  (`{ kind: "test", id, result?, detail, line? }`) and `run` (`{ kind: "run", problem?, detail, line? }`,
+  `problem` one of `no-run-start`, `no-run-end`, `missing-results`); `Finding.why` `run-info` and
+  `test-info`. `formatReport` renders them.
 
 ### Fixed
 
