@@ -53,6 +53,7 @@ Each tool is `packages/mcp/src/tools/<name>.ts` exporting `register…Tool(serve
 - **Settings:** `resolveSettings(cwd)` (`settings.ts`) reads core's `runnerKeys` and applies the runner's defaults: `X4_EXE`, `X4_PROFILE_ROOT` (Documents from the registry, through interop on WSL: `windows.ts`), `X4_TEST_PROFILE_ID` (`DEFAULT_TEST_PROFILE_ID`) and `X4_RUN_ARCHIVE`.
 - **Process seam:** `process.ts`. `planLaunch(exe, host)` returns a `ProcessSide` (`running`, `launch`, `kill`) or a refusal. A Windows executable (`MZ`) gets the Windows side (`tasklist`/`taskkill`, `.exe` through interop on WSL) and is refused on plain POSIX; anything else gets the POSIX side, which exists for the fake game and sees only processes of that very exe.
 - **Preflight:** `preflight(settings)` (`preflight.ts`) only looks, collecting every refusal; `formatPreflight` renders it.
+- **Game lock:** `game-lock.ts`, pirates' protocol unchanged (contract). `takeGameLock(install, { what, settings, env, cwd, log })` joins the line and resolves to a `GameLock` once held; hold it with `await using`. It throws `CouldNotRun` past `X4_GAME_LOCK_WAIT`. Pass `lock.childEnv(env)` to a child process (the token, plus `WSLENV`) so a tool it starts shares the hold. `describeGameLock` is the `lock` command. Settings are `settings.lock` (seconds).
 
 ## Plugin skills, agents and evals
 

@@ -328,6 +328,16 @@ describe("the game lock", () => {
     expect(readFileSync(s.lock, "utf8")).toBe("");
     expect(tickets(s.queue)).toEqual([]);
   });
+
+  test("refuses a lock setting that isn't seconds with exit 2", async () => {
+    await using s = await setup();
+
+    const result = runner(["preflight"], { cwd: s.cwd.path, env: { ...s.env, X4_GAME_LOCK_WAIT: "5min" } });
+
+    expect(result.code).toBe(2);
+    expect(result.stderr).toContain('X4_GAME_LOCK_WAIT takes seconds, not "5min"');
+    expect(tickets(s.queue)).toEqual([]);
+  });
 });
 
 function escape(text: string): string {
