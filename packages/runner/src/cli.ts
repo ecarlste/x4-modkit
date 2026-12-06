@@ -17,19 +17,35 @@ const USAGE = `Usage: x4-mod-runner <command>
 
 Commands:
   preflight   Take the game lock, check whether a run could start, and report the install, profile and any leftover deploy.
-  run --tier <name> [--only <ids>]
+  run --tier <name> [--only <ids>] [<output>]
               Take the game lock, deploy the mod, its test extension and the harness, launch the game on the tier's gamestart and let
               the harness run the tier's tests; then clean up and judge the record with the log and game-tests checks. --only runs
               just those of the tier's tests (comma-separated ids): a partial run, which never passes as the tier's run.
-  manual [--json]
+  manual [<output>]
               Take the game lock, deploy the mod (and its test extension) and launch the game in the test profile without the harness;
-              when you quit, clean up, check the log and leave a run record. --json prints the record's summary.
+              when you quit, clean up, check the log and leave a run record.
   attach <run-id> --result pass|fail [--note <text>]
               Write your verdict on a manual run into its run record's summary.
   clean       Take the game lock and undo a leftover deploy a dead run left in the install, saying what it did.
   lock        Show who holds the game lock and who is waiting in line.
 
+Output of run and manual (readable progress and result by default):
+  --json             Print the run record's summary (schemas/run-summary.schema.json) instead of the readable result.
+  --junit <path>     Also write the record as JUnit XML: a test case per game test, the end reason and the log check.
+  --markdown <path>  Also write the record as Markdown: the verdict, end reason, failed tests and unallowed log lines.
+
 Exit codes: 0 passed, 1 tests or the log failed, 2 couldn't run.`;
+
+/** The output flags of an in-game run (`run`, `manual`). */
+const OUTPUT_OPTIONS = { json: { type: "boolean" }, junit: { type: "string" }, markdown: { type: "string" } } as const;
+
+function outputOptions(values: { json?: boolean; junit?: string; markdown?: string }) {
+  return {
+    json: values.json ?? false,
+    ...(values.junit !== undefined && { junit: values.junit }),
+    ...(values.markdown !== undefined && { markdown: values.markdown }),
+  };
+}
 
 /** Runs one CLI invocation and returns its exit code. */
 export async function main(argv: string[], io: CliIo): Promise<number> {
@@ -54,19 +70,19 @@ export async function main(argv: string[], io: CliIo): Promise<number> {
       return result.refusals.length ? EXIT.couldNotRun : EXIT.passed;
     }
     if (command === "run") {
-      const { values } = parseArgs({ args: rest, options: { tier: { type: "string" }, only: { type: "string", multiple: true } }, strict: true });
+      const { values } = parseArgs({ args: rest, options: { tier: { type: "string" }, only: { type: "string", multiple: true }, ...OUTPUT_OPTIONS }, strict: true });
       if (values.tier === undefined) {
         throw new CouldNotRun(values.only ? `--only needs --tier: x4-mod-runner run --tier <name> --only <ids>` : `run needs a tier: x4-mod-runner run --tier <name>`);
       }
       // Test ids never hold a comma, so `--only a,b` and `--only a --only b` both select a and b.
       const only = values.only?.flatMap((ids) => ids.split(",")).map((id) => id.trim());
       const settings = resolveSettings(io.cwd, { env: io.env });
-      return await tierRun(settings, { name: values.tier, ...(only && { only }) }, { cwd: io.cwd, env: io.env, out: io.out, log: io.err });
+      return await tierRun(settings, { name: values.tier, ...(only && { only }) }, { cwd: io.cwd, env: io.env, out: io.out, log: io.err, ...outputOptions(values) });
     }
     if (command === "manual") {
-      const { values } = parseArgs({ args: rest, options: { json: { type: "boolean" } }, strict: true });
+      const { values } = parseArgs({ args: rest, options: OUTPUT_OPTIONS, strict: true });
       const settings = resolveSettings(io.cwd, { env: io.env });
-      return await manualRun(settings, { cwd: io.cwd, env: io.env, out: io.out, log: io.err, json: values.json ?? false });
+      return await manualRun(settings, { cwd: io.cwd, env: io.env, out: io.out, log: io.err, ...outputOptions(values) });
     }
     if (command === "attach") {
       const { values, positionals } = parseArgs({

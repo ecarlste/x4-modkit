@@ -2,6 +2,7 @@ import { spawnSync } from "node:child_process";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { mkdir, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
+import { parse as parseJUnit, type TestSuites } from "junit2json";
 import { describe, expect, test } from "vitest";
 import type { FakeGameStep } from "./fake-game/script.ts";
 import { runner, startRunner, until } from "./helpers.ts";
@@ -190,6 +191,22 @@ describe("manual", () => {
 
     expect(result.code).toBe(0);
     expect(JSON.parse(result.stdout)).toEqual(readSummary(join(s.archive, "mymod", "20261205-140322")));
+  });
+
+  test("--junit and --markdown render the record's log check, with no game tests", async () => {
+    await using s = await setup();
+    const game = await s.script({}, ["[=ERROR=] 2.00 Error in AI script order.mymod: something"]);
+
+    const result = runner(["manual", "--junit", "junit.xml", "--markdown", "report.md"], { cwd: s.cwd.path, env: { ...s.env, X4_FAKE_GAME_SCRIPT: game.path } });
+
+    expect(result.code).toBe(1);
+    const junit = (await parseJUnit(readFileSync(join(s.cwd.path, "junit.xml"), "utf8"))) as TestSuites;
+    expect(junit.testsuite!.map((suite) => suite.name)).toEqual(["run"]);
+    expect(junit.testsuite![0]!.testcase!.map((c) => c.name)).toEqual(["end reason", "log"]);
+    expect(junit.testsuite![0]!.testcase![1]!.failure![0]!.inner).toContain("Error in AI script order.mymod: something");
+    const markdown = readFileSync(join(s.cwd.path, "report.md"), "utf8");
+    expect(markdown).toMatch(/^### .*FAILED \(manual run\)/);
+    expect(markdown).toContain("Error in AI script order.mymod: something");
   });
 
   test.each<[string, FakeGameStep, object]>([

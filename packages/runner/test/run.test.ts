@@ -1,12 +1,13 @@
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { mkdir, writeFile } from "node:fs/promises";
 import { join, relative } from "node:path";
+import { parse as parseJUnit, type TestCase, type TestSuites } from "junit2json";
 import { SaxesParser } from "saxes";
 import { describe, expect, test } from "vitest";
 import { contentXml } from "x4-modkit/testing";
 import { runner } from "./helpers.ts";
 import type { FakeGameStep } from "./fake-game/script.ts";
-import { LOG_HEADER, readSummary, setup } from "./run-setup.ts";
+import { LOG_HEADER, parseSummary, readSummary, setup } from "./run-setup.ts";
 
 const MARKER = "[mymod-test]";
 const HARNESS_SOURCE = join(import.meta.dirname, "../harness/x4modkit_harness");
@@ -231,10 +232,10 @@ describe("run --tier", () => {
   });
 
   /** Runs `fast` with these steps after the log's header and fast timings; returns the result and the record's summary. */
-  async function endedRun(s: Awaited<ReturnType<typeof runSetup>>, steps: FakeGameStep[], timings: object = {}) {
+  async function endedRun(s: Awaited<ReturnType<typeof runSetup>>, steps: FakeGameStep[], timings: object = {}, args: string[] = []) {
     const game = await s.script({ steps: [{ log: LOG_HEADER }, ...steps] });
     const env = { ...s.env, X4_FAKE_GAME_SCRIPT: game.path, X4_MOD_RUNNER_TIMINGS: JSON.stringify({ poll: 50, killLimit: 8000, ...timings }) };
-    const result = runner(["run", "--tier", "fast"], { cwd: s.cwd.path, env });
+    const result = runner(["run", "--tier", "fast", ...args], { cwd: s.cwd.path, env });
     const [runId] = readdirSync(join(s.archive, "mymod"));
     return { game, result, summary: readSummary(join(s.archive, "mymod", runId!)) };
   }
@@ -267,6 +268,31 @@ describe("run --tier", () => {
     expect(summary.hint).toBeUndefined();
     expect(result.stdout).toContain(`End reason: ${endReason}\n`);
     expectCleanedUp(s, game.started().pid);
+  });
+
+  test.each([
+    ["player-died", "[General] 50.00 Game Over - Player has died"],
+    ["restarted", "[Init   ] 50.00 Starting new game using gamestart 'mymod_test_start' in 8.00 (590967)"],
+  ])("--junit and --markdown fail the end reason %s, with no hint", async (endReason, line) => {
+    await using s = await runSetup();
+    const steps = [
+      { log: "[Init   ] 0.00 Starting new game using gamestart 'mymod_test_start' in 8.00 (590967)" },
+      { log: harness(40, "run start: 2 tests") },
+      { log: line },
+      { hang: true as const },
+    ];
+
+    const { result } = await endedRun(s, steps, {}, ["--junit", "junit.xml", "--markdown", "game.md"]);
+
+    expect(result.code).toBe(1);
+    const parsed = (await parseJUnit(readFileSync(join(s.cwd.path, "junit.xml"), "utf8"))) as TestSuites;
+    const run = parsed.testsuite!.find((suite) => suite.name === "run")!;
+    const failure = run.testcase!.find((c: TestCase) => c.name === "end reason")!.failure![0]!;
+    expect(failure.message).toBe(endReason);
+    expect(failure.inner).toBe(endReason);
+    const text = readFileSync(join(s.cwd.path, "game.md"), "utf8");
+    expect(text).toMatch(/^### .*FAILED/);
+    expect(text).toContain(`End reason: **${endReason}**\n`);
   });
 
   test("a game that quits before the run's end ends exited-early with the Steam hint, exit 1", async () => {
@@ -386,5 +412,177 @@ describe("run --tier", () => {
     expect(deployedMd).toContain(`<set_value name="$timing" exact="'real'"/>`);
     expect(deployedMd).toContain(`$cue = md.MyMod_Tests.Slow, $speed = 'seta', $limit = null, $limittext = null,`);
     expect(readSummary(join(s.archive, "mymod", "20261205-140322")).tier).toEqual({ name: "full", gamestart: "mymod_full_start", timing: "real" });
+  });
+});
+
+describe("run --json", () => {
+  test.each([
+    ["passing", fastRun("PASS: ok", "PASS: ok"), 0, { endReason: "normal", checks: { gameTests: { status: "pass" } } }],
+    ["failing", fastRun("PASS: ok", "FAIL: the ship got away"), 1, { endReason: "normal", checks: { gameTests: { status: "fail" } } }],
+    ["couldn't run (no log)", undefined, 2, { endReason: "exited-early", hint: expect.stringContaining("hands the launch to Steam"), checks: { log: { status: "not-checked" }, gameTests: { status: "not-checked" } } }],
+  ])("prints the record's summary, valid against its schema, for a %s run", async (_, lines, code, expected) => {
+    await using s = await runSetup();
+    const game = lines ? await s.script({}, lines) : await s.script({ steps: [] });
+
+    const result = runner(["run", "--tier", "fast", "--json"], { cwd: s.cwd.path, env: { ...s.env, X4_FAKE_GAME_SCRIPT: game.path } });
+
+    expect(result.code).toBe(code);
+    const summary = parseSummary(result.stdout);
+    expect(summary).toMatchObject({ kind: "run", ...expected });
+    const [runId] = readdirSync(join(s.archive, "mymod"));
+    expect(summary).toEqual(readSummary(join(s.archive, "mymod", runId!)));
+  });
+
+  test("prints nothing on stdout when the run can't start, saying why on stderr", async () => {
+    await using s = await runSetup();
+    const game = await s.script({}, fastRun("PASS: ok", "PASS: ok"));
+
+    const result = runner(["run", "--tier", "nightly", "--json"], { cwd: s.cwd.path, env: { ...s.env, X4_FAKE_GAME_SCRIPT: game.path } });
+
+    expect(result.code).toBe(2);
+    expect(result.stdout).toBe("");
+    expect(result.stderr).toContain('No tier "nightly"');
+  });
+});
+
+describe("run --junit", () => {
+  test("writes one test case per game test, FAIL as a failure and SKIP as skipped, plus the unallowed log lines", async () => {
+    await using s = await runSetup();
+    const game = await s.script({}, [
+      harness(40, "run start: 2 tests"),
+      harness(41, "test board filled: start"),
+      harness(41.5, "test board filled: info: 2 pirates spawned"),
+      harness(42, "test board filled: SKIP: no bounty board <here> & now"),
+      harness(45, "test capture: start"),
+      harness(46, "test capture: FAIL: the ship got away"),
+      harness(49, "run end: 0 passed, 1 failed, 1 skipped"),
+      "[=ERROR=] 50.00 Error in MD cue md.MyMod.Setup: something",
+    ]);
+    const junit = join(s.cwd.path, "reports", "game", "junit.xml");
+
+    const result = runner(["run", "--tier", "fast", "--junit", junit], { cwd: s.cwd.path, env: { ...s.env, X4_FAKE_GAME_SCRIPT: game.path } });
+
+    expect(result.code).toBe(1);
+    const parsed = (await parseJUnit(readFileSync(junit, "utf8"))) as TestSuites;
+    const [games, run] = parsed.testsuite!;
+    expect(games).toMatchObject({ name: "game-tests", tests: 2, failures: 1, skipped: 1, errors: 0 });
+    expect(games!.testcase).toEqual([
+      expect.objectContaining({ name: "board filled", skipped: [{ message: "no bounty board <here> & now" }], "system-out": [expect.stringContaining("2 pirates spawned")] }),
+      expect.objectContaining({ name: "capture", failure: [expect.objectContaining({ message: "the ship got away" })] }),
+    ]);
+    expect(run).toMatchObject({ name: "run", failures: 1 });
+    const log = run!.testcase!.find((c: TestCase) => c.name === "log")!;
+    expect(log.failure![0]!.inner).toContain("Error in MD cue md.MyMod.Setup: something");
+    expect(run!.testcase!.find((c: TestCase) => c.name === "end reason")).not.toHaveProperty("failure");
+  });
+
+  test("fails a test that never reported, the end reason and the harness's missing run end on a run killed past its kill limit", async () => {
+    await using s = await runSetup();
+    const game = await s.script({ steps: [{ log: LOG_HEADER }, { log: harness(40, "run start: 2 tests") }, { log: harness(41, "test board filled: start") }, { hang: true }] });
+    const env = { ...s.env, X4_FAKE_GAME_SCRIPT: game.path, X4_MOD_RUNNER_TIMINGS: JSON.stringify({ poll: 50, killLimit: 1000 }) };
+
+    const result = runner(["run", "--tier", "fast", "--junit", "junit.xml"], { cwd: s.cwd.path, env });
+
+    expect(result.code).toBe(1);
+    const parsed = (await parseJUnit(readFileSync(join(s.cwd.path, "junit.xml"), "utf8"))) as TestSuites;
+    const [games, run] = parsed.testsuite!;
+    expect(games!.testcase).toEqual([expect.objectContaining({ name: "board filled", failure: [expect.objectContaining({ message: "started and never reported a test result" })] })]);
+    const byName = Object.fromEntries(run!.testcase!.map((c: TestCase) => [c.name, c]));
+    expect(byName["end reason"]!.failure![0]!.message).toBe("timeout");
+    expect(byName.harness!.failure![0]!.message).toContain("no run end line");
+    expect(byName.harness!.failure![0]!.message).toContain("0 of 2 announced test results");
+  });
+
+  test("makes a check that couldn't run an error", async () => {
+    await using s = await runSetup();
+    const game = await s.script({ steps: [] });
+
+    const result = runner(["run", "--tier", "fast", "--junit", "junit.xml"], { cwd: s.cwd.path, env: { ...s.env, X4_FAKE_GAME_SCRIPT: game.path } });
+
+    expect(result.code).toBe(2);
+    const parsed = (await parseJUnit(readFileSync(join(s.cwd.path, "junit.xml"), "utf8"))) as TestSuites;
+    expect(parsed).toMatchObject({ errors: 2 });
+    const run = parsed.testsuite!.find((suite) => suite.name === "run")!;
+    expect(run.testcase!.find((c: TestCase) => c.name === "log")!.error![0]!.message).toBe("log check not checked");
+    const endReason = run.testcase!.find((c: TestCase) => c.name === "end reason")!.failure![0]!;
+    expect(endReason.message).toBe("exited-early");
+    expect(endReason.inner).toContain("hands the launch to Steam");
+  });
+});
+
+describe("run --markdown", () => {
+  test("shows the verdict, the end reason, the failed tests with their details and the unallowed log lines", async () => {
+    await using s = await runSetup();
+    const game = await s.script({}, [
+      harness(40, "run start: 2 tests"),
+      harness(41, "test board filled: start"),
+      harness(42, "test board filled: PASS: 3 bounties"),
+      harness(45, "test capture: start"),
+      harness(45.5, "test capture: info: victim hull 12% | owner none"),
+      harness(46, "test capture: FAIL: limit 2min passed"),
+      harness(49, "run end: 1 passed, 1 failed, 0 skipped"),
+      "[=ERROR=] 50.00 Error in MD cue md.MyMod.Setup: something",
+    ]);
+    const markdown = join(s.cwd.path, "reports", "game.md");
+
+    const result = runner(["run", "--tier", "fast", "--markdown", "reports/game.md"], { cwd: s.cwd.path, env: { ...s.env, X4_FAKE_GAME_SCRIPT: game.path } });
+
+    expect(result.code).toBe(1);
+    const text = readFileSync(markdown, "utf8");
+    expect(text).toMatch(/^### .*FAILED/);
+    expect(text).toContain("End reason: **normal**");
+    const failed = text.slice(text.indexOf("Failed tests"));
+    expect(failed).toContain("`capture`");
+    expect(failed).toContain("limit 2min passed");
+    expect(failed).toContain("victim hull 12% | owner none");
+    expect(failed).not.toContain("`board filled`");
+    expect(text.slice(text.indexOf("Unallowed log lines"))).toContain("[=ERROR=] 50.00 Error in MD cue md.MyMod.Setup: something");
+  });
+
+  test("a passing run says it passed, with no failed tests or log lines", async () => {
+    await using s = await runSetup();
+    const game = await s.script({}, fastRun("PASS: 3 bounties", "PASS: captured"));
+
+    const result = runner(["run", "--tier", "fast", "--markdown", "game.md"], { cwd: s.cwd.path, env: { ...s.env, X4_FAKE_GAME_SCRIPT: game.path } });
+
+    expect(result.code).toBe(0);
+    const text = readFileSync(join(s.cwd.path, "game.md"), "utf8");
+    expect(text).toMatch(/^### .*passed/);
+    expect(text).toContain("| `capture` | PASS | captured |");
+    expect(text).not.toContain("Failed tests");
+    expect(text).not.toContain("Unallowed log lines");
+  });
+
+  test("a partial run whose tests passed says so, never that the tier passed", async () => {
+    await using s = await runSetup();
+    const game = await s.script({}, [
+      harness(40, "run start: 2 tests"),
+      harness(41, "test board filled: start"),
+      harness(42, "test board filled: PASS: 3 bounties"),
+      harness(45, "test capture: SKIP: not selected"),
+      harness(49, "run end: 1 passed, 0 failed, 1 skipped"),
+    ]);
+
+    const result = runner(["run", "--tier", "fast", "--only", "board filled", "--markdown", "game.md"], { cwd: s.cwd.path, env: { ...s.env, X4_FAKE_GAME_SCRIPT: game.path } });
+
+    expect(result.code).toBe(1);
+    const text = readFileSync(join(s.cwd.path, "game.md"), "utf8");
+    expect(text).toMatch(/^### Game tests: selected tests passed \(partial run/);
+    expect(text).toContain("Partial run of `board filled`: it never passes as the tier's run.");
+    expect(text).not.toContain("FAILED");
+  });
+
+  test("a run that couldn't launch says so, with the end reason's hint", async () => {
+    await using s = await runSetup();
+    const game = await s.script({ steps: [{ hang: true }] });
+    const env = { ...s.env, X4_FAKE_GAME_SCRIPT: game.path, X4_MOD_RUNNER_TIMINGS: JSON.stringify({ poll: 50, launchLog: 500 }) };
+
+    const result = runner(["run", "--tier", "fast", "--markdown", "game.md"], { cwd: s.cwd.path, env });
+
+    expect(result.code).toBe(2);
+    const text = readFileSync(join(s.cwd.path, "game.md"), "utf8");
+    expect(text).toMatch(/^### .*couldn't run/);
+    expect(text).toContain("End reason: **launch-failed**");
+    expect(text).toContain("hands the launch to Steam");
   });
 });

@@ -34,6 +34,7 @@
     "x4-modkit": "1.0.0"
   },
   "devDependencies": {
+    "junit2json": "^4.0.0",
     "zod": "^4.6.7"
   }
 }
