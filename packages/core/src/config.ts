@@ -4,8 +4,24 @@ import { parseEnv } from "node:util";
 import { ModkitError } from "./errors.ts";
 import { currentPathHost, toNativePath, type PathHost } from "./paths.ts";
 
-/** The keys of `x4.env`. Their names and precedence are contract. */
-export const CONFIG_KEYS = ["X4_PATH", "X4_MOD_PATH", "X4_LOG"] as const;
+/**
+ * The keys of `x4.env`. Their names and precedence are contract. The runner's
+ * keys (`X4_EXE` on) are resolved here but never defaulted: `x4-mod-runner`
+ * owns their defaults.
+ */
+export const CONFIG_KEYS = [
+  "X4_PATH",
+  "X4_MOD_PATH",
+  "X4_LOG",
+  "X4_EXE",
+  "X4_PROFILE_ROOT",
+  "X4_TEST_PROFILE_ID",
+  "X4_RUN_ARCHIVE",
+  "X4_GAME_LOCK_WAIT",
+  "X4_GAME_LOCK_STALE",
+  "X4_GAME_LOCK_POLL",
+  "X4_GAME_LOCK_BUDGET",
+] as const;
 export type ConfigKey = (typeof CONFIG_KEYS)[number];
 
 /** The config file name looked for in the repo. */
