@@ -5,6 +5,7 @@
 import { LOG_CHECK_REPORT_SCHEMA } from "x4-modkit";
 import { openEnum } from "x4-modkit/zod";
 import { z } from "zod";
+import type { CleanupReport } from "../src/deploy.ts";
 import type { HumanResult, RepoState, RunSummary } from "../src/run-record.ts";
 import { RUN_SUMMARY_VERSION } from "../src/run-record.ts";
 
@@ -16,6 +17,14 @@ const _repoState: SameType<z.infer<typeof repoState>, RepoState> = true;
 
 const humanResult = z.object({ result: z.enum(["pass", "fail"]), note: z.string().optional(), at: z.string() });
 const _humanResult: SameType<z.infer<typeof humanResult>, HumanResult> = true;
+
+const cleanupReport = z.object({
+  runId: z.string().optional(),
+  removed: z.array(z.string()),
+  restored: z.array(z.string()),
+  leftAlone: z.array(z.string()),
+});
+const _cleanupReport: SameType<z.infer<typeof cleanupReport>, CleanupReport> = true;
 
 /** Stand-ins for the parts core's schemas describe; replaced by those schemas below. */
 const fromCore = z.object({});
@@ -34,6 +43,7 @@ const runSummary = z.object({
   started: z.string(),
   ended: z.string(),
   hold: z.number().int().nonnegative(),
+  leftoverDeploy: cleanupReport.optional(),
   humanResult: humanResult.optional(),
   checks: z.object({ log: fromCore }),
 });

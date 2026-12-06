@@ -4,7 +4,7 @@ import { existsSync } from "node:fs";
 import { join } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
 import { checkLog, formatReport, isModkitError, readLog, requireConfigKey, resolveConfig, resolveStack, summarizeStack, type Stack } from "x4-modkit";
-import { deploy, formatCleanup } from "./deploy.ts";
+import { cleanUpLeftoverDeploy, deploy, formatCleanup, type CleanupReport } from "./deploy.ts";
 import { formatDuration } from "./duration.ts";
 import { CouldNotRun, EXIT } from "./exit-codes.ts";
 import { takeGameLock } from "./game-lock.ts";
@@ -75,6 +75,7 @@ export async function manualRun(settings: RunnerSettings, options: ManualRunOpti
         log(formatPreflight(checked));
         return EXIT.couldNotRun;
       }
+      const leftover = checked.leftoverDeploy && undoLeftoverDeploy(settings.install, log);
       if (interrupts.signal) return EXIT.couldNotRun;
       const profile = profileFolder(settings.profileRoot!, settings.profileId);
       prepareTestProfile(profile, stack);
@@ -87,6 +88,7 @@ export async function manualRun(settings: RunnerSettings, options: ManualRunOpti
         run = await launchAndWait(checked.side, settings, join(profile, DEBUG_LOG), env, interrupts, log);
         run.record = startRunRecord(settings.runArchive, stack.top, run.runId, join(profile, DEBUG_LOG));
         if (repo) run.repo = repo;
+        if (leftover) run.leftoverDeploy = leftover;
       } finally {
         log(`Cleaned up the deploy:\n${formatCleanup(deployed.cleanup())}`);
       }
@@ -110,6 +112,7 @@ type Launched = {
   runId: string;
   record?: { folder: string; runId: string };
   repo?: RepoState;
+  leftoverDeploy?: CleanupReport;
 };
 
 /**
@@ -175,6 +178,7 @@ async function finishRecord(settings: RunnerSettings, stack: Stack, run: Launche
     gameVersion: stack.gameVersion,
     endReason: run.endReason,
     ...(run.hint !== undefined && { hint: run.hint }),
+    ...(run.leftoverDeploy && { leftoverDeploy: run.leftoverDeploy }),
     started: run.started.toISOString(),
     ended: run.ended.toISOString(),
     hold,
@@ -196,6 +200,13 @@ async function finishRecord(settings: RunnerSettings, stack: Stack, run: Launche
   }
   if (run.endReason !== "normal") return EXIT.couldNotRun;
   return report.status === "pass" ? EXIT.passed : report.status === "fail" ? EXIT.failed : EXIT.couldNotRun;
+}
+
+/** Undoes a dead run's deploy and says what it did. Hold the game lock, with no X4 running. */
+export function undoLeftoverDeploy(install: string, log: (text: string) => void): CleanupReport | undefined {
+  const report = cleanUpLeftoverDeploy(install);
+  if (report) log(`Undid a leftover deploy${report.runId ? ` (run ${report.runId})` : ""}:\n${formatCleanup(report)}`);
+  return report;
 }
 
 /** The stack of the mod under test (`X4_MOD_PATH`) on the install. */
