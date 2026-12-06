@@ -40,7 +40,7 @@ A blocking note means "fix this, or say why not, before the PR". Neither kind fa
 
 ## Report
 
-First one line per check, its verdict as the check returned it, never judged again: `check_patches: <status>, <n> unallowed` (plus the reason code when not checked), and the same for `check_references`. Name the unallowed findings' files and sels when there are any.
+First one line per check, its verdict as the check returned it, never judged again, with a pointer into its check report: `check_patches: <status>, <n> unallowed: <pointer>`, and the same for `check_references`. The pointer leads to the report's unallowed findings, each by the `<file>:<line>` and run id the report gives it, with its sel and outcome kind (a reference's id or text reference for `check_references`); `none unallowed` when there are none; and the reason code when the check didn't run.
 
 Then one line per review note, each in this shape:
 
