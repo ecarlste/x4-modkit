@@ -134,7 +134,8 @@
           "x-open-enum": [
             "patches",
             "log",
-            "references"
+            "references",
+            "game-tests"
           ]
         },
         "status": {
@@ -339,7 +340,9 @@
                           "op",
                           "lint",
                           "log",
-                          "reference"
+                          "reference",
+                          "test",
+                          "run"
                         ]
                       },
                       "outcome": {
@@ -502,7 +505,9 @@
                           "op",
                           "lint",
                           "log",
-                          "reference"
+                          "reference",
+                          "test",
+                          "run"
                         ]
                       },
                       "lint": {
@@ -603,7 +608,9 @@
                           "op",
                           "lint",
                           "log",
-                          "reference"
+                          "reference",
+                          "test",
+                          "run"
                         ]
                       },
                       "line": {
@@ -710,7 +717,9 @@
                           "op",
                           "lint",
                           "log",
-                          "reference"
+                          "reference",
+                          "test",
+                          "run"
                         ]
                       },
                       "reference": {
@@ -818,6 +827,86 @@
                       "idKind"
                     ],
                     "additionalProperties": false
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "kind": {
+                        "type": "string",
+                        "const": "test",
+                        "x-open-enum": [
+                          "op",
+                          "lint",
+                          "log",
+                          "reference",
+                          "test",
+                          "run"
+                        ]
+                      },
+                      "id": {
+                        "type": "string"
+                      },
+                      "result": {
+                        "type": "string",
+                        "x-open-enum": [
+                          "PASS",
+                          "FAIL",
+                          "SKIP"
+                        ]
+                      },
+                      "detail": {
+                        "type": "string"
+                      },
+                      "line": {
+                        "type": "integer",
+                        "minimum": -9007199254740991,
+                        "maximum": 9007199254740991
+                      }
+                    },
+                    "required": [
+                      "kind",
+                      "id",
+                      "detail"
+                    ],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "kind": {
+                        "type": "string",
+                        "const": "run",
+                        "x-open-enum": [
+                          "op",
+                          "lint",
+                          "log",
+                          "reference",
+                          "test",
+                          "run"
+                        ]
+                      },
+                      "problem": {
+                        "type": "string",
+                        "x-open-enum": [
+                          "no-run-start",
+                          "no-run-end",
+                          "missing-results"
+                        ]
+                      },
+                      "detail": {
+                        "type": "string"
+                      },
+                      "line": {
+                        "type": "integer",
+                        "minimum": -9007199254740991,
+                        "maximum": 9007199254740991
+                      }
+                    },
+                    "required": [
+                      "kind",
+                      "detail"
+                    ],
+                    "additionalProperties": false
                   }
                 ]
               },
@@ -849,7 +938,9 @@
                   "if-false",
                   "silent",
                   "identical",
-                  "lint"
+                  "lint",
+                  "run-info",
+                  "test-info"
                 ]
               },
               "runs": {
@@ -1155,7 +1246,8 @@
           "x-open-enum": [
             "patches",
             "log",
-            "references"
+            "references",
+            "game-tests"
           ]
         },
         "status": {
@@ -1360,7 +1452,9 @@
                           "op",
                           "lint",
                           "log",
-                          "reference"
+                          "reference",
+                          "test",
+                          "run"
                         ]
                       },
                       "outcome": {
@@ -1523,7 +1617,9 @@
                           "op",
                           "lint",
                           "log",
-                          "reference"
+                          "reference",
+                          "test",
+                          "run"
                         ]
                       },
                       "lint": {
@@ -1624,7 +1720,9 @@
                           "op",
                           "lint",
                           "log",
-                          "reference"
+                          "reference",
+                          "test",
+                          "run"
                         ]
                       },
                       "line": {
@@ -1731,7 +1829,9 @@
                           "op",
                           "lint",
                           "log",
-                          "reference"
+                          "reference",
+                          "test",
+                          "run"
                         ]
                       },
                       "reference": {
@@ -1839,6 +1939,86 @@
                       "idKind"
                     ],
                     "additionalProperties": false
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "kind": {
+                        "type": "string",
+                        "const": "test",
+                        "x-open-enum": [
+                          "op",
+                          "lint",
+                          "log",
+                          "reference",
+                          "test",
+                          "run"
+                        ]
+                      },
+                      "id": {
+                        "type": "string"
+                      },
+                      "result": {
+                        "type": "string",
+                        "x-open-enum": [
+                          "PASS",
+                          "FAIL",
+                          "SKIP"
+                        ]
+                      },
+                      "detail": {
+                        "type": "string"
+                      },
+                      "line": {
+                        "type": "integer",
+                        "minimum": -9007199254740991,
+                        "maximum": 9007199254740991
+                      }
+                    },
+                    "required": [
+                      "kind",
+                      "id",
+                      "detail"
+                    ],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "kind": {
+                        "type": "string",
+                        "const": "run",
+                        "x-open-enum": [
+                          "op",
+                          "lint",
+                          "log",
+                          "reference",
+                          "test",
+                          "run"
+                        ]
+                      },
+                      "problem": {
+                        "type": "string",
+                        "x-open-enum": [
+                          "no-run-start",
+                          "no-run-end",
+                          "missing-results"
+                        ]
+                      },
+                      "detail": {
+                        "type": "string"
+                      },
+                      "line": {
+                        "type": "integer",
+                        "minimum": -9007199254740991,
+                        "maximum": 9007199254740991
+                      }
+                    },
+                    "required": [
+                      "kind",
+                      "detail"
+                    ],
+                    "additionalProperties": false
                   }
                 ]
               },
@@ -1870,7 +2050,9 @@
                   "if-false",
                   "silent",
                   "identical",
-                  "lint"
+                  "lint",
+                  "run-info",
+                  "test-info"
                 ]
               },
               "runs": {
@@ -4748,7 +4930,8 @@
           "x-open-enum": [
             "patches",
             "log",
-            "references"
+            "references",
+            "game-tests"
           ]
         },
         "status": {
@@ -4953,7 +5136,9 @@
                           "op",
                           "lint",
                           "log",
-                          "reference"
+                          "reference",
+                          "test",
+                          "run"
                         ]
                       },
                       "outcome": {
@@ -5116,7 +5301,9 @@
                           "op",
                           "lint",
                           "log",
-                          "reference"
+                          "reference",
+                          "test",
+                          "run"
                         ]
                       },
                       "lint": {
@@ -5217,7 +5404,9 @@
                           "op",
                           "lint",
                           "log",
-                          "reference"
+                          "reference",
+                          "test",
+                          "run"
                         ]
                       },
                       "line": {
@@ -5324,7 +5513,9 @@
                           "op",
                           "lint",
                           "log",
-                          "reference"
+                          "reference",
+                          "test",
+                          "run"
                         ]
                       },
                       "reference": {
@@ -5432,6 +5623,86 @@
                       "idKind"
                     ],
                     "additionalProperties": false
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "kind": {
+                        "type": "string",
+                        "const": "test",
+                        "x-open-enum": [
+                          "op",
+                          "lint",
+                          "log",
+                          "reference",
+                          "test",
+                          "run"
+                        ]
+                      },
+                      "id": {
+                        "type": "string"
+                      },
+                      "result": {
+                        "type": "string",
+                        "x-open-enum": [
+                          "PASS",
+                          "FAIL",
+                          "SKIP"
+                        ]
+                      },
+                      "detail": {
+                        "type": "string"
+                      },
+                      "line": {
+                        "type": "integer",
+                        "minimum": -9007199254740991,
+                        "maximum": 9007199254740991
+                      }
+                    },
+                    "required": [
+                      "kind",
+                      "id",
+                      "detail"
+                    ],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "kind": {
+                        "type": "string",
+                        "const": "run",
+                        "x-open-enum": [
+                          "op",
+                          "lint",
+                          "log",
+                          "reference",
+                          "test",
+                          "run"
+                        ]
+                      },
+                      "problem": {
+                        "type": "string",
+                        "x-open-enum": [
+                          "no-run-start",
+                          "no-run-end",
+                          "missing-results"
+                        ]
+                      },
+                      "detail": {
+                        "type": "string"
+                      },
+                      "line": {
+                        "type": "integer",
+                        "minimum": -9007199254740991,
+                        "maximum": 9007199254740991
+                      }
+                    },
+                    "required": [
+                      "kind",
+                      "detail"
+                    ],
+                    "additionalProperties": false
                   }
                 ]
               },
@@ -5463,7 +5734,9 @@
                   "if-false",
                   "silent",
                   "identical",
-                  "lint"
+                  "lint",
+                  "run-info",
+                  "test-info"
                 ]
               },
               "runs": {

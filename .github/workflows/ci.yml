@@ -58,6 +58,19 @@ jobs:
       - run: npm ci
       - run: npm run lint
 
+  plugin:
+    name: Plugin validate
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version-file: .nvmrc
+      # Pinned so a CLI release can't change the verdict without a commit here. Needs no login.
+      - run: npm install --global @anthropic-ai/claude-code@2.1.322
+      - name: The plugin's manifest, skills and agents load
+        run: claude plugin validate ./plugin
+
   contract:
     name: Contract gate
     runs-on: ubuntu-latest

@@ -53,3 +53,12 @@ Each tool is `packages/mcp/src/tools/<name>.ts` exporting `register…Tool(serve
 - **Settings:** `resolveSettings(cwd)` (`settings.ts`) reads core's `runnerKeys` and applies the runner's defaults: `X4_EXE`, `X4_PROFILE_ROOT` (Documents from the registry, through interop on WSL: `windows.ts`), `X4_TEST_PROFILE_ID` (`DEFAULT_TEST_PROFILE_ID`) and `X4_RUN_ARCHIVE`.
 - **Process seam:** `process.ts`. `planLaunch(exe, host)` returns a `ProcessSide` (`running`, `launch`, `kill`) or a refusal. A Windows executable (`MZ`) gets the Windows side (`tasklist`/`taskkill`, `.exe` through interop on WSL) and is refused on plain POSIX; anything else gets the POSIX side, which exists for the fake game and sees only processes of that very exe.
 - **Preflight:** `preflight(settings)` (`preflight.ts`) only looks, collecting every refusal; `formatPreflight` renders it.
+
+## Plugin skills, agents and evals
+
+Skills are `plugin/skills/<name>/SKILL.md`, agents `plugin/agents/<name>.md`, and eval cases `evals/<skill-or-agent>/<case>/` (never shipped). `scripts/plugin/read.ts` reads them as data; `scripts/plugin/lint.ts` is the structural lint, run by `scripts/test/plugin-lint.test.ts`, which also lints the repo's own files.
+
+- **Rules:** every bullet under a skill's `## Rules` heading starts with its id, `` - `slug`: Imperative, because reason. ``; add ` (ungraded)` after the id for a rule no offline case can grade. It is cited as `<skill>/<slug>`.
+- **Cases:** `prompt.md` frontmatter carries `plugins: ["../../../plugin"]` (the suite sits outside the plugin), one `source:` tag and a `rule:<skill>/<slug>` tag per rule it exercises. Every graded rule needs a case. Check a suite loads, for free, with `claude plugin eval --trust-plugin --no-publish --case none .` from the repo root.
+- **Agents:** a `tools` list without Edit or Write, and `skills:` entries by their full `x4-modkit:<skill>` name; the lint checks both.
+- **Contract:** `contract/plugin.json` snapshots the plugin's names (`pluginSnapshot`); a new skill or agent needs `npm run contract:update`.

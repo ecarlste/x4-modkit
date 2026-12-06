@@ -170,7 +170,8 @@ The `x4-modkit` Claude Code plugin grows from MCP-only into a plugin with **four
 From [Plugin skills and subagents packaging](https://github.com/ecarlste/x4-modkit/issues/120) and the [ADR 0002 plugin amendment](../adr/0002-versioning-and-contract.md):
 
 - Skills live at `plugin/skills/<name>/SKILL.md` and agents at `plugin/agents/<name>.md`, discovered by convention next to `.mcp.json`. The manifest doesn't list them. `claude plugin validate` runs in CI.
-- Names: skills `/x4-modkit:x4-md-cues`, `/x4-modkit:x4-diff-patch`, `/x4-modkit:x4-ingame-selftest`, `/x4-modkit:x4-aiscripts`; agents `x4-modkit:patch-reviewer`, `x4-modkit:game-test-runner`. The plugin's MCP tools are `mcp__plugin_x4-modkit_x4-modkit__*`, which is the name agents use in `tools`.
+- Names: skills `/x4-modkit:x4-md-cues`, `/x4-modkit:x4-diff-patch`, `/x4-modkit:x4-ingame-selftest`, `/x4-modkit:x4-aiscripts`; agents `x4-modkit:patch-reviewer`, `x4-modkit:game-test-runner`. The plugin's MCP tools are `mcp__plugin_x4-modkit_x4-modkit__*`, which is the name agents use in `tools`; a plugin agent's `tools` resolves its own server's wildcard (checked on 2.1.322 in [#150](https://github.com/ecarlste/x4-modkit/issues/150)), and the bare server key `mcp__x4-modkit__*` resolves to nothing.
+- Agent files name skills by their full `x4-modkit:` name: in `skills:` the bare name also preloads, but a name that doesn't resolve is dropped with only a debug-log warning. A skill's `agent:` must use the full `x4-modkit:<agent>` name: a bare name silently runs on `general-purpose`. No skill forks into an agent today.
 - Plugin agents ignore `permissionMode`, `hooks` and `mcpServers`, so confinement lives in each agent's `tools` list and prompt.
 - The plugin ships no hooks.
 
@@ -206,7 +207,7 @@ From [Patch reviewer's job](https://github.com/ecarlste/x4-modkit/issues/123):
 - **Step 1, checks:** `check_patches` and `check_references` over the whole stack (a change can break an op that didn't change). Their verdicts are reported as returned, never judged again.
 - **Step 2, judgement on changed ops and entries only:** intent; op shape (exact `@name`-keyed selectors, attribute `replace` over element `replace`, remove + add over wrapping); selector robustness against base updates (positional `[n]`, leaning on a block SWI replaces); `if`/`silent` use (guarded re-add after a root `<replace>`, no `silent` hiding an op that should fail); near-copies via `<replace>` need a marker saying why no smaller op works; allowlist entry quality (a reason that explains, a regex that isn't too broad, an issue link where a fix is planned).
 - **Out of its scope:** MD and AI-script logic inside an added block; it at most marks it "outside review".
-- **Tools:** the plugin MCP wildcard, Read, Grep, Glob and Bash. The prompt confines Bash to git reads. It preloads `x4-diff-patch` through `skills:`, so its prompt holds only procedure and output shape.
+- **Tools:** the plugin MCP wildcard, Read, Grep, Glob and Bash. The prompt confines Bash to git reads. It preloads `x4-modkit:x4-diff-patch` through `skills:`, so its prompt holds only procedure and output shape.
 - **Returns:** a one-line verdict per check, linking into its check report; then review notes, each with file and line, `blocking` or `suggestion`, the `x4-diff-patch` rule id and a proposed fix. A blocking note means "fix this or say why not before the PR". Neither kind is enforced or fails anything.
 
 ### Game-test model and the `game-tests` check
@@ -325,7 +326,7 @@ From [Game-test model](https://github.com/ecarlste/x4-modkit/issues/126), [Game 
 
 From [Runner architecture](https://github.com/ecarlste/x4-modkit/issues/127), [x4-ingame-selftest skill content and evals](https://github.com/ecarlste/x4-modkit/issues/136) and [Game-test runner subagent evals](https://github.com/ecarlste/x4-modkit/issues/141):
 
-- `x4-modkit:game-test-runner`, running in the background, model `inherit`. Tools: Bash, Read, Grep, Glob; no Edit or Write. It preloads `x4-ingame-selftest` and `x4-md-cues`.
+- `x4-modkit:game-test-runner`, running in the background, model `inherit`. Tools: Bash, Read, Grep, Glob; no Edit or Write. It preloads `x4-modkit:x4-ingame-selftest` and `x4-modkit:x4-md-cues`.
 - It calls `npx -y x4-mod-runner@<version>` through Bash, the version pinned in its prompt and bumped by the release script like `plugin/.mcp.json`. It never starts the game any other way, never edits the mod repo and never touches the playthrough.
 - **Two modes:** run then report; or `explain run <run-id>` on an existing record, with the same diagnosis and no launch.
 - **Report:** the verdict; failed or missing tests with their details; unallowed log lines; the end reason; the record path; and a likely cause. On exit 2 it reports why and doesn't retry in a loop.
@@ -352,7 +353,7 @@ From [Claude Code plugin evals](https://github.com/ecarlste/x4-modkit/issues/119
 - **Always mocked and offline:** MCP calls return hand-written minimal snippets; no game files are committed and no case uses a real install.
 - **Tags:** every case carries `rule:<skill>/<slug>` for each rule it exercises and one `source:` (`source:x4-headhunter-swi-patch#21`, a named run, or `source:x4-modkit#128` for pure-contract rules). A case without a source isn't allowed.
 - **Coverage:** every offline-gradable rule id has at least one case. Ungradable rules are exempt. `x4-aiscripts` gets its 6 cases and no padding; `x4-ingame-selftest` about 17–20, one or more per rule.
-- **Graders:** deterministic first (`regex` over written files or the last message, `file_exists`, `tool_used`, `tool_order`), an `llm` rubric only where no pattern can tell right from wrong. `tool_used: Skill` / `Agent` graders are unscored plugin-fired indicators. Text-only graders read files or the final answer, not the trace.
+- **Graders:** deterministic first (`regex` over written files or the last message, `file_exists`, `tool_used`, `tool_order`), an `llm` rubric only where no pattern can tell right from wrong. `tool_used: Skill` / `Agent` graders are unscored plugin-fired indicators. Text-only graders read files or the final answer, not the trace. `tool_used` and `tool_order` count a subagent's tool calls too, so a `tool_used` Edit/Write `max: 0` also covers the agent under test (checked on 2.1.322 in [#150](https://github.com/ecarlste/x4-modkit/issues/150)).
 - **`x4-ingame-selftest` cases** scaffold a minimal test extension (`content.xml`, `tests.xml`, one MD script) and ask for a task. `regex` over files for most rules; `llm` only for `info-live-state` and `assert-literal-text`. No mocks.
 - **Patch-reviewer cases** scaffold a git repo with a base commit and a diff change, mock `check_patches`/`check_references` verdicts, and grade with: an Agent indicator on `x4-modkit:patch-reviewer`; a `regex` for the expected `x4-diff-patch` rule id; an `llm` rubric for severity, file and line, and fix; no Edit or Write. Clean cases expect no blocking notes.
 - **Game-test-runner cases:**
@@ -376,6 +377,7 @@ A Vitest test under `npm test`, so it fails local builds, CI on every push and P
 - every offline-gradable rule id has a case citing it;
 - every evidence-table row in the runner subagent's prompt names an existing rule id that a `game-test-runner` case cites;
 - neither agent's `tools` includes Edit or Write;
+- every `skills:` entry in an agent file names an existing skill by its `x4-modkit:` name, since the CLI drops an unknown one silently;
 - every fixture run-record summary validates against the runner's summary schema.
 
 ### Contract, versioning and release
@@ -453,7 +455,7 @@ Confirmed with the owner for this spec. The [core and MCP spec's seams](x4-modki
 
 ## Further Notes
 
-- **Smoke tests first.** Before the agents are built, an implementation ticket confirms on CLI 2.1.322 or later: whether a plugin agent's `tools` resolves its own server's MCP wildcard; whether `skills:` needs the `x4-modkit:` prefix; whether a skill's `agent:` can name a plugin agent; whether `npx -y` with a matching local install stays offline inside the eval sandbox; whether the sandbox runs here (Linux needs `bwrap` and `socat`); and whether subagent tool calls appear in the trace graders read. If the runner stub can't work, every `game-test-runner` case falls back to the explain shape.
+- **Smoke tests, done in [#150](https://github.com/ecarlste/x4-modkit/issues/150) on CLI 2.1.322**, with a throwaway plugin against a scripted local stand-in for the Messages API, so no model was paid for: a plugin agent's `tools` resolves its own server's MCP wildcard; `skills:` takes the prefixed or the bare name; a skill's `agent:` needs the prefixed name; `tool_used`/`tool_order` see subagent tool calls. Still open: the eval sandbox refuses every Bash-granted run here because `socat` is missing (`bwrap` is present), so `npx -y` with a matching local install was checked only outside it, against an unreachable registry and a read-only home, where it ran the local stub offline. Run cases stay planned; the first run with `socat` installed confirms them, and if the stub fails inside the sandbox every `game-test-runner` case falls back to the explain shape.
 - **ADR 0004 clarified, not contradicted:** "plain Linux is refused" is implemented as refusing an `X4_EXE` the platform can't launch. The process seam's POSIX side exists for the fake-game tests; a real X4 on plain Linux remains unsupported.
 - **Unreconciled evidence:** headhunter's earlier report of MD running from a profile's `extensions\` doesn't match the four-launch experiment; the decision doesn't depend on which is right, since even that report lost Lua `require` and loose text.
 - **Lessons are version-bound:** pirates' first runs were on 9.00 and everything else on 8.00; no lesson was rechecked on the other version, so rules name the version they were tested on.
