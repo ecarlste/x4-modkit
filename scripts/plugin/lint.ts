@@ -60,6 +60,13 @@ export function lintPlugin({ plugin, evals }: LintInput): string[] {
     const tools = toolList(data.tools);
     if (!tools) report("tools is missing, so the agent inherits Edit and Write");
     else for (const tool of WRITING_TOOLS) if (tools.some((t) => t === tool || t.startsWith(`${tool}(`))) report(`tools includes ${tool}; agents only read and report`);
+    // A plugin server's tools are mcp__plugin_<plugin>_<server>__*; the bare server key matches nothing, and the
+    // Agent tool then refuses to spawn an agent left with no tools (#150).
+    for (const tool of tools ?? []) {
+      if (tool.startsWith("mcp__") && !tool.startsWith(`mcp__plugin_${pluginName}_`)) {
+        report(`tools: ${tool} resolves to no tool; write mcp__plugin_${pluginName}_${tool.slice("mcp__".length)}`);
+      }
+    }
     // The CLI drops a `skills:` entry that doesn't resolve with only a debug-log warning (#150).
     for (const entry of toolList(data.skills) ?? []) {
       if (!entry.startsWith(`${pluginName}:`)) report(`skills: ${entry} isn't ${pluginName}:<skill>; write ${pluginName}:${entry}`);

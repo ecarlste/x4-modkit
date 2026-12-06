@@ -26,6 +26,11 @@ export function evalArgs(extra: string[], outputDir: string): string[] {
     // The pass bar decides, per suite; the CLI's own threshold is one overall score.
     "--threshold",
     "0",
+    // Our own cases' scaffold scripts: the patch-reviewer cases build a git repo with a base commit and a change.
+    "--scaffold",
+    // The patch reviewer reads its scope with git. Any Bash grant runs under the OS sandbox (bubblewrap and socat on Linux).
+    "--allow-tools",
+    "Bash(git:*)",
     "--output-dir",
     outputDir,
     ...defaults.flat(),
