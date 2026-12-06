@@ -10,7 +10,8 @@ Needs **Node 26 or later**, and runs on Windows or on WSL (launching the game th
 npx -y x4-mod-runner preflight
 ```
 
-- `manual [--json]`: a manual run. Takes the game lock, switches on exactly the mod's layer stack in the test profile, deploys the mod's working tree into the install's `extensions\` and launches the game. Play, then quit: the runner removes the deploy, checks the log against `x4-allowlist.json` and leaves a run record. Ctrl-C kills the game and cleans up the same way.
+- `manual [--json]`: a manual run. Takes the game lock, switches on exactly the mod's layer stack (and the repo's test extension, if it has one) in the test profile, deploys the mod's working tree and the test extension into the install's `extensions\` and launches the game. Play, then quit: the runner removes the deploy, checks the log against `x4-allowlist.json` and leaves a run record. Ctrl-C kills the game and cleans up the same way.
+- `clean`: undoes a leftover deploy, one a killed run never cleaned up, without a run. `manual` does this too before it deploys, and records it in its summary.
 - `attach <run-id> --result pass|fail [--note <text>]`: records your verdict on a manual run in its run record.
 - `preflight`: checks whether a run could start (the exe, the profile root, no X4 already running, a valid `tests.xml`) and reports the install's game version, any leftover deploy, and each test tier's kill limit and hold estimate against `X4_GAME_LOCK_BUDGET`. It never changes anything.
 
@@ -46,3 +47,7 @@ The schema is `x4-mod-runner/schemas/tests.xsd`. Test ids are unique and contain
 - `0`: passed.
 - `1`: tests or the log failed.
 - `2`: couldn't run (a preflight refusal, the game lock or config).
+
+## Install hygiene
+
+A run never changes your playthrough. Whatever already sits in `extensions\` under a deployed folder's name (your playthrough's copy of the mod, say) is moved into `<X4_PATH>/x4modkit.stash/<run-id>/` for the run and put back afterwards. The deployed test extension says `enabled="0"`, so only the test profile switches it on; the mod keeps its own `enabled`. `<X4_PATH>/x4modkit.deploy.json` lists what a run deployed and stashed, and each deployed folder carries a `.x4modkit-deploy` marker: cleanup deletes only a listed folder whose marker matches, and reports anything else and leaves it alone.
