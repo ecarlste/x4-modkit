@@ -23,6 +23,12 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
   timing, non-event conditions, `@` and `?`, unit values, properties checked against `scriptproperties.xml`,
   0 read as null, table keys, wrecks and `isoperational`, spawned ships, and `readtext` ids. 29 rules, each
   with a `x4-md-cues/<slug>` id and an eval case.
+- Plugin skill `/x4-modkit:x4-diff-patch`, which Claude loads when it writes a diff patch, `content.xml` or a
+  `t/` file: `<diff>` roots, `--` in comments, selectors that match exactly one node on the merged stack, op
+  shape (name-keyed sels, attribute replaces, add over replace, remove + add to wrap), guarded re-adds after
+  a root `<replace>`, dependencies by content id, paths under `extensions/<folder>/`, lowercase file names,
+  `t/` overrides and escaped parentheses, and inserts before vanilla MD catch-alls. Each rule has a
+  `x4-diff-patch/<slug>` id; the patch reviewer will cite them.
 - `contract/plugin.json`: the plugin name, MCP server key, skill names with who can invoke each, and agent
   names are now contract (ADR 0002, item 6). The contract gate treats a removed or renamed name, or a
   narrowed invocation, as breaking.
