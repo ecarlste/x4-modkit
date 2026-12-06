@@ -330,7 +330,7 @@ From [Runner architecture](https://github.com/ecarlste/x4-modkit/issues/127), [x
 
 - `x4-modkit:game-test-runner`, running in the background, model `inherit`. Tools: Bash, Read, Grep, Glob; no Edit or Write. It preloads `x4-modkit:x4-ingame-selftest` and `x4-modkit:x4-md-cues`.
 - It calls `npx -y x4-mod-runner@<version>` through Bash, the version pinned in its prompt and bumped by the release script like `plugin/.mcp.json`. It never starts the game any other way, never edits the mod repo and never touches the playthrough.
-- **Two modes:** run then report; or `explain run <run-id>` on an existing record, with the same diagnosis and no launch.
+- **Two modes:** run then report; or `explain run <run-id>` on an existing record, with the same diagnosis and no launch. Asked to run with no tier named, it runs `preflight`, reports the tiers it lists and stops: preflight launches nothing, but it takes the game lock while it checks (as every preflight does), so it can wait behind another tool's run.
 - **Report:** the verdict; failed or missing tests with their details; unallowed log lines; the end reason; the record path; and a likely cause. On exit 2 it reports why and doesn't retry in a loop.
 - **Evidence table:** its prompt maps a pattern in the run record to a rule id, and it cites a rule only through a row. Starting rows:
 
