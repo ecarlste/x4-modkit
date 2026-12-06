@@ -180,6 +180,14 @@ _Avoid_: Log history, backup
 x4-modkit's program that makes every in-game run: it takes the game lock, prepares the test profile, launches the game, ends the run, and leaves its run record.
 _Avoid_: Test runner (too general), play script, harness (that is the harness extension, inside the game)
 
+**Deploy**:
+What the game-test runner puts into the install for one in-game run: the mod under test, the test extension and the harness extension, switched off for every profile but its test profile. Whatever it covers in the install is set aside first, and all of it is undone before the game lock is let go, so a run never changes the playthrough.
+_Avoid_: Install (that is the game folder), sync
+
+**Leftover deploy**:
+A deploy that a dead game-test runner never undid. The next run that takes the game lock undoes it before anything else.
+_Avoid_: Stale install, orphan
+
 **Game lock**:
 The claim one tool holds on an install while it uses the game, with a first-come line of tools waiting for it, so only one launches the game at a time.
 _Avoid_: Game mutex, install lock
