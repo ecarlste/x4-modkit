@@ -1,12 +1,14 @@
-import { existsSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { mkdir, writeFile } from "node:fs/promises";
-import { join } from "node:path";
+import { join, relative } from "node:path";
+import { SaxesParser } from "saxes";
 import { describe, expect, test } from "vitest";
 import { contentXml } from "x4-modkit/testing";
 import { runner } from "./helpers.ts";
 import { LOG_HEADER, readSummary, setup } from "./run-setup.ts";
 
 const MARKER = "[mymod-test]";
+const HARNESS_SOURCE = join(import.meta.dirname, "../harness/x4modkit_harness");
 
 /** A harness line as X4 writes a `debug_text` from the harness's MD. */
 const harness = (time: number, text: string) => `[Scripts] ${time.toFixed(2)} *** Context:md.X4Modkit_Harness.Next_Test<inst:1a>: ${MARKER} ${text}`;
@@ -49,6 +51,20 @@ const fastRun = (board: string, capture: string) => [
   harness(46, `test capture: ${capture}`),
   harness(49, `run end: ${[board, capture].filter((r) => r.startsWith("PASS")).length} passed`),
 ];
+
+/** Every file under `folder` with its text, for comparing a tree before and after. */
+function tree(folder: string): Record<string, string> {
+  const files: Record<string, string> = {};
+  for (const entry of readdirSync(folder, { recursive: true, withFileTypes: true })) {
+    if (entry.isFile()) files[relative(folder, join(entry.parentPath, entry.name))] = readFileSync(join(entry.parentPath, entry.name), "utf8");
+  }
+  return files;
+}
+
+/** Throws unless `xml` is well-formed. */
+function parseXml(xml: string): void {
+  new SaxesParser().write(xml).close();
+}
 
 describe("run --tier", () => {
   test("a passing grammar log ends normal and exits 0, judged by both the log and game-tests checks", async () => {
@@ -112,5 +128,69 @@ describe("run --tier", () => {
     expect(Date.parse(summary.ended) - Date.parse(summary.started)).toBeGreaterThanOrEqual(1500);
     expect(existsSync(s.harnessFolder)).toBe(false);
     expect(existsSync(join(s.install.path, "game.lock"))).toBe(false);
+  });
+
+  test("generates the run parameters and the gamestart line into the deployed harness only: well-formed, with no comments", async () => {
+    await using s = await runSetup();
+    const md = join(s.harnessFolder, "md", "x4modkit_harness.xml");
+    const lua = join(s.harnessFolder, "ui", "x4modkit_harness.lua");
+    const game = await s.script(
+      { snapshot: { md, lua, content: join(s.harnessFolder, "content.xml"), harness: s.harnessFolder } },
+      fastRun("PASS: ok", "PASS: ok"),
+    );
+    const modBefore = tree(s.mod);
+    const testsBefore = tree(s.tests);
+    const sourceBefore = tree(HARNESS_SOURCE);
+
+    const result = runner(["run", "--tier", "fast"], { cwd: s.cwd.path, env: { ...s.env, X4_FAKE_GAME_SCRIPT: game.path } });
+
+    expect(result.code).toBe(0);
+    const { snapshot } = game.started();
+    expect(snapshot.harness).toEqual([".x4modkit-deploy", "content.xml", "md", "ui", "ui.xml"]);
+    expect(snapshot.content).toContain('enabled="0"');
+    const deployedMd = snapshot.md as string;
+    expect(() => parseXml(deployedMd)).not.toThrow();
+    expect(deployedMd).not.toContain("<!--");
+    expect(deployedMd).toContain('<mdscript name="X4Modkit_Harness"');
+    const run = /<cue name="Run"[^>]*>[\s\S]*?<\/cue>/.exec(deployedMd)![0];
+    expect(run.split("\n").map((l) => l.trim())).toEqual([
+      '<cue name="Run" namespace="this">',
+      "<actions>",
+      `<set_value name="$tier" exact="'fast'"/>`,
+      `<set_value name="$gamestart" exact="'mymod_test_start'"/>`,
+      `<set_value name="$timing" exact="'default'"/>`,
+      `<set_value name="$marker" exact="'[mymod-test]'"/>`,
+      `<set_value name="$readylimit" exact="90s"/>`,
+      `<set_value name="$readylimittext" exact="'1min 30s'"/>`,
+      `<set_value name="$selection" exact="['board filled', 'capture']"/>`,
+      `<set_value name="$tests" exact="[` +
+        `table[$id = 'board filled', $cuename = 'md.MyMod_Tests.Board', $cue = md.MyMod_Tests.Board, $speed = 'seta', $limit = 60s, $limittext = '1min', ` +
+        `$param = table[$id = 'board filled', $min = 3, $faction = faction.pirate]], ` +
+        `table[$id = 'capture', $cuename = 'md.MyMod_Tests.Capture', $cue = md.MyMod_Tests.Capture, $speed = 'realtime', $limit = 120s, $limittext = '2min', ` +
+        `$param = table[$id = 'capture']]` +
+        `]"/>`,
+      "</actions>",
+      "</cue>",
+    ]);
+    const deployedLua = snapshot.lua as string;
+    expect(deployedLua).toMatch(/^local gamestart = "mymod_test_start"$/m);
+    expect(deployedLua).not.toContain("--");
+    expect(tree(s.mod)).toEqual(modBefore);
+    expect(tree(s.tests)).toEqual(testsBefore);
+    expect(tree(HARNESS_SOURCE)).toEqual(sourceBefore);
+  });
+
+  test("a tier's test with no limit for its timing goes to the harness with a null limit", async () => {
+    await using s = await runSetup();
+    const md = join(s.harnessFolder, "md", "x4modkit_harness.xml");
+    const game = await s.script({ snapshot: { md } }, [harness(40, "run start: 2 tests"), harness(41, "test board filled: SKIP: no limit for timing real"), harness(42, "test slow: SKIP: no limit for timing real"), harness(43, "run end: 0 passed")]);
+
+    const result = runner(["run", "--tier", "full"], { cwd: s.cwd.path, env: { ...s.env, X4_FAKE_GAME_SCRIPT: game.path } });
+
+    expect(result.code).toBe(0);
+    const deployedMd = game.started().snapshot.md as string;
+    expect(deployedMd).toContain(`<set_value name="$timing" exact="'real'"/>`);
+    expect(deployedMd).toContain(`$cue = md.MyMod_Tests.Slow, $speed = 'seta', $limit = null, $limittext = null,`);
+    expect(readSummary(join(s.archive, "mymod", "20261205-140322")).tier).toEqual({ name: "full", gamestart: "mymod_full_start", timing: "real" });
   });
 });
