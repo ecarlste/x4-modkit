@@ -184,6 +184,14 @@ _Avoid_: Test runner (too general), play script, harness (that is the harness ex
 The claim one tool holds on an install while it uses the game, with a first-come line of tools waiting for it, so only one launches the game at a time.
 _Avoid_: Game mutex, install lock
 
+**Hold budget**:
+The longest one in-game run should keep the game lock, shared by every tool on an install, so others in line get the game soon. Going over it is a warning, never a failure.
+_Avoid_: Lock timeout, hold limit (a limit ends something; a budget only warns)
+
+**Hold estimate**:
+How long a test tier's in-game run is expected to hold the game lock at most, with time warp working, worked out before the run to compare with the hold budget.
+_Avoid_: Kill limit (that assumes no time warp, and ends the run), runtime
+
 **End reason**:
 How an in-game run ended: normally, by timeout, by the game exiting early or failing to launch, or by the player dying or a new game starting.
 _Avoid_: Exit status, outcome
