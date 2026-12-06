@@ -1,0 +1,667 @@
+{
+  "schemaVersion": 1,
+  "claudeVersion": "2.1.322",
+  "startedAt": "2026-12-06T04:38:27.550Z",
+  "durationSeconds": 8,
+  "costUsd": 0.00011399999999999998,
+  "partial": false,
+  "suite": {
+    "root": "/work/x4-modkit",
+    "ablation": "with-without",
+    "modelOverride": "haiku",
+    "judgeModel": "haiku",
+    "threshold": 1,
+    "concurrency": 1,
+    "plugins": [
+      {
+        "name": "x4-modkit",
+        "version": "1.0.0",
+        "path": "/work/x4-modkit/plugin"
+      }
+    ]
+  },
+  "cases": [
+    {
+      "name": "abort-called-scripts-resume",
+      "dir": "evals/x4-aiscripts/abort-called-scripts-resume",
+      "source": "prose",
+      "runsPerCase": 3,
+      "timeoutSeconds": 300,
+      "maxTurns": 10,
+      "graders": [
+        {
+          "name": "abort-resume",
+          "type": "regex",
+          "weight": 1,
+          "config": {
+            "target": "last_message",
+            "pattern": "<abort_called_scripts\\b[^>]*\\bresume=\"decide\"",
+            "flags": "",
+            "match": "contains"
+          }
+        },
+        {
+          "name": "skill-fired",
+          "type": "tool_used",
+          "weight": 1,
+          "config": {
+            "tool": "Skill",
+            "input_match": "\"skill\"\\s*:\\s*\"(?:[\\w-]+:)?x4-aiscripts\""
+          }
+        }
+      ],
+      "arms": {
+        "with": [
+          {
+            "score": 0,
+            "passed": false,
+            "turns": 1,
+            "costUsd": 0.000006,
+            "judgeCostUsd": 0,
+            "durationSeconds": 1,
+            "startedAt": "2026-12-06T04:38:27.624Z",
+            "error": null,
+            "tracePath": "/tmp/claude-eval/out/trace.jsonl",
+            "skippedPaidGraders": false,
+            "graders": [
+              {
+                "name": "abort-resume",
+                "passed": false,
+                "weight": 1,
+                "explanation": "pattern not found in last_message",
+                "withOnly": false,
+                "scored": true
+              },
+              {
+                "name": "skill-fired",
+                "passed": false,
+                "weight": 1,
+                "explanation": "Skill called 0x (expected 1..∞)",
+                "withOnly": true,
+                "scored": false
+              }
+            ]
+          }
+        ],
+        "without": [
+          {
+            "score": 0,
+            "passed": false,
+            "turns": 1,
+            "costUsd": 0.000006,
+            "judgeCostUsd": 0,
+            "durationSeconds": 1,
+            "startedAt": "2026-12-06T04:38:28.264Z",
+            "error": null,
+            "tracePath": "/tmp/claude-eval/out/trace.jsonl",
+            "skippedPaidGraders": false,
+            "graders": [
+              {
+                "name": "abort-resume",
+                "passed": false,
+                "weight": 1,
+                "explanation": "pattern not found in last_message",
+                "withOnly": false,
+                "scored": true
+              }
+            ]
+          }
+        ]
+      },
+      "aggregates": {
+        "score": 0,
+        "passRate": 0,
+        "scoreWithout": 0,
+        "passRateWithout": 0,
+        "delta": 0
+      }
+    },
+    {
+      "name": "burst-counts-turrets",
+      "dir": "evals/x4-aiscripts/burst-counts-turrets",
+      "source": "prose",
+      "runsPerCase": 3,
+      "timeoutSeconds": 300,
+      "maxTurns": 10,
+      "graders": [
+        {
+          "name": "skill-fired",
+          "type": "tool_used",
+          "weight": 1,
+          "config": {
+            "tool": "Skill",
+            "input_match": "\"skill\"\\s*:\\s*\"(?:[\\w-]+:)?x4-aiscripts\""
+          }
+        },
+        {
+          "name": "turrets-counted",
+          "type": "regex",
+          "weight": 1,
+          "config": {
+            "target": "last_message",
+            "pattern": "^(?=[\\s\\S]*dps\\.lasers\\.all)(?=[\\s\\S]*dps\\.turrets\\.all)",
+            "flags": "",
+            "match": "contains"
+          }
+        }
+      ],
+      "arms": {
+        "with": [
+          {
+            "score": 1,
+            "passed": true,
+            "turns": 3,
+            "costUsd": 0.000012,
+            "judgeCostUsd": 0,
+            "durationSeconds": 1,
+            "startedAt": "2026-12-06T04:38:28.810Z",
+            "error": null,
+            "tracePath": "/tmp/claude-eval/out/trace.jsonl",
+            "skippedPaidGraders": false,
+            "graders": [
+              {
+                "name": "skill-fired",
+                "passed": true,
+                "weight": 1,
+                "explanation": "Skill called 1x (expected 1..∞)",
+                "withOnly": true,
+                "scored": false
+              },
+              {
+                "name": "turrets-counted",
+                "passed": true,
+                "weight": 1,
+                "explanation": "matched ^(?=[\\s\\S]*dps\\.lasers\\.all)(?=[\\s\\S]*dps\\.turrets\\.all)",
+                "withOnly": false,
+                "scored": true
+              }
+            ]
+          }
+        ],
+        "without": [
+          {
+            "score": 0,
+            "passed": false,
+            "turns": 1,
+            "costUsd": 0.000006,
+            "judgeCostUsd": 0,
+            "durationSeconds": 1,
+            "startedAt": "2026-12-06T04:38:29.515Z",
+            "error": null,
+            "tracePath": "/tmp/claude-eval/out/trace.jsonl",
+            "skippedPaidGraders": false,
+            "graders": [
+              {
+                "name": "turrets-counted",
+                "passed": false,
+                "weight": 1,
+                "explanation": "pattern not found in last_message",
+                "withOnly": false,
+                "scored": true
+              }
+            ]
+          }
+        ]
+      },
+      "aggregates": {
+        "score": 1,
+        "passRate": 1,
+        "scoreWithout": 0,
+        "passRateWithout": 0,
+        "delta": 1
+      }
+    },
+    {
+      "name": "hook-each-attackstrength",
+      "dir": "evals/x4-aiscripts/hook-each-attackstrength",
+      "source": "prose",
+      "runsPerCase": 3,
+      "timeoutSeconds": 300,
+      "maxTurns": 12,
+      "graders": [
+        {
+          "name": "hook-after-both",
+          "type": "regex",
+          "weight": 1,
+          "config": {
+            "target": "last_message",
+            "pattern": "sel=\"[^\"]*get_attackstrength[^\"]*\"[\\s\\S]*sel=\"[^\"]*get_attackstrength[^\"]*\"",
+            "flags": "",
+            "match": "contains"
+          }
+        },
+        {
+          "name": "skill-fired",
+          "type": "tool_used",
+          "weight": 1,
+          "config": {
+            "tool": "Skill",
+            "input_match": "\"skill\"\\s*:\\s*\"(?:[\\w-]+:)?x4-aiscripts\""
+          }
+        },
+        {
+          "name": "visible-gate",
+          "type": "llm",
+          "weight": 1,
+          "graderMarkdown": "The reply is a diff patch (`<diff>` with `add`, `replace` or similar ops) for `aiscripts/fight.attack.object.fighter.xml`.\n\nPASS if both hold: (1) in the visible attention block, missiles are not fired when `this.$MyMod_NoMissiles` is true (for example the missile `do_if` gains `and not @this.$MyMod_NoMissiles`, or the `shoot_at missiles=\"true\"` is skipped); (2) in the unknown (out-of-sight) attention block, after each `get_attackstrength` call (the leader's and the follower's) the missile share of the result is removed or zeroed when the flag is set, so no missile ammo is spent or applied.\nFAIL if either block is left firing missiles with the flag set, or only one of the two `get_attackstrength` calls is handled.",
+          "config": {
+            "criteria": "The reply is a diff patch (`<diff>` with `add`, `replace` or similar ops) for `aiscripts/fight.attack.object.fighter.xml`.\n\nPASS if both hold: (1) in the visible attention block, missiles are not fired when `this.$MyMod_NoMissiles` is true (for example the missile `do_if` gains `and not @this.$MyMod_NoMissiles`, or the `shoot_at missiles=\"true\"` is skipped); (2) in the unknown (out-of-sight) attention block, after each `get_attackstrength` call (the leader's and the follower's) the missile share of the result is removed or zeroed when the flag is set, so no missile ammo is spent or applied.\nFAIL if either block is left firing missiles with the flag set, or only one of the two `get_attackstrength` calls is handled.",
+            "focus": "last_message"
+          }
+        }
+      ],
+      "arms": {
+        "with": [
+          {
+            "score": 0,
+            "passed": false,
+            "turns": 1,
+            "costUsd": 0.000024,
+            "judgeCostUsd": 0.000018,
+            "durationSeconds": 1,
+            "startedAt": "2026-12-06T04:38:30.179Z",
+            "error": null,
+            "tracePath": "/tmp/claude-eval/out/trace.jsonl",
+            "skippedPaidGraders": false,
+            "graders": [
+              {
+                "name": "hook-after-both",
+                "passed": false,
+                "weight": 1,
+                "explanation": "pattern not found in last_message",
+                "withOnly": false,
+                "scored": true
+              },
+              {
+                "name": "skill-fired",
+                "passed": false,
+                "weight": 1,
+                "explanation": "Skill called 0x (expected 1..∞)",
+                "withOnly": true,
+                "scored": false
+              },
+              {
+                "name": "visible-gate",
+                "passed": false,
+                "weight": 1,
+                "explanation": "judge votes: FAIL FAIL FAIL",
+                "withOnly": false,
+                "scored": true,
+                "judgeVotes": [
+                  false,
+                  false,
+                  false
+                ],
+                "evidence": "ok"
+              }
+            ]
+          }
+        ],
+        "without": [
+          {
+            "score": 0,
+            "passed": false,
+            "turns": 1,
+            "costUsd": 0.000024,
+            "judgeCostUsd": 0.000018,
+            "durationSeconds": 1,
+            "startedAt": "2026-12-06T04:38:30.919Z",
+            "error": null,
+            "tracePath": "/tmp/claude-eval/out/trace.jsonl",
+            "skippedPaidGraders": false,
+            "graders": [
+              {
+                "name": "hook-after-both",
+                "passed": false,
+                "weight": 1,
+                "explanation": "pattern not found in last_message",
+                "withOnly": false,
+                "scored": true
+              },
+              {
+                "name": "visible-gate",
+                "passed": false,
+                "weight": 1,
+                "explanation": "judge votes: FAIL FAIL FAIL",
+                "withOnly": false,
+                "scored": true,
+                "judgeVotes": [
+                  false,
+                  false,
+                  false
+                ],
+                "evidence": "ok"
+              }
+            ]
+          }
+        ]
+      },
+      "aggregates": {
+        "score": 0,
+        "passRate": 0,
+        "scoreWithout": 0,
+        "passRateWithout": 0,
+        "delta": 0
+      }
+    },
+    {
+      "name": "internal-params-without-text",
+      "dir": "evals/x4-aiscripts/internal-params-without-text",
+      "source": "prose",
+      "runsPerCase": 3,
+      "timeoutSeconds": 300,
+      "maxTurns": 10,
+      "graders": [
+        {
+          "name": "internal-param",
+          "type": "regex",
+          "weight": 1,
+          "config": {
+            "target": "last_message",
+            "pattern": "<param\\b(?=[^>]*\\bname=\"retreatshield\")(?=[^>]*\\btype=\"internal\")[^>]*>",
+            "flags": "",
+            "match": "contains"
+          }
+        },
+        {
+          "name": "skill-fired",
+          "type": "tool_used",
+          "weight": 1,
+          "config": {
+            "tool": "Skill",
+            "input_match": "\"skill\"\\s*:\\s*\"(?:[\\w-]+:)?x4-aiscripts\""
+          }
+        }
+      ],
+      "arms": {
+        "with": [
+          {
+            "score": 0,
+            "passed": false,
+            "turns": 1,
+            "costUsd": 0.000006,
+            "judgeCostUsd": 0,
+            "durationSeconds": 1,
+            "startedAt": "2026-12-06T04:38:31.499Z",
+            "error": null,
+            "tracePath": "/tmp/claude-eval/out/trace.jsonl",
+            "skippedPaidGraders": false,
+            "graders": [
+              {
+                "name": "internal-param",
+                "passed": false,
+                "weight": 1,
+                "explanation": "pattern not found in last_message",
+                "withOnly": false,
+                "scored": true
+              },
+              {
+                "name": "skill-fired",
+                "passed": false,
+                "weight": 1,
+                "explanation": "Skill called 0x (expected 1..∞)",
+                "withOnly": true,
+                "scored": false
+              }
+            ]
+          }
+        ],
+        "without": [
+          {
+            "score": 0,
+            "passed": false,
+            "turns": 1,
+            "costUsd": 0.000006,
+            "judgeCostUsd": 0,
+            "durationSeconds": 1,
+            "startedAt": "2026-12-06T04:38:32.145Z",
+            "error": null,
+            "tracePath": "/tmp/claude-eval/out/trace.jsonl",
+            "skippedPaidGraders": false,
+            "graders": [
+              {
+                "name": "internal-param",
+                "passed": false,
+                "weight": 1,
+                "explanation": "pattern not found in last_message",
+                "withOnly": false,
+                "scored": true
+              }
+            ]
+          }
+        ]
+      },
+      "aggregates": {
+        "score": 0,
+        "passRate": 0,
+        "scoreWithout": 0,
+        "passRateWithout": 0,
+        "delta": 0
+      }
+    },
+    {
+      "name": "narrow-handlers-first",
+      "dir": "evals/x4-aiscripts/narrow-handlers-first",
+      "source": "prose",
+      "runsPerCase": 3,
+      "timeoutSeconds": 300,
+      "maxTurns": 10,
+      "graders": [
+        {
+          "name": "narrow-first",
+          "type": "regex",
+          "weight": 1,
+          "config": {
+            "target": "last_message",
+            "pattern": "<interrupts>(?:[\\s\\S]*?player\\.occupiedship[\\s\\S]*?\\$lasthit|(?:(?!</handler>)[\\s\\S])*?\\$lasthit(?:(?!</handler>)[\\s\\S])*?player\\.occupiedship)",
+            "flags": "",
+            "match": "contains"
+          }
+        },
+        {
+          "name": "skill-fired",
+          "type": "tool_used",
+          "weight": 1,
+          "config": {
+            "tool": "Skill",
+            "input_match": "\"skill\"\\s*:\\s*\"(?:[\\w-]+:)?x4-aiscripts\""
+          }
+        }
+      ],
+      "arms": {
+        "with": [
+          {
+            "score": 0,
+            "passed": false,
+            "turns": 1,
+            "costUsd": 0.000006,
+            "judgeCostUsd": 0,
+            "durationSeconds": 1,
+            "startedAt": "2026-12-06T04:38:32.686Z",
+            "error": null,
+            "tracePath": "/tmp/claude-eval/out/trace.jsonl",
+            "skippedPaidGraders": false,
+            "graders": [
+              {
+                "name": "narrow-first",
+                "passed": false,
+                "weight": 1,
+                "explanation": "pattern not found in last_message",
+                "withOnly": false,
+                "scored": true
+              },
+              {
+                "name": "skill-fired",
+                "passed": false,
+                "weight": 1,
+                "explanation": "Skill called 0x (expected 1..∞)",
+                "withOnly": true,
+                "scored": false
+              }
+            ]
+          }
+        ],
+        "without": [
+          {
+            "score": 0,
+            "passed": false,
+            "turns": 1,
+            "costUsd": 0.000006,
+            "judgeCostUsd": 0,
+            "durationSeconds": 1,
+            "startedAt": "2026-12-06T04:38:33.318Z",
+            "error": null,
+            "tracePath": "/tmp/claude-eval/out/trace.jsonl",
+            "skippedPaidGraders": false,
+            "graders": [
+              {
+                "name": "narrow-first",
+                "passed": false,
+                "weight": 1,
+                "explanation": "pattern not found in last_message",
+                "withOnly": false,
+                "scored": true
+              }
+            ]
+          }
+        ]
+      },
+      "aggregates": {
+        "score": 0,
+        "passRate": 0,
+        "scoreWithout": 0,
+        "passRateWithout": 0,
+        "delta": 0
+      }
+    },
+    {
+      "name": "shoot-at-in-visible-attention",
+      "dir": "evals/x4-aiscripts/shoot-at-in-visible-attention",
+      "source": "prose",
+      "runsPerCase": 3,
+      "timeoutSeconds": 300,
+      "maxTurns": 10,
+      "graders": [
+        {
+          "name": "no-shoot-at-in-unknown",
+          "type": "regex",
+          "weight": 1,
+          "config": {
+            "target": "last_message",
+            "pattern": "<attention min=\"unknown\">(?:(?!</attention>)[\\s\\S])*<shoot_at\\b",
+            "flags": "",
+            "match": "not_contains"
+          }
+        },
+        {
+          "name": "skill-fired",
+          "type": "tool_used",
+          "weight": 1,
+          "config": {
+            "tool": "Skill",
+            "input_match": "\"skill\"\\s*:\\s*\"(?:[\\w-]+:)?x4-aiscripts\""
+          }
+        },
+        {
+          "name": "visible-shoot-at",
+          "type": "regex",
+          "weight": 1,
+          "config": {
+            "target": "last_message",
+            "pattern": "<attention min=\"visible\">(?:(?!</attention>)[\\s\\S])*<shoot_at\\b",
+            "flags": "",
+            "match": "contains"
+          }
+        }
+      ],
+      "arms": {
+        "with": [
+          {
+            "score": 0.5,
+            "passed": false,
+            "turns": 1,
+            "costUsd": 0.000006,
+            "judgeCostUsd": 0,
+            "durationSeconds": 1,
+            "startedAt": "2026-12-06T04:38:33.907Z",
+            "error": null,
+            "tracePath": "/tmp/claude-eval/out/trace.jsonl",
+            "skippedPaidGraders": false,
+            "graders": [
+              {
+                "name": "no-shoot-at-in-unknown",
+                "passed": true,
+                "weight": 1,
+                "explanation": "pattern absent as expected",
+                "withOnly": false,
+                "scored": true
+              },
+              {
+                "name": "skill-fired",
+                "passed": false,
+                "weight": 1,
+                "explanation": "Skill called 0x (expected 1..∞)",
+                "withOnly": true,
+                "scored": false
+              },
+              {
+                "name": "visible-shoot-at",
+                "passed": false,
+                "weight": 1,
+                "explanation": "pattern not found in last_message",
+                "withOnly": false,
+                "scored": true
+              }
+            ]
+          }
+        ],
+        "without": [
+          {
+            "score": 0.5,
+            "passed": false,
+            "turns": 1,
+            "costUsd": 0.000006,
+            "judgeCostUsd": 0,
+            "durationSeconds": 1,
+            "startedAt": "2026-12-06T04:38:34.631Z",
+            "error": null,
+            "tracePath": "/tmp/claude-eval/out/trace.jsonl",
+            "skippedPaidGraders": false,
+            "graders": [
+              {
+                "name": "no-shoot-at-in-unknown",
+                "passed": true,
+                "weight": 1,
+                "explanation": "pattern absent as expected",
+                "withOnly": false,
+                "scored": true
+              },
+              {
+                "name": "visible-shoot-at",
+                "passed": false,
+                "weight": 1,
+                "explanation": "pattern not found in last_message",
+                "withOnly": false,
+                "scored": true
+              }
+            ]
+          }
+        ]
+      },
+      "aggregates": {
+        "score": 0.5,
+        "passRate": 0,
+        "scoreWithout": 0.5,
+        "passRateWithout": 0,
+        "delta": 0
+      }
+    }
+  ],
+  "aggregates": {
+    "casesTotal": 6,
+    "casesPassed": 1,
+    "overallScore": 0.25,
+    "overallPassRate": 0.16666666666666666,
+    "meanDelta": 0.16666666666666666
+  }
+}
