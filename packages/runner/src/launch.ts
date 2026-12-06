@@ -15,10 +15,10 @@ export function launchArgs(profileId: string): string[] {
   return ["-skipintro", "-debug", "all", "-logfile", DEBUG_LOG, "-scriptlogfiles", "-personalfolderid", profileId];
 }
 
-/** Why a launch with no log may have failed, and the fix. */
-export const LAUNCH_FAILED_HINT =
-  "The game wrote no debug log. An X4_EXE that hands the launch to Steam loses the runner's arguments: use a NoSteam copy or a DRM-free install. " +
-  "Or X4_PROFILE_ROOT is wrong: the log goes to <profile root>/<test profile>.";
+/** Why a game may have exited early or failed to launch, and the fix. */
+export const LAUNCH_HINT =
+  "An X4_EXE that hands the launch to Steam loses the runner's arguments: use a NoSteam copy or a DRM-free install. " +
+  "Or X4_PROFILE_ROOT is wrong: the game writes its log to <profile root>/<test profile>.";
 
 /** How the runner times a launch, in ms. */
 export type Timings = {
@@ -147,14 +147,14 @@ export async function launchAndWait(options: LaunchOptions): Promise<Launched> {
   const hasLog = existsSync(logPath);
   const endReason: EndReason = interrupts.signal
     ? "interrupted"
-    : (stopped ?? (!hasLog ? "launch-failed" : watch && runEndAt === undefined ? "exited-early" : "normal"));
+    : (stopped ?? (!hasLog || (watch && runEndAt === undefined) ? "exited-early" : "normal"));
   log(`The game exited: ${endReason}.`);
   const header = hasLog ? await readLog(logPath).then((l) => l.header, () => undefined) : undefined;
   return {
     started,
     ended,
     endReason,
-    ...(endReason === "launch-failed" && { hint: LAUNCH_FAILED_HINT }),
+    ...((endReason === "launch-failed" || endReason === "exited-early") && { hint: LAUNCH_HINT }),
     runId: runIdFromClock(header?.started ?? localClock(started)),
   };
 }

@@ -84,6 +84,7 @@ describe("run --tier", () => {
       tier: { name: "fast", gamestart: "mymod_test_start", timing: "default" },
       checks: { log: { check: "log", status: "pass" }, gameTests: { check: "game-tests", status: "pass" } },
     });
+    expect(summary.hint).toBeUndefined();
     expect(summary.checks.gameTests.counts).toMatchObject({ unallowed: 0 });
     expect(result.stdout).toContain(record);
     expect(result.stdout).toContain("Tier: fast (gamestart mymod_test_start, timing default)");
@@ -143,6 +144,7 @@ describe("run --tier", () => {
     expect(() => process.kill(game.started().pid, 0)).toThrow();
     const summary = readSummary(join(s.archive, "mymod", "20261205-140322"));
     expect(summary).toMatchObject({ endReason: "timeout", checks: { gameTests: { status: "fail" } } });
+    expect(summary.hint).toBeUndefined();
     expect(Date.parse(summary.ended) - Date.parse(summary.started)).toBeGreaterThanOrEqual(1500);
     expect(existsSync(s.harnessFolder)).toBe(false);
     expect(existsSync(join(s.install.path, "game.lock"))).toBe(false);
@@ -184,6 +186,61 @@ describe("run --tier", () => {
     expect(summary.endReason).toBe(endReason);
     expect(summary.hint).toBeUndefined();
     expect(result.stdout).toContain(`End reason: ${endReason}\n`);
+    expectCleanedUp(s, game.started().pid);
+  });
+
+  test("a game that quits before the run's end ends exited-early with the Steam hint, exit 1", async () => {
+    await using s = await runSetup();
+
+    const { result, summary } = await endedRun(s, [{ log: harness(40, "run start: 2 tests") }, { log: harness(41, "test board filled: start") }, { exit: 0 }]);
+
+    expect(result.code).toBe(1);
+    expect(summary).toMatchObject({ endReason: "exited-early", hint: expect.stringContaining("hands the launch to Steam"), checks: { log: { status: "pass" } } });
+    expect(result.stdout).toContain("End reason: exited-early. ");
+    expect(result.stdout).toContain("X4_PROFILE_ROOT is wrong");
+    expectCleanedUp(s);
+  });
+
+  test("a game that quits without writing a log ends exited-early with the Steam hint, exit 2", async () => {
+    await using s = await runSetup();
+    const game = await s.script({ steps: [{ exit: 0 }] });
+
+    const result = runner(["run", "--tier", "fast"], { cwd: s.cwd.path, env: { ...s.env, X4_FAKE_GAME_SCRIPT: game.path } });
+
+    expect(result.code).toBe(2);
+    const [runId] = readdirSync(join(s.archive, "mymod"));
+    const summary = readSummary(join(s.archive, "mymod", runId!));
+    expect(summary).toMatchObject({ endReason: "exited-early", hint: expect.stringContaining("hands the launch to Steam"), checks: { log: { status: "not-checked" } } });
+    expect(result.stdout).toContain("hands the launch to Steam");
+    expectCleanedUp(s);
+  });
+
+  test("a game that writes no log in time is killed and ends launch-failed with the Steam hint, exit 2", async () => {
+    await using s = await runSetup();
+    const game = await s.script({ steps: [{ hang: true }] });
+    const env = { ...s.env, X4_FAKE_GAME_SCRIPT: game.path, X4_MOD_RUNNER_TIMINGS: JSON.stringify({ poll: 50, launchLog: 500 }) };
+
+    const result = runner(["run", "--tier", "fast"], { cwd: s.cwd.path, env });
+
+    expect(result.code).toBe(2);
+    const [runId] = readdirSync(join(s.archive, "mymod"));
+    const summary = readSummary(join(s.archive, "mymod", runId!));
+    expect(summary).toMatchObject({ endReason: "launch-failed", hint: expect.stringContaining("hands the launch to Steam") });
+    expect(Date.parse(summary.ended) - Date.parse(summary.started)).toBeGreaterThanOrEqual(500);
+    expect(result.stdout).toContain("X4_PROFILE_ROOT is wrong");
+    expectCleanedUp(s, game.started().pid);
+  });
+
+  test("a game that doesn't quit after the run's end is killed after the grace, and the run still ends normal", async () => {
+    await using s = await runSetup();
+
+    const { game, result, summary } = await endedRun(s, [...fastRun("PASS: ok", "PASS: ok").map((log) => ({ log })), { hang: true }], { quitGrace: 500 });
+
+    expect(result.code).toBe(0);
+    expect(summary.endReason).toBe("normal");
+    expect(summary.hint).toBeUndefined();
+    expect(Date.parse(summary.ended) - Date.parse(summary.started)).toBeGreaterThanOrEqual(500);
+    expect(result.stderr).toContain("didn't quit within 0.5 s of the run's end");
     expectCleanedUp(s, game.started().pid);
   });
 

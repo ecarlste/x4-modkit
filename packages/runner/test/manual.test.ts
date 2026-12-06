@@ -3,6 +3,7 @@ import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { mkdir, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { describe, expect, test } from "vitest";
+import type { FakeGameStep } from "./fake-game/script.ts";
 import { runner, startRunner, until } from "./helpers.ts";
 import { LOG_HEADER, readSummary, setup } from "./run-setup.ts";
 
@@ -191,18 +192,36 @@ describe("manual", () => {
     expect(JSON.parse(result.stdout)).toEqual(readSummary(join(s.archive, "mymod", "20261205-140322")));
   });
 
-  test("a game that writes no log ends as launch-failed with the Steam hint, exit 2, and still leaves a record", async () => {
+  test.each<[string, FakeGameStep, object]>([
+    ["exited-early", { exit: 0 }, {}],
+    ["launch-failed", { hang: true }, { poll: 50, launchLog: 500 }],
+  ])("a game that writes no log ends %s with the Steam hint, exit 2, cleans up, lets the lock go and still leaves a record", async (endReason, step, timings) => {
     await using s = await setup();
-    const game = await s.script({ steps: [] });
+    const game = await s.script({ steps: [step] });
 
-    const result = runner(["manual"], { cwd: s.cwd.path, env: { ...s.env, X4_FAKE_GAME_SCRIPT: game.path } });
+    const result = runner(["manual"], { cwd: s.cwd.path, env: { ...s.env, X4_FAKE_GAME_SCRIPT: game.path, X4_MOD_RUNNER_TIMINGS: JSON.stringify(timings) } });
 
     expect(result.code).toBe(2);
+    expect(result.stdout).toContain(`End reason: ${endReason}. `);
     expect(result.stdout).toContain("hands the launch to Steam");
     const [runId] = readdirSync(join(s.archive, "mymod"));
     const summary = readSummary(join(s.archive, "mymod", runId!));
-    expect(summary).toMatchObject({ endReason: "launch-failed", checks: { log: { status: "not-checked" } } });
+    expect(summary).toMatchObject({ endReason, hint: expect.stringContaining("X4_PROFILE_ROOT is wrong"), checks: { log: { status: "not-checked" } } });
+    expect(() => process.kill(game.started().pid, 0)).toThrow();
     expect(existsSync(s.deployed)).toBe(false);
+    expect(existsSync(join(s.install.path, "game.lock"))).toBe(false);
+  });
+
+  test("a game that quits with a log ends normal with no hint, whatever it logged", async () => {
+    await using s = await setup();
+    const game = await s.script({}, ["[General] 50.00 Game Over - Player has died", "[Init   ] 60.00 Starting new game using gamestart 'x4ep1_gamestart_tutorial' in 8.00 (590967)"]);
+
+    const result = runner(["manual"], { cwd: s.cwd.path, env: { ...s.env, X4_FAKE_GAME_SCRIPT: game.path } });
+
+    expect(result.code).toBe(0);
+    const summary = readSummary(join(s.archive, "mymod", "20261205-140322"));
+    expect(summary.endReason).toBe("normal");
+    expect(summary.hint).toBeUndefined();
   });
 });
 
