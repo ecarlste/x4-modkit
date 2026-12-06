@@ -29,6 +29,12 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
   a root `<replace>`, dependencies by content id, paths under `extensions/<folder>/`, lowercase file names,
   `t/` overrides and escaped parentheses, and inserts before vanilla MD catch-alls. Each rule has a
   `x4-diff-patch/<slug>` id; the patch reviewer will cite them.
+- Plugin agent `x4-modkit:patch-reviewer`, which Claude calls after changing diff patches or `x4-allowlist.json`
+  and before a PR. Read-only: it reviews the changes since the merge-base with the default branch, uncommitted
+  ones included, or the paths named; runs `check_patches` (every allowed load order) and `check_references`
+  over the whole stack and reports their verdicts as returned; and returns review notes on the changed ops and
+  allowlist entries, each with file and line, `blocking` or `suggestion`, an `x4-diff-patch/<slug>` rule id
+  and a proposed fix. The notes are advice and fail nothing.
 - `contract/plugin.json`: the plugin name, MCP server key, skill names with who can invoke each, and agent
   names are now contract (ADR 0002, item 6). The contract gate treats a removed or renamed name, or a
   narrowed invocation, as breaking.
