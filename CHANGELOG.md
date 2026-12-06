@@ -27,7 +27,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
   `X4_RUN_ARCHIVE`, `<mod>/<run id>/`: the whole `debuglog.txt` and `summary.json`, whose schema it publishes as
   `schemas/run-summary.schema.json` (run id from the log's clock, profile id, the mod's commit, branch and dirty
   flag, the stack, game version, end reason, wall-clock start and end, `hold`, and the `log` check report). Exit
-  0 when the log check passes, 1 when it fails, 2 when the game wrote no log. `--json` prints the summary.
+  0 when the log check passes, 1 when it fails, 2 when the game wrote no log. `--json` prints the summary on stdout and the record's folder on stderr.
 - `x4-mod-runner run --tier <name>` runs a test tier in the game. It ships the harness extension
   (`x4modkit_harness`, MD script `X4Modkit_Harness`, cues `Report`, `Info`, `Ready`, `Test_Ended` and `Run`) and
   deploys it fresh with the mod and its test extension, generating the run's parameters (`Run.$tier`,
@@ -66,6 +66,14 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
   over the whole stack and reports their verdicts as returned; and returns review notes on the changed ops and
   allowlist entries, each with file and line, `blocking` or `suggestion`, an `x4-diff-patch/<slug>` rule id
   and a proposed fix. The notes are advice and fail nothing.
+- Plugin agent `x4-modkit:game-test-runner`, which Claude calls in the background to run a mod's test tier (or
+  some of its tests) in X4, or to explain an existing run record (`explain run <run-id>`) with no launch. It calls
+  only `npx -y x4-mod-runner@<version>`, pinned in its prompt and set by `npm run release` beside the MCP server's
+  pin (`release.yml` verifies both), runs the game at most once per request and never retries a run that couldn't
+  start. It reports the verdict, failed or missing tests, unallowed log lines, the end reason, the run record's
+  path and a likely cause, citing an `x4-ingame-selftest` or `x4-md-cues` rule only through a row of the evidence
+  table in its prompt, else "unknown" with a next step. Read-only: no Edit or Write, and it never touches the
+  playthrough.
 - `contract/plugin.json`: the plugin name, MCP server key, skill names with who can invoke each, and agent
   names are now contract (ADR 0002, item 6). The contract gate treats a removed or renamed name, or a
   narrowed invocation, as breaking.

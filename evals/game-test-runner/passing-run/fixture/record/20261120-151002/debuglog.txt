@@ -1,0 +1,11 @@
+Logfile started, time Fri Nov 20 15:10:02 2026
+[General] 0.00 ======================================
+[Init   ] 10.00 Starting new game using gamestart 'mymod_test_start' in 8.00 (590967)
+[Scripts] 40.00 *** Context:md.X4Modkit_Harness.Start_Run<inst:2f4a>: [mymod-test] run start: 2 tests
+[Scripts] 40.00 *** Context:md.X4Modkit_Harness.Start_Run<inst:2f4a>: [mymod-test] run info: tier smoke, gamestart mymod_test_start, timing default, ready limit 1min 30s, marker [mymod-test]
+[Scripts] 46.00 *** Context:md.X4Modkit_Harness.Next_Test<inst:2f4a>: [mymod-test] test board filled: start
+[Scripts] 49.00 *** Context:md.X4Modkit_Harness.Report<inst:2f4a>: [mymod-test] test board filled: PASS: 3 bounties
+[Scripts] 50.00 *** Context:md.X4Modkit_Harness.Next_Test<inst:2f4a>: [mymod-test] test payout: start
+[Scripts] 51.00 *** Context:md.X4Modkit_Harness.Info<inst:2f4a>: [mymod-test] test payout: info: phase kill: target operational false, bounty 5000 Cr open
+[Scripts] 55.00 *** Context:md.X4Modkit_Harness.Report<inst:2f4a>: [mymod-test] test payout: PASS: 5000 Cr paid
+[Scripts] 56.00 *** Context:md.X4Modkit_Harness.Next_Test<inst:2f4a>: [mymod-test] run end: 2 passed, 0 failed, 0 skipped

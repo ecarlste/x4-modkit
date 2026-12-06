@@ -1,0 +1,13 @@
+Logfile started, time Thu Nov 12 10:22:18 2026
+[General] 0.00 ======================================
+[Init   ] 10.00 Starting new game using gamestart 'mymod_test_start' in 8.00 (590967)
+[Scripts] 40.00 *** Context:md.X4Modkit_Harness.Start_Run<inst:2f4a>: [mymod-test] run start: 2 tests
+[Scripts] 40.00 *** Context:md.X4Modkit_Harness.Start_Run<inst:2f4a>: [mymod-test] run info: tier smoke, gamestart mymod_test_start, timing default, ready limit 1min 30s, marker [mymod-test]
+[Scripts] 46.00 *** Context:md.X4Modkit_Harness.Next_Test<inst:2f4a>: [mymod-test] test payout: start
+[Scripts] 47.00 *** Context:md.X4Modkit_Harness.Info<inst:2f4a>: [mymod-test] test payout: info: phase kill: target operational false, bounty 5000 Cr open
+[Scripts] 52.00 *** Context:md.X4Modkit_Harness.Report<inst:2f4a>: [mymod-test] test payout: PASS: 5000 Cr paid
+[Scripts] 53.00 *** Context:md.X4Modkit_Harness.Report<inst:2f4a>: [mymod-test] run info: late report (no test running): FAIL: payout seen twice
+[Scripts] 54.00 *** Context:md.X4Modkit_Harness.Next_Test<inst:2f4a>: [mymod-test] test board refresh: start
+[Scripts] 55.00 *** Context:md.X4Modkit_Harness.Info<inst:2f4a>: [mymod-test] test board refresh: info: phase refresh: board lists 4 bounties, 1 of them already paid
+[Scripts] 58.00 *** Context:md.X4Modkit_Harness.Report<inst:2f4a>: [mymod-test] test board refresh: FAIL: board lists 4 bounties, expected 3
+[Scripts] 59.00 *** Context:md.X4Modkit_Harness.Next_Test<inst:2f4a>: [mymod-test] run end: 1 passed, 1 failed, 0 skipped

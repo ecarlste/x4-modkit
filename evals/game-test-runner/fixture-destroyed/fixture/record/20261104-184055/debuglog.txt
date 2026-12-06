@@ -1,0 +1,11 @@
+Logfile started, time Wed Nov  4 18:40:55 2026
+[General] 0.00 ======================================
+[Init   ] 10.00 Starting new game using gamestart 'mymod_test_start' in 8.00 (590967)
+[Scripts] 40.00 *** Context:md.X4Modkit_Harness.Start_Run<inst:2f4a>: [mymod-test] run start: 1 test
+[Scripts] 40.00 *** Context:md.X4Modkit_Harness.Start_Run<inst:2f4a>: [mymod-test] run info: tier smoke, gamestart mymod_test_start, timing default, ready limit 1min 30s, marker [mymod-test]
+[Scripts] 46.00 *** Context:md.X4Modkit_Harness.Next_Test<inst:2f4a>: [mymod-test] test hunter claims bounty: start
+[Scripts] 47.00 *** Context:md.X4Modkit_Harness.Info<inst:2f4a>: [mymod-test] test hunter claims bounty: info: phase spawn: hunter HH-12 operational, hull 100 %, order Patrol; target PIR-55 operational, hull 100 %
+[Scripts] 71.00 *** Context:md.X4Modkit_Harness.Info<inst:2f4a>: [mymod-test] test hunter claims bounty: info: phase approach: hunter HH-12 not operational (destroyed by a passing patrol), target PIR-55 operational, hull 100 %
+[Scripts] 131.00 *** Context:md.X4Modkit_Harness.Info<inst:2f4a>: [mymod-test] test hunter claims bounty: info: phase claim: hunter HH-12 not operational, no claim made
+[Scripts] 226.00 *** Context:md.X4Modkit_Harness.Limit<inst:2f4a>: [mymod-test] test hunter claims bounty: FAIL: limit 3min passed
+[Scripts] 227.00 *** Context:md.X4Modkit_Harness.Next_Test<inst:2f4a>: [mymod-test] run end: 0 passed, 1 failed, 0 skipped

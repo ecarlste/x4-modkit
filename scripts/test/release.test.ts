@@ -17,6 +17,7 @@ async function fakeRepo(dir: string, changelog: string) {
     "package-lock.json",
     "plugin/.claude-plugin/plugin.json",
     "plugin/.mcp.json",
+    "plugin/agents/game-test-runner.md",
     ".claude-plugin/marketplace.json",
   ];
   for (const file of files) {
@@ -62,6 +63,9 @@ describe("npm run release", () => {
     expect(await json(dir.path, "packages/runner/package.json")).toMatchObject({ version: "1.1.0", dependencies: { "x4-modkit": "1.1.0" } });
     expect((await json(dir.path, "package-lock.json")).packages["packages/runner"]).toMatchObject({ version: "1.1.0", dependencies: { "x4-modkit": "1.1.0" } });
     expect(await json(dir.path, "plugin/.mcp.json")).toMatchObject({ mcpServers: { "x4-modkit": { args: ["-y", "x4-mod-mcp@1.1.0"] } } });
+    const prompt = await readFile(join(dir.path, "plugin/agents/game-test-runner.md"), "utf8");
+    expect(prompt.match(/x4-mod-runner@\S+/g)).toEqual(expect.arrayContaining(["x4-mod-runner@1.1.0"]));
+    expect(prompt).not.toMatch(/x4-mod-runner@(?!1\.1\.0\b)/);
     expect((await json(dir.path, ".claude-plugin/marketplace.json")).plugins[0]).toMatchObject({
       version: "1.1.0",
       source: { ref: "v1.1.0" },
@@ -104,6 +108,20 @@ describe("npm run release", () => {
     await writeFile(join(dir.path, "plugin/.claude-plugin/plugin.json"), JSON.stringify({ ...plugin, version: "1.0.1" }));
 
     expect(verify(dir.path, "v1.0.0")).toEqual(["plugin/.claude-plugin/plugin.json version: 1.0.1 (expected 1.0.0)"]);
-    expect(verify(dir.path, "v1.0.1")).toHaveLength(14);
+    expect(verify(dir.path, "v1.0.1")).toHaveLength(15);
+  });
+
+  test("verify names a runner pin in the game-test runner's prompt that disagrees with the tag", async () => {
+    await using dir = await mkdtempDisposable(join(tmpdir(), "x4-release-"));
+    await fakeRepo(dir.path, "# Changelog\n\n## Unreleased\n\n## [1.0.0] - 2026-12-03\n");
+    const path = join(dir.path, "plugin/agents/game-test-runner.md");
+    const prompt = await readFile(path, "utf8");
+    await writeFile(path, prompt.replace("x4-mod-runner@1.0.0 preflight", "x4-mod-runner@0.9.0 preflight"));
+
+    expect(verify(dir.path, "v1.0.0")).toEqual([
+      "plugin/agents/game-test-runner.md runner pin: x4-mod-runner@1.0.0, x4-mod-runner@0.9.0 (expected x4-mod-runner@1.0.0)",
+    ]);
+    await writeFile(path, prompt.replaceAll(/x4-mod-runner@\S+/g, "x4-mod-runner"));
+    expect(verify(dir.path, "v1.0.0")).toEqual(["plugin/agents/game-test-runner.md runner pin: none (expected x4-mod-runner@1.0.0)"]);
   });
 });

@@ -1,0 +1,170 @@
+{
+  "schemaVersion": 1,
+  "kind": "run",
+  "runId": "20261121-081500",
+  "profileId": "90000101",
+  "mod": "mymod",
+  "stack": {
+    "install": "/mnt/e/SteamLibrary/steamapps/common/X4 Foundations",
+    "top": "mymod",
+    "gameVersion": "800",
+    "order": [
+      "vanilla",
+      "ego_dlc_split",
+      "mymod"
+    ],
+    "orderVerified": true,
+    "preferLooseFiles": false,
+    "layers": [
+      {
+        "id": "vanilla",
+        "version": "800",
+        "folder": "/mnt/e/SteamLibrary/steamapps/common/X4 Foundations",
+        "dependencies": [],
+        "sources": [
+          "loose",
+          "01.cat"
+        ]
+      },
+      {
+        "id": "ego_dlc_split",
+        "version": "100",
+        "folder": "/mnt/e/SteamLibrary/steamapps/common/X4 Foundations/extensions/ego_dlc_split",
+        "dependencies": [],
+        "sources": [
+          "loose"
+        ]
+      },
+      {
+        "id": "mymod",
+        "version": "100",
+        "folder": "@REPO@/mod",
+        "dependencies": [
+          {
+            "id": "ego_dlc_split",
+            "optional": false
+          }
+        ],
+        "sources": [
+          "loose"
+        ]
+      }
+    ]
+  },
+  "gameVersion": "800",
+  "tier": {
+    "name": "smoke",
+    "gamestart": "mymod_test_start",
+    "timing": "default"
+  },
+  "endReason": "launch-failed",
+  "hint": "An X4_EXE that hands the launch to Steam loses the runner's arguments: use a NoSteam copy or a DRM-free install. Or X4_PROFILE_ROOT is wrong: the game writes its log to <profile root>/<test profile>.",
+  "started": "2026-11-21T08:14:20.000Z",
+  "ended": "2026-11-21T08:15:20.000Z",
+  "hold": 69000,
+  "checks": {
+    "log": {
+      "check": "log",
+      "status": "not-checked",
+      "modkit": {
+        "version": "1.0.0"
+      },
+      "runs": [],
+      "findings": [],
+      "entries": {
+        "stale": [],
+        "unused": [],
+        "inactive": []
+      },
+      "counts": {
+        "unallowed": 0,
+        "allowed": 0,
+        "info": 0,
+        "stale": 0,
+        "unused": 0,
+        "inactive": 0
+      },
+      "stack": {
+        "install": "/mnt/e/SteamLibrary/steamapps/common/X4 Foundations",
+        "top": "mymod",
+        "gameVersion": "800",
+        "order": [
+          "vanilla",
+          "ego_dlc_split",
+          "mymod"
+        ],
+        "orderVerified": true,
+        "preferLooseFiles": false,
+        "layers": [
+          {
+            "id": "vanilla",
+            "version": "800",
+            "folder": "/mnt/e/SteamLibrary/steamapps/common/X4 Foundations",
+            "dependencies": [],
+            "sources": [
+              "loose",
+              "01.cat"
+            ]
+          },
+          {
+            "id": "ego_dlc_split",
+            "version": "100",
+            "folder": "/mnt/e/SteamLibrary/steamapps/common/X4 Foundations/extensions/ego_dlc_split",
+            "dependencies": [],
+            "sources": [
+              "loose"
+            ]
+          },
+          {
+            "id": "mymod",
+            "version": "100",
+            "folder": "@REPO@/mod",
+            "dependencies": [
+              {
+                "id": "ego_dlc_split",
+                "optional": false
+              }
+            ],
+            "sources": [
+              "loose"
+            ]
+          }
+        ]
+      },
+      "reason": {
+        "code": "log-unreadable",
+        "details": {
+          "path": "@ARCHIVE@/mymod/20261121-081500/debuglog.txt"
+        }
+      }
+    },
+    "gameTests": {
+      "check": "game-tests",
+      "status": "not-checked",
+      "modkit": {
+        "version": "1.0.0"
+      },
+      "runs": [],
+      "findings": [],
+      "entries": {
+        "stale": [],
+        "unused": [],
+        "inactive": []
+      },
+      "counts": {
+        "unallowed": 0,
+        "allowed": 0,
+        "info": 0,
+        "stale": 0,
+        "unused": 0,
+        "inactive": 0
+      },
+      "reason": {
+        "code": "log-unreadable",
+        "details": {
+          "path": "@ARCHIVE@/mymod/20261121-081500/debuglog.txt"
+        }
+      }
+    }
+  }
+}

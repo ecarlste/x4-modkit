@@ -29,6 +29,7 @@ jobs:
           node-version-file: .nvmrc
           cache: npm
       - run: npm ci
+      # The pins: x4-mod-mcp in plugin/.mcp.json and x4-mod-runner in the game-test runner subagent's prompt.
       - name: Every version, pin and marketplace ref agrees with the tag
         run: node scripts/release.ts verify "$GITHUB_REF_NAME"
       - name: The tag is on main

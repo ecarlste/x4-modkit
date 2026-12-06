@@ -15,14 +15,22 @@ const evalCase = (...tags: string[]) => `---\nname: c\ntags: [${tags.map((t) => 
 
 const agent = (name: string, tools: string) => `---\nname: ${name}\ndescription: Reviews patches.\ntools: ${tools}\n---\n\nYou review.\n`;
 
-/** Writes `files` (paths under a fresh folder holding `plugin/` and `evals/`) and lints them. */
+/** A stand-in for the runner's run summary schema: fixture summaries are checked against whatever schema the lint is given. */
+const SUMMARY_SCHEMA = JSON.stringify({
+  type: "object",
+  properties: { schemaVersion: { const: 1 }, endReason: { type: "string" } },
+  required: ["schemaVersion", "endReason"],
+  additionalProperties: false,
+});
+
+/** Writes `files` (paths under a fresh folder holding `plugin/` and `evals/`, plus `summary.schema.json`) and lints them. */
 async function lint(files: Record<string, string>): Promise<string[]> {
   await using dir = await mkdtempDisposable(join(tmpdir(), "x4-modkit-plugin-lint-"));
-  for (const [path, text] of Object.entries(files)) {
+  for (const [path, text] of Object.entries({ "summary.schema.json": SUMMARY_SCHEMA, ...files })) {
     await mkdir(dirname(join(dir.path, path)), { recursive: true });
     await writeFile(join(dir.path, path), text);
   }
-  return lintPlugin({ plugin: join(dir.path, "plugin"), evals: join(dir.path, "evals") });
+  return lintPlugin({ plugin: join(dir.path, "plugin"), evals: join(dir.path, "evals"), summarySchema: join(dir.path, "summary.schema.json") });
 }
 
 const clean = {
@@ -188,6 +196,55 @@ describe("the structural lint on agents", () => {
     expect(await lint({ ...clean, "plugin/agents/runner.md": "---\ntools: Read\n---\n\nRun.\n" })).toEqual([
       "plugin/agents/runner.md: name is missing or empty",
       "plugin/agents/runner.md: description is missing or empty",
+    ]);
+  });
+});
+
+describe("the structural lint on an agent's evidence table", () => {
+  const rules = ["- `narrow-first`: One.", "- `fire-when-visible`: Two."];
+  /** An agent prompt whose `## Evidence table` has a row per rule cell. */
+  const runner = (...cells: string[]) =>
+    `---\nname: game-test-runner\ndescription: d\ntools: Bash, Read\n---\n\nRun.\n\n## Evidence table\n\n` +
+    `| Evidence in the run record | Rule id cited |\n|---|---|\n${cells.map((c, i) => `| evidence ${i + 1} | ${c} |`).join("\n")}\n\n## Report\n\nShape.\n`;
+  const withTable = (...cells: string[]) => ({
+    ...clean,
+    "plugin/skills/x4-demo/SKILL.md": skill("x4-demo", rules),
+    "evals/x4-demo/fire-when-visible/prompt.md": evalCase("rule:x4-demo/fire-when-visible", "source:x4-modkit#128"),
+    "plugin/agents/game-test-runner.md": runner(...cells),
+    "evals/game-test-runner/stalled/prompt.md": evalCase("rule:x4-demo/narrow-first", "source:x4-modkit#128"),
+  });
+
+  test("every row's rule id exists and a case of the agent's own suite cites it", async () => {
+    expect(await lint(withTable("`x4-demo/narrow-first`"))).toEqual([]);
+  });
+
+  test("a row naming a rule no case of the agent's suite cites fails, even when another suite's case cites it", async () => {
+    expect(await lint(withTable("`x4-demo/narrow-first`", "`x4-demo/narrow-first` or `x4-demo/fire-when-visible`"))).toEqual([
+      "plugin/agents/game-test-runner.md: evidence table row 2 cites x4-demo/fire-when-visible, which no evals/game-test-runner/ case tags (rule:x4-demo/fire-when-visible)",
+    ]);
+  });
+
+  test("a row naming a rule that doesn't exist, or no rule id, fails", async () => {
+    expect(await lint(withTable("`x4-demo/narrow-first`", "`x4-demo/broad-first`", "a rule picked later"))).toEqual([
+      "plugin/agents/game-test-runner.md: evidence table row 2 cites x4-demo/broad-first, which names no rule in any skill",
+      "plugin/agents/game-test-runner.md: evidence table row 3 names no rule id",
+    ]);
+  });
+});
+
+describe("the structural lint on fixture run records", () => {
+  const record = "evals/game-test-runner/passing/record/summary.json";
+
+  test("a fixture summary that validates against the runner's summary schema passes", async () => {
+    expect(await lint({ ...clean, [record]: JSON.stringify({ schemaVersion: 1, endReason: "normal" }) })).toEqual([]);
+  });
+
+  test("a fixture summary that doesn't validate, or isn't JSON, fails", async () => {
+    expect(await lint({ ...clean, [record]: JSON.stringify({ schemaVersion: 2, endReason: "normal" }) })).toEqual([
+      expect.stringMatching(/^evals\/game-test-runner\/passing\/record\/summary\.json: doesn't match the runner's summary schema: .*schemaVersion/),
+    ]);
+    expect(await lint({ ...clean, [record]: "{" })).toEqual([
+      expect.stringMatching(/^evals\/game-test-runner\/passing\/record\/summary\.json: isn't JSON/),
     ]);
   });
 });

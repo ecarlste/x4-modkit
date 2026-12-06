@@ -12,7 +12,7 @@ This page shows where each tool in the four X4 mod repos (headhunter, bounty-hun
 
 **Regression cases.** The regression harvest ([#58](https://github.com/ecarlste/x4-modkit/issues/58)) turned real bugs from the four repos' tests and bug-fix commits into minimal fixture cases in `packages/core/test/harvest.test.ts`. Each test title starts with its source, such as `x4-swi-ship-builder#29: …`, and the case carries a `// from <repo>#<n>` comment. The Tests column names them by that prefix. Run `grep -rn "// from <repo>#" packages/*/test` to list one repo's cases. From now on, every core bug gets a failing fixture case before its fix.
 
-Paths in the Tests column are relative to `packages/core/test/` (core) or `packages/mcp/test/` (mcp).
+Paths in the Tests column are relative to `packages/core/test/` (core), `packages/mcp/test/` (mcp) or `packages/runner/test/` (runner), and `evals/` paths to the repo root.
 
 ## headhunter
 
@@ -29,7 +29,7 @@ Paths in the Tests column are relative to `packages/core/test/` (core) or `packa
 | `tools/log-reader/cli.mjs` + `known-harmless.json` | `readLog`, `checkLog` / MCP `read_log`, and `log` allowlist entries (`where` folds into `reason`) | covered | core `read-log.test.ts`, `check-log.test.ts`, `judge-log.test.ts`; mcp `read-log-tool.test.ts`; core `harvest.test.ts` "x4-headhunter-swi-patch#34" |
 | `hh-copy` inline markers | none | out of scope (repo-specific) | — |
 | `CODING_STANDARDS.md` diff rules (small ops on `@name`-keyed sels, attribute replaces, remove + add to wrap, no copies) | `x4-diff-patch` rules `name-keyed-sel`, `attribute-replace`, `add-beside`, `remove-and-add-to-wrap`; `no-copies` is taught but ungraded (judgement) | covered | `evals/x4-diff-patch/` cases tagged `source:x4-headhunter-swi-patch/CODING_STANDARDS.md`, `#29`; structural lint `scripts/test/plugin-lint.test.ts` |
-| `selftest/`, `checks/hh_swi_selftest_*`, the `spec/42-self-test-runner` runner | `x4-mod-runner` + harness extension, tests declared in `tests.xml` | planned | — |
+| `selftest/`, `checks/hh_swi_selftest_*`, the `spec/42-self-test-runner` runner | `x4-mod-runner run --tier` + harness extension, tests declared in `tests.xml`; the `x4-modkit:game-test-runner` subagent runs a tier or explains a run record | covered | runner `run.test.ts` "run --tier", `harness.test.ts`, `tests-xml.test.ts`; `npm run test:real-game`; `evals/game-test-runner/` |
 | `docs/agents/selftest-lessons.md`, `selftest-implementer.md` | `x4-md-cues` skill rules for the cue-timing and expression lessons (`self-reset-needs-delay`, `reset-listener-before-action`, `instantiate-relistening-subcue`, `subcue-delay-from-parent`, `nonevent-conditions-need-check`, `isoperational-not-exists`, `guard-orders-to-live-piloted`, `no-at-with-question`, `parenthesise-unit-lookup`, `readtext-existing-ids`); the fixture and harness lessons go to `x4-ingame-selftest`; the Head Hunter internals (hunter orders, `Hunter_Pick`, stale groups, spawn point, MoveDie) are not taught | partly (the `x4-ingame-selftest` rules are planned) | `evals/x4-md-cues/` cases tagged `source:x4-headhunter-swi-patch/showcase-run-<n>`; structural lint `scripts/test/plugin-lint.test.ts` |
 | `tools/selftest/repo.test.mjs` (self-reset `<delay>`, `@`/`?`, credited kill) | `x4-md-cues/self-reset-needs-delay` and `x4-md-cues/no-at-with-question`; the credited kill goes to `x4-ingame-selftest`; the repo's own lint stays, and its `Hunter_Pick` check is Head Hunter's own | partly (repo-specific remainder; the `x4-ingame-selftest` rule is planned) | `evals/x4-md-cues/self-reset-needs-delay`, `evals/x4-md-cues/no-at-with-question` |
 
@@ -49,7 +49,7 @@ Paths in the Tests column are relative to `packages/core/test/` (core) or `packa
 | `tools/log/game-check*.ts`, T12 hooks | MD game tests in the repo's test extension (a hook sets state, a test checks it), run by `x4-mod-runner` | repo-specific (built on the harness extension) | — |
 | `CapErrors` expected lines | none needed: `checkLog` reports lines naming another layer as `info`; an allowlist entry otherwise | replaced | core `check-log.test.ts` |
 | `tools/hunt-log*`, `playtest-log*`, `trial-log*` | none | repo-specific | — |
-| `tools/run-game-tests.ps1`, `run-trials.ps1` | `x4-mod-runner run` / `manual`, judged by `checkLog` + `checkGameTests` | planned | core `check-log.test.ts` |
+| `tools/run-game-tests.ps1`, `run-trials.ps1` | `x4-mod-runner run` / `manual`, judged by `checkLog` + `checkGameTests`; the `x4-modkit:game-test-runner` subagent reports a run | covered | core `check-log.test.ts`, `check-game-tests.test.ts`; runner `run.test.ts`, `manual.test.ts`; `evals/game-test-runner/` |
 
 ## pirates
 
@@ -61,8 +61,8 @@ Paths in the Tests column are relative to `packages/core/test/` (core) or `packa
 | `AllowedErrors` in `run-game-tests.ps1` | `log` allowlist entries with `when.labels` | replaced | core `judge-log.test.ts`; `judge-outcomes.test.ts` "when"; core `harvest.test.ts` "x4-pirates-life-mod#187" |
 | `tools/summarize-game-runs*` | `fileReadTrace` / `read_log` `trace`; run summaries stay in the repo | partly (repo-specific remainder) | core `read-log.test.ts` "fileReadTrace" |
 | `tools/unpack-x4.ps1` | none needed: core reads catalogs | replaced by catalog reading | core `sources.test.ts` |
-| `tools/run-game-tests.ps1` | `x4-mod-runner`; JUnit and Markdown via `--junit` / `--markdown` | planned | — |
-| `tools/game-lock.ps1`, `game-lock.sh` | the runner's game lock (protocol adopted unchanged) | planned | — |
+| `tools/run-game-tests.ps1` | `x4-mod-runner run --tier`; JUnit and Markdown via `--junit` / `--markdown`; the `x4-modkit:game-test-runner` subagent reports a run | covered | runner `run.test.ts` "run --tier", "run --junit", "run --markdown"; `evals/game-test-runner/` |
+| `tools/game-lock.ps1`, `game-lock.sh` | the runner's game lock (protocol adopted unchanged) | covered | runner `game-lock.test.ts` |
 | `-Repeat` and pass bars | none | out of scope (follow-up effort) | — |
 | `load_order_after_swi`, `swi_only_run` | none | out of scope (new core check logic) | — |
 | `tests/game/features/*.feature`, `check_test_plan.py` | none: test plans are the repo's own convention | repo-specific | — |

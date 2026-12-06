@@ -1,0 +1,9 @@
+Logfile started, time Thu Nov 12 11:03:50 2026
+[General] 0.00 ======================================
+[Init   ] 10.00 Starting new game using gamestart 'mymod_test_start' in 8.00 (590967)
+[Scripts] 100.00 *** Context:md.X4Modkit_Harness.Wait_Ready<inst:2f4a>: [mymod-test] run info: not ready after 1min 30s
+[Scripts] 105.00 *** Context:md.X4Modkit_Harness.Start_Run<inst:2f4a>: [mymod-test] run start: 1 test
+[Scripts] 105.00 *** Context:md.X4Modkit_Harness.Start_Run<inst:2f4a>: [mymod-test] run info: tier smoke, gamestart mymod_test_start, timing default, ready limit 1min 30s, marker [mymod-test]
+[Scripts] 106.00 *** Context:md.X4Modkit_Harness.Next_Test<inst:2f4a>: [mymod-test] test board filled: start
+[Scripts] 107.00 *** Context:md.X4Modkit_Harness.Report<inst:2f4a>: [mymod-test] test board filled: FAIL: board has 0 bounties, expected 3
+[Scripts] 108.00 *** Context:md.X4Modkit_Harness.Next_Test<inst:2f4a>: [mymod-test] run end: 0 passed, 1 failed, 0 skipped

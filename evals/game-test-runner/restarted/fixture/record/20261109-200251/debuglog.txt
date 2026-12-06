@@ -1,0 +1,8 @@
+Logfile started, time Mon Nov  9 20:02:51 2026
+[General] 0.00 ======================================
+[Init   ] 10.00 Starting new game using gamestart 'mymod_test_start' in 8.00 (590967)
+[Scripts] 40.00 *** Context:md.X4Modkit_Harness.Start_Run<inst:2f4a>: [mymod-test] run start: 2 tests
+[Scripts] 40.00 *** Context:md.X4Modkit_Harness.Start_Run<inst:2f4a>: [mymod-test] run info: tier smoke, gamestart mymod_test_start, timing default, ready limit 1min 30s, marker [mymod-test]
+[Scripts] 46.00 *** Context:md.X4Modkit_Harness.Next_Test<inst:2f4a>: [mymod-test] test escort follows player: start
+[Scripts] 47.00 *** Context:md.X4Modkit_Harness.Info<inst:2f4a>: [mymod-test] test escort follows player: info: phase spawn: escort ESC-4 operational, owner player, 2.1 km from the player
+[Init   ] 130.00 Starting new game using gamestart 'mymod_test_start' in 8.00 (590967)
