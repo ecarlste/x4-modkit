@@ -1,7 +1,8 @@
 // In-game runs: a run of a test tier, which the harness extension drives, and a manual run, which a human plays
 // without the harness. Both share one flow: lock, preflight, deploy, launch, record, clean up, judge.
 import { spawnSync } from "node:child_process";
-import { join } from "node:path";
+import { mkdirSync, writeFileSync } from "node:fs";
+import { dirname, join, resolve } from "node:path";
 import {
   checkGameTests,
   checkLog,
@@ -24,6 +25,7 @@ import { catchInterrupts } from "./interrupt.ts";
 import { launchAndWait, timings, type Launched } from "./launch.ts";
 import { formatPreflight, preflight, type PreflightResult } from "./preflight.ts";
 import { contentId, DEBUG_LOG, prepareTestProfile, profileFolder } from "./profile.ts";
+import { junitReport } from "./run-reports.ts";
 import { RUN_LOG_FILE, RUN_SUMMARY_VERSION, startRunRecord, writeRunSummary, type RepoState, type RunSummary, type RunTier } from "./run-record.ts";
 import type { RunnerSettings } from "./settings.ts";
 import { killLimit, tierTests, type DeclaredTier, type TestPlan } from "./tests-xml.ts";
@@ -37,6 +39,10 @@ export type InGameRunOptions = {
   log: (text: string) => void;
   /** Print the summary as JSON instead of the readable result. */
   json?: boolean;
+  /** Write the record's JUnit rendering to this path (relative to `cwd`). */
+  junit?: string;
+  /** Write the record's Markdown rendering to this path (relative to `cwd`). */
+  markdown?: string;
 };
 
 /**
@@ -172,6 +178,8 @@ async function finishRecord(settings: RunnerSettings, stack: Stack, run: Run, ho
     checks: { log: logReport, ...(gameTests && { gameTests }) },
   };
   writeRunSummary(record.folder, summary);
+  const code = gameTests ? tierExit(run, logReport, gameTests) : manualExit(run, logReport);
+  writeRenderings(summary, code, options);
   if (options.json) {
     options.out(JSON.stringify(summary, null, 2));
   } else {
@@ -187,7 +195,18 @@ async function finishRecord(settings: RunnerSettings, stack: Stack, run: Run, ho
       ].join("\n"),
     );
   }
-  return gameTests ? tierExit(run, logReport, gameTests) : manualExit(run, logReport);
+  return code;
+}
+
+/** Writes the `--junit` and `--markdown` renderings the options ask for, creating their folders. */
+function writeRenderings(summary: RunSummary, code: number, options: InGameRunOptions): void {
+  const write = (path: string, text: string) => {
+    const target = resolve(options.cwd, path);
+    mkdirSync(dirname(target), { recursive: true });
+    writeFileSync(target, text);
+    options.log(`Wrote ${target}`);
+  };
+  if (options.junit !== undefined) write(options.junit, junitReport(summary));
 }
 
 function manualExit(run: Run, log: LogCheckReport): number {

@@ -31,6 +31,17 @@ Commands:
 
 Exit codes: 0 passed, 1 tests or the log failed, 2 couldn't run.`;
 
+/** The output flags of an in-game run (`run`, `manual`). */
+const OUTPUT_OPTIONS = { json: { type: "boolean" }, junit: { type: "string" }, markdown: { type: "string" } } as const;
+
+function outputOptions(values: { json?: boolean; junit?: string; markdown?: string }) {
+  return {
+    json: values.json ?? false,
+    ...(values.junit !== undefined && { junit: values.junit }),
+    ...(values.markdown !== undefined && { markdown: values.markdown }),
+  };
+}
+
 /** Runs one CLI invocation and returns its exit code. */
 export async function main(argv: string[], io: CliIo): Promise<number> {
   try {
@@ -54,10 +65,10 @@ export async function main(argv: string[], io: CliIo): Promise<number> {
       return result.refusals.length ? EXIT.couldNotRun : EXIT.passed;
     }
     if (command === "run") {
-      const { values } = parseArgs({ args: rest, options: { tier: { type: "string" }, json: { type: "boolean" } }, strict: true });
+      const { values } = parseArgs({ args: rest, options: { tier: { type: "string" }, ...OUTPUT_OPTIONS }, strict: true });
       if (values.tier === undefined) throw new CouldNotRun(`run needs a tier: x4-mod-runner run --tier <name>`);
       const settings = resolveSettings(io.cwd, { env: io.env });
-      return await tierRun(settings, values.tier, { cwd: io.cwd, env: io.env, out: io.out, log: io.err, json: values.json ?? false });
+      return await tierRun(settings, values.tier, { cwd: io.cwd, env: io.env, out: io.out, log: io.err, ...outputOptions(values) });
     }
     if (command === "manual") {
       const { values } = parseArgs({ args: rest, options: { json: { type: "boolean" } }, strict: true });

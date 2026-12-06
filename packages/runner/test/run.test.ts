@@ -1,6 +1,7 @@
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { mkdir, writeFile } from "node:fs/promises";
 import { join, relative } from "node:path";
+import { parse as parseJUnit, type TestCase, type TestSuites } from "junit2json";
 import { SaxesParser } from "saxes";
 import { describe, expect, test } from "vitest";
 import { contentXml } from "x4-modkit/testing";
@@ -239,5 +240,67 @@ describe("run --json", () => {
     expect(result.code).toBe(2);
     expect(result.stdout).toBe("");
     expect(result.stderr).toContain('No tier "nightly"');
+  });
+});
+
+describe("run --junit", () => {
+  test("writes one test case per game test, FAIL as a failure and SKIP as skipped, plus the unallowed log lines", async () => {
+    await using s = await runSetup();
+    const game = await s.script({}, [
+      harness(40, "run start: 2 tests"),
+      harness(41, "test board filled: start"),
+      harness(41.5, "test board filled: info: 2 pirates spawned"),
+      harness(42, "test board filled: SKIP: no bounty board <here> & now"),
+      harness(45, "test capture: start"),
+      harness(46, "test capture: FAIL: the ship got away"),
+      harness(49, "run end: 0 passed, 1 failed, 1 skipped"),
+      "[=ERROR=] 50.00 Error in MD cue md.MyMod.Setup: something",
+    ]);
+    const junit = join(s.cwd.path, "reports", "game", "junit.xml");
+
+    const result = runner(["run", "--tier", "fast", "--junit", junit], { cwd: s.cwd.path, env: { ...s.env, X4_FAKE_GAME_SCRIPT: game.path } });
+
+    expect(result.code).toBe(1);
+    const parsed = (await parseJUnit(readFileSync(junit, "utf8"))) as TestSuites;
+    const [games, run] = parsed.testsuite!;
+    expect(games).toMatchObject({ name: "game-tests", tests: 2, failures: 1, skipped: 1, errors: 0 });
+    expect(games!.testcase).toEqual([
+      expect.objectContaining({ name: "board filled", skipped: [{ message: "no bounty board <here> & now" }], "system-out": [expect.stringContaining("2 pirates spawned")] }),
+      expect.objectContaining({ name: "capture", failure: [expect.objectContaining({ message: "the ship got away" })] }),
+    ]);
+    expect(run).toMatchObject({ name: "run", failures: 1 });
+    const log = run!.testcase!.find((c: TestCase) => c.name === "log")!;
+    expect(log.failure![0]!.inner).toContain("Error in MD cue md.MyMod.Setup: something");
+    expect(run!.testcase!.find((c: TestCase) => c.name === "end reason")).not.toHaveProperty("failure");
+  });
+
+  test("fails a test that never reported, the end reason and the harness's missing run end on a run killed past its kill limit", async () => {
+    await using s = await runSetup();
+    const game = await s.script({ steps: [{ log: LOG_HEADER }, { log: harness(40, "run start: 2 tests") }, { log: harness(41, "test board filled: start") }, { hang: true }] });
+    const env = { ...s.env, X4_FAKE_GAME_SCRIPT: game.path, X4_MOD_RUNNER_TIMINGS: JSON.stringify({ poll: 50, killLimit: 1000 }) };
+
+    const result = runner(["run", "--tier", "fast", "--junit", "junit.xml"], { cwd: s.cwd.path, env });
+
+    expect(result.code).toBe(1);
+    const parsed = (await parseJUnit(readFileSync(join(s.cwd.path, "junit.xml"), "utf8"))) as TestSuites;
+    const [games, run] = parsed.testsuite!;
+    expect(games!.testcase).toEqual([expect.objectContaining({ name: "board filled", failure: [expect.objectContaining({ message: "started and never reported a test result" })] })]);
+    const byName = Object.fromEntries(run!.testcase!.map((c: TestCase) => [c.name, c]));
+    expect(byName["end reason"]!.failure![0]!.message).toBe("timeout");
+    expect(byName.harness!.failure![0]!.message).toContain("no run end line");
+    expect(byName.harness!.failure![0]!.message).toContain("0 of 2 announced test results");
+  });
+
+  test("makes a check that couldn't run an error", async () => {
+    await using s = await runSetup();
+    const game = await s.script({ steps: [] });
+
+    const result = runner(["run", "--tier", "fast", "--junit", "junit.xml"], { cwd: s.cwd.path, env: { ...s.env, X4_FAKE_GAME_SCRIPT: game.path } });
+
+    expect(result.code).toBe(2);
+    const parsed = (await parseJUnit(readFileSync(join(s.cwd.path, "junit.xml"), "utf8"))) as TestSuites;
+    expect(parsed).toMatchObject({ errors: 2 });
+    const run = parsed.testsuite!.find((suite) => suite.name === "run")!;
+    expect(run.testcase!.find((c: TestCase) => c.name === "log")!.error![0]!.message).toBe("log check not checked");
   });
 });
