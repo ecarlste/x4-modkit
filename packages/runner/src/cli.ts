@@ -16,6 +16,9 @@ const USAGE = `Usage: x4-mod-runner <command>
 
 Commands:
   preflight   Take the game lock, check whether a run could start, and report the install, profile and any leftover deploy.
+  manual [--json]
+              Take the game lock, deploy the mod and launch the game in the test profile without the harness;
+              when you quit, clean up, check the log and leave a run record. --json prints the record's summary.
   lock        Show who holds the game lock and who is waiting in line.
 
 Exit codes: 0 passed, 1 tests or the log failed, 2 couldn't run.`;
@@ -43,9 +46,9 @@ export async function main(argv: string[], io: CliIo): Promise<number> {
       return result.refusals.length ? EXIT.couldNotRun : EXIT.passed;
     }
     if (command === "manual") {
-      parseArgs({ args: rest, options: {}, strict: true });
+      const { values } = parseArgs({ args: rest, options: { json: { type: "boolean" } }, strict: true });
       const settings = resolveSettings(io.cwd, { env: io.env });
-      return await manualRun(settings, { cwd: io.cwd, env: io.env, log: io.err });
+      return await manualRun(settings, { cwd: io.cwd, env: io.env, out: io.out, log: io.err, json: values.json ?? false });
     }
     if (command === "lock") {
       parseArgs({ args: rest, options: {}, strict: true });

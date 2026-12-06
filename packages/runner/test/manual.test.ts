@@ -1,7 +1,9 @@
-import { existsSync, readFileSync } from "node:fs";
-import { mkdir, writeFile } from "node:fs/promises";
+import { spawnSync } from "node:child_process";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
+import { mkdir, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { describe, expect, test } from "vitest";
+import { fromJSONSchema } from "zod";
 import { contentXml, fakeInstall, layer } from "x4-modkit/testing";
 import type { FakeGameScript, FakeGameStart } from "./fake-game/script.ts";
 import { addFakeGame, repo, runner, writeScript } from "./helpers.ts";
@@ -41,12 +43,12 @@ async function setup() {
     deployed: join(install.path, "extensions", "mymod"),
     env: { X4_PATH: install.path, X4_MOD_PATH: mod, X4_PROFILE_ROOT: profileRoot, X4_RUN_ARCHIVE: archive, X4_GAME_LOCK_POLL: "0.05" },
     /** A game script logging the header and `lines`, then quitting; it records its start in `started`. */
-    async script(extra: Partial<FakeGameScript> = {}, lines: string[] = []) {
+    async script(extra: Partial<FakeGameScript> = {}, lines: string[] = [], header = LOG_HEADER) {
       const started = join(cwd.path, `started-${Math.random().toString(36).slice(2)}.json`);
       const path = await writeScript(cwd.path, {
         profileRoot,
         started,
-        steps: [{ log: LOG_HEADER }, { log: "[General] 0.00 ======================================" }, ...lines.map((log) => ({ log }))],
+        steps: [{ log: header }, { log: "[General] 0.00 ======================================" }, ...lines.map((log) => ({ log }))],
         ...extra,
       });
       return { path, started: () => JSON.parse(readFileSync(started, "utf8")) as FakeGameStart };
@@ -56,6 +58,30 @@ async function setup() {
       await install[Symbol.asyncDispose]();
     },
   };
+}
+
+const SUMMARY_SCHEMA = JSON.parse(readFileSync(join(import.meta.dirname, "../schemas/run-summary.schema.json"), "utf8"));
+
+/** Reads a run record's summary, checking it against the published schema. */
+function readSummary(record: string): Record<string, any> {
+  const summary = JSON.parse(readFileSync(join(record, "summary.json"), "utf8"));
+  fromJSONSchema(SUMMARY_SCHEMA).parse(summary);
+  return summary;
+}
+
+/** Makes `folder` a git repo on `main` with one commit of everything in it but what `.gitignore` names. */
+async function commitAll(folder: string) {
+  await rm(join(folder, ".git"), { recursive: true, force: true });
+  await writeFile(join(folder, ".gitignore"), "profiles/\narchive/\n*.json\n");
+  const git = (...args: string[]) => {
+    const result = spawnSync("git", ["-c", "user.name=t", "-c", "user.email=t@example.com", ...args], { cwd: folder, encoding: "utf8" });
+    if (result.status !== 0) throw new Error(result.stderr);
+    return result.stdout.trim();
+  };
+  git("init", "-q", "-b", "main");
+  git("add", "-A");
+  git("commit", "-q", "-m", "init");
+  return git("rev-parse", "HEAD");
 }
 
 describe("manual", () => {
@@ -107,5 +133,64 @@ describe("manual", () => {
 
     expect(first.started().snapshot.config).toBe(config);
     expect(second.started().snapshot.config).toBe("<config>\n  <uisafemode>false</uisafemode>\n  <volume_master>0.3</volume_master>\n</config>\n");
+  });
+
+  test("leaves a run record in the run archive, grouped by mod: the whole debug log and a summary", async () => {
+    await using s = await setup();
+    const commit = await commitAll(s.cwd.path);
+    const lines = ["[General] 1.00 Player started a game", "[=ERROR=] 2.00 Error in AI script order.mymod: something"];
+    const game = await s.script({}, lines);
+    await writeFile(join(s.cwd.path, "x4-allowlist.json"), JSON.stringify({ entries: [{ log: { match: "order\\.mymod", example: "Error in AI script order.mymod: something" }, reason: "known" }] }));
+
+    const result = runner(["manual"], { cwd: s.cwd.path, env: { ...s.env, X4_FAKE_GAME_SCRIPT: game.path } });
+
+    expect(result.code).toBe(0);
+    const record = join(s.archive, "mymod", "20261205-140322");
+    expect(readdirSync(join(s.archive, "mymod"))).toEqual(["20261205-140322"]);
+    expect(readFileSync(join(record, "debuglog.txt"), "utf8")).toBe(readFileSync(join(s.profile, "debuglog.txt"), "utf8"));
+    const summary = readSummary(record);
+    expect(summary).toMatchObject({
+      schemaVersion: 1,
+      kind: "manual",
+      runId: "20261205-140322",
+      profileId: "90000101",
+      repo: { commit, branch: "main", dirty: false },
+      gameVersion: "800",
+      endReason: "normal",
+      checks: { log: { check: "log", status: "pass" } },
+    });
+    expect(summary.stack.order).toEqual(["vanilla", "ego_dlc_split", "mymod"]);
+    expect(summary.checks.log.counts).toMatchObject({ unallowed: 0, allowed: 1 });
+    expect(Date.parse(summary.started)).toBeLessThanOrEqual(Date.parse(summary.ended));
+    expect(summary.hold).toBeGreaterThanOrEqual(Date.parse(summary.ended) - Date.parse(summary.started));
+    expect(summary.humanResult).toBeUndefined();
+    expect(result.stdout).toContain(record);
+  });
+
+  test("records a dirty working tree, and exits 1 with the log check's report when the log fails", async () => {
+    await using s = await setup();
+    await commitAll(s.cwd.path);
+    await writeFile(join(s.mod, "md", "mymod.xml"), "<mdscript name=\"MyMod\" changed=\"1\"/>\n");
+    const game = await s.script({}, ["[=ERROR=] 2.00 Error in AI script order.mymod: something"]);
+
+    const result = runner(["manual"], { cwd: s.cwd.path, env: { ...s.env, X4_FAKE_GAME_SCRIPT: game.path } });
+
+    expect(result.code).toBe(1);
+    const summary = readSummary(join(s.archive, "mymod", "20261205-140322"));
+    expect(summary.repo.dirty).toBe(true);
+    expect(summary.checks.log).toMatchObject({ status: "fail", counts: { unallowed: 1 } });
+    expect(result.stdout).toContain("Error in AI script order.mymod: something");
+  });
+
+  test("never deletes a record: a second run with the same log clock gets its own", async () => {
+    await using s = await setup();
+    const game = await s.script();
+
+    expect(runner(["manual"], { cwd: s.cwd.path, env: { ...s.env, X4_FAKE_GAME_SCRIPT: game.path } }).code).toBe(0);
+    expect(runner(["manual"], { cwd: s.cwd.path, env: { ...s.env, X4_FAKE_GAME_SCRIPT: game.path } }).code).toBe(0);
+
+    expect(readdirSync(join(s.archive, "mymod"))).toEqual(["20261205-140322", "20261205-140322-2"]);
+    expect(readSummary(join(s.archive, "mymod", "20261205-140322-2")).runId).toBe("20261205-140322-2");
+    expect(readSummary(join(s.archive, "mymod", "20261205-140322")).repo).toBeUndefined();
   });
 });
