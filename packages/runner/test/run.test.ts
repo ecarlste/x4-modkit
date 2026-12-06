@@ -304,3 +304,60 @@ describe("run --junit", () => {
     expect(run.testcase!.find((c: TestCase) => c.name === "log")!.error![0]!.message).toBe("log check not checked");
   });
 });
+
+describe("run --markdown", () => {
+  test("shows the verdict, the end reason, the failed tests with their details and the unallowed log lines", async () => {
+    await using s = await runSetup();
+    const game = await s.script({}, [
+      harness(40, "run start: 2 tests"),
+      harness(41, "test board filled: start"),
+      harness(42, "test board filled: PASS: 3 bounties"),
+      harness(45, "test capture: start"),
+      harness(45.5, "test capture: info: victim hull 12% | owner none"),
+      harness(46, "test capture: FAIL: limit 2min passed"),
+      harness(49, "run end: 1 passed, 1 failed, 0 skipped"),
+      "[=ERROR=] 50.00 Error in MD cue md.MyMod.Setup: something",
+    ]);
+    const markdown = join(s.cwd.path, "reports", "game.md");
+
+    const result = runner(["run", "--tier", "fast", "--markdown", "reports/game.md"], { cwd: s.cwd.path, env: { ...s.env, X4_FAKE_GAME_SCRIPT: game.path } });
+
+    expect(result.code).toBe(1);
+    const text = readFileSync(markdown, "utf8");
+    expect(text).toMatch(/^### .*FAILED/);
+    expect(text).toContain("End reason: **normal**");
+    const failed = text.slice(text.indexOf("Failed tests"));
+    expect(failed).toContain("`capture`");
+    expect(failed).toContain("limit 2min passed");
+    expect(failed).toContain("victim hull 12% | owner none");
+    expect(failed).not.toContain("`board filled`");
+    expect(text.slice(text.indexOf("Unallowed log lines"))).toContain("[=ERROR=] 50.00 Error in MD cue md.MyMod.Setup: something");
+  });
+
+  test("a passing run says it passed, with no failed tests or log lines", async () => {
+    await using s = await runSetup();
+    const game = await s.script({}, fastRun("PASS: 3 bounties", "PASS: captured"));
+
+    const result = runner(["run", "--tier", "fast", "--markdown", "game.md"], { cwd: s.cwd.path, env: { ...s.env, X4_FAKE_GAME_SCRIPT: game.path } });
+
+    expect(result.code).toBe(0);
+    const text = readFileSync(join(s.cwd.path, "game.md"), "utf8");
+    expect(text).toMatch(/^### .*passed/);
+    expect(text).toContain("| `capture` | PASS | captured |");
+    expect(text).not.toContain("Failed tests");
+    expect(text).not.toContain("Unallowed log lines");
+  });
+
+  test("a run that couldn't launch says so, with the end reason's hint", async () => {
+    await using s = await runSetup();
+    const game = await s.script({ steps: [] });
+
+    const result = runner(["run", "--tier", "fast", "--markdown", "game.md"], { cwd: s.cwd.path, env: { ...s.env, X4_FAKE_GAME_SCRIPT: game.path } });
+
+    expect(result.code).toBe(2);
+    const text = readFileSync(join(s.cwd.path, "game.md"), "utf8");
+    expect(text).toMatch(/^### .*couldn't run/);
+    expect(text).toContain("End reason: **launch-failed**");
+    expect(text).toContain("hands the launch to Steam");
+  });
+});

@@ -180,3 +180,67 @@ export function junitReport(summary: RunSummary): string {
     "",
   ].join("\n");
 }
+
+// --- Markdown ---
+
+/** Text for a Markdown table cell: pipes escaped, line breaks as `<br>`. */
+const cell = (text: string) => text.replace(/\\/g, "\\\\").replace(/\|/g, "\\|").replace(/\r?\n/g, "<br>");
+
+/** A fenced block longer than any backtick run in `text`. */
+function fence(text: string): string[] {
+  const longest = Math.max(2, ...[...text.matchAll(/`+/g)].map((m) => m[0].length));
+  const marks = "`".repeat(longest + 1);
+  return [marks, text, marks];
+}
+
+const VERDICT_HEADING: Record<RunVerdict, string> = { passed: "passed", failed: "FAILED", "couldn't run": "couldn't run" };
+
+/**
+ * The summary as Markdown, for a PR comment or a CI job summary: the
+ * verdict, the record's facts and end reason, every game test's result,
+ * then the failed tests with their details and info lines, the run's
+ * problems, checks that couldn't run and the unallowed log lines.
+ */
+export function markdownReport(summary: RunSummary, verdict: RunVerdict): string {
+  const games = summary.checks.gameTests;
+  const tests = gameTests(games);
+  const what = summary.tier ? `\`run --tier ${summary.tier.name}\`` : "manual run";
+  const tally = games && games.status !== "not-checked" ? `, ${tests.filter((t) => t.result === "PASS").length} of ${tests.length} tests passed` : "";
+  const repo = summary.repo
+    ? ` at \`${summary.repo.commit.slice(0, 7)}\` on \`${summary.repo.branch}\`${summary.repo.dirty ? " **plus uncommitted changes**" : ""}`
+    : "";
+  const lines: string[] = [
+    `### Game tests: ${VERDICT_HEADING[verdict]} (${what}${tally})`,
+    "",
+    `\`${summary.mod}\`${repo}, X4 ${summary.gameVersion}, run \`${summary.runId}\` started ${summary.started}, held the game lock ${formatDuration(summary.hold)}.`,
+    ...(summary.tier ? [`Tier \`${summary.tier.name}\`: gamestart \`${summary.tier.gamestart}\`, timing \`${summary.tier.timing}\`.`] : []),
+    "",
+    `End reason: **${summary.endReason}**${summary.hint ? `. ${summary.hint}` : ""}`,
+  ];
+  if (summary.humanResult) {
+    lines.push("", `Human verdict: **${summary.humanResult.result}**${summary.humanResult.note ? `: ${summary.humanResult.note}` : ""}`);
+  }
+  if (tests.length) {
+    lines.push("", "| Test | Result | Detail |", "| --- | --- | --- |");
+    for (const t of tests) {
+      const result = t.result === undefined ? "**no result**" : failed(t) ? `**${cell(t.result)}**` : t.result;
+      lines.push(`| \`${cell(t.id)}\` | ${result} | ${cell(t.detail)} |`);
+    }
+  }
+  const failedTests = tests.filter(failed);
+  if (failedTests.length) {
+    lines.push("", "#### Failed tests", "");
+    for (const t of failedTests) {
+      lines.push(`- \`${t.id}\`: ${t.result === undefined ? "" : `${t.result}: `}${t.detail}`, ...t.info.map((i) => `  - info: ${i}`));
+    }
+  }
+  const problems = runProblems(games);
+  if (problems.length) lines.push("", "#### Run problems", "", ...problems.map((p) => `- ${p}`));
+  const unchecked = [summary.checks.log, ...(games ? [games] : [])].filter((r) => r.status === "not-checked");
+  if (unchecked.length) lines.push("", "#### Not checked", "", ...unchecked.map((r) => `- ${r.check} check: ${notChecked(r)}`));
+  const logLines = unallowedLines(summary.checks.log);
+  if (logLines.length) lines.push("", "#### Unallowed log lines", "", ...fence(logLines.map((l) => `line ${l.line}: ${l.text}`).join("\n")));
+  const stale = staleEntries(summary.checks.log);
+  if (stale.length) lines.push("", "#### Stale allowlist entries", "", ...stale.map((e) => `- ${e}`));
+  return `${lines.join("\n")}\n`;
+}

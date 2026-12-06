@@ -25,7 +25,7 @@ import { catchInterrupts } from "./interrupt.ts";
 import { launchAndWait, timings, type Launched } from "./launch.ts";
 import { formatPreflight, preflight, type PreflightResult } from "./preflight.ts";
 import { contentId, DEBUG_LOG, prepareTestProfile, profileFolder } from "./profile.ts";
-import { junitReport } from "./run-reports.ts";
+import { junitReport, markdownReport, type RunVerdict } from "./run-reports.ts";
 import { RUN_LOG_FILE, RUN_SUMMARY_VERSION, startRunRecord, writeRunSummary, type RepoState, type RunSummary, type RunTier } from "./run-record.ts";
 import type { RunnerSettings } from "./settings.ts";
 import { killLimit, tierTests, type DeclaredTier, type TestPlan } from "./tests-xml.ts";
@@ -207,6 +207,10 @@ function writeRenderings(summary: RunSummary, code: number, options: InGameRunOp
     options.log(`Wrote ${target}`);
   };
   if (options.junit !== undefined) write(options.junit, junitReport(summary));
+  if (options.markdown !== undefined) {
+    const verdict: RunVerdict = code === EXIT.passed ? "passed" : code === EXIT.failed ? "failed" : "couldn't run";
+    write(options.markdown, markdownReport(summary, verdict));
+  }
 }
 
 function manualExit(run: Run, log: LogCheckReport): number {
