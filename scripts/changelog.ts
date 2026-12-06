@@ -68,10 +68,14 @@ export type AddedLine = {
   text: string;
 };
 
-/** The lines a unified diff of CHANGELOG.md adds outside `## Unreleased`, given the changelog after the diff. */
+/**
+ * The lines a unified diff of CHANGELOG.md adds outside `## Unreleased`, given the changelog after the diff.
+ * The preamble above the first `## ` heading belongs to no release, so lines added there are in place too.
+ */
 export function misplacedEntries(changelog: string, diff: string): AddedLine[] {
   const [start, end] = unreleasedLines(changelog);
-  return addedLines(diff).filter(({ line }) => line < start || line > end);
+  const preambleEnd = changelog.split("\n").findIndex((l) => l.startsWith("## "));
+  return addedLines(diff).filter(({ line }) => line > preambleEnd && (line < start || line > end));
 }
 
 /** The first and last 1-based line of `## Unreleased`, heading included; [0, -1] when there is none. */
