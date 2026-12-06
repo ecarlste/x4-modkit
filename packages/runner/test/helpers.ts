@@ -25,6 +25,44 @@ export function runner(args: string[], { cwd, env = {} }: { cwd: string; env?: R
   return { code: result.status, stdout: result.stdout, stderr: result.stderr };
 }
 
+/** A CLI run started with {@link startRunner}, still running or finished. */
+export type RunningRunner = {
+  pid: number;
+  /** Everything it has written to stderr so far. */
+  stderr(): string;
+  /** Resolves when it exits. */
+  done: Promise<CliResult>;
+};
+
+/** Starts the CLI like {@link runner}, without waiting for it: for runs that race each other. */
+export function startRunner(args: string[], { cwd, env = {} }: { cwd: string; env?: Record<string, string> }): RunningRunner {
+  const child = spawn(process.execPath, ["--conditions=x4-modkit-source", BIN, ...args], {
+    cwd,
+    env: { ...baseEnv(cwd), ...env },
+    stdio: ["ignore", "pipe", "pipe"],
+  });
+  let stdout = "";
+  let stderr = "";
+  child.stdout.setEncoding("utf8").on("data", (chunk: string) => (stdout += chunk));
+  child.stderr.setEncoding("utf8").on("data", (chunk: string) => (stderr += chunk));
+  const done = new Promise<CliResult>((resolve, reject) => {
+    child.once("error", reject);
+    child.once("close", (code) => resolve({ code, stdout, stderr }));
+  });
+  return { pid: child.pid!, stderr: () => stderr, done };
+}
+
+/** Polls `check` every 10 ms until it returns something truthy, failing after `ms`. */
+export async function until<T>(check: () => T | undefined | false, what: string, ms = 10_000): Promise<T> {
+  const deadline = Date.now() + ms;
+  for (;;) {
+    const value = check();
+    if (value) return value;
+    if (Date.now() > deadline) throw new Error(`timed out waiting for ${what}`);
+    await sleep(10);
+  }
+}
+
 /** The environment a child process needs, with home folders under `home`. */
 export function baseEnv(home: string): Record<string, string> {
   const keep = ["PATH", "Path", "SystemRoot", "SYSTEMROOT", "WINDIR", "COMSPEC", "PATHEXT", "WSL_DISTRO_NAME", "WSL_INTEROP", "TEMP", "TMP"];

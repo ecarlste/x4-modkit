@@ -3,6 +3,7 @@ import { homedir } from "node:os";
 import { join } from "node:path";
 import { currentPathHost, isModkitError, requireConfigKey, resolveConfig, type PathHost } from "x4-modkit";
 import { CouldNotRun } from "./exit-codes.ts";
+import { gameLockSettings, type GameLockSettings } from "./game-lock.ts";
 import { documentsFolder } from "./windows.ts";
 
 /**
@@ -28,6 +29,8 @@ export type RunnerSettings = {
   profileId: string;
   /** `X4_RUN_ARCHIVE`: default `$XDG_STATE_HOME/x4-modkit/runs`, `%LOCALAPPDATA%\x4-modkit\runs` on Windows. */
   runArchive: string;
+  /** `X4_GAME_LOCK_WAIT`, `_STALE` and `_POLL`, with pirates' defaults. */
+  lock: GameLockSettings;
 };
 
 export type SettingsOptions = {
@@ -38,7 +41,7 @@ export type SettingsOptions = {
 /**
  * Resolves the runner's settings for a working folder through core's config
  * resolution (`x4.env` precedence), then fills in the runner's defaults.
- * Throws {@link CouldNotRun} when `X4_PATH` is missing.
+ * Throws {@link CouldNotRun} when `X4_PATH` is missing or a lock setting isn't seconds.
  */
 export function resolveSettings(cwd: string, options: SettingsOptions = {}): RunnerSettings {
   const env = options.env ?? process.env;
@@ -59,6 +62,11 @@ export function resolveSettings(cwd: string, options: SettingsOptions = {}): Run
     profileRoot: keys.X4_PROFILE_ROOT?.value ?? defaultProfileRoot(host),
     profileId: keys.X4_TEST_PROFILE_ID?.value ?? DEFAULT_TEST_PROFILE_ID,
     runArchive: keys.X4_RUN_ARCHIVE?.value ?? defaultRunArchive(host, env),
+    lock: gameLockSettings({
+      wait: keys.X4_GAME_LOCK_WAIT?.value,
+      stale: keys.X4_GAME_LOCK_STALE?.value,
+      poll: keys.X4_GAME_LOCK_POLL?.value,
+    }),
   };
 }
 
