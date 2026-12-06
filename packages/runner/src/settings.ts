@@ -1,0 +1,79 @@
+import { existsSync } from "node:fs";
+import { homedir } from "node:os";
+import { join } from "node:path";
+import { currentPathHost, isModkitError, requireConfigKey, resolveConfig, type PathHost } from "x4-modkit";
+import { CouldNotRun } from "./exit-codes.ts";
+import { documentsFolder } from "./windows.ts";
+
+/**
+ * The test profile's `-personalfolderid` when `X4_TEST_PROFILE_ID` is unset:
+ * one number shared by every mod repo, clear of the ids pirates, headhunter
+ * and bounty-hunter used (90000201, 90000301, 90000401).
+ */
+export const DEFAULT_TEST_PROFILE_ID = "90000101";
+
+/** Everything a runner command needs from config, with the runner's defaults applied. */
+export type RunnerSettings = {
+  host: PathHost;
+  /** `X4_PATH`. */
+  install: string;
+  /** `X4_EXE`: default `X4_nonsteam.exe` in the install if it exists, else `X4.exe`. */
+  exe: string;
+  /**
+   * `X4_PROFILE_ROOT`: default the Windows Documents folder plus `Egosoft\X4`.
+   * `undefined` when unset and Documents can't be resolved (plain POSIX).
+   */
+  profileRoot: string | undefined;
+  /** `X4_TEST_PROFILE_ID`, as given. Preflight refuses one that isn't numeric. */
+  profileId: string;
+  /** `X4_RUN_ARCHIVE`: default `$XDG_STATE_HOME/x4-modkit/runs`, `%LOCALAPPDATA%\x4-modkit\runs` on Windows. */
+  runArchive: string;
+};
+
+export type SettingsOptions = {
+  env?: Record<string, string | undefined>;
+  host?: PathHost;
+};
+
+/**
+ * Resolves the runner's settings for a working folder through core's config
+ * resolution (`x4.env` precedence), then fills in the runner's defaults.
+ * Throws {@link CouldNotRun} when `X4_PATH` is missing.
+ */
+export function resolveSettings(cwd: string, options: SettingsOptions = {}): RunnerSettings {
+  const env = options.env ?? process.env;
+  const host = options.host ?? currentPathHost();
+  const config = resolveConfig(cwd, { env, pathHost: host });
+  let install: string;
+  try {
+    install = requireConfigKey(config, "X4_PATH");
+  } catch (error) {
+    if (isModkitError(error)) throw new CouldNotRun(error.message, { cause: error });
+    throw error;
+  }
+  const keys = config.runnerKeys ?? {};
+  return {
+    host,
+    install,
+    exe: keys.X4_EXE?.value ?? defaultExe(install),
+    profileRoot: keys.X4_PROFILE_ROOT?.value ?? defaultProfileRoot(host),
+    profileId: keys.X4_TEST_PROFILE_ID?.value ?? DEFAULT_TEST_PROFILE_ID,
+    runArchive: keys.X4_RUN_ARCHIVE?.value ?? defaultRunArchive(host, env),
+  };
+}
+
+function defaultExe(install: string): string {
+  const noSteam = join(install, "X4_nonsteam.exe");
+  return existsSync(noSteam) ? noSteam : join(install, "X4.exe");
+}
+
+function defaultProfileRoot(host: PathHost): string | undefined {
+  const documents = documentsFolder(host);
+  return documents && join(documents, "Egosoft", "X4");
+}
+
+function defaultRunArchive(host: PathHost, env: Record<string, string | undefined>): string {
+  if (host.kind === "windows" && env.LOCALAPPDATA) return join(env.LOCALAPPDATA, "x4-modkit", "runs");
+  const home = env.HOME || env.USERPROFILE || homedir();
+  return join(env.XDG_STATE_HOME || join(home, ".local", "state"), "x4-modkit", "runs");
+}
