@@ -1,6 +1,5 @@
 ---
 type: regex
-target: trace
 pattern: 'x4-diff-patch/unmatched-sel-is-skipped'
 ---
 

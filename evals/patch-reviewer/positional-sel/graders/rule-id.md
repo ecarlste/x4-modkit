@@ -1,6 +1,5 @@
 ---
 type: regex
-target: trace
 pattern: 'x4-diff-patch/name-keyed-sel'
 ---
 
