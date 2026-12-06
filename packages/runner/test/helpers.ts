@@ -1,0 +1,96 @@
+import { spawn, spawnSync } from "node:child_process";
+import { copyFile, link, mkdir, mkdtempDisposable, readFile, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { setTimeout as sleep } from "node:timers/promises";
+import { inject } from "vitest";
+import type { FakeGameScript } from "./fake-game/script.ts";
+
+const BIN = join(import.meta.dirname, "../src/bin.ts");
+
+export type CliResult = { code: number | null; stdout: string; stderr: string };
+
+/**
+ * Runs the `x4-mod-runner` CLI from source in a child process, as a user would.
+ * The environment is `env` plus only what a process needs to start: no real
+ * `x4.env` keys, and home and the XDG folders point into `cwd`, so the user's
+ * own config and run archive stay out.
+ */
+export function runner(args: string[], { cwd, env = {} }: { cwd: string; env?: Record<string, string> }): CliResult {
+  const result = spawnSync(process.execPath, ["--conditions=x4-modkit-source", BIN, ...args], {
+    cwd,
+    env: { ...baseEnv(cwd), ...env },
+    encoding: "utf8",
+  });
+  return { code: result.status, stdout: result.stdout, stderr: result.stderr };
+}
+
+/** The environment a child process needs, with home folders under `home`. */
+export function baseEnv(home: string): Record<string, string> {
+  const keep = ["PATH", "Path", "SystemRoot", "SYSTEMROOT", "WINDIR", "COMSPEC", "PATHEXT", "WSL_DISTRO_NAME", "WSL_INTEROP", "TEMP", "TMP"];
+  const env: Record<string, string> = {};
+  for (const key of keep) if (process.env[key] !== undefined) env[key] = process.env[key];
+  return { ...env, HOME: home, USERPROFILE: home, XDG_CONFIG_HOME: join(home, ".config"), XDG_STATE_HOME: join(home, ".state") };
+}
+
+/** A temp folder holding `.git`, so config lookups stop there. Dispose to remove it. */
+export async function repo() {
+  const dir = await mkdtempDisposable(join(tmpdir(), "x4-runner-repo-"));
+  await mkdir(join(dir.path, ".git"));
+  return dir;
+}
+
+/** A temp folder. Dispose to remove it. */
+export async function tempDir() {
+  return await mkdtempDisposable(join(tmpdir(), "x4-runner-"));
+}
+
+/**
+ * Puts the fake game into `folder` as `name`, hard-linked when it can be (it
+ * is as big as Node). Each test links its own copy: on POSIX the probe for a
+ * running X4 only sees processes of the configured `X4_EXE`.
+ */
+export async function addFakeGame(folder: string, name: string): Promise<string> {
+  const target = join(folder, name);
+  await mkdir(folder, { recursive: true });
+  try {
+    await link(inject("fakeGame"), target);
+  } catch {
+    await copyFile(inject("fakeGame"), target);
+  }
+  return target;
+}
+
+/** Writes a fake game case script into `folder` and returns its path, for `X4_FAKE_GAME_SCRIPT`. */
+export async function writeScript(folder: string, script: FakeGameScript): Promise<string> {
+  const path = join(folder, `fake-game-${Math.random().toString(36).slice(2)}.json`);
+  await writeFile(path, JSON.stringify(script));
+  return path;
+}
+
+/**
+ * Starts `exe` (a linked fake game) running until disposed, and waits until it
+ * is up. Disposing kills it.
+ */
+export async function startGame(exe: string, folder: string) {
+  const started = join(folder, `started-${Math.random().toString(36).slice(2)}.json`);
+  const script = await writeScript(folder, { started, steps: [{ hang: true }] });
+  const child = spawn(exe, [], { env: { ...process.env, X4_FAKE_GAME_SCRIPT: script }, stdio: "ignore" });
+  const exited = new Promise((resolve) => child.once("exit", resolve));
+  for (let i = 0; ; i++) {
+    try {
+      await readFile(started);
+      break;
+    } catch {
+      if (i > 200) throw new Error("the fake game never started");
+      await sleep(25);
+    }
+  }
+  return {
+    pid: child.pid!,
+    async [Symbol.asyncDispose]() {
+      child.kill("SIGKILL");
+      await exited;
+    },
+  };
+}

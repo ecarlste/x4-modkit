@@ -1,0 +1,31 @@
+{
+  "name": "x4-mod-runner",
+  "version": "1.0.0",
+  "description": "Game-test runner for x4-modkit: launch X4: Foundations on a test profile and run a mod's in-game tests.",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/ecarlste/x4-modkit.git",
+    "directory": "packages/runner"
+  },
+  "type": "module",
+  "engines": {
+    "node": ">=26"
+  },
+  "bin": {
+    "x4-mod-runner": "dist/bin.js"
+  },
+  "exports": {
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "build": "node -e \"fs.rmSync('dist', { recursive: true, force: true })\" && tsc -p tsconfig.build.json",
+    "prepack": "npm run build"
+  },
+  "dependencies": {
+    "x4-modkit": "1.0.0"
+  }
+}

@@ -19,6 +19,18 @@ export default defineConfig({
         test: { name: "mcp", root: "./packages/mcp", include: ["test/**/*.test.ts"] },
       },
       {
+        extends: true,
+        // global-setup.ts builds the fake game (a Node single executable) once per run. On Windows the probe for a
+        // running X4 sees every X4* process, so one file's running fake X4 would refuse another file's preflight.
+        test: {
+          name: "runner",
+          root: "./packages/runner",
+          include: ["test/**/*.test.ts"],
+          globalSetup: ["test/global-setup.ts"],
+          fileParallelism: process.platform !== "win32",
+        },
+      },
+      {
         // The behavioural contract tests: the release tag's copy is replayed against later code.
         extends: true,
         test: { name: "contract", root: "./contract/tests", include: ["**/*.test.ts"] },
