@@ -1,0 +1,3 @@
+<?xml version="1.0" encoding="utf-8"?>
+<content id="x4modkit_harness" name="x4-modkit harness" description="Test-only: runs a mod's game tests for x4-mod-runner, then quits the game. Never for play." author="x4-modkit" version="100" date="2026-12-05" save="0" enabled="0">
+</content>
