@@ -6,7 +6,7 @@ import { LOG_CHECK_REPORT_SCHEMA } from "x4-modkit";
 import { openEnum } from "x4-modkit/zod";
 import { z } from "zod";
 import type { CleanupReport } from "../src/deploy.ts";
-import type { HumanResult, RepoState, RunSummary } from "../src/run-record.ts";
+import type { HumanResult, RepoState, RunSummary, RunTier } from "../src/run-record.ts";
 import { RUN_SUMMARY_VERSION } from "../src/run-record.ts";
 
 /** `true` only when `A` and `B` are assignable both ways. Use as `const _: SameType<A, B> = true`. */
@@ -26,18 +26,22 @@ const cleanupReport = z.object({
 });
 const _cleanupReport: SameType<z.infer<typeof cleanupReport>, CleanupReport> = true;
 
+const runTier = z.object({ name: z.string(), gamestart: z.string(), timing: z.string() });
+const _runTier: SameType<z.infer<typeof runTier>, RunTier> = true;
+
 /** Stand-ins for the parts core's schemas describe; replaced by those schemas below. */
 const fromCore = z.object({});
 
 const runSummary = z.object({
   schemaVersion: z.literal(RUN_SUMMARY_VERSION),
-  kind: openEnum(["manual"]),
+  kind: openEnum(["run", "manual"]),
   runId: z.string(),
   profileId: z.string(),
   mod: z.string(),
   repo: repoState.optional(),
   stack: fromCore,
   gameVersion: z.string(),
+  tier: runTier.optional(),
   endReason: openEnum(["normal", "exited-early", "launch-failed", "timeout", "player-died", "restarted", "interrupted"]),
   hint: z.string().optional(),
   started: z.string(),
@@ -45,10 +49,10 @@ const runSummary = z.object({
   hold: z.number().int().nonnegative(),
   leftoverDeploy: cleanupReport.optional(),
   humanResult: humanResult.optional(),
-  checks: z.object({ log: fromCore }),
+  checks: z.object({ log: fromCore, gameTests: fromCore.optional() }),
 });
 type Core = z.infer<typeof fromCore>;
-type OwnParts = Omit<RunSummary, "stack" | "checks"> & { stack: Core; checks: { log: Core } };
+type OwnParts = Omit<RunSummary, "stack" | "checks"> & { stack: Core; checks: { log: Core; gameTests?: Core } };
 const _runSummary: SameType<z.infer<typeof runSummary>, OwnParts> = true;
 
 /** Core's published schema for a part, without its own `$schema` and title. */
@@ -64,6 +68,7 @@ function runSummarySchema(): Record<string, unknown> {
   const logReport = LOG_CHECK_REPORT_SCHEMA as { properties: Record<string, Record<string, unknown>> };
   schema.properties.stack = corePart(logReport.properties.stack!);
   schema.properties.checks!.properties!.log = corePart(LOG_CHECK_REPORT_SCHEMA);
+  schema.properties.checks!.properties!.gameTests = corePart(LOG_CHECK_REPORT_SCHEMA);
   return schema;
 }
 

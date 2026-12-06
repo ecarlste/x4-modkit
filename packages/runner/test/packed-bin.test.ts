@@ -38,6 +38,9 @@ test("the packed tarball's bin runs preflight", { timeout: 180_000 }, async () =
   expect(result.stdout).toContain("Game version:    8.00 (version.dat 800)");
   expect(result.stdout).toContain("Preflight passed");
 
+  // The harness extension ships, deployed from the package by run --tier.
+  expect(await readFile(join(consumer, "node_modules/x4-mod-runner/harness/x4modkit_harness/md/x4modkit_harness.xml"), "utf8")).toContain('name="X4Modkit_Harness"');
+
   // The tests.xml schema ships for mod repos to point at, and resolves by its package path.
   const resolved = spawnSync(process.execPath, ["-p", `require.resolve("x4-mod-runner/schemas/tests.xsd")`], { cwd: consumer, encoding: "utf8" });
   expect(resolved.stderr).toBe("");

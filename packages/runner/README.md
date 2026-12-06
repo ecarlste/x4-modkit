@@ -10,6 +10,7 @@ Needs **Node 26 or later**, and runs on Windows or on WSL (launching the game th
 npx -y x4-mod-runner preflight
 ```
 
+- `run --tier <name>`: runs a test tier in the game. Takes the game lock, deploys the mod's working tree, its test extension and the harness extension, switches them on in the test profile, and launches; the harness starts the tier's gamestart, waits for your test extension's `Ready`, runs each of the tier's tests and quits the game. The runner prints the tests' results as they come, kills the game if it passes the tier's kill limit, removes the deploy, and judges the run record with both the `log` and `game-tests` checks: it passes only when both pass.
 - `manual [--json]`: a manual run. Takes the game lock, switches on exactly the mod's layer stack (and the repo's test extension, if it has one) in the test profile, deploys the mod's working tree and the test extension into the install's `extensions\` and launches the game. Play, then quit: the runner removes the deploy, checks the log against `x4-allowlist.json` and leaves a run record. Ctrl-C kills the game and cleans up the same way.
 - `clean`: undoes a leftover deploy, one a killed run never cleaned up, without a run. `manual` does this too before it deploys, and records it in its summary.
 - `attach <run-id> --result pass|fail [--note <text>]`: records your verdict on a manual run in its run record.
@@ -39,6 +40,8 @@ The runner finds the mod's test extension as the one folder in the repo (up to f
   </test>
 </tests>
 ```
+
+The test extension depends on `x4modkit_harness` and on the mod. Its tests talk to the harness (`md.X4Modkit_Harness`): signal `Ready` once the mod's state exists; each test is an `instantiate="true"` cue started with its entry (`$id` plus its params) in `event.param`, reports once with `Report` (`table[$result = 'PASS'|'FAIL'|'SKIP', $detail]`), logs progress with `Info` (its text as the param), clears its fixtures on `Test_Ended` (`table[$id, $result, $reason]`), and reads `Run.$tier`, `$timing`, `$selection` and `$marker`. The harness owns each test's limit, SETA and the run's end.
 
 The schema is `x4-mod-runner/schemas/tests.xsd`. Test ids are unique and contain no `:`, `,`, line break, or leading or trailing space. The source `content.xml` should say `enabled="0"`: preflight warns otherwise.
 

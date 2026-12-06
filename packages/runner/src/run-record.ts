@@ -26,11 +26,14 @@ export type RepoState = { commit: string; branch: string; dirty: boolean };
 /** What a human attached to a manual run with `attach`. */
 export type HumanResult = { result: "pass" | "fail"; note?: string; at: string };
 
+/** The test tier a harness run ran. */
+export type RunTier = { name: string; gamestart: string; timing: string };
+
 /** A run record's summary. Contract: `schemas/run-summary.schema.json`. */
 export type RunSummary = {
   schemaVersion: typeof RUN_SUMMARY_VERSION;
-  /** The launch kind. Open: harness runs come later. */
-  kind: "manual" | (string & {});
+  /** The launch kind: `run`, a test tier the harness ran, or `manual`. Open. */
+  kind: "run" | "manual" | (string & {});
   /** The record's folder name: the log's `Logfile started` clock (`YYYYMMDD-hhmmss`), `-2`, `-3`… on a clash. */
   runId: string;
   profileId: string;
@@ -41,6 +44,8 @@ export type RunSummary = {
   stack: StackSummary;
   /** As `version.dat` writes it (`"800"`). */
   gameVersion: string;
+  /** A `run`'s tier: its name, gamestart and timing scale. */
+  tier?: RunTier;
   endReason: EndReason;
   /** Why the run may have ended that way, and the fix, when the runner can tell. */
   hint?: string;
@@ -52,7 +57,8 @@ export type RunSummary = {
   /** A dead run's deploy this run found at preflight and undid before deploying. */
   leftoverDeploy?: CleanupReport;
   humanResult?: HumanResult;
-  checks: { log: LogCheckReport };
+  /** The `log` check, and for a `run` the `game-tests` check, both of the record's copy of the log. */
+  checks: { log: LogCheckReport; gameTests?: LogCheckReport };
 };
 
 /** `"2026-12-05T14:03:22"` (a log header's local clock) → `"20261205-140322"`. */

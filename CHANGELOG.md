@@ -28,6 +28,15 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
   `schemas/run-summary.schema.json` (run id from the log's clock, profile id, the mod's commit, branch and dirty
   flag, the stack, game version, end reason, wall-clock start and end, `hold`, and the `log` check report). Exit
   0 when the log check passes, 1 when it fails, 2 when the game wrote no log. `--json` prints the summary.
+- `x4-mod-runner run --tier <name>` runs a test tier in the game. It ships the harness extension
+  (`x4modkit_harness`, MD script `X4Modkit_Harness`, cues `Report`, `Info`, `Ready`, `Test_Ended` and `Run`) and
+  deploys it fresh with the mod and its test extension, generating the run's parameters (`Run.$tier`,
+  `$gamestart`, `$timing`, `$marker`, `$selection`, the tier's test entries) and the Lua autostart's gamestart line
+  into the deployed copy only, with no comments. The harness waits for `Ready`, runs each test with its entry in
+  `event.param`, owns its limit and SETA, keeps the player alive, logs in the game-tests log grammar and quits.
+  The runner ends the run on `run end` or kills the game past the tier's kill limit (`timeout`), and judges the
+  record with both the `log` and `game-tests` checks: exit 0 when both pass, 1 when tests or the log fail or the
+  run timed out. The summary gains `kind: "run"`, `tier` (name, gamestart, timing) and `checks.gameTests`.
 - `x4-mod-runner attach <run-id> --result pass|fail [--note <text>]` writes your verdict on a manual run into its
   record's summary as `humanResult`.
 - Plugin skill `/x4-modkit:x4-aiscripts`, which Claude loads when it writes or patches a file under

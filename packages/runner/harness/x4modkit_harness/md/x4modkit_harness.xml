@@ -1,0 +1,449 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- x4-modkit's harness extension (x4modkit_harness): runs a test extension's game tests in a
+     test tier, logs them in the game-tests log grammar, and quits the game. x4-mod-runner deploys
+     it fresh for every run, generating the run's parameters into the Run cue below and the
+     gamestart line of ui/x4modkit_harness.lua, in the deployed copy only, with every comment
+     stripped. This source never runs as it is: its Run cue holds no tier, so nothing starts.
+
+     Contract (a change is a major): the extension id, the MD script name X4Modkit_Harness, the cue
+     names Report, Info, Ready, Test_Ended and Run, and the log grammar:
+       <marker> run start: <n> tests
+       <marker> run info: <text>
+       <marker> test <id>: start
+       <marker> test <id>: PASS|FAIL|SKIP: <detail>
+       <marker> test <id>: info: <text>
+       <marker> run end: P passed, F failed, S skipped
+
+     A test extension's side of the interface:
+       - signal Ready once its mod's state exists;
+       - each test cue is instantiate="true" on event_cue_signalled, its entry in event.param
+         (table[$id, plus each <param> of tests.xml]);
+       - a test reports once: Report with table[$result = 'PASS'|'FAIL'|'SKIP', $detail];
+       - Info with its text as the param;
+       - on Test_Ended (table[$id, $result, $reason = 'reported'|'limit']) a test clears its fixtures
+         and cancels its own instance;
+       - tests read Run.$tier, $timing, $selection and $marker.
+
+     Sequence: on the tier's gamestart, wait for Ready up to Run.$readylimit (else "run info: not
+     ready after <limit>"), settle 5 s, log "run start" (once a game) and every parameter, then per
+     test: "start", set SETA by its speed, signal its cue, wait for its Report or its limit (game
+     time, at the tier's timing), log its result, signal Test_Ended, restore SETA, wait 3 s. Then
+     "run end", wait 3 s, quit to the desktop. Keep_Player_Safe runs at the start, before each test
+     and on an ejection; a heartbeat logs every 60 s. Lessons from x4-pirates-life-mod's and
+     x4-headhunter-swi-patch's runners: SETA keep-on and keep-off loops with a 3 s gap between
+     toggles (a second toggle within ~2 s switches it back), and the player kept alive (a death
+     restarts the game and the autostart reruns the run). -->
+<mdscript name="X4Modkit_Harness" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="md.xsd">
+  <cues>
+
+    <!-- ===== The run's parameters ===== -->
+
+    <!-- x4-mod-runner replaces this whole cue in the deployed copy (keep it free of sub-cues).
+         $tests: one entry per test of the tier, in tests.xml's order: table[$id, $cuename (as
+         tests.xml writes it), $cue, $speed ('seta' or 'realtime'), $limit (game time at the tier's
+         timing, null when the test has none), $limittext, $param (the table the test cue gets)].
+         $selection: the ids that run; the tier's others log "SKIP: not selected". -->
+    <cue name="Run" namespace="this">
+      <actions>
+        <set_value name="$tier" exact="null"/>
+        <set_value name="$gamestart" exact="null"/>
+        <set_value name="$timing" exact="'default'"/>
+        <set_value name="$marker" exact="'[x4modkit-harness]'"/>
+        <set_value name="$readylimit" exact="120s"/>
+        <set_value name="$readylimittext" exact="'2min'"/>
+        <set_value name="$selection" exact="[]"/>
+        <set_value name="$tests" exact="[]"/>
+      </actions>
+    </cue>
+
+    <!-- ===== The interface ===== -->
+
+    <!-- The test extension signals it once its mod's state exists. It completes on the first
+         signal, which is all the harness reads (Ready.state) -->
+    <cue name="Ready" namespace="this">
+      <conditions>
+        <event_cue_signalled/>
+      </conditions>
+    </cue>
+
+    <!-- A test's result: event.param = table[$result, $detail]. Counted only from the running
+         test, once; anything else is a late report. An unknown $result counts as FAIL -->
+    <cue name="Report" instantiate="true" namespace="this">
+      <conditions>
+        <event_cue_signalled/>
+      </conditions>
+      <actions>
+        <set_value name="$result" exact="@event.param.$result"/>
+        <set_value name="$detail" exact="@event.param.$detail"/>
+        <do_if value="not @State.$current or State.$reported">
+          <run_actions ref="Log">
+            <param name="Text" value="'run info: late report (%s): %s: %s'.[if @State.$current then 'a second report from test ' + State.$current.$id else 'no test running', $result, $detail]"/>
+          </run_actions>
+        </do_if>
+        <do_else>
+          <set_value name="State.$reported" exact="true"/>
+          <do_if value="$result == 'PASS' or $result == 'FAIL' or $result == 'SKIP'">
+            <run_actions ref="End_Test">
+              <param name="Result" value="$result"/>
+              <param name="Detail" value="$detail"/>
+              <param name="Reason" value="'reported'"/>
+            </run_actions>
+          </do_if>
+          <do_else>
+            <run_actions ref="End_Test">
+              <param name="Result" value="'FAIL'"/>
+              <param name="Detail" value="'unknown result %s: %s'.[$result, $detail]"/>
+              <param name="Reason" value="'reported'"/>
+            </run_actions>
+          </do_else>
+        </do_else>
+      </actions>
+    </cue>
+
+    <!-- A line of progress from the running test: event.param is its text -->
+    <cue name="Info" instantiate="true" namespace="this">
+      <conditions>
+        <event_cue_signalled/>
+      </conditions>
+      <actions>
+        <do_if value="@State.$current and not State.$reported">
+          <run_actions ref="Log">
+            <param name="Text" value="'test %s: info: %s'.[State.$current.$id, event.param]"/>
+          </run_actions>
+        </do_if>
+        <do_else>
+          <run_actions ref="Log">
+            <param name="Text" value="'run info: late report (info, no test running): %s'.[event.param]"/>
+          </run_actions>
+        </do_else>
+      </actions>
+    </cue>
+
+    <!-- Signalled after every test that started, with table[$id, $result, $reason]; tests listen
+         for it with event_cue_signalled. It does nothing itself -->
+    <cue name="Test_Ended" namespace="this">
+      <actions/>
+    </cue>
+
+    <!-- ===== The run ===== -->
+
+    <!-- The run's state. $current: the running test's entry; $reported: it has reported;
+         $deadline: when its limit passes; $seta: whether SETA should be on; $toggledat: the last
+         toggle; $protected: the ships and space suits Keep_Player_Safe looks after -->
+    <cue name="State" namespace="this">
+      <actions>
+        <set_value name="$running" exact="false"/>
+        <set_value name="$current" exact="null"/>
+        <set_value name="$reported" exact="false"/>
+        <set_value name="$index" exact="0"/>
+        <set_value name="$deadline" exact="0s"/>
+        <set_value name="$passed" exact="0"/>
+        <set_value name="$failed" exact="0"/>
+        <set_value name="$skipped" exact="0"/>
+        <set_value name="$seta" exact="false"/>
+        <set_value name="$setawarned" exact="false"/>
+        <set_value name="$toggledat" exact="-3s"/>
+        <set_value name="$protected" exact="[]"/>
+        <set_value name="$shipmacro" exact="null"/>
+      </actions>
+    </cue>
+
+    <!-- Writes $Text to the debug log as one marked line -->
+    <library name="Log" purpose="run_actions">
+      <params>
+        <param name="Text"/>
+      </params>
+      <actions>
+        <debug_text text="Run.$marker + ' ' + $Text"/>
+      </actions>
+    </library>
+
+    <!-- The tier's gamestart has started: wait for Ready, then start the run -->
+    <cue name="Begin" namespace="this">
+      <conditions>
+        <event_cue_signalled cue="md.Setup.GameStart"/>
+        <check_value value="Run.$tier and player.module == Run.$gamestart"/>
+      </conditions>
+      <actions>
+        <set_value name="$since" exact="player.age"/>
+      </actions>
+      <cues>
+        <cue name="Wait_Ready" checkinterval="1s">
+          <conditions>
+            <check_value value="Ready.state == cuestate.complete or player.age ge $since + Run.$readylimit"/>
+          </conditions>
+          <actions>
+            <do_if value="Ready.state != cuestate.complete">
+              <run_actions ref="Log">
+                <param name="Text" value="'run info: not ready after %s'.[Run.$readylimittext]"/>
+              </run_actions>
+            </do_if>
+          </actions>
+          <cues>
+            <!-- Let the game settle -->
+            <cue name="Settled">
+              <delay exact="5s"/>
+              <actions>
+                <signal_cue cue="Start_Run"/>
+              </actions>
+            </cue>
+          </cues>
+        </cue>
+      </cues>
+    </cue>
+
+    <!-- Not instantiated: it completes on its first signal, so "run start" is logged once a game -->
+    <cue name="Start_Run" namespace="this">
+      <conditions>
+        <event_cue_signalled/>
+      </conditions>
+      <actions>
+        <set_value name="State.$running" exact="true"/>
+        <set_value name="State.$shipmacro" exact="if @player.ship.isclass.spacesuit then null else @player.ship.macro"/>
+        <run_actions ref="Log">
+          <param name="Text" value="'run start: %s tests'.[Run.$tests.count]"/>
+        </run_actions>
+        <set_value name="$ids" exact="''"/>
+        <do_for_each name="$id" in="Run.$selection">
+          <set_value name="$ids" exact="$ids + (if $ids == '' then '' else ', ') + $id"/>
+        </do_for_each>
+        <run_actions ref="Log">
+          <param name="Text" value="'run info: tier %s, gamestart %s, timing %s, ready limit %s, marker %s'.[Run.$tier, Run.$gamestart, Run.$timing, Run.$readylimittext, Run.$marker]"/>
+        </run_actions>
+        <run_actions ref="Log">
+          <param name="Text" value="'run info: selection %s of %s tests: %s'.[Run.$selection.count, Run.$tests.count, if $ids == '' then 'none' else $ids]"/>
+        </run_actions>
+        <run_actions ref="Keep_Player_Safe"/>
+        <signal_cue cue="Next_Test"/>
+      </actions>
+    </cue>
+
+    <!-- Starts the next test, or ends the run -->
+    <cue name="Next_Test" instantiate="true" namespace="this">
+      <conditions>
+        <event_cue_signalled/>
+      </conditions>
+      <actions>
+        <set_value name="State.$index" operation="add"/>
+        <do_if value="State.$index le Run.$tests.count">
+          <set_value name="$t" exact="Run.$tests.{State.$index}"/>
+          <do_if value="not Run.$selection.indexof.{$t.$id}">
+            <run_actions ref="Log">
+              <param name="Text" value="'test %s: SKIP: not selected'.[$t.$id]"/>
+            </run_actions>
+            <set_value name="State.$skipped" operation="add"/>
+            <signal_cue cue="Next_Test"/>
+          </do_if>
+          <do_elseif value="$t.$limit == null">
+            <run_actions ref="Log">
+              <param name="Text" value="'test %s: SKIP: no limit for timing %s'.[$t.$id, Run.$timing]"/>
+            </run_actions>
+            <set_value name="State.$skipped" operation="add"/>
+            <signal_cue cue="Next_Test"/>
+          </do_elseif>
+          <do_else>
+            <run_actions ref="Keep_Player_Safe"/>
+            <set_value name="State.$current" exact="$t"/>
+            <set_value name="State.$reported" exact="false"/>
+            <set_value name="State.$setawarned" exact="false"/>
+            <set_value name="State.$deadline" exact="player.age + $t.$limit"/>
+            <set_value name="State.$seta" exact="$t.$speed == 'seta'"/>
+            <run_actions ref="Log">
+              <param name="Text" value="'test %s: start'.[$t.$id]"/>
+            </run_actions>
+            <do_if value="$t.$cue">
+              <signal_cue_instantly cue="$t.$cue" param="$t.$param"/>
+            </do_if>
+            <do_else>
+              <set_value name="State.$reported" exact="true"/>
+              <run_actions ref="End_Test">
+                <param name="Result" value="'FAIL'"/>
+                <param name="Detail" value="'cue %s not found'.[$t.$cuename]"/>
+                <param name="Reason" value="'reported'"/>
+              </run_actions>
+            </do_else>
+          </do_else>
+        </do_if>
+        <do_else>
+          <set_value name="State.$running" exact="false"/>
+          <run_actions ref="Log">
+            <param name="Text" value="'run end: %s passed, %s failed, %s skipped'.[State.$passed, State.$failed, State.$skipped]"/>
+          </run_actions>
+          <signal_cue cue="Quit"/>
+        </do_else>
+      </actions>
+    </cue>
+
+    <!-- Ends the running test: logs its result, counts it, signals Test_Ended, restores SETA and
+         moves on 3 s later -->
+    <library name="End_Test" purpose="run_actions">
+      <params>
+        <param name="Result"/>
+        <param name="Detail"/>
+        <param name="Reason"/>
+      </params>
+      <actions>
+        <set_value name="$id" exact="State.$current.$id"/>
+        <set_value name="State.$current" exact="null"/>
+        <set_value name="State.$seta" exact="false"/>
+        <run_actions ref="Log">
+          <param name="Text" value="'test %s: %s: %s'.[$id, $Result, $Detail]"/>
+        </run_actions>
+        <do_if value="$Result == 'PASS'">
+          <set_value name="State.$passed" operation="add"/>
+        </do_if>
+        <do_elseif value="$Result == 'SKIP'">
+          <set_value name="State.$skipped" operation="add"/>
+        </do_elseif>
+        <do_else>
+          <set_value name="State.$failed" operation="add"/>
+        </do_else>
+        <signal_cue_instantly cue="Test_Ended" param="table[$id = $id, $result = $Result, $reason = $Reason]"/>
+        <signal_cue cue="Next_Test_Later"/>
+      </actions>
+    </library>
+
+    <cue name="Next_Test_Later" instantiate="true" namespace="this">
+      <conditions>
+        <event_cue_signalled/>
+      </conditions>
+      <delay exact="3s"/>
+      <actions>
+        <signal_cue cue="Next_Test"/>
+      </actions>
+    </cue>
+
+    <!-- The harness owns each test's limit, in game time -->
+    <cue name="Limit" instantiate="true" checkinterval="1s" namespace="this">
+      <conditions>
+        <check_value value="@State.$current and not State.$reported and player.age ge State.$deadline"/>
+      </conditions>
+      <actions>
+        <set_value name="State.$reported" exact="true"/>
+        <run_actions ref="End_Test">
+          <param name="Result" value="'FAIL'"/>
+          <param name="Detail" value="'limit %s passed'.[State.$current.$limittext]"/>
+          <param name="Reason" value="'limit'"/>
+        </run_actions>
+      </actions>
+    </cue>
+
+    <!-- A heartbeat each minute while the run goes, so a quiet test can be told from a frozen game -->
+    <cue name="Heartbeat" instantiate="true" checkinterval="60s" namespace="this">
+      <conditions>
+        <check_value value="State.$running"/>
+      </conditions>
+      <actions>
+        <run_actions ref="Log">
+          <param name="Text" value="'run info: heartbeat at %s, test %s of %s'.[player.age, State.$index, Run.$tests.count]"/>
+        </run_actions>
+      </actions>
+    </cue>
+
+    <!-- ===== Time warp: only the harness toggles SETA ===== -->
+
+    <!-- SETA on during a seta test, once the game allows it, 3 s after the last toggle. Logs once
+         a test when it can't activate (an enemy near, a conversation, no SETA in the inventory) -->
+    <cue name="Keep_Seta_On" instantiate="true" checkinterval="1s" namespace="this">
+      <conditions>
+        <check_value value="State.$running and State.$seta and not player.timewarp.active and player.age ge State.$toggledat + 3s"/>
+      </conditions>
+      <actions>
+        <do_if value="player.timewarp.available">
+          <set_value name="State.$toggledat" exact="player.age"/>
+          <toggle_timewarp/>
+          <set_timewarp_factor factor="6s"/>
+        </do_if>
+        <do_elseif value="not State.$setawarned">
+          <set_value name="State.$setawarned" exact="true"/>
+          <run_actions ref="Log">
+            <param name="Text" value="'run info: SETA can not activate in test %s; it runs at normal speed until it can'.[@State.$current.$id]"/>
+          </run_actions>
+        </do_elseif>
+      </actions>
+    </cue>
+
+    <!-- SETA off during a realtime test and between tests, whatever switched it on -->
+    <cue name="Keep_Seta_Off" instantiate="true" checkinterval="1s" namespace="this">
+      <conditions>
+        <check_value value="State.$running and not State.$seta and player.timewarp.active and player.age ge State.$toggledat + 3s"/>
+      </conditions>
+      <actions>
+        <set_value name="State.$toggledat" exact="player.age"/>
+        <toggle_timewarp/>
+      </actions>
+    </cue>
+
+    <!-- ===== Keeping the player alive ===== -->
+
+    <!-- The player's ship gets a 25 % hull floor. A player in a space suit gets its oxygen paused
+         and is teleported into a new player-owned ship of the macro it started the run in. Each
+         logged. Runs at the start, before each test and on an ejection -->
+    <library name="Keep_Player_Safe" purpose="run_actions">
+      <actions>
+        <set_value name="$ship" exact="@player.ship"/>
+        <do_if value="@$ship.isclass.spacesuit and not State.$protected.indexof.{$ship}">
+          <pause_spacesuit_oxygen object="$ship"/>
+          <set_object_min_hull object="$ship" exact="25"/>
+          <append_to_list name="State.$protected" exact="$ship"/>
+          <run_actions ref="Log">
+            <param name="Text" value="'run info: the player is in a space suit (test %s): oxygen paused'.[if @State.$current then State.$current.$id else 'none']"/>
+          </run_actions>
+          <set_value name="$new" exact="null"/>
+          <do_if value="State.$shipmacro">
+            <create_ship name="$new" macro="State.$shipmacro" sector="$ship.sector">
+              <owner exact="faction.player" overridenpc="true"/>
+              <loadout>
+                <level exact="0.5"/>
+              </loadout>
+              <safepos object="$ship" space="$ship.sector" x="300m" allowyaxis="false"/>
+            </create_ship>
+          </do_if>
+          <do_if value="@$new.exists">
+            <set_object_min_hull object="$new" exact="25"/>
+            <append_to_list name="State.$protected" exact="$new"/>
+            <teleport_player object="$new" control="true" instant="true" force="true"/>
+            <run_actions ref="Log">
+              <param name="Text" value="'run info: teleported the player into a new ship, %s %s, at a 25 percent hull floor'.[$new.idcode, $new.knownname]"/>
+            </run_actions>
+          </do_if>
+          <do_else>
+            <run_actions ref="Log">
+              <param name="Text" value="'run info: could not make a ship to teleport the player into'"/>
+            </run_actions>
+          </do_else>
+        </do_if>
+        <do_elseif value="@$ship.exists and not State.$protected.indexof.{$ship}">
+          <set_object_min_hull object="$ship" exact="25"/>
+          <append_to_list name="State.$protected" exact="$ship"/>
+          <run_actions ref="Log">
+            <param name="Text" value="'run info: the player ship %s %s has a 25 percent hull floor'.[$ship.idcode, $ship.knownname]"/>
+          </run_actions>
+        </do_elseif>
+      </actions>
+    </library>
+
+    <cue name="Player_Ejected" instantiate="true" namespace="this">
+      <conditions>
+        <event_player_ejected/>
+        <check_value value="State.$running"/>
+      </conditions>
+      <delay exact="1s"/>
+      <actions>
+        <run_actions ref="Keep_Player_Safe"/>
+      </actions>
+    </cue>
+
+    <!-- The run's end: a moment for the log to flush, then quit -->
+    <cue name="Quit" namespace="this">
+      <conditions>
+        <event_cue_signalled/>
+      </conditions>
+      <delay exact="3s"/>
+      <actions>
+        <quit_to_desktop/>
+      </actions>
+    </cue>
+
+  </cues>
+</mdscript>

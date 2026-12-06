@@ -21,6 +21,7 @@
   },
   "files": [
     "dist",
+    "harness",
     "schemas"
   ],
   "scripts": {
