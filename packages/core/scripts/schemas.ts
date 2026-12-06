@@ -12,7 +12,7 @@ import {
   type RefMatcher,
 } from "../src/allowlist.ts";
 import type { LogCheckReport } from "../src/check-log.ts";
-import { CONFIG_FILE, CONFIG_KEYS, type ConfigSource } from "../src/config.ts";
+import { CONFIG_FILE, CONFIG_KEYS, RUNNER_CONFIG_KEYS, type ConfigSource } from "../src/config.ts";
 import { MODKIT_ERROR_CODES } from "../src/errors.ts";
 import type { Reference } from "../src/id-index.ts";
 import { ID_KINDS } from "../src/id-kinds.ts";
@@ -299,7 +299,9 @@ const CONFIG_PRECEDENCE = [
 const _precedence: Exclude<ConfigSource["kind"], (typeof CONFIG_PRECEDENCE)[number]> extends never ? true : false =
   true;
 
-const CONFIG_KEY_DESCRIPTIONS: Record<(typeof CONFIG_KEYS)[number], string> = {
+const ALL_CONFIG_KEYS = [...CONFIG_KEYS, ...RUNNER_CONFIG_KEYS];
+
+const CONFIG_KEY_DESCRIPTIONS: Record<(typeof ALL_CONFIG_KEYS)[number], string> = {
   X4_PATH: "The game folder: the base game's catalogs plus extensions/.",
   X4_MOD_PATH:
     "The mod under development (a folder holding content.xml). Optional when the repo has a single content.xml " +
@@ -334,7 +336,7 @@ const CONFIG_KEY_DESCRIPTIONS: Record<(typeof CONFIG_KEYS)[number], string> = {
 const X4_ENV_SCHEMA = {
   ...jsonSchemaOf(
     z
-      .object(Object.fromEntries(CONFIG_KEYS.map((key) => [key, z.string().describe(CONFIG_KEY_DESCRIPTIONS[key]).optional()])))
+      .object(Object.fromEntries(ALL_CONFIG_KEYS.map((key) => [key, z.string().describe(CONFIG_KEY_DESCRIPTIONS[key]).optional()])))
       .catchall(z.string())
       .meta({
         title: `${CONFIG_FILE} keys`,

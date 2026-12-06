@@ -3,11 +3,13 @@ export {
   CONFIG_KEYS,
   requireConfigKey,
   resolveConfig,
+  RUNNER_CONFIG_KEYS,
   type ConfigKey,
   type ConfigSource,
   type ResolveConfigOptions,
   type ResolvedConfig,
   type ResolvedKey,
+  type RunnerConfigKey,
 } from "./config.ts";
 export { currentPathHost, detectPathHost, toNativePath, type PathHost, type PathHostInputs } from "./paths.ts";
 export { toGamePath } from "./game-path.ts";

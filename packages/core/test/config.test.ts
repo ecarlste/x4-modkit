@@ -170,7 +170,7 @@ describe("resolveConfig runner keys", () => {
     await mkdir(dirname(userFile), { recursive: true });
     const xdg = { XDG_CONFIG_HOME: join(tmp.path, "xdg") };
     const resolveKey = (args: Record<string, string>, env: Record<string, string>) =>
-      resolveConfig(worktree, { args, env: { ...xdg, ...env } }).keys[key];
+      resolveConfig(worktree, { runnerArgs: args, env: { ...xdg, ...env } }).runnerKeys?.[key];
 
     await writeFile(userFile, `${key}=user\n`);
     expect(resolveKey({}, {})).toEqual({ value: "user", source: { kind: "user-file", path: userFile } });
@@ -182,14 +182,21 @@ describe("resolveConfig runner keys", () => {
     expect(resolveKey({ [key]: "arg" }, { [key]: "env" })).toEqual({ value: "arg", source: { kind: "argument" } });
   });
 
-  test("a runner key left unset everywhere is missing, not defaulted", async () => {
+  test("a runner key left unset everywhere is absent, not defaulted", async () => {
     await using tmp = await mkdtempDisposable(join(tmpdir(), "x4-config-"));
     await mkdir(join(tmp.path, ".git"));
 
     const config = resolveConfig(tmp.path, { env: {} });
 
+    expect(config.runnerKeys).toEqual({});
+  });
+
+  test("a runner key is not one of the core keys", async () => {
+    await using tmp = await mkdtempDisposable(join(tmpdir(), "x4-config-"));
+
+    const config = resolveConfig(tmp.path, { env: { X4_EXE: "/games/x4/X4.exe" } });
+
     expect(config.keys).toEqual({});
-    expect(isModkitError(catchError(() => requireConfigKey(config, "X4_EXE")), "config-missing-key")).toBe(true);
   });
 
   test("a runner path key is made native for the path host", async () => {
@@ -200,8 +207,8 @@ describe("resolveConfig runner keys", () => {
       pathHost: { kind: "wsl", automountRoot: "/mnt/" },
     });
 
-    expect(config.keys.X4_EXE?.value).toBe("/mnt/e/Games/X4/X4_nonsteam.exe");
-    expect(config.keys.X4_TEST_PROFILE_ID?.value).toBe("4242");
+    expect(config.runnerKeys?.X4_EXE?.value).toBe("/mnt/e/Games/X4/X4_nonsteam.exe");
+    expect(config.runnerKeys?.X4_TEST_PROFILE_ID?.value).toBe("4242");
   });
 });
 
