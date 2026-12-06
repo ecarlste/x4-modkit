@@ -109,3 +109,22 @@ export function judgeGameTests(lines: LogLine[], options: JudgeGameTestsOptions)
   }
   return buildReport({ check: "game-tests", runs: [{ id: "default", order: [] }], findings: findings.list() });
 }
+
+/** An in-game run's two check reports, and whether it ran a hand-picked selection of a test tier's game tests. */
+export type InGameRunReports = {
+  /** The `log` check of the run's debug log. */
+  log: CheckReport;
+  /** The `game-tests` check of the same log. */
+  gameTests: CheckReport;
+  /** A partial run: a selection of a tier's game tests rather than the whole tier. */
+  partial: boolean;
+};
+
+/**
+ * Whether an in-game run passes: its `log` and `game-tests` checks both
+ * pass, and it is not a partial run. A partial run never gives a test
+ * tier's verdict, and a script error fails a run whose tests passed.
+ */
+export function inGameRunPassed(run: InGameRunReports): boolean {
+  return run.log.status === "pass" && run.gameTests.status === "pass" && !run.partial;
+}

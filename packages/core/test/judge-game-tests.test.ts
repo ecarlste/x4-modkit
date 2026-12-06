@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { CHECK_REPORT_SCHEMA, judgeGameTests, type LogLine } from "x4-modkit";
+import { CHECK_REPORT_SCHEMA, inGameRunPassed, judgeGameTests, judgeLog, type LogLine } from "x4-modkit";
 import { fromJSONSchema } from "zod";
 
 const MARKER = "[X4MK-TEST]";
@@ -214,5 +214,102 @@ describe("judgeGameTests", () => {
       { kind: "run", problem: "no-run-start", detail: "no run start line" },
       { kind: "run", problem: "no-run-end", detail: "no run end line" },
     ]);
+  });
+
+  test("a partial run's SKIP: not selected results are judged like any SKIP", () => {
+    const lines = log(
+      harness("run info: tier fast, selection capture"),
+      harness("run start: 3 tests"),
+      harness("test bounty-paid: start"),
+      harness("test bounty-paid: SKIP: not selected"),
+      harness("test capture: start"),
+      harness("test capture: PASS: captured"),
+      harness("test seta-only: start"),
+      harness("test seta-only: SKIP: not selected"),
+      harness("run end: 1 passed, 0 failed, 2 skipped"),
+    );
+
+    const report = judgeGameTests(lines, { marker: MARKER });
+
+    expect(report.status).toBe("pass");
+    expect(report.findings.filter((f) => f.subject.kind === "test")).toEqual([
+      { verdict: "info", subject: { kind: "test", id: "bounty-paid", result: "SKIP", detail: "not selected", line: 5 }, runs: ["default"] },
+      { verdict: "info", subject: { kind: "test", id: "capture", result: "PASS", detail: "captured", line: 7 }, runs: ["default"] },
+      { verdict: "info", subject: { kind: "test", id: "seta-only", result: "SKIP", detail: "not selected", line: 9 }, runs: ["default"] },
+    ]);
+  });
+
+  test("an unknown result counts as FAIL: as the harness logs it, and in any other word the judge reads", () => {
+    const lines = log(
+      harness("run start: 2 tests"),
+      harness("test capture: start"),
+      harness("test capture: FAIL: unknown result 'MAYBE': hull 40%"),
+      harness("test bounty-paid: start"),
+      harness("test bounty-paid: pass: paid"),
+      harness("run end: 0 passed, 2 failed, 0 skipped"),
+    );
+
+    const report = judgeGameTests(lines, { marker: MARKER });
+
+    expect(report.findings).toEqual([
+      {
+        verdict: "unallowed",
+        subject: { kind: "test", id: "capture", result: "FAIL", detail: "unknown result 'MAYBE': hull 40%", line: 4 },
+        runs: ["default"],
+      },
+      { verdict: "unallowed", subject: { kind: "test", id: "bounty-paid", result: "pass", detail: "paid", line: 6 }, runs: ["default"] },
+    ]);
+    validate(report);
+  });
+
+  test("lines without the marker, and marked lines outside the grammar, are not read", () => {
+    const lines = log(
+      "*** Context:md.Other.Cue: test capture: FAIL: someone else's line",
+      harness("run start: 1 tests"),
+      harness("heartbeat 60s"),
+      harness("test capture: start"),
+      harness("test capture: PASS: captured"),
+      harness("run end: 1 passed, 0 failed, 0 skipped"),
+    );
+
+    expect(judgeGameTests(lines, { marker: MARKER }).findings).toEqual([
+      { verdict: "info", subject: { kind: "test", id: "capture", result: "PASS", detail: "captured", line: 6 }, runs: ["default"] },
+    ]);
+  });
+});
+
+describe("inGameRunPassed", () => {
+  const passing = log(
+    harness("run start: 1 tests"),
+    harness("test capture: start"),
+    harness("test capture: PASS: captured"),
+    harness("run end: 1 passed, 0 failed, 0 skipped"),
+  );
+  const scriptError: LogLine = {
+    line: 99,
+    channel: "=ERROR=",
+    rawChannel: "=ERROR=",
+    level: "error",
+    time: 5,
+    text: "Error in MD cue md.X4MK.Run: boom",
+  };
+
+  test("passes only when the log and game-tests checks both pass and the run is not partial", () => {
+    const gameTests = judgeGameTests(passing, { marker: MARKER });
+    const failedTests = judgeGameTests(passing.slice(0, 3), { marker: MARKER });
+    const log = judgeLog(passing, { entries: [] });
+    const failedLog = judgeLog([...passing, scriptError], { entries: [] });
+
+    expect(inGameRunPassed({ log, gameTests, partial: false })).toBe(true);
+    expect(inGameRunPassed({ log: failedLog, gameTests, partial: false }), "a script error fails a run whose tests passed").toBe(false);
+    expect(inGameRunPassed({ log, gameTests: failedTests, partial: false })).toBe(false);
+    expect(inGameRunPassed({ log, gameTests, partial: true }), "a partial run never gives the tier's verdict").toBe(false);
+  });
+
+  test("a not-checked report never passes", () => {
+    const gameTests = judgeGameTests(passing, { marker: MARKER });
+    const log = { ...judgeLog(passing, { entries: [] }), status: "not-checked" as const };
+
+    expect(inGameRunPassed({ log, gameTests, partial: false })).toBe(false);
   });
 });
