@@ -1,20 +1,14 @@
-import { spawnSync } from "node:child_process";
-import { mkdir, mkdtempDisposable, readdir, writeFile } from "node:fs/promises";
+import { mkdir, mkdtempDisposable, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { Client } from "@modelcontextprotocol/client";
 import { getDefaultEnvironment, StdioClientTransport } from "@modelcontextprotocol/client/stdio";
 import { expect, test } from "vitest";
 import { contentXml, diff, fakeInstall, layer } from "x4-modkit/testing";
+import { npm, packWorkspaces } from "../../../scripts/pack.ts";
 
 const PATH = "md/a.xml";
 const repoRoot = join(import.meta.dirname, "../../..");
-
-function npm(cwd: string, args: string[]): string {
-  const result = spawnSync("npm", args, { cwd, encoding: "utf8", shell: process.platform === "win32" });
-  if (result.status !== 0) throw new Error(`npm ${args.join(" ")} failed:\n${result.stdout}\n${result.stderr}`);
-  return result.stdout;
-}
 
 // Smoke test of the published shape: pack both packages (which builds them),
 // install the tarballs into a bare project, and start the bin over stdio the
@@ -45,8 +39,7 @@ test("the packed tarball's bin serves config and runs a merge over stdio", { tim
   await mkdir(consumer);
   await mkdir(join(consumer, ".git"));
 
-  npm(repoRoot, ["pack", "--silent", "--pack-destination", packs, "-w", "x4-modkit", "-w", "x4-mod-mcp"]);
-  const tarballs = (await readdir(packs)).map((name) => join(packs, name));
+  const tarballs = await packWorkspaces(repoRoot, packs, ["x4-modkit", "x4-mod-mcp"]);
   await writeFile(join(consumer, "package.json"), JSON.stringify({ private: true }));
   npm(consumer, ["install", "--no-audit", "--no-fund", "--prefer-offline", ...tarballs]);
 
