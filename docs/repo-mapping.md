@@ -29,8 +29,8 @@ Paths in the Tests column are relative to `packages/core/test/` (core) or `packa
 | `tools/log-reader/cli.mjs` + `known-harmless.json` | `readLog`, `checkLog` / MCP `read_log`, and `log` allowlist entries (`where` folds into `reason`) | covered | core `read-log.test.ts`, `check-log.test.ts`, `judge-log.test.ts`; mcp `read-log-tool.test.ts`; core `harvest.test.ts` "x4-headhunter-swi-patch#34" |
 | `hh-copy` inline markers | none | out of scope (repo-specific) | — |
 | `selftest/`, `checks/hh_swi_selftest_*`, the `spec/42-self-test-runner` runner | `x4-mod-runner` + harness extension, tests declared in `tests.xml` | planned | — |
-| `docs/agents/selftest-lessons.md`, `selftest-implementer.md` | `x4-ingame-selftest` and `x4-md-cues` rules; lessons as eval sources | planned | — |
-| `tools/selftest/repo.test.mjs` (self-reset `<delay>`, `@`/`?`, credited kill) | skill rules and eval cases; the repo's own lint stays | partly (repo-specific remainder) | — |
+| `docs/agents/selftest-lessons.md`, `selftest-implementer.md` | `x4-md-cues` skill rules for the cue-timing and expression lessons (`self-reset-needs-delay`, `reset-listener-before-action`, `instantiate-relistening-subcue`, `subcue-delay-from-parent`, `nonevent-conditions-need-check`, `isoperational-not-exists`, `guard-orders-to-live-piloted`, `no-at-with-question`, `parenthesise-unit-lookup`, `readtext-existing-ids`); the fixture and harness lessons go to `x4-ingame-selftest`; the Head Hunter internals (hunter orders, `Hunter_Pick`, stale groups, spawn point, MoveDie) are not taught | partly (the `x4-ingame-selftest` rules are planned) | `evals/x4-md-cues/` cases tagged `source:x4-headhunter-swi-patch/showcase-run-<n>`; structural lint `scripts/test/plugin-lint.test.ts` |
+| `tools/selftest/repo.test.mjs` (self-reset `<delay>`, `@`/`?`, credited kill) | `x4-md-cues/self-reset-needs-delay` and `x4-md-cues/no-at-with-question`; the credited kill goes to `x4-ingame-selftest`; the repo's own lint stays, and its `Hunter_Pick` check is Head Hunter's own | partly (repo-specific remainder; the `x4-ingame-selftest` rule is planned) | `evals/x4-md-cues/self-reset-needs-delay`, `evals/x4-md-cues/no-at-with-question` |
 
 ## bounty-hunter
 
@@ -66,7 +66,7 @@ Paths in the Tests column are relative to `packages/core/test/` (core) or `packa
 | `load_order_after_swi`, `swi_only_run` | none | out of scope (new core check logic) | — |
 | `tests/game/features/*.feature`, `check_test_plan.py` | none: test plans are the repo's own convention | repo-specific | — |
 | `docs/research/aiscript-gotchas.md` | `x4-aiscripts` skill rules `narrow-handlers-first`, `shoot-at-in-visible-attention`, `abort-called-scripts-resume`; the shield-delay lesson and the probe-round notes are not taught (in-game tuning, workflow) | covered | `evals/x4-aiscripts/` cases tagged `source:x4-pirates-life-mod#205`, `#207`; structural lint `scripts/test/plugin-lint.test.ts` |
-| first-run notes (`automated-game-testing.md`) | `x4-aiscripts/internal-params-without-text`; the rest go to `x4-md-cues` and `x4-ingame-selftest` rules | partly (the `x4-md-cues` and `x4-ingame-selftest` rules are planned) | `evals/x4-aiscripts/internal-params-without-text` |
+| first-run notes (`automated-game-testing.md`) | `x4-aiscripts/internal-params-without-text`; `x4-md-cues` rules `subcue-delay-from-parent`, `per-object-state-in-table`, `per-hit-damage-events`, `warp-after-spawn`, `weapon-group-zero`, `timewarp-factor-is-time`; the rest go to `x4-ingame-selftest` rules | partly (the `x4-ingame-selftest` rules are planned) | `evals/x4-aiscripts/internal-params-without-text`; `evals/x4-md-cues/` cases tagged `source:x4-pirates-life-mod/first-runs-2026-10-20` |
 | `check-lowercase-paths`, `check-debug-tags`, `check-doc-*`, `check-settings-defaults`, `check-readme-settings` | none | repo-specific | — |
 
 ## ship-builder

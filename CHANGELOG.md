@@ -12,6 +12,11 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
   `aiscripts/`: interrupt handler order, `shoot_at` only in visible attention, `abort_called_scripts resume`,
   `type="internal"` order params, turrets in burst damage, and patching 8.00's out-of-sight fighter combat.
   Each rule has a `x4-aiscripts/<slug>` id. Expressions defer to `x4-md-cues`.
+- Plugin skill `/x4-modkit:x4-md-cues`, which Claude loads when it writes or patches an MD script under `md/`
+  or a script expression: self-resetting cues and their delay, listener resets, instantiated sub-cues, cue
+  timing, non-event conditions, `@` and `?`, unit values, properties checked against `scriptproperties.xml`,
+  0 read as null, table keys, wrecks and `isoperational`, spawned ships, and `readtext` ids. 29 rules, each
+  with a `x4-md-cues/<slug>` id and an eval case.
 - `contract/plugin.json`: the plugin name, MCP server key, skill names with who can invoke each, and agent
   names are now contract (ADR 0002, item 6). The contract gate treats a removed or renamed name, or a
   narrowed invocation, as breaking.
