@@ -8,6 +8,10 @@ Shared tooling for building and checking X4: Foundations mods that sit on top of
 The game folder on disk: the base game's catalogs, plus every DLC and mod under its `extensions/` folder. It is the source core reads every layer from.
 _Avoid_: Game dir, install dir
 
+**Launchable install**:
+An install whose game starts directly with the arguments it is given, with no storefront in between. It is the only kind of install the game-test runner launches.
+_Avoid_: NoSteam copy (one kind of it), test install
+
 **Layer**:
 One source of game files in load order: vanilla X4, a DLC, a total conversion (e.g. SWI), or a mod under development.
 _Avoid_: Base (when meaning a single source), extension (when meaning a source in general)
