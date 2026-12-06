@@ -22,7 +22,7 @@ npx -y x4-mod-runner preflight
 
 - `--json`: print the run record's summary on stdout instead of the readable result (it validates against `run-summary.schema.json`). A run that stops before it has a record (preflight, the game lock, an unknown tier) prints nothing on stdout and says why on stderr, with exit code 2.
 - `--junit <path>`: also write the record as JUnit XML. A `game-tests` suite has one test case per game test (FAIL, another result word or no result is a failure, SKIP is skipped, its `Info` lines are `system-out`); a `run` suite has `end reason` (failing unless `normal`), `harness` (the run's own problems: no `run end`, missing results) and `log` (failing with every unallowed log line). A check that couldn't run is an error.
-- `--markdown <path>`: also write the record as Markdown, for a PR comment or a CI job summary: the verdict, the end reason, every test's result, the failed tests with their details and `Info` lines, and the unallowed log lines.
+- `--markdown <path>`: also write the record as Markdown, for a PR comment or a CI job summary: the verdict, the end reason, every test's result, the failed tests with their details and `Info` lines, and the unallowed log lines. A partial run whose selected tests all passed is headed as such, never as the tier passing.
 
 Settings come from `x4.env` with the usual precedence (see `x4.env.example` in the repo): `X4_PATH`, plus the runner's `X4_EXE`, `X4_PROFILE_ROOT`, `X4_TEST_PROFILE_ID`, `X4_RUN_ARCHIVE` and `X4_GAME_LOCK_BUDGET` (default `5min`), each with a default.
 

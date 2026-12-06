@@ -1,7 +1,7 @@
 // Renderings of a run record's summary for CI and people: JUnit XML (`--junit`) and Markdown (`--markdown`).
 // Both read only the summary, so they render any record the same way, and both carry the `log` and `game-tests`
 // reports' findings: each game test, the run's problems, the end reason and the unallowed log lines.
-import type { CheckReport, Finding, LogCheckReport, LogLine } from "x4-modkit";
+import { inGameRunPassed, type CheckReport, type Finding, type LogCheckReport, type LogLine } from "x4-modkit";
 import { formatDuration } from "./duration.ts";
 import { EXIT } from "./exit-codes.ts";
 import type { RunSummary } from "./run-record.ts";
@@ -204,16 +204,22 @@ const EXIT_HEADING: Record<number, string> = { [EXIT.passed]: "passed", [EXIT.fa
 export function markdownReport(summary: RunSummary, code: number): string {
   const games = summary.checks.gameTests;
   const tests = gameTests(games);
-  const what = summary.tier ? `\`run --tier ${summary.tier.name}\`` : "manual run";
+  const selection = summary.tier?.selection;
+  const what = summary.tier ? `${selection ? "partial run of " : ""}\`run --tier ${summary.tier.name}\`` : "manual run";
+  // A partial run exits 1 at best: say its selected tests passed rather than that it failed.
+  const selectionPassed =
+    selection !== undefined && code === EXIT.failed && summary.endReason === "normal" && games !== undefined && inGameRunPassed({ log: summary.checks.log, gameTests: games, partial: false });
+  const heading = selectionPassed ? "selected tests passed" : (EXIT_HEADING[code] ?? `exit code ${code}`);
   const tally = games && games.status !== "not-checked" ? `, ${tests.filter((t) => t.result === "PASS").length} of ${tests.length} tests passed` : "";
   const repo = summary.repo
     ? ` at \`${summary.repo.commit.slice(0, 7)}\` on \`${summary.repo.branch}\`${summary.repo.dirty ? " **plus uncommitted changes**" : ""}`
     : "";
   const lines: string[] = [
-    `### Game tests: ${EXIT_HEADING[code] ?? `exit code ${code}`} (${what}${tally})`,
+    `### Game tests: ${heading} (${what}${tally})`,
     "",
     `\`${summary.mod}\`${repo}, X4 ${summary.gameVersion}, run \`${summary.runId}\` started ${summary.started}, held the game lock ${formatDuration(summary.hold)}.`,
     ...(summary.tier ? [`Tier \`${summary.tier.name}\`: gamestart \`${summary.tier.gamestart}\`, timing \`${summary.tier.timing}\`.`] : []),
+    ...(selection ? [`Partial run of ${selection.map((id) => `\`${id}\``).join(", ")}: it never passes as the tier's run.`] : []),
     "",
     `End reason: **${summary.endReason}**${summary.hint ? `. ${summary.hint}` : ""}`,
   ];

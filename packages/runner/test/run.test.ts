@@ -428,6 +428,25 @@ describe("run --markdown", () => {
     expect(text).not.toContain("Unallowed log lines");
   });
 
+  test("a partial run whose tests passed says so, never that the tier passed", async () => {
+    await using s = await runSetup();
+    const game = await s.script({}, [
+      harness(40, "run start: 2 tests"),
+      harness(41, "test board filled: start"),
+      harness(42, "test board filled: PASS: 3 bounties"),
+      harness(45, "test capture: SKIP: not selected"),
+      harness(49, "run end: 1 passed, 0 failed, 1 skipped"),
+    ]);
+
+    const result = runner(["run", "--tier", "fast", "--only", "board filled", "--markdown", "game.md"], { cwd: s.cwd.path, env: { ...s.env, X4_FAKE_GAME_SCRIPT: game.path } });
+
+    expect(result.code).toBe(1);
+    const text = readFileSync(join(s.cwd.path, "game.md"), "utf8");
+    expect(text).toMatch(/^### Game tests: selected tests passed \(partial run/);
+    expect(text).toContain("Partial run of `board filled`: it never passes as the tier's run.");
+    expect(text).not.toContain("FAILED");
+  });
+
   test("a run that couldn't launch says so, with the end reason's hint", async () => {
     await using s = await runSetup();
     const game = await s.script({ steps: [] });
