@@ -3,7 +3,7 @@ import { join } from "node:path";
 import { planLaunch, probeSide, type ProcessSide } from "./process.ts";
 import type { RunnerSettings } from "./settings.ts";
 import { formatDuration, parseDuration } from "./duration.ts";
-import { findTestExtensions } from "./test-extension.ts";
+import { enabledInSource, findTestExtensions } from "./test-extension.ts";
 import { holdEstimate, killLimit, readTestsXml, TESTS_XML, tierTests, type TestPlan } from "./tests-xml.ts";
 
 /** The deploy manifest a run writes into the install, and deletes last when it cleans up. */
@@ -79,6 +79,12 @@ export function preflight(settings: RunnerSettings, options: PreflightOptions): 
   if (holdBudget === undefined) refusals.push(`X4_GAME_LOCK_BUDGET must be a duration such as 5min, not ${JSON.stringify(settings.holdBudget)}`);
 
   const testExtension = checkTestExtension(options.cwd, refusals);
+  const enabled = testExtension && enabledInSource(testExtension.folder);
+  if (testExtension && enabled) {
+    warnings.push(
+      `${join(testExtension.folder, "content.xml")} says enabled="${enabled}": switched on in every profile, a leftover copy takes over the main menu. Set enabled="0"; the runner switches it on in the test profile only.`,
+    );
+  }
   const plan = testExtension?.plan;
   if (plan && holdBudget !== undefined) {
     for (const tier of plan.tiers) {

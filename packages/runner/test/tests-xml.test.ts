@@ -144,6 +144,20 @@ describe("finding the test extension", () => {
   });
 });
 
+describe("the test extension's source content.xml", () => {
+  test.each(["true", "1"])('warns, and still passes, when it says enabled="%s"', async (enabled) => {
+    await using s = await setup();
+    const folder = await testExtension(s.cwd.path, VALID, `<content id="mymod_tests" name="My tests" version="100" enabled="${enabled}"/>`);
+
+    const result = runner(["preflight"], { cwd: s.cwd.path, env: s.env });
+
+    expect(result.code).toBe(0);
+    expect(result.stdout).toContain(
+      `Warning: ${join(folder, "content.xml")} says enabled="${enabled}": switched on in every profile, a leftover copy takes over the main menu. Set enabled="0"; the runner switches it on in the test profile only.`,
+    );
+  });
+});
+
 describe("preflight refuses an invalid tests.xml with exit 2, naming the problem", () => {
   test.each(INVALID_CASES)("$name", async ({ xml, problem }) => {
     await using s = await setup();
