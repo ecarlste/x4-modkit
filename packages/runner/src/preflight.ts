@@ -1,13 +1,11 @@
 import { existsSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
+import { DEPLOY_MANIFEST } from "./deploy.ts";
 import { planLaunch, probeSide, type ProcessSide } from "./process.ts";
 import type { RunnerSettings } from "./settings.ts";
 import { formatDuration, parseDuration } from "./duration.ts";
 import { enabledInSource, findTestExtensions } from "./test-extension.ts";
 import { holdEstimate, killLimit, readTestsXml, TESTS_XML, tierTests, type TestPlan } from "./tests-xml.ts";
-
-/** The deploy manifest a run writes into the install, and deletes last when it cleans up. */
-export const DEPLOY_MANIFEST = "x4modkit.deploy.json";
 
 /** A leftover deploy: a manifest a dead run never deleted. */
 export type LeftoverDeploy = { manifest: string; runId?: string };
@@ -66,14 +64,7 @@ export function preflight(settings: RunnerSettings, options: PreflightOptions): 
     );
   }
 
-  const probe = side ?? probeSide(settings.exe, settings.host);
-  const running = probe?.running();
-  if (probe && running === undefined) {
-    refusals.push("Couldn't check for a running X4 (tasklist failed). Make sure no X4 is running, then try again.");
-  }
-  for (const p of running ?? []) {
-    refusals.push(`X4 is running: ${p.name} (pid ${p.pid}). Quit it first; the runner leaves it alone.`);
-  }
+  refusals.push(...runningX4(settings, side));
 
   const holdBudget = parseBudget(settings.holdBudget);
   if (holdBudget === undefined) refusals.push(`X4_GAME_LOCK_BUDGET must be a duration such as 5min, not ${JSON.stringify(settings.holdBudget)}`);
@@ -97,6 +88,18 @@ export function preflight(settings: RunnerSettings, options: PreflightOptions): 
   }
 
   return { settings, refusals, warnings, ...(holdBudget !== undefined && { holdBudget }), ...(testExtension && { testExtension }), ...gameVersion(settings.install), ...leftoverDeploy(settings.install), ...(side && { side }) };
+}
+
+/**
+ * A refusal for each X4 running (on POSIX, each process of `X4_EXE` itself),
+ * or one when that can't be checked. `side` is the launch side, if known.
+ */
+export function runningX4(settings: RunnerSettings, side?: ProcessSide): string[] {
+  const plan = side === undefined && isFile(settings.exe) ? planLaunch(settings.exe, settings.host) : undefined;
+  const probe = side ?? (plan && "side" in plan ? plan.side : probeSide(settings.exe, settings.host));
+  const running = probe?.running();
+  if (probe && running === undefined) return ["Couldn't check for a running X4 (tasklist failed). Make sure no X4 is running, then try again."];
+  return (running ?? []).map((p) => `X4 is running: ${p.name} (pid ${p.pid}). Quit it first; the runner leaves it alone.`);
 }
 
 /** Readable preflight output: the settings and findings, then each refusal. */

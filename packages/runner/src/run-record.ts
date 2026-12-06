@@ -4,6 +4,7 @@
 import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import type { LogCheckReport, StackSummary } from "x4-modkit";
+import type { CleanupReport } from "./deploy.ts";
 import { CouldNotRun } from "./exit-codes.ts";
 
 /** The summary's schema version. A change a reader must know about bumps it. */
@@ -48,6 +49,8 @@ export type RunSummary = {
   ended: string;
   /** ms from taking the game lock to letting it go. */
   hold: number;
+  /** A dead run's deploy this run found at preflight and undid before deploying. */
+  leftoverDeploy?: CleanupReport;
   humanResult?: HumanResult;
   checks: { log: LogCheckReport };
 };

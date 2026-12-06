@@ -4,14 +4,14 @@ import { existsSync } from "node:fs";
 import { join } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
 import { checkLog, formatReport, isModkitError, readLog, requireConfigKey, resolveConfig, resolveStack, summarizeStack, type Stack } from "x4-modkit";
-import { deployMod } from "./deploy.ts";
+import { cleanUpLeftoverDeploy, deploy, formatCleanup, type CleanupReport, type DeploySource } from "./deploy.ts";
 import { formatDuration } from "./duration.ts";
 import { CouldNotRun, EXIT } from "./exit-codes.ts";
 import { takeGameLock } from "./game-lock.ts";
 import { catchInterrupts, type Interrupts } from "./interrupt.ts";
 import { formatPreflight, preflight } from "./preflight.ts";
 import type { ProcessSide } from "./process.ts";
-import { DEBUG_LOG, prepareTestProfile, profileFolder } from "./profile.ts";
+import { contentId, DEBUG_LOG, prepareTestProfile, profileFolder } from "./profile.ts";
 import {
   localClock,
   RUN_LOG_FILE,
@@ -52,8 +52,9 @@ export type ManualRunOptions = {
 };
 
 /**
- * Takes the game lock, prepares the test profile, deploys the mod, launches
- * the game and waits for the human to quit. Inside the hold it copies the
+ * Takes the game lock, undoes any leftover deploy, prepares the test
+ * profile, deploys the mod and the repo's test extension (without the
+ * harness), launches the game and waits for the human to quit. Inside the hold it copies the
  * debug log into a new run record and cleans the deploy up; after letting the
  * lock go it checks the log and writes the record's summary. SIGINT or SIGTERM
  * kills the game and runs the same steps, then ends the process by that
@@ -75,21 +76,24 @@ export async function manualRun(settings: RunnerSettings, options: ManualRunOpti
         log(formatPreflight(checked));
         return EXIT.couldNotRun;
       }
+      const leftover = checked.leftoverDeploy && undoLeftoverDeploy(settings.install, log);
       if (interrupts.signal) return EXIT.couldNotRun;
       const profile = profileFolder(settings.profileRoot!, settings.profileId);
-      prepareTestProfile(profile, stack);
+      const sources: DeploySource[] = [{ id: stack.top, folder: modFolder }];
+      if (checked.testExtension) sources.push(testExtensionSource(checked.testExtension.folder, stack.top));
+      prepareTestProfile(profile, stack, sources.slice(1).map((s) => s.id));
       const repo = repoState(modFolder);
-      const deploy = deployMod(settings.install, { id: stack.top, folder: modFolder });
+      const deployed = deploy(settings.install, sources);
       try {
-        log(`Deployed ${modFolder} to ${deploy.folders.map((f) => f.folder).join(", ")}`);
+        log(`Deployed (run ${deployed.runId}):\n${deployed.folders.map((f) => `  ${f.source} to ${f.folder}`).join("\n")}`);
         if (interrupts.signal) return EXIT.couldNotRun;
         const env = { ...options.env, ...lock.childEnv(options.env) };
         run = await launchAndWait(checked.side, settings, join(profile, DEBUG_LOG), env, interrupts, log);
         run.record = startRunRecord(settings.runArchive, stack.top, run.runId, join(profile, DEBUG_LOG));
         if (repo) run.repo = repo;
+        if (leftover) run.leftoverDeploy = leftover;
       } finally {
-        deploy.cleanup();
-        log("Cleaned up the deploy.");
+        log(`Cleaned up the deploy:\n${formatCleanup(deployed.cleanup())}`);
       }
     } finally {
       lock.release();
@@ -111,6 +115,7 @@ type Launched = {
   runId: string;
   record?: { folder: string; runId: string };
   repo?: RepoState;
+  leftoverDeploy?: CleanupReport;
 };
 
 /**
@@ -176,6 +181,7 @@ async function finishRecord(settings: RunnerSettings, stack: Stack, run: Launche
     gameVersion: stack.gameVersion,
     endReason: run.endReason,
     ...(run.hint !== undefined && { hint: run.hint }),
+    ...(run.leftoverDeploy && { leftoverDeploy: run.leftoverDeploy }),
     started: run.started.toISOString(),
     ended: run.ended.toISOString(),
     hold,
@@ -197,6 +203,21 @@ async function finishRecord(settings: RunnerSettings, stack: Stack, run: Launche
   }
   if (run.endReason !== "normal") return EXIT.couldNotRun;
   return report.status === "pass" ? EXIT.passed : report.status === "fail" ? EXIT.failed : EXIT.couldNotRun;
+}
+
+/** The repo's test extension as the deploy takes it: under its content id, switched off for every profile. */
+function testExtensionSource(folder: string, modId: string): DeploySource {
+  const id = contentId(folder);
+  if (id === undefined) throw new CouldNotRun(`The test extension's ${join(folder, "content.xml")} has no content id`);
+  if (id === modId) throw new CouldNotRun(`The test extension ${folder} has the mod's own content id, ${id}: give it its own`);
+  return { id, folder, disable: true };
+}
+
+/** Undoes a dead run's deploy and says what it did. Hold the game lock, with no X4 running. */
+export function undoLeftoverDeploy(install: string, log: (text: string) => void): CleanupReport | undefined {
+  const report = cleanUpLeftoverDeploy(install);
+  if (report) log(`Undid a leftover deploy${report.runId ? ` (run ${report.runId})` : ""}:\n${formatCleanup(report)}`);
+  return report;
 }
 
 /** The stack of the mod under test (`X4_MOD_PATH`) on the install. */
