@@ -73,6 +73,23 @@ describe("contract lockfiles", () => {
     expect(committed.get("runner/tests.xsd")).toBe(readFileSync(`${root}packages/runner/schemas/tests.xsd`, "utf8").replaceAll("\r\n", "\n"));
   });
 
+  test("every line the shipped harness logs is in the log grammar lockfile", () => {
+    const { lines: grammar, results } = JSON.parse(committed.get("runner/log-grammar.json")!) as { lines: string[]; results: string[] };
+    const forms = grammar.map((form) => {
+      const pattern = form
+        .replace(/^<marker> /, "")
+        .split(/(<\w+>)/)
+        .map((part) => (part === "<result>" ? `(${[...results, "%s"].join("|")})` : /^<\w+>$/.test(part) ? ".+" : part.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")))
+        .join("");
+      return new RegExp(`^${pattern}$`);
+    });
+    const md = readFileSync(join(root, "packages/runner/harness/x4modkit_harness/md/x4modkit_harness.xml"), "utf8");
+    // Every Log call passes its line as <param name="Text" value="'format'.[args]"/>.
+    const lines = [...md.matchAll(/<param name="Text" value="'([^']*)'/g)].map((m) => m[1]!);
+    expect(lines.length).toBeGreaterThan(10);
+    for (const line of lines) expect(forms.some((f) => f.test(line)), line).toBe(true);
+  });
+
   test("a cue renamed in the shipped harness, or a command dropped, fails the gate as breaking", () => {
     const copy = mkdtempSync(join(tmpdir(), "x4-contract-runner-"));
     try {
