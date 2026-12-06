@@ -10,9 +10,15 @@ Needs **Node 26 or later**, and runs on Windows or on WSL (launching the game th
 npx -y x4-mod-runner preflight
 ```
 
+- `manual [--json]`: a manual run. Takes the game lock, switches on exactly the mod's layer stack in the test profile, deploys the mod's working tree into the install's `extensions\` and launches the game. Play, then quit: the runner removes the deploy, checks the log against `x4-allowlist.json` and leaves a run record. Ctrl-C kills the game and cleans up the same way.
+- `attach <run-id> --result pass|fail [--note <text>]`: records your verdict on a manual run in its run record.
 - `preflight`: checks whether a run could start (the exe, the profile root, no X4 already running, a valid `tests.xml`) and reports the install's game version, any leftover deploy, and each test tier's kill limit and hold estimate against `X4_GAME_LOCK_BUDGET`. It never changes anything.
 
 Settings come from `x4.env` with the usual precedence (see `x4.env.example` in the repo): `X4_PATH`, plus the runner's `X4_EXE`, `X4_PROFILE_ROOT`, `X4_TEST_PROFILE_ID`, `X4_RUN_ARCHIVE` and `X4_GAME_LOCK_BUDGET` (default `5min`), each with a default.
+
+## Run records
+
+Every in-game run leaves a run record in `X4_RUN_ARCHIVE` (default `$XDG_STATE_HOME/x4-modkit/runs`, `%LOCALAPPDATA%\x4-modkit\runs` on Windows), at `<mod's content id>/<run id>/`: the whole `debuglog.txt`, and `summary.json`, checked by the schema this package publishes as `x4-mod-runner/schemas/run-summary.schema.json`. The run id is the log's `Logfile started` clock, `YYYYMMDD-hhmmss`. Nothing deletes a record.
 
 ## Test extension and `tests.xml`
 
