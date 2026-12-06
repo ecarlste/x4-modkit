@@ -1,6 +1,6 @@
 # Changelog
 
-All notable changes to `x4-modkit` and `x4-mod-mcp` are documented here. Both packages share one version.
+All notable changes to `x4-modkit`, `x4-mod-mcp` and `x4-mod-runner` are documented here. The packages share one version.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow strict
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html) (see `docs/adr/0002-versioning-and-contract.md`).
 
@@ -69,6 +69,11 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - `contract/plugin.json`: the plugin name, MCP server key, skill names with who can invoke each, and agent
   names are now contract (ADR 0002, item 6). The contract gate treats a removed or renamed name, or a
   narrowed invocation, as breaking.
+- `x4-mod-runner` joins the contract gate and the lockstep release (ADR 0002 item 5, ADR 0004). `contract/runner/`
+  snapshots its CLI (commands, flags, exit codes), the `--json` run summary schema, the game lock protocol, the
+  harness interface (extension id, MD script and cue names), the `tests.xml` XSD and the log grammar; a removed
+  command or flag, a renamed cue or a dropped log line form is breaking. `npm run release` sets its version and
+  its exact dependency on core, and `release.yml` publishes it after `x4-modkit`, beside `x4-mod-mcp`.
 - `x4.env` keys for `x4-mod-runner`: `X4_EXE`, `X4_PROFILE_ROOT`, `X4_TEST_PROFILE_ID`, `X4_RUN_ARCHIVE`,
   `X4_GAME_LOCK_WAIT`, `X4_GAME_LOCK_STALE`, `X4_GAME_LOCK_POLL` and `X4_GAME_LOCK_BUDGET`. `resolveConfig`
   resolves them with the usual precedence into `ResolvedConfig.runnerKeys` (explicit values via
