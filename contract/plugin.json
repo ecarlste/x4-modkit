@@ -26,6 +26,7 @@
     }
   ],
   "agents": [
+    "game-test-runner",
     "patch-reviewer"
   ]
 }
