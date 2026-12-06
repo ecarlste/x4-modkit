@@ -225,23 +225,24 @@ const SETA_FACTOR = 6;
 /**
  * The run's kill limit, in ms, all at 1×: 60 s launch, the ready limit, 5 s
  * settle, each test's limit at the tier's timing (none for a test that would
- * skip for want of one), 3 s a test, and a 60 s margin.
+ * skip for want of one), 3 s a test, and a 60 s margin. With `selection`
+ * (a partial run's ids), only those tests count.
  */
-export function killLimit(plan: TestPlan, tier: DeclaredTier): number {
-  return runTime(plan, tier, () => 1);
+export function killLimit(plan: TestPlan, tier: DeclaredTier, selection?: readonly string[]): number {
+  return runTime(plan, tier, selection, () => 1);
 }
 
 /**
  * How long the run is expected to hold the game lock, in ms: the kill limit's
  * formula with each `seta` test's limit at ⅙ and each `realtime` test's at 1×,
- * plus deploy and cleanup.
+ * plus deploy and cleanup. With `selection`, only those tests count.
  */
-export function holdEstimate(plan: TestPlan, tier: DeclaredTier): number {
-  return runTime(plan, tier, (t) => (t.speed === "seta" ? SETA_FACTOR : 1)) + DEPLOY_AND_CLEANUP_MS;
+export function holdEstimate(plan: TestPlan, tier: DeclaredTier, selection?: readonly string[]): number {
+  return runTime(plan, tier, selection, (t) => (t.speed === "seta" ? SETA_FACTOR : 1)) + DEPLOY_AND_CLEANUP_MS;
 }
 
-function runTime(plan: TestPlan, tier: DeclaredTier, factor: (test: DeclaredTest) => number): number {
-  const tests = tierTests(plan, tier);
+function runTime(plan: TestPlan, tier: DeclaredTier, selection: readonly string[] | undefined, factor: (test: DeclaredTest) => number): number {
+  const tests = tierTests(plan, tier).filter((t) => !selection || selection.includes(t.id));
   const limits = tests.reduce((sum, t) => sum + (t.limits.get(tier.timing) ?? 0) / factor(t), 0);
   return LAUNCH_MS + plan.readyLimit + SETTLE_MS + limits + GAP_MS * tests.length + MARGIN_MS;
 }

@@ -7,6 +7,9 @@ import { formatDuration, parseDuration } from "./duration.ts";
 import { enabledInSource, findTestExtensions } from "./test-extension.ts";
 import { holdEstimate, killLimit, readTestsXml, TESTS_XML, tierTests, type TestPlan } from "./tests-xml.ts";
 
+/** What every hold budget warning ends with: the fix is the mod's own. */
+export const HOLD_BUDGET_FIX = "A tier is one launch and one hold: move slow tests out of it.";
+
 /** A leftover deploy: a manifest a dead run never deleted. */
 export type LeftoverDeploy = { manifest: string; runId?: string };
 
@@ -82,7 +85,7 @@ export function preflight(settings: RunnerSettings, options: PreflightOptions): 
       const estimate = holdEstimate(plan, tier);
       if (tier.hold === "long" || estimate <= holdBudget) continue;
       warnings.push(
-        `tier ${tier.name}'s hold estimate, ${formatDuration(estimate)}, is over the ${formatDuration(holdBudget)} budget (X4_GAME_LOCK_BUDGET). A tier is one launch and one hold: move slow tests out of it.`,
+        `tier ${tier.name}'s hold estimate, ${formatDuration(estimate)}, is over the ${formatDuration(holdBudget)} budget (X4_GAME_LOCK_BUDGET). ${HOLD_BUDGET_FIX}`,
       );
     }
   }

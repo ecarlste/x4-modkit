@@ -84,6 +84,7 @@ describe("run --tier", () => {
       checks: { log: { check: "log", status: "pass" }, gameTests: { check: "game-tests", status: "pass" } },
     });
     expect(summary.checks.gameTests.counts).toMatchObject({ unallowed: 0 });
+    expect(summary.tier).not.toHaveProperty("selection");
     expect(result.stdout).toContain(record);
     expect(result.stdout).toContain("Tier: fast (gamestart mymod_test_start, timing default)");
     expect(result.stderr).toContain("  test capture: PASS: captured");
@@ -94,6 +95,9 @@ describe("run --tier", () => {
   test.each([
     [[], "run needs a tier"],
     [["--tier", "nightly"], 'No tier "nightly"'],
+    [["--only", "capture"], "--only needs --tier"],
+    [["--tier", "fast", "--only", "capture,nope"], 'No test "nope" in tier fast'],
+    [["--tier", "fast", "--only", "slow"], 'No test "slow" in tier fast'],
   ])("refuses run %j with exit 2", async (args, message) => {
     await using s = await runSetup();
     const game = await s.script({}, fastRun("PASS: ok", "PASS: ok"));
@@ -104,6 +108,82 @@ describe("run --tier", () => {
     expect(result.stderr).toContain(message);
     expect(existsSync(s.deployed)).toBe(false);
     expect(existsSync(join(s.install.path, "game.lock"))).toBe(false);
+  });
+
+  test("a partial run hands the harness its selection, covers only the selected tests and never passes as the tier's run", async () => {
+    await using s = await runSetup();
+    const md = join(s.harnessFolder, "md", "x4modkit_harness.xml");
+    const game = await s.script({ snapshot: { md } }, [
+      harness(40, "run start: 2 tests"),
+      harness(41, "test board filled: start"),
+      harness(42, "test board filled: PASS: 3 bounties"),
+      harness(45, "test capture: SKIP: not selected"),
+      harness(49, "run end: 1 passed, 0 failed, 1 skipped"),
+    ]);
+
+    const result = runner(["run", "--tier", "fast", "--only", "board filled"], { cwd: s.cwd.path, env: { ...s.env, X4_FAKE_GAME_SCRIPT: game.path } });
+
+    expect(result.stderr).not.toContain("x4-mod-runner:");
+    expect(game.started().snapshot.md).toContain(`<set_value name="$selection" exact="['board filled']"/>`);
+    expect(result.stderr).toContain("Kill limit 4min 38s, hold estimate 4min 18s of the 5min budget (1 of tier fast's 2 tests)");
+    expect(result.stderr).not.toContain("Warning");
+    const summary = readSummary(join(s.archive, "mymod", "20261205-140322"));
+    expect(summary).toMatchObject({
+      endReason: "normal",
+      tier: { name: "fast", selection: ["board filled"] },
+      checks: { log: { status: "pass" }, gameTests: { status: "pass" } },
+    });
+    expect(result.stdout).toContain("Partial run: 1 of tier fast's 2 tests (board filled). It never passes as the tier's run.");
+    expect(result.code).toBe(1);
+  });
+
+  test("--only takes comma-separated ids in the tier's order, and naming every test is still a partial run", async () => {
+    await using s = await runSetup();
+    const game = await s.script({}, fastRun("PASS: ok", "PASS: ok"));
+
+    const result = runner(["run", "--tier", "fast", "--only", "capture,board filled"], { cwd: s.cwd.path, env: { ...s.env, X4_FAKE_GAME_SCRIPT: game.path } });
+
+    expect(result.code).toBe(1);
+    expect(readSummary(join(s.archive, "mymod", "20261205-140322")).tier.selection).toEqual(["board filled", "capture"]);
+  });
+
+  test("a hold estimate over the budget warns before launch, says the fix is the mod's, and leaves the exit code alone", async () => {
+    await using s = await runSetup();
+    const game = await s.script({}, fastRun("PASS: ok", "PASS: ok"));
+
+    const result = runner(["run", "--tier", "fast"], { cwd: s.cwd.path, env: { ...s.env, X4_FAKE_GAME_SCRIPT: game.path } });
+
+    expect(result.code).toBe(0);
+    expect(result.stderr).toContain("Kill limit 6min 41s, hold estimate 6min 21s of the 5min budget");
+    expect(result.stderr).toContain(
+      "Warning: the hold estimate, 6min 21s, is over the 5min budget (X4_GAME_LOCK_BUDGET). A tier is one launch and one hold: move slow tests out of it.",
+    );
+    expect(result.stderr).not.toContain("Warning: this run held the game lock");
+  });
+
+  test("a measured hold over the budget warns after the run and leaves the exit code alone", async () => {
+    await using s = await runSetup();
+    const game = await s.script({}, fastRun("PASS: ok", "FAIL: got away"));
+
+    const result = runner(["run", "--tier", "fast"], { cwd: s.cwd.path, env: { ...s.env, X4_FAKE_GAME_SCRIPT: game.path, X4_GAME_LOCK_BUDGET: "0s" } });
+
+    expect(result.code).toBe(1);
+    expect(readSummary(join(s.archive, "mymod", "20261205-140322")).hold).toBeGreaterThan(0);
+    expect(result.stderr).toMatch(
+      /Warning: this run held the game lock \d+s, over the 0s budget \(X4_GAME_LOCK_BUDGET\)\. A tier is one launch and one hold: move slow tests out of it\./,
+    );
+  });
+
+  test('a hold="long" tier reports both numbers and skips both warnings', async () => {
+    await using s = await runSetup();
+    const game = await s.script({}, [harness(40, "run start: 2 tests"), harness(41, "test board filled: SKIP: no limit for timing real"), harness(42, "test slow: SKIP: no limit for timing real"), harness(43, "run end: 0 passed")]);
+
+    const result = runner(["run", "--tier", "full"], { cwd: s.cwd.path, env: { ...s.env, X4_FAKE_GAME_SCRIPT: game.path, X4_GAME_LOCK_BUDGET: "0s" } });
+
+    expect(result.code).toBe(0);
+    expect(result.stderr).toContain('Kill limit 3min 41s, hold estimate 4min 11s (hold="long": no budget)');
+    expect(result.stdout).toMatch(/Held the game lock: \d+s/);
+    expect(result.stderr).not.toContain("Warning");
   });
 
   test("a FAIL exits 1, with both reports in the record", async () => {
