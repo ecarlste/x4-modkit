@@ -4,7 +4,7 @@
 // reads its tables from source and its shipped files from the package folder.
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { COMMANDS } from "../../packages/runner/src/commands.ts";
+import { COMMANDS, type CommandSpec } from "../../packages/runner/src/commands.ts";
 import { EXIT } from "../../packages/runner/src/exit-codes.ts";
 import {
   GAME_LOCK_DEFAULTS,
@@ -39,15 +39,15 @@ export function cliSnapshot(root: string): RunnerCliSnapshot {
   const { bin } = JSON.parse(readFileSync(join(root, RUNNER, "package.json"), "utf8")) as { bin: Record<string, string> };
   return {
     bin: Object.keys(bin)[0]!,
-    commands: Object.entries(COMMANDS).map(([name, spec]) => ({
+    commands: Object.entries(COMMANDS as Record<string, CommandSpec>).map(([name, spec]) => ({
       name,
       positionals: [...spec.positionals],
       options: Object.entries(spec.flags).map(([flag, f]) => ({
         name: flag,
         type: f.type,
-        ...("multiple" in f && { multiple: true }),
-        ...("required" in f && { required: true }),
-        ...("values" in f && { values: [...f.values] }),
+        ...(f.multiple && { multiple: true }),
+        ...(f.required && { required: true }),
+        ...(f.values && { values: [...f.values] }),
       })),
     })),
     exitCodes: Object.fromEntries(Object.entries(EXIT).map(([meaning, code]) => [String(code), meaning])),
