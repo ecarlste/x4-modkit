@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<mdscript name="X4Modkit_RealGame" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="md.xsd">
+  <cues>
+    <!-- The mod's state: the test extension waits for it before signalling Ready, and "passes" reads $Answer -->
+    <cue name="Loaded">
+      <conditions>
+        <event_cue_signalled cue="md.Setup.Start"/>
+      </conditions>
+      <actions>
+        <set_value name="$Answer" exact="42"/>
+      </actions>
+    </cue>
+  </cues>
+</mdscript>

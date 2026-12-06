@@ -1,0 +1,69 @@
+<?xml version="1.0" encoding="utf-8"?>
+<mdscript name="X4Modkit_RealGame_Tests" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="md.xsd">
+  <cues>
+    <!-- Ready once the mod's state exists, in the test gamestart only -->
+    <cue name="Signal_Ready" checkinterval="1s">
+      <conditions>
+        <check_value value="player.module == 'x4modkit_realgame_start' and md.X4Modkit_RealGame.Loaded.state == cuestate.complete"/>
+      </conditions>
+      <actions>
+        <signal_cue_instantly cue="md.X4Modkit_Harness.Ready"/>
+      </actions>
+    </cue>
+
+    <!-- PASS a moment after it starts (through the harness's SETA), when the mod's answer is the param's -->
+    <cue name="Passes" instantiate="true" namespace="this">
+      <conditions>
+        <event_cue_signalled/>
+      </conditions>
+      <actions>
+        <set_value name="$id" exact="event.param.$id"/>
+        <set_value name="$answer" exact="event.param.$answer"/>
+        <signal_cue_instantly cue="md.X4Modkit_Harness.Info" param="'waiting 2s for the answer'"/>
+      </actions>
+      <cues>
+        <cue name="Passes_Report">
+          <delay exact="2s"/>
+          <actions>
+            <do_if value="@md.X4Modkit_RealGame.Loaded.$Answer == $answer">
+              <signal_cue_instantly cue="md.X4Modkit_Harness.Report" param="table[$result = 'PASS', $detail = 'the mod answered %s'.[$answer]]"/>
+            </do_if>
+            <do_else>
+              <signal_cue_instantly cue="md.X4Modkit_Harness.Report" param="table[$result = 'FAIL', $detail = 'the mod answered %s, not %s'.[@md.X4Modkit_RealGame.Loaded.$Answer, $answer]]"/>
+            </do_else>
+          </actions>
+        </cue>
+        <cue name="Passes_Ended">
+          <conditions>
+            <event_cue_signalled cue="md.X4Modkit_Harness.Test_Ended"/>
+            <check_value value="event.param.$id == $id"/>
+          </conditions>
+          <actions>
+            <cancel_cue cue="namespace"/>
+          </actions>
+        </cue>
+      </cues>
+    </cue>
+
+    <!-- An Info line, then FAIL -->
+    <cue name="Fails" instantiate="true">
+      <conditions>
+        <event_cue_signalled/>
+      </conditions>
+      <actions>
+        <signal_cue_instantly cue="md.X4Modkit_Harness.Info" param="'failing on purpose'"/>
+        <signal_cue_instantly cue="md.X4Modkit_Harness.Report" param="table[$result = 'FAIL', $detail = 'on purpose']"/>
+      </actions>
+    </cue>
+
+    <!-- SKIP -->
+    <cue name="Skips" instantiate="true">
+      <conditions>
+        <event_cue_signalled/>
+      </conditions>
+      <actions>
+        <signal_cue_instantly cue="md.X4Modkit_Harness.Report" param="table[$result = 'SKIP', $detail = 'on purpose']"/>
+      </actions>
+    </cue>
+  </cues>
+</mdscript>
