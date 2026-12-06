@@ -305,6 +305,25 @@ const CONFIG_KEY_DESCRIPTIONS: Record<(typeof CONFIG_KEYS)[number], string> = {
     "The mod under development (a folder holding content.xml). Optional when the repo has a single content.xml " +
     "at its root or one folder down (source content-xml).",
   X4_LOG: "The debug log of one launch.",
+  X4_EXE:
+    "x4-mod-runner: the game executable to launch. Unset, the runner uses X4_nonsteam.exe under X4_PATH if it " +
+    "exists, else X4.exe.",
+  X4_PROFILE_ROOT:
+    "x4-mod-runner: the folder holding X4's profiles. Unset, the runner uses the Windows Documents folder " +
+    "(following redirects) plus \\Egosoft\\X4.",
+  X4_TEST_PROFILE_ID:
+    "x4-mod-runner: the numeric -personalfolderid of the test profile the runner owns. Unset, the runner uses " +
+    "one modkit default shared by every repo.",
+  X4_RUN_ARCHIVE:
+    "x4-mod-runner: the folder run records are archived in. Unset, the runner uses " +
+    "$XDG_STATE_HOME/x4-modkit/runs (%LOCALAPPDATA% on Windows).",
+  X4_GAME_LOCK_WAIT: "x4-mod-runner: how long a run waits for the game lock. Unset, the runner's default.",
+  X4_GAME_LOCK_STALE:
+    "x4-mod-runner: how old the game lock's heartbeat must be before it is taken over as stale. Unset, the " +
+    "runner's default.",
+  X4_GAME_LOCK_POLL: "x4-mod-runner: how often a waiting run checks the game lock. Unset, the runner's default.",
+  X4_GAME_LOCK_BUDGET:
+    "x4-mod-runner: the game lock hold budget; a run over it only warns. Unset, the runner uses 5min.",
 };
 
 /**
