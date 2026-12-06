@@ -3,6 +3,12 @@
   "mcpServers": [
     "x4-modkit"
   ],
-  "skills": [],
+  "skills": [
+    {
+      "name": "x4-aiscripts",
+      "user": true,
+      "model": true
+    }
+  ],
   "agents": []
 }

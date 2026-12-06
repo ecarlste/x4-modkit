@@ -8,6 +8,13 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Added
 
+- Plugin skill `/x4-modkit:x4-aiscripts`, which Claude loads when it writes or patches a file under
+  `aiscripts/`: interrupt handler order, `shoot_at` only in visible attention, `abort_called_scripts resume`,
+  `type="internal"` order params, turrets in burst damage, and patching 8.00's out-of-sight fighter combat.
+  Each rule has a `x4-aiscripts/<slug>` id. Expressions defer to `x4-md-cues`.
+- `contract/plugin.json`: the plugin name, MCP server key, skill names with who can invoke each, and agent
+  names are now contract (ADR 0002, item 6). The contract gate treats a removed or renamed name, or a
+  narrowed invocation, as breaking.
 - `x4-mod-mcp` sends MCP server instructions on initialize: use its tools instead of grepping game files or
   searching the web, in the order `config` → `stack` → lookups (`get_merged_file`, `find_id`, `schema`,
   `list_files`) → checks (`check_patches`, `check_references`, `read_log`).
