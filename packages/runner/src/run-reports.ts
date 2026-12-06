@@ -3,10 +3,9 @@
 // reports' findings: each game test, the run's problems, the end reason and the unallowed log lines.
 import type { CheckReport, Finding, LogCheckReport, LogLine } from "x4-modkit";
 import { formatDuration } from "./duration.ts";
+import { EXIT } from "./exit-codes.ts";
 import type { RunSummary } from "./run-record.ts";
 
-/** A run's verdict, as its exit code says it: 0 `passed`, 1 `failed`, 2 `couldn't run`. */
-export type RunVerdict = "passed" | "failed" | "couldn't run";
 
 /** A game test as the `game-tests` report found it, in log order. */
 type GameTest = {
@@ -193,15 +192,16 @@ function fence(text: string): string[] {
   return [marks, text, marks];
 }
 
-const VERDICT_HEADING: Record<RunVerdict, string> = { passed: "passed", failed: "FAILED", "couldn't run": "couldn't run" };
+/** What a run's exit code says, as the heading puts it. */
+const EXIT_HEADING: Record<number, string> = { [EXIT.passed]: "passed", [EXIT.failed]: "FAILED", [EXIT.couldNotRun]: "couldn't run" };
 
 /**
- * The summary as Markdown, for a PR comment or a CI job summary: the
- * verdict, the record's facts and end reason, every game test's result,
+ * The summary as Markdown, for a PR comment or a CI job summary: whether
+ * the run passed, failed or couldn't run (its exit code `code`), the record's facts and end reason, every game test's result,
  * then the failed tests with their details and info lines, the run's
  * problems, checks that couldn't run and the unallowed log lines.
  */
-export function markdownReport(summary: RunSummary, verdict: RunVerdict): string {
+export function markdownReport(summary: RunSummary, code: number): string {
   const games = summary.checks.gameTests;
   const tests = gameTests(games);
   const what = summary.tier ? `\`run --tier ${summary.tier.name}\`` : "manual run";
@@ -210,7 +210,7 @@ export function markdownReport(summary: RunSummary, verdict: RunVerdict): string
     ? ` at \`${summary.repo.commit.slice(0, 7)}\` on \`${summary.repo.branch}\`${summary.repo.dirty ? " **plus uncommitted changes**" : ""}`
     : "";
   const lines: string[] = [
-    `### Game tests: ${VERDICT_HEADING[verdict]} (${what}${tally})`,
+    `### Game tests: ${EXIT_HEADING[code] ?? `exit code ${code}`} (${what}${tally})`,
     "",
     `\`${summary.mod}\`${repo}, X4 ${summary.gameVersion}, run \`${summary.runId}\` started ${summary.started}, held the game lock ${formatDuration(summary.hold)}.`,
     ...(summary.tier ? [`Tier \`${summary.tier.name}\`: gamestart \`${summary.tier.gamestart}\`, timing \`${summary.tier.timing}\`.`] : []),
