@@ -1,0 +1,99 @@
+// The structural lint over the plugin and its eval suite (spec "Structural lint"). It runs as
+// an ordinary Vitest test (scripts/test/plugin-lint.test.ts), so it fails every build, but it
+// is not part of the contract gate.
+import { relative } from "node:path";
+import { readAgents, readEvalCases, readSkills, type Frontmatter } from "./read.ts";
+
+export type LintInput = { plugin: string; evals: string };
+
+/** The skill listing keeps this many characters of `description` + `when_to_use` per skill. */
+export const DESCRIPTION_LIMIT = 1536;
+
+/** Tools no agent may hold: the agents read and report, and the caller makes the edits. */
+const WRITING_TOOLS = ["Edit", "Write"];
+
+/** Every problem found, as `<path>: <message>`, paths relative to the plugin's parent folder. */
+export function lintPlugin({ plugin, evals }: LintInput): string[] {
+  const root = `${plugin}/..`;
+  const at = (path: string) => relative(root, path).replaceAll("\\", "/");
+  const problems: string[] = [];
+
+  const skills = readSkills(plugin);
+  const rules = new Set<string>();
+  for (const skill of skills) {
+    const report = (message: string) => problems.push(`${at(skill.path)}: ${message}`);
+    const data = frontmatterData(skill.frontmatter, report);
+    if (data) {
+      if (data.name !== undefined && data.name !== skill.dir) report(`name ${String(data.name)} doesn't match its folder ${skill.dir}`);
+      if (!nonEmpty(data.description)) report("description is missing or empty");
+      else {
+        const length = data.description.length + (typeof data.when_to_use === "string" ? data.when_to_use.length : 0);
+        if (length > DESCRIPTION_LIMIT) {
+          report(`description and when_to_use run to ${length} characters, over the ${DESCRIPTION_LIMIT} the skill listing keeps`);
+        }
+      }
+      for (const flag of ["user-invocable", "disable-model-invocation"]) {
+        if (data[flag] !== undefined && typeof data[flag] !== "boolean") report(`${flag} must be true or false`);
+      }
+    }
+    for (const line of skill.unnamed) report(`rule has no \`slug\` id: ${line}`);
+    const seen = new Set<string>();
+    for (const rule of skill.rules) {
+      if (seen.has(rule.id)) report(`rule id ${rule.id} is used more than once`);
+      seen.add(rule.id);
+      rules.add(rule.id);
+    }
+  }
+
+  for (const agent of readAgents(plugin)) {
+    const report = (message: string) => problems.push(`${at(agent.path)}: ${message}`);
+    const data = frontmatterData(agent.frontmatter, report);
+    if (!data) continue;
+    if (!nonEmpty(data.name)) report("name is missing or empty");
+    if (!nonEmpty(data.description)) report("description is missing or empty");
+    const tools = toolList(data.tools);
+    if (!tools) report("tools is missing, so the agent inherits Edit and Write");
+    else for (const tool of WRITING_TOOLS) if (tools.some((t) => t === tool || t.startsWith(`${tool}(`))) report(`tools includes ${tool}; agents only read and report`);
+  }
+
+  const cited = new Set<string>();
+  for (const c of readEvalCases(evals)) {
+    const report = (message: string) => problems.push(`${at(c.path)}: ${message}`);
+    frontmatterData(c.frontmatter, report);
+    for (const tag of c.tags.filter((t) => t.startsWith("rule:"))) {
+      const id = tag.slice("rule:".length);
+      if (rules.has(id)) cited.add(id);
+      else report(`${tag} names no rule in any skill`);
+    }
+    const sources = c.tags.filter((t) => /^source:\S/.test(t)).length;
+    if (sources !== 1) report(`has ${sources} source: tags, needs exactly one`);
+  }
+
+  for (const skill of skills) {
+    for (const rule of skill.rules) {
+      if (rule.graded && !cited.has(rule.id)) {
+        problems.push(`${at(skill.path)}: rule ${rule.id} has no eval case (tag one rule:${rule.id})`);
+      }
+    }
+  }
+  return problems;
+}
+
+function frontmatterData(frontmatter: Frontmatter, report: (message: string) => void): Record<string, unknown> | undefined {
+  if ("error" in frontmatter) {
+    report(frontmatter.error);
+    return undefined;
+  }
+  return frontmatter.data;
+}
+
+function nonEmpty(value: unknown): value is string {
+  return typeof value === "string" && value.trim() !== "";
+}
+
+/** An agent's `tools`, written as a comma-separated string or a YAML list; undefined when absent. */
+function toolList(value: unknown): string[] | undefined {
+  if (value === undefined || value === null) return undefined;
+  const items = Array.isArray(value) ? value.map(String) : String(value).split(",");
+  return items.map((t) => t.trim()).filter(Boolean);
+}
