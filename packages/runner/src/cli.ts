@@ -1,6 +1,7 @@
 import { parseArgs } from "node:util";
 import { CouldNotRun, EXIT } from "./exit-codes.ts";
 import { describeGameLock, takeGameLock } from "./game-lock.ts";
+import { manualRun } from "./manual.ts";
 import { formatPreflight, preflight } from "./preflight.ts";
 import { resolveSettings } from "./settings.ts";
 
@@ -40,6 +41,11 @@ export async function main(argv: string[], io: CliIo): Promise<number> {
       const result = preflight(settings, { cwd: io.cwd });
       (result.refusals.length ? io.err : io.out)(formatPreflight(result));
       return result.refusals.length ? EXIT.couldNotRun : EXIT.passed;
+    }
+    if (command === "manual") {
+      parseArgs({ args: rest, options: {}, strict: true });
+      const settings = resolveSettings(io.cwd, { env: io.env });
+      return await manualRun(settings, { cwd: io.cwd, env: io.env, log: io.err });
     }
     if (command === "lock") {
       parseArgs({ args: rest, options: {}, strict: true });
