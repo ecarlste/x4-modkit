@@ -54,6 +54,7 @@ Each tool is `packages/mcp/src/tools/<name>.ts` exporting `register…Tool(serve
 - **Process seam:** `process.ts`. `planLaunch(exe, host)` returns a `ProcessSide` (`running`, `launch`, `kill`) or a refusal. A Windows executable (`MZ`) gets the Windows side (`tasklist`/`taskkill`, `.exe` through interop on WSL) and is refused on plain POSIX; anything else gets the POSIX side, which exists for the fake game and sees only processes of that very exe.
 - **Preflight:** `preflight(settings, { cwd })` (`preflight.ts`) only looks, collecting every refusal and warning; `formatPreflight` renders it.
 - **`tests.xml`:** `findTestExtensions(cwd)` (`test-extension.ts`) finds the folder holding both `content.xml` and `tests.xml`. `readTestsXml` (`tests-xml.ts`) returns a `TestPlan` or every problem; its `ELEMENTS` table is the twin of the published `schemas/tests.xsd`. A new rule is a case in `test/tests-xml-cases.ts`, marked `xsd: false` when the schema can't express it: `tests-xsd.test.ts` checks the XSD agrees on every case. `killLimit` and `holdEstimate` take a plan and a tier.
+- **Game lock:** `game-lock.ts`, pirates' protocol unchanged (contract). `takeGameLock(install, { what, settings, env, cwd, log })` joins the line and resolves to a `GameLock` once held; hold it with `await using`. It throws `CouldNotRun` past `X4_GAME_LOCK_WAIT`. Pass `lock.childEnv(env)` to a child process (the token, plus `WSLENV`) so a tool it starts shares the hold. `describeGameLock` is the `lock` command. Settings are `settings.lock` (seconds).
 
 ## Plugin skills, agents and evals
 
