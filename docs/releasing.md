@@ -9,6 +9,7 @@ Everything lives under `contract/`:
 | Path | What | Made by |
 |---|---|---|
 | `tools.json` | `tools/list` from an in-process server: names, titles, descriptions, annotations, input and output schemas | `npm run contract:update` |
+| `plugin.json` | the Claude Code plugin's names under `plugin/`: plugin name, MCP server keys, skill names with whether the user and the model can invoke each, agent names | `npm run contract:update` |
 | `api/*.api.md` | api-extractor reports for `x4-modkit`, `x4-modkit/testing`, `x4-modkit/zod` and `x4-mod-mcp`, read from the built `.d.ts` | `npm run contract:update` |
 | `schemas/*.json` | core's published JSON Schemas (`x4.env`, allowlist, check reports, tool errors), copied from `packages/core/schemas/` | `npm run schemas -w packages/core`, then `npm run contract:update` |
 | `tests/` | the behavioural contract tests: MCP tools called in-process against fixture installs, and core used the way a mod repo uses it | written by hand |
@@ -20,6 +21,7 @@ Everything lives under `contract/`:
    - **Outputs** (tool `outputSchema`, reports, errors) must not return anything new or different. New fields are additive.
    - Adding a value to an enum marked `x-open-enum` is additive.
    - Description and title changes are cosmetic.
+   - For `plugin.json`: a removed or renamed name, or a skill the user or the model can no longer invoke, is breaking. A new skill, agent or server key is additive. Skill text, agent prompts and rule ids aren't in the snapshot.
    - For api reports: a removed export is breaking. A changed declaration is breaking unless it only gains optional members, or it is an open type that only gains members. Open types are unions ending in `(string & {})`, `ModkitErrorDetailsMap` and `FindingSubject`.
 3. If anything is breaking, `## Unreleased` in `CHANGELOG.md` must have a `### Breaking` section.
 
@@ -33,7 +35,7 @@ Both layers skip their comparison while no `vX.Y.Z` tag exists. Pass `--base <re
 
 ### Refreshing the lockfiles
 
-After any change to the public surface (a new export, tool or schema field), run:
+After any change to the public surface (a new export, tool, schema field, or plugin skill or agent), run:
 
 ```sh
 npm run schemas -w packages/core   # if core's published schemas changed

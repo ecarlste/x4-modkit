@@ -65,7 +65,8 @@ Paths in the Tests column are relative to `packages/core/test/` (core) or `packa
 | `-Repeat` and pass bars | none | out of scope (follow-up effort) | — |
 | `load_order_after_swi`, `swi_only_run` | none | out of scope (new core check logic) | — |
 | `tests/game/features/*.feature`, `check_test_plan.py` | none: test plans are the repo's own convention | repo-specific | — |
-| `docs/research/aiscript-gotchas.md`, first-run notes | `x4-aiscripts`, `x4-md-cues` and `x4-ingame-selftest` rules; lessons as eval sources | planned | — |
+| `docs/research/aiscript-gotchas.md` | `x4-aiscripts` skill rules `narrow-handlers-first`, `shoot-at-in-visible-attention`, `abort-called-scripts-resume`; the shield-delay lesson and the probe-round notes are not taught (in-game tuning, workflow) | covered | `evals/x4-aiscripts/` cases tagged `source:x4-pirates-life-mod#205`, `#207`; structural lint `scripts/test/plugin-lint.test.ts` |
+| first-run notes (`automated-game-testing.md`) | `x4-aiscripts/internal-params-without-text`; the rest go to `x4-md-cues` and `x4-ingame-selftest` rules | partly (the `x4-md-cues` and `x4-ingame-selftest` rules are planned) | `evals/x4-aiscripts/internal-params-without-text` |
 | `check-lowercase-paths`, `check-debug-tags`, `check-doc-*`, `check-settings-defaults`, `check-readme-settings` | none | repo-specific | — |
 
 ## ship-builder

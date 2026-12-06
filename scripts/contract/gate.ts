@@ -18,7 +18,7 @@ import { filesAt, lastReleaseTag } from "./git.ts";
 
 /** Lockfile paths under `contract/`. Tests and the replay folder are not lockfiles. */
 export function isLockfile(path: string): boolean {
-  return path === "tools.json" || /^(api|schemas)\/[^/]+$/.test(path);
+  return path === "tools.json" || path === "plugin.json" || /^(api|schemas)\/[^/]+$/.test(path);
 }
 
 /** The lockfiles that differ between what's committed and what the code generates. */
