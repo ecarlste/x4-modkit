@@ -11,10 +11,16 @@ npx -y x4-mod-runner preflight
 ```
 
 - `run --tier <name>`: runs a test tier in the game. Takes the game lock, deploys the mod's working tree, its test extension and the harness extension, switches them on in the test profile, and launches; the harness starts the tier's gamestart, waits for your test extension's `Ready`, runs each of the tier's tests and quits the game. The runner prints the tests' results as they come, kills the game if it passes the tier's kill limit, removes the deploy, and judges the run record with both the `log` and `game-tests` checks: it passes only when both pass.
-- `manual [--json]`: a manual run. Takes the game lock, switches on exactly the mod's layer stack (and the repo's test extension, if it has one) in the test profile, deploys the mod's working tree and the test extension into the install's `extensions\` and launches the game. Play, then quit: the runner removes the deploy, checks the log against `x4-allowlist.json` and leaves a run record. Ctrl-C kills the game and cleans up the same way.
+- `manual`: a manual run. Takes the game lock, switches on exactly the mod's layer stack (and the repo's test extension, if it has one) in the test profile, deploys the mod's working tree and the test extension into the install's `extensions\` and launches the game. Play, then quit: the runner removes the deploy, checks the log against `x4-allowlist.json` and leaves a run record. Ctrl-C kills the game and cleans up the same way.
 - `clean`: undoes a leftover deploy, one a killed run never cleaned up, without a run. `manual` does this too before it deploys, and records it in its summary.
 - `attach <run-id> --result pass|fail [--note <text>]`: records your verdict on a manual run in its run record.
 - `preflight`: checks whether a run could start (the exe, the profile root, no X4 already running, a valid `tests.xml`) and reports the install's game version, any leftover deploy, and each test tier's kill limit and hold estimate against `X4_GAME_LOCK_BUDGET`. It never changes anything.
+
+`run` and `manual` print readable progress on stderr and the result on stdout. Output flags:
+
+- `--json`: print the run record's summary on stdout instead of the readable result (it validates against `run-summary.schema.json`). A run that stops before it has a record (preflight, the game lock, an unknown tier) prints nothing on stdout and says why on stderr, with exit code 2.
+- `--junit <path>`: also write the record as JUnit XML. A `game-tests` suite has one test case per game test (FAIL, another result word or no result is a failure, SKIP is skipped, its `Info` lines are `system-out`); a `run` suite has `end reason` (failing unless `normal`), `harness` (the run's own problems: no `run end`, missing results) and `log` (failing with every unallowed log line). A check that couldn't run is an error.
+- `--markdown <path>`: also write the record as Markdown, for a PR comment or a CI job summary: the verdict, the end reason, every test's result, the failed tests with their details and `Info` lines, and the unallowed log lines.
 
 Settings come from `x4.env` with the usual precedence (see `x4.env.example` in the repo): `X4_PATH`, plus the runner's `X4_EXE`, `X4_PROFILE_ROOT`, `X4_TEST_PROFILE_ID`, `X4_RUN_ARCHIVE` and `X4_GAME_LOCK_BUDGET` (default `5min`), each with a default.
 

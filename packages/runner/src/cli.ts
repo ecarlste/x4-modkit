@@ -17,17 +17,21 @@ const USAGE = `Usage: x4-mod-runner <command>
 
 Commands:
   preflight   Take the game lock, check whether a run could start, and report the install, profile and any leftover deploy.
-  run --tier <name> [--json]
+  run --tier <name> [<output>]
               Take the game lock, deploy the mod, its test extension and the harness, launch the game on the tier's gamestart and let
-              the harness run the tier's tests; then clean up and judge the record with the log and game-tests checks. --json prints
-              the record's summary.
-  manual [--json]
+              the harness run the tier's tests; then clean up and judge the record with the log and game-tests checks.
+  manual [<output>]
               Take the game lock, deploy the mod (and its test extension) and launch the game in the test profile without the harness;
-              when you quit, clean up, check the log and leave a run record. --json prints the record's summary.
+              when you quit, clean up, check the log and leave a run record.
   attach <run-id> --result pass|fail [--note <text>]
               Write your verdict on a manual run into its run record's summary.
   clean       Take the game lock and undo a leftover deploy a dead run left in the install, saying what it did.
   lock        Show who holds the game lock and who is waiting in line.
+
+Output of run and manual (readable progress and result by default):
+  --json             Print the run record's summary (schemas/run-summary.schema.json) instead of the readable result.
+  --junit <path>     Also write the record as JUnit XML: a test case per game test, the end reason and the log check.
+  --markdown <path>  Also write the record as Markdown: the verdict, end reason, failed tests and unallowed log lines.
 
 Exit codes: 0 passed, 1 tests or the log failed, 2 couldn't run.`;
 
@@ -71,9 +75,9 @@ export async function main(argv: string[], io: CliIo): Promise<number> {
       return await tierRun(settings, values.tier, { cwd: io.cwd, env: io.env, out: io.out, log: io.err, ...outputOptions(values) });
     }
     if (command === "manual") {
-      const { values } = parseArgs({ args: rest, options: { json: { type: "boolean" } }, strict: true });
+      const { values } = parseArgs({ args: rest, options: OUTPUT_OPTIONS, strict: true });
       const settings = resolveSettings(io.cwd, { env: io.env });
-      return await manualRun(settings, { cwd: io.cwd, env: io.env, out: io.out, log: io.err, json: values.json ?? false });
+      return await manualRun(settings, { cwd: io.cwd, env: io.env, out: io.out, log: io.err, ...outputOptions(values) });
     }
     if (command === "attach") {
       const { values, positionals } = parseArgs({
