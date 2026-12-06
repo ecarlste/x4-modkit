@@ -68,6 +68,7 @@ export const INVALID_CASES: InvalidCase[] = [
   { name: "an empty marker", xml: testsDoc(TIER, `marker=""`), problem: `line 2: <tests> needs a non-empty marker`, xsd: true },
   { name: "no tier", xml: testsDoc(`<ready limit="1min"/>`), problem: "line 2: <tests> needs at least one <tier>", xsd: true },
   { name: "a ready limit that isn't a duration", xml: testsDoc(`<ready limit="2 minutes"/>\n${TIER}`), problem: `line 3: <ready> limit must be a duration such as 2min, not "2 minutes"`, xsd: true },
+  { name: "two ready limits", xml: testsDoc(`<ready limit="1min"/>\n<ready limit="2min"/>\n${TIER}`), problem: "line 4: <tests> takes one <ready>", xsd: true },
   { name: "ready after a tier", xml: testsDoc(`${TIER}\n<ready limit="1min"/>`), problem: "line 4: <ready> must come before every <tier> and <test>", xsd: true },
   { name: "a tier after a test", xml: testsDoc(`${TIER}\n${ok("a")}\n<tier name="b" gamestart="g"/>`), problem: "line 5: <tier> must come before every <test>", xsd: true },
   { name: "an unknown element", xml: testsDoc(`${TIER}\n<suite/>`), problem: "line 4: <tests> doesn't take a <suite> element", xsd: true },

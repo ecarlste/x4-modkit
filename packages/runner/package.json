@@ -16,10 +16,12 @@
     "x4-mod-runner": "dist/bin.js"
   },
   "exports": {
+    "./schemas/*": "./schemas/*",
     "./package.json": "./package.json"
   },
   "files": [
-    "dist"
+    "dist",
+    "schemas"
   ],
   "scripts": {
     "build": "node -e \"fs.rmSync('dist', { recursive: true, force: true })\" && tsc -p tsconfig.build.json",
