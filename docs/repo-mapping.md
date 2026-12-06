@@ -7,6 +7,7 @@ This page shows where each tool in the four X4 mod repos (headhunter, bounty-hun
 - **replaced:** core does it differently by design.
 - **repo-specific:** it stays in the repo, possibly built on core.
 - **not covered**
+- **planned:** a later spec covers it ([skills and agents spec](spec/x4-modkit-skills-and-agents.md)); the export and tests come with its implementation.
 - **out of scope:** a later map.
 
 **Regression cases.** The regression harvest ([#58](https://github.com/ecarlste/x4-modkit/issues/58)) turned real bugs from the four repos' tests and bug-fix commits into minimal fixture cases in `packages/core/test/harvest.test.ts`. Each test title starts with its source, such as `x4-swi-ship-builder#29: …`, and the case carries a `// from <repo>#<n>` comment. The Tests column names them by that prefix. Run `grep -rn "// from <repo>#" packages/*/test` to list one repo's cases. From now on, every core bug gets a failing fixture case before its fix.
@@ -27,6 +28,9 @@ Paths in the Tests column are relative to `packages/core/test/` (core) or `packa
 | `tools/offline-check/temp-tree.mjs` (test fixtures) | `x4-modkit/testing` (`fakeInstall`, `layer`, `diff`, `contentXml`) | replaced | core `testing.test.ts` |
 | `tools/log-reader/cli.mjs` + `known-harmless.json` | `readLog`, `checkLog` / MCP `read_log`, and `log` allowlist entries (`where` folds into `reason`) | covered | core `read-log.test.ts`, `check-log.test.ts`, `judge-log.test.ts`; mcp `read-log-tool.test.ts`; core `harvest.test.ts` "x4-headhunter-swi-patch#34" |
 | `hh-copy` inline markers | none | out of scope (repo-specific) | — |
+| `selftest/`, `checks/hh_swi_selftest_*`, the `spec/42-self-test-runner` runner | `x4-mod-runner` + harness extension, tests declared in `tests.xml` | planned | — |
+| `docs/agents/selftest-lessons.md`, `selftest-implementer.md` | `x4-ingame-selftest` and `x4-md-cues` rules; lessons as eval sources | planned | — |
+| `tools/selftest/repo.test.mjs` (self-reset `<delay>`, `@`/`?`, credited kill) | skill rules and eval cases; the repo's own lint stays | partly (repo-specific remainder) | — |
 
 ## bounty-hunter
 
@@ -41,9 +45,10 @@ Paths in the Tests column are relative to `packages/core/test/` (core) or `packa
 | `offline-check/config.ts`, `tools/wsl-path.ts` | `resolveConfig`, `toNativePath` | replaced | core `config.test.ts`, `paths.test.ts` |
 | `tools/validate-xml.ps1` (full XSD validation) | `schema` answers queries only; `diff.xsd` conformance lints | not covered | core `schema.test.ts`; `diff-lint.test.ts` "diff.xsd conformance" |
 | `tools/log/parse.ts`, `schema.ts`, `md.ts`, `generate.ts` (`[swibh]` event schema) | `readLog` gives the lines; the event schema stays in the repo | repo-specific | core `read-log.test.ts` |
-| `tools/log/game-check*.ts`, `CapErrors` expected lines | none (a test assertion, not an allowance) | out of scope (Agents map) | — |
+| `tools/log/game-check*.ts`, T12 hooks | MD game tests in the repo's test extension (a hook sets state, a test checks it), run by `x4-mod-runner` | repo-specific (built on the harness extension) | — |
+| `CapErrors` expected lines | none needed: `checkLog` reports lines naming another layer as `info`; an allowlist entry otherwise | replaced | core `check-log.test.ts` |
 | `tools/hunt-log*`, `playtest-log*`, `trial-log*` | none | repo-specific | — |
-| `tools/run-game-tests.ps1`, `run-trials.ps1` | `checkLog` for judging; launching the game stays in the repo | out of scope (Agents map) | core `check-log.test.ts` |
+| `tools/run-game-tests.ps1`, `run-trials.ps1` | `x4-mod-runner run` / `manual`, judged by `checkLog` + `checkGameTests` | planned | core `check-log.test.ts` |
 
 ## pirates
 
@@ -55,7 +60,12 @@ Paths in the Tests column are relative to `packages/core/test/` (core) or `packa
 | `AllowedErrors` in `run-game-tests.ps1` | `log` allowlist entries with `when.labels` | replaced | core `judge-log.test.ts`; `judge-outcomes.test.ts` "when"; core `harvest.test.ts` "x4-pirates-life-mod#187" |
 | `tools/summarize-game-runs*` | `fileReadTrace` / `read_log` `trace`; run summaries stay in the repo | partly (repo-specific remainder) | core `read-log.test.ts` "fileReadTrace" |
 | `tools/unpack-x4.ps1` | none needed: core reads catalogs | replaced by catalog reading | core `sources.test.ts` |
-| `run-game-tests.ps1`, `game-lock.*`, Gherkin features | none | out of scope (Agents map) | — |
+| `tools/run-game-tests.ps1` | `x4-mod-runner`; JUnit and Markdown via `--junit` / `--markdown` | planned | — |
+| `tools/game-lock.ps1`, `game-lock.sh` | the runner's game lock (protocol adopted unchanged) | planned | — |
+| `-Repeat` and pass bars | none | out of scope (follow-up effort) | — |
+| `load_order_after_swi`, `swi_only_run` | none | out of scope (new core check logic) | — |
+| `tests/game/features/*.feature`, `check_test_plan.py` | none: test plans are the repo's own convention | repo-specific | — |
+| `docs/research/aiscript-gotchas.md`, first-run notes | `x4-aiscripts`, `x4-md-cues` and `x4-ingame-selftest` rules; lessons as eval sources | planned | — |
 | `check-lowercase-paths`, `check-debug-tags`, `check-doc-*`, `check-settings-defaults`, `check-readme-settings` | none | repo-specific | — |
 
 ## ship-builder
@@ -80,4 +90,4 @@ Paths in the Tests column are relative to `packages/core/test/` (core) or `packa
 
 | Tool | Core / MCP | Status | Tests |
 |---|---|---|---|
-| `guard-main`, `worktree-status` hooks | none | out of scope (plugin hooks, later map) | — |
+| `guard-main`, `worktree-status` hooks | none | out of scope (general dev-workflow hooks, not X4-specific) | — |
