@@ -26,7 +26,7 @@ const cleanupReport = z.object({
 });
 const _cleanupReport: SameType<z.infer<typeof cleanupReport>, CleanupReport> = true;
 
-const runTier = z.object({ name: z.string(), gamestart: z.string(), timing: z.string() });
+const runTier = z.object({ name: z.string(), gamestart: z.string(), timing: z.string(), selection: z.array(z.string()).optional() });
 const _runTier: SameType<z.infer<typeof runTier>, RunTier> = true;
 
 /** Stand-ins for the parts core's schemas describe; replaced by those schemas below. */

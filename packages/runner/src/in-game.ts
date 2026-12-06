@@ -22,11 +22,11 @@ import { takeGameLock } from "./game-lock.ts";
 import { HARNESS_ID, harnessFolder, writeRunParameters } from "./harness.ts";
 import { catchInterrupts } from "./interrupt.ts";
 import { launchAndWait, timings, type Launched } from "./launch.ts";
-import { formatPreflight, preflight, type PreflightResult } from "./preflight.ts";
+import { formatPreflight, HOLD_BUDGET_FIX, preflight, type PreflightResult } from "./preflight.ts";
 import { contentId, DEBUG_LOG, prepareTestProfile, profileFolder } from "./profile.ts";
 import { RUN_LOG_FILE, RUN_SUMMARY_VERSION, startRunRecord, writeRunSummary, type RepoState, type RunSummary, type RunTier } from "./run-record.ts";
 import type { RunnerSettings } from "./settings.ts";
-import { killLimit, tierTests, type DeclaredTier, type TestPlan } from "./tests-xml.ts";
+import { holdEstimate, killLimit, tierTests, type DeclaredTier, type TestPlan } from "./tests-xml.ts";
 
 export type InGameRunOptions = {
   cwd: string;
@@ -57,12 +57,18 @@ export async function manualRun(settings: RunnerSettings, options: InGameRunOpti
  * exit code: 0 both passed, 1 tests or the log failed (or the run ended
  * otherwise than normally), 2 it couldn't run.
  */
-export async function tierRun(settings: RunnerSettings, tierName: string, options: InGameRunOptions): Promise<number> {
-  return await inGameRun(settings, options, tierName);
+export async function tierRun(settings: RunnerSettings, tier: TierChoice, options: InGameRunOptions): Promise<number> {
+  return await inGameRun(settings, options, tier);
 }
 
-/** What a tier run needs from preflight's `tests.xml`. */
-type TierPlan = { plan: TestPlan; tier: DeclaredTier; selection: string[] };
+/** The tier a run names, and with `only` the ids of a partial run's selection. */
+export type TierChoice = { name: string; only?: string[] };
+
+/**
+ * What a tier run needs from preflight's `tests.xml`. `partial`: the selection is `--only`'s, not the whole tier.
+ * The kill limit and hold estimate (ms) cover the selected tests only.
+ */
+type TierPlan = { plan: TestPlan; tier: DeclaredTier; selection: string[]; partial: boolean; killLimit: number; holdEstimate: number };
 
 /**
  * The shared flow. Inside the lock hold it copies the debug log into a new
@@ -70,14 +76,15 @@ type TierPlan = { plan: TestPlan; tier: DeclaredTier; selection: string[] };
  * the log and writes the record's summary. SIGINT or SIGTERM kills the game
  * and runs the same steps, then ends the process by that signal.
  */
-async function inGameRun(settings: RunnerSettings, options: InGameRunOptions, tierName: string | undefined): Promise<number> {
+async function inGameRun(settings: RunnerSettings, options: InGameRunOptions, choice: TierChoice | undefined): Promise<number> {
   const { log } = options;
   const stack = await modStack(settings, options);
   const modFolder = stack.layers.find((l) => l.id === stack.top)!.folder;
-  const what = tierName === undefined ? "manual" : `run --tier ${tierName}`;
+  const what = choice === undefined ? "manual" : `run --tier ${choice.name}${choice.only ? " --only" : ""}`;
   const lock = await takeGameLock(settings.install, { what, settings: settings.lock, env: options.env, cwd: options.cwd, log });
   const heldAt = performance.now();
   const interrupts = catchInterrupts(log);
+  let budget: number | undefined;
   try {
     let run: Run;
     try {
@@ -86,7 +93,9 @@ async function inGameRun(settings: RunnerSettings, options: InGameRunOptions, ti
         log(formatPreflight(checked));
         return EXIT.couldNotRun;
       }
-      const tier = tierName === undefined ? undefined : tierPlan(checked, tierName);
+      const tier = choice && tierPlan(checked, choice);
+      if (tier && tier.tier.hold !== "long") budget = checked.holdBudget;
+      if (tier) log(formatEstimates(tier, checked.holdBudget!));
       const leftover = checked.leftoverDeploy && undoLeftoverDeploy(settings.install, log);
       if (interrupts.signal) return EXIT.couldNotRun;
       const profile = profileFolder(settings.profileRoot!, settings.profileId);
@@ -110,7 +119,7 @@ async function inGameRun(settings: RunnerSettings, options: InGameRunOptions, ti
           interrupts,
           log,
           timings: times,
-          ...(tier && { watch: { marker: tier.plan.marker, killLimit: times.killLimit ?? killLimit(tier.plan, tier.tier) } }),
+          ...(tier && { watch: { marker: tier.plan.marker, killLimit: times.killLimit ?? tier.killLimit } }),
         });
         run = { ...launched, record: startRunRecord(settings.runArchive, stack.top, launched.runId, join(profile, DEBUG_LOG)) };
         if (tier) run.tier = tier;
@@ -123,19 +132,55 @@ async function inGameRun(settings: RunnerSettings, options: InGameRunOptions, ti
       lock.release();
     }
     const hold = Math.round(performance.now() - heldAt);
-    return await finishRecord(settings, stack, run, hold, options);
+    const exit = await finishRecord(settings, stack, run, hold, options);
+    // The budget only warns: never a refusal, never another exit code. Manual runs and hold="long" tiers have none.
+    if (budget !== undefined && hold > budget) {
+      log(`Warning: this run held the game lock ${formatDuration(hold)}, over the ${formatDuration(budget)} budget (X4_GAME_LOCK_BUDGET). ${HOLD_BUDGET_FIX}`);
+    }
+    return exit;
   } finally {
     interrupts.reraise();
   }
 }
 
 /** The tier to run from preflight's test extension, or why it can't run. */
-function tierPlan(checked: PreflightResult, name: string): TierPlan {
+function tierPlan(checked: PreflightResult, { name, only }: TierChoice): TierPlan {
   const plan = checked.testExtension?.plan;
   if (!plan) throw new CouldNotRun(`run --tier needs a test extension: a folder in the repo with content.xml and tests.xml`);
   const tier = plan.tiers.find((t) => t.name === name);
   if (!tier) throw new CouldNotRun(`No tier ${JSON.stringify(name)} in ${join(checked.testExtension!.folder, "tests.xml")}: it declares ${plan.tiers.map((t) => t.name).join(", ")}`);
-  return { plan, tier, selection: tierTests(plan, tier).map((t) => t.id) };
+  const ids = tierTests(plan, tier).map((t) => t.id);
+  const unknown = only?.find((id) => !ids.includes(id));
+  if (unknown !== undefined) throw new CouldNotRun(`No test ${JSON.stringify(unknown)} in tier ${name}: --only takes ids of the tier's tests (${ids.join(", ")})`);
+  const selection = only ? ids.filter((id) => only.includes(id)) : ids;
+  return {
+    plan,
+    tier,
+    selection,
+    partial: only !== undefined,
+    killLimit: killLimit(plan, tier, selection),
+    holdEstimate: holdEstimate(plan, tier, selection),
+  };
+}
+
+/**
+ * The run's kill limit and hold estimate against the budget, and for a partial run how much of the tier it runs;
+ * then a warning when the estimate is over the budget, unless the tier is `hold="long"`.
+ */
+function formatEstimates(run: TierPlan, budget: number): string {
+  const long = run.tier.hold === "long";
+  const against = long ? ` (hold="long": no budget)` : ` of the ${formatDuration(budget)} budget`;
+  const lines = [`Kill limit ${formatDuration(run.killLimit)}, hold estimate ${formatDuration(run.holdEstimate)}${against}${run.partial ? ` (${ofTier(run)})` : ""}`];
+  if (!long && run.holdEstimate > budget) {
+    lines.push(`Warning: the hold estimate, ${formatDuration(run.holdEstimate)}, is over the ${formatDuration(budget)} budget (X4_GAME_LOCK_BUDGET). ${HOLD_BUDGET_FIX}`);
+  }
+  return lines.join("\n");
+}
+
+/** `"1 of tier fast's 2 tests"`. */
+function ofTier({ plan, tier, selection }: Pick<TierPlan, "plan" | "tier" | "selection">): string {
+  const count = tierTests(plan, tier).length;
+  return `${selection.length} of tier ${tier.name}'s ${count} test${count === 1 ? "" : "s"}`;
 }
 
 /** A launch that ended, and the record it started. */
@@ -152,7 +197,12 @@ async function finishRecord(settings: RunnerSettings, stack: Stack, run: Run, ho
   const logCopy = join(record.folder, RUN_LOG_FILE);
   const logReport = await checkLog({ cwd: options.cwd, env: options.env, pathHost: settings.host, path: logCopy });
   const gameTests = tier && (await checkGameTests({ cwd: options.cwd, env: options.env, pathHost: settings.host, path: logCopy, marker: tier.plan.marker }));
-  const runTier: RunTier | undefined = tier && { name: tier.tier.name, gamestart: tier.tier.gamestart, timing: tier.tier.timing };
+  const runTier: RunTier | undefined = tier && {
+    name: tier.tier.name,
+    gamestart: tier.tier.gamestart,
+    timing: tier.tier.timing,
+    ...(tier.partial && { selection: tier.selection }),
+  };
   const summary: RunSummary = {
     schemaVersion: RUN_SUMMARY_VERSION,
     kind: tier ? "run" : "manual",
@@ -179,6 +229,7 @@ async function finishRecord(settings: RunnerSettings, stack: Stack, run: Run, ho
       [
         `Run record: ${record.folder}`,
         ...(runTier ? [`  Tier: ${runTier.name} (gamestart ${runTier.gamestart}, timing ${runTier.timing})`] : []),
+        ...(tier?.partial ? [`  Partial run: ${ofTier(tier)} (${tier.selection.join(", ")}). It never passes as the tier's run.`] : []),
         `  End reason: ${run.endReason}${run.hint ? `. ${run.hint}` : ""}`,
         `  Held the game lock: ${formatDuration(hold)}`,
         ...(tier ? [] : [`  Attach your verdict: x4-mod-runner attach ${record.runId} --result pass|fail [--note <text>]`]),
@@ -187,7 +238,7 @@ async function finishRecord(settings: RunnerSettings, stack: Stack, run: Run, ho
       ].join("\n"),
     );
   }
-  return gameTests ? tierExit(run, logReport, gameTests) : manualExit(run, logReport);
+  return gameTests ? tierExit(run, logReport, gameTests, tier!.partial) : manualExit(run, logReport);
 }
 
 function manualExit(run: Run, log: LogCheckReport): number {
@@ -195,11 +246,14 @@ function manualExit(run: Run, log: LogCheckReport): number {
   return log.status === "pass" ? EXIT.passed : log.status === "fail" ? EXIT.failed : EXIT.couldNotRun;
 }
 
-/** A tier run that launched and ended otherwise than normally failed; one that couldn't launch or be checked couldn't run. */
-function tierExit(run: Run, log: LogCheckReport, gameTests: LogCheckReport): number {
+/**
+ * A tier run that launched and ended otherwise than normally failed; one that couldn't launch or be checked couldn't run.
+ * A partial run never passes: at best its selected tests passed, which is no verdict on the tier.
+ */
+function tierExit(run: Run, log: LogCheckReport, gameTests: LogCheckReport, partial: boolean): number {
   if (run.endReason === "launch-failed" || run.endReason === "interrupted") return EXIT.couldNotRun;
   if (log.status === "not-checked" || gameTests.status === "not-checked") return EXIT.couldNotRun;
-  return run.endReason === "normal" && inGameRunPassed({ log, gameTests, partial: false }) ? EXIT.passed : EXIT.failed;
+  return run.endReason === "normal" && inGameRunPassed({ log, gameTests, partial }) ? EXIT.passed : EXIT.failed;
 }
 
 /** The repo's test extension as the deploy takes it: under its content id, switched off for every profile. */
