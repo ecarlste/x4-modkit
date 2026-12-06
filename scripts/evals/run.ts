@@ -6,7 +6,7 @@
 
 import { spawn } from "node:child_process";
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
-import { join } from "node:path";
+import { delimiter, dirname, join } from "node:path";
 import { applyPassBar, summary, type EvalReport } from "./pass-bar.ts";
 
 /** Defaults a caller can replace by passing the same option. The judge is pinned so a model update can't move a score. */
@@ -45,6 +45,12 @@ export function evalArgs(extra: string[], outputDir: string): string[] {
   ];
 }
 
+/** `env` with this Node's folder first on its PATH, under the key `env` already uses (Windows spells it `Path`). */
+function withNodeFirstOnPath(env: NodeJS.ProcessEnv): NodeJS.ProcessEnv {
+  const key = Object.keys(env).find((k) => k.toUpperCase() === "PATH") ?? "PATH";
+  return { ...env, [key]: [dirname(process.execPath), env[key]].filter(Boolean).join(delimiter) };
+}
+
 export type RunOptions = {
   /** The command that starts `claude`, then any arguments before ours. */
   claude: string[];
@@ -59,6 +65,9 @@ export async function runEvals({ claude: [command, ...prefix], args, outputDir, 
   const cliCode = await new Promise<number>((resolve, reject) => {
     const child = spawn(command, [...prefix, ...evalArgs(args, outputDir)], {
       stdio: "inherit",
+      // This Node's own folder first: a version manager's per-shell shim folder (fnm's, say) isn't visible inside the
+      // eval sandbox, so without it `npx` isn't found there.
+      env: withNodeFirstOnPath(process.env),
       // An npm global install puts claude.cmd on PATH on Windows, which only a shell runs.
       shell: process.platform === "win32" && prefix.length === 0,
     });

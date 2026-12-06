@@ -1,6 +1,6 @@
 import { mkdtempDisposable, readFile, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { delimiter, dirname, join } from "node:path";
 import { describe, expect, test } from "vitest";
 import { evalArgs, runEvals } from "../evals/run.ts";
 
@@ -64,6 +64,23 @@ process.exit(${code});`,
     const code = await runEvals({ claude: await fakeClaude(dir.path, fixture, 0), args: [], outputDir: out, log: () => {} });
     expect(code).toBe(1);
     expect(await readFile(join(out, "summary.md"), "utf8")).toContain("| x4-aiscripts |");
+  });
+
+  test("puts this Node's own folder first on the CLI's PATH, so npx resolves inside the sandbox when a version manager's shim folder doesn't", async () => {
+    await using dir = await mkdtempDisposable(join(tmpdir(), "x4-modkit-run-evals-"));
+    const out = join(dir.path, "results");
+    const claude = join(dir.path, "claude.mjs");
+    await writeFile(
+      claude,
+      `import { mkdirSync, writeFileSync } from "node:fs";
+const out = process.argv[process.argv.indexOf("--output-dir") + 1];
+mkdirSync(out, { recursive: true });
+writeFileSync(out + "/path.txt", process.env.PATH);`,
+    );
+    await runEvals({ claude: [process.execPath, claude], args: [], outputDir: out, log: () => {} });
+    const path = (await readFile(join(out, "path.txt"), "utf8")).split(delimiter);
+    expect(path[0]).toBe(dirname(process.execPath));
+    expect(path.slice(1).join(delimiter)).toBe(process.env.PATH);
   });
 
   test("keeps the CLI's own failure, such as a partial run, when it exits non-zero", async () => {
