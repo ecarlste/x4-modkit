@@ -420,7 +420,7 @@ describe("run --json", () => {
     ["passing", fastRun("PASS: ok", "PASS: ok"), 0, { endReason: "normal", checks: { gameTests: { status: "pass" } } }],
     ["failing", fastRun("PASS: ok", "FAIL: the ship got away"), 1, { endReason: "normal", checks: { gameTests: { status: "fail" } } }],
     ["couldn't run (no log)", undefined, 2, { endReason: "exited-early", hint: expect.stringContaining("hands the launch to Steam"), checks: { log: { status: "not-checked" }, gameTests: { status: "not-checked" } } }],
-  ])("prints the record's summary, valid against its schema, for a %s run", async (_, lines, code, expected) => {
+  ])("prints the record's summary, valid against its schema, and the record's folder on stderr, for a %s run", async (_, lines, code, expected) => {
     await using s = await runSetup();
     const game = lines ? await s.script({}, lines) : await s.script({ steps: [] });
 
@@ -431,6 +431,7 @@ describe("run --json", () => {
     expect(summary).toMatchObject({ kind: "run", ...expected });
     const [runId] = readdirSync(join(s.archive, "mymod"));
     expect(summary).toEqual(readSummary(join(s.archive, "mymod", runId!)));
+    expect(result.stderr).toContain(`Run record: ${join(s.archive, "mymod", runId!)}\n`);
   });
 
   test("prints nothing on stdout when the run can't start, saying why on stderr", async () => {

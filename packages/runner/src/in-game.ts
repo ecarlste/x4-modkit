@@ -231,6 +231,8 @@ async function finishRecord(settings: RunnerSettings, stack: Stack, run: Run, ho
   const code = gameTests ? tierExit(run, logReport, gameTests, tier!.partial) : manualExit(run, logReport);
   writeRenderings(summary, code, options);
   if (options.json) {
+    // stdout holds only the summary; the record's folder, which the summary doesn't name, goes with the progress.
+    options.log(`Run record: ${record.folder}`);
     options.out(JSON.stringify(summary, null, 2));
   } else {
     options.out(

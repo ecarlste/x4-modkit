@@ -20,7 +20,7 @@ npx -y x4-mod-runner preflight
 
 `run` and `manual` print readable progress on stderr and the result on stdout. Output flags:
 
-- `--json`: print the run record's summary on stdout instead of the readable result (it validates against `run-summary.schema.json`). A run that stops before it has a record (preflight, the game lock, an unknown tier) prints nothing on stdout and says why on stderr, with exit code 2.
+- `--json`: print the run record's summary on stdout instead of the readable result (it validates against `run-summary.schema.json`), and the record's folder on stderr (`Run record: <folder>`). A run that stops before it has a record (preflight, the game lock, an unknown tier) prints nothing on stdout and says why on stderr, with exit code 2.
 - `--junit <path>`: also write the record as JUnit XML. A `game-tests` suite has one test case per game test (FAIL, another result word or no result is a failure, SKIP is skipped, its `Info` lines are `system-out`); a `run` suite has `end reason` (failing unless `normal`), `harness` (the run's own problems: no `run end`, missing results) and `log` (failing with every unallowed log line). A check that couldn't run is an error.
 - `--markdown <path>`: also write the record as Markdown, for a PR comment or a CI job summary: the verdict, the end reason, every test's result, the failed tests with their details and `Info` lines, and the unallowed log lines. A partial run whose selected tests all passed is headed as such, never as the tier passing.
 

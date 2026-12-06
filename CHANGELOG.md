@@ -27,7 +27,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
   `X4_RUN_ARCHIVE`, `<mod>/<run id>/`: the whole `debuglog.txt` and `summary.json`, whose schema it publishes as
   `schemas/run-summary.schema.json` (run id from the log's clock, profile id, the mod's commit, branch and dirty
   flag, the stack, game version, end reason, wall-clock start and end, `hold`, and the `log` check report). Exit
-  0 when the log check passes, 1 when it fails, 2 when the game wrote no log. `--json` prints the summary.
+  0 when the log check passes, 1 when it fails, 2 when the game wrote no log. `--json` prints the summary on stdout and the record's folder on stderr.
 - `x4-mod-runner run --tier <name>` runs a test tier in the game. It ships the harness extension
   (`x4modkit_harness`, MD script `X4Modkit_Harness`, cues `Report`, `Info`, `Ready`, `Test_Ended` and `Run`) and
   deploys it fresh with the mod and its test extension, generating the run's parameters (`Run.$tier`,
