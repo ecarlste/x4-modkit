@@ -8,6 +8,12 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Added
 
+- `x4.env` keys for `x4-mod-runner`: `X4_EXE`, `X4_PROFILE_ROOT`, `X4_TEST_PROFILE_ID`, `X4_RUN_ARCHIVE`,
+  `X4_GAME_LOCK_WAIT`, `X4_GAME_LOCK_STALE`, `X4_GAME_LOCK_POLL` and `X4_GAME_LOCK_BUDGET`. `resolveConfig`
+  resolves them with the usual precedence into `ResolvedConfig.runnerKeys` (explicit values via
+  `ResolveConfigOptions.runnerArgs`), and never defaults them: the runner does. New exports
+  `RUNNER_CONFIG_KEYS` and `RunnerConfigKey`. The `x4.env` JSON Schema and `x4.env.example` describe them,
+  and the `config` tool reports those that are set under `keys`; an unset one is never `missing`.
 - `x4-mod-mcp` sends MCP server instructions on initialize: use its tools instead of grepping game files or
   searching the web, in the order `config` → `stack` → lookups (`get_merged_file`, `find_id`, `schema`,
   `list_files`) → checks (`check_patches`, `check_references`, `read_log`).
