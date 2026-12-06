@@ -5,6 +5,7 @@ import { SaxesParser } from "saxes";
 import { describe, expect, test } from "vitest";
 import { contentXml } from "x4-modkit/testing";
 import { runner } from "./helpers.ts";
+import type { FakeGameStep } from "./fake-game/script.ts";
 import { LOG_HEADER, readSummary, setup } from "./run-setup.ts";
 
 const MARKER = "[mymod-test]";
@@ -83,6 +84,7 @@ describe("run --tier", () => {
       tier: { name: "fast", gamestart: "mymod_test_start", timing: "default" },
       checks: { log: { check: "log", status: "pass" }, gameTests: { check: "game-tests", status: "pass" } },
     });
+    expect(summary.hint).toBeUndefined();
     expect(summary.checks.gameTests.counts).toMatchObject({ unallowed: 0 });
     expect(summary.tier).not.toHaveProperty("selection");
     expect(result.stdout).toContain(record);
@@ -222,9 +224,104 @@ describe("run --tier", () => {
     expect(() => process.kill(game.started().pid, 0)).toThrow();
     const summary = readSummary(join(s.archive, "mymod", "20261205-140322"));
     expect(summary).toMatchObject({ endReason: "timeout", checks: { gameTests: { status: "fail" } } });
+    expect(summary.hint).toBeUndefined();
     expect(Date.parse(summary.ended) - Date.parse(summary.started)).toBeGreaterThanOrEqual(1500);
     expect(existsSync(s.harnessFolder)).toBe(false);
     expect(existsSync(join(s.install.path, "game.lock"))).toBe(false);
+  });
+
+  /** Runs `fast` with these steps after the log's header and fast timings; returns the result and the record's summary. */
+  async function endedRun(s: Awaited<ReturnType<typeof runSetup>>, steps: FakeGameStep[], timings: object = {}) {
+    const game = await s.script({ steps: [{ log: LOG_HEADER }, ...steps] });
+    const env = { ...s.env, X4_FAKE_GAME_SCRIPT: game.path, X4_MOD_RUNNER_TIMINGS: JSON.stringify({ poll: 50, killLimit: 8000, ...timings }) };
+    const result = runner(["run", "--tier", "fast"], { cwd: s.cwd.path, env });
+    const [runId] = readdirSync(join(s.archive, "mymod"));
+    return { game, result, summary: readSummary(join(s.archive, "mymod", runId!)) };
+  }
+
+  /** Asserts the run's deploy is gone and its lock let go, and the game is no longer running. */
+  function expectCleanedUp(s: Awaited<ReturnType<typeof runSetup>>, pid?: number) {
+    if (pid !== undefined) expect(() => process.kill(pid, 0)).toThrow();
+    expect(existsSync(s.deployed)).toBe(false);
+    expect(existsSync(s.harnessFolder)).toBe(false);
+    expect(existsSync(join(s.install.path, "game.lock"))).toBe(false);
+  }
+
+  test.each([
+    ["player-died", "[General] 50.00 Game Over - Player has died"],
+    ["restarted", "[Init   ] 50.00 Starting new game using gamestart 'mymod_test_start' in 8.00 (590967)"],
+  ])("ends %s and kills the game, exit 1, with no hint", async (endReason, line) => {
+    await using s = await runSetup();
+    const steps = [
+      { log: "[Init   ] 0.00 Starting new game using gamestart 'mymod_test_start' in 8.00 (590967)" },
+      { log: harness(40, "run start: 2 tests") },
+      { log: harness(41, "test board filled: start") },
+      { log: line },
+      { hang: true as const },
+    ];
+
+    const { game, result, summary } = await endedRun(s, steps);
+
+    expect(result.code).toBe(1);
+    expect(summary.endReason).toBe(endReason);
+    expect(summary.hint).toBeUndefined();
+    expect(result.stdout).toContain(`End reason: ${endReason}\n`);
+    expectCleanedUp(s, game.started().pid);
+  });
+
+  test("a game that quits before the run's end ends exited-early with the Steam hint, exit 1", async () => {
+    await using s = await runSetup();
+
+    const { result, summary } = await endedRun(s, [{ log: harness(40, "run start: 2 tests") }, { log: harness(41, "test board filled: start") }, { exit: 0 }]);
+
+    expect(result.code).toBe(1);
+    expect(summary).toMatchObject({ endReason: "exited-early", hint: expect.stringContaining("hands the launch to Steam"), checks: { log: { status: "pass" } } });
+    expect(result.stdout).toContain("End reason: exited-early. ");
+    expect(result.stdout).toContain("X4_PROFILE_ROOT is wrong");
+    expectCleanedUp(s);
+  });
+
+  test("a game that quits without writing a log ends exited-early with the Steam hint, exit 2", async () => {
+    await using s = await runSetup();
+    const game = await s.script({ steps: [{ exit: 0 }] });
+
+    const result = runner(["run", "--tier", "fast"], { cwd: s.cwd.path, env: { ...s.env, X4_FAKE_GAME_SCRIPT: game.path } });
+
+    expect(result.code).toBe(2);
+    const [runId] = readdirSync(join(s.archive, "mymod"));
+    const summary = readSummary(join(s.archive, "mymod", runId!));
+    expect(summary).toMatchObject({ endReason: "exited-early", hint: expect.stringContaining("hands the launch to Steam"), checks: { log: { status: "not-checked" } } });
+    expect(result.stdout).toContain("hands the launch to Steam");
+    expectCleanedUp(s);
+  });
+
+  test("a game that writes no log in time is killed and ends launch-failed with the Steam hint, exit 2", async () => {
+    await using s = await runSetup();
+    const game = await s.script({ steps: [{ hang: true }] });
+    const env = { ...s.env, X4_FAKE_GAME_SCRIPT: game.path, X4_MOD_RUNNER_TIMINGS: JSON.stringify({ poll: 50, launchLog: 500 }) };
+
+    const result = runner(["run", "--tier", "fast"], { cwd: s.cwd.path, env });
+
+    expect(result.code).toBe(2);
+    const [runId] = readdirSync(join(s.archive, "mymod"));
+    const summary = readSummary(join(s.archive, "mymod", runId!));
+    expect(summary).toMatchObject({ endReason: "launch-failed", hint: expect.stringContaining("hands the launch to Steam") });
+    expect(Date.parse(summary.ended) - Date.parse(summary.started)).toBeGreaterThanOrEqual(500);
+    expect(result.stdout).toContain("X4_PROFILE_ROOT is wrong");
+    expectCleanedUp(s, game.started().pid);
+  });
+
+  test("a game that doesn't quit after the run's end is killed after the grace, and the run still ends normal", async () => {
+    await using s = await runSetup();
+
+    const { game, result, summary } = await endedRun(s, [...fastRun("PASS: ok", "PASS: ok").map((log) => ({ log })), { hang: true }], { quitGrace: 500 });
+
+    expect(result.code).toBe(0);
+    expect(summary.endReason).toBe("normal");
+    expect(summary.hint).toBeUndefined();
+    expect(Date.parse(summary.ended) - Date.parse(summary.started)).toBeGreaterThanOrEqual(500);
+    expect(result.stderr).toContain("didn't quit within 0.5 s of the run's end");
+    expectCleanedUp(s, game.started().pid);
   });
 
   test("generates the run parameters and the gamestart line into the deployed harness only: well-formed, with no comments", async () => {
