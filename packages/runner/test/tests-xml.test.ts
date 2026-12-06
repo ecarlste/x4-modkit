@@ -3,6 +3,7 @@ import { join } from "node:path";
 import { describe, expect, test } from "vitest";
 import { fakeInstall } from "x4-modkit/testing";
 import { addFakeGame, repo, runner } from "./helpers.ts";
+import { INVALID_CASES, VALID_CASES } from "./tests-xml-cases.ts";
 
 /** A fake install with the fake game, a profile root, and a repo to run from. */
 async function setup() {
@@ -101,5 +102,66 @@ describe("preflight on a test extension's tests.xml", () => {
 
     expect(result.code).toBe(2);
     expect(result.stderr).toContain(`X4_GAME_LOCK_BUDGET must be a duration such as 5min, not "five"`);
+  });
+});
+
+describe("finding the test extension", () => {
+  test("reports none when no folder in the repo holds both content.xml and tests.xml", async () => {
+    await using s = await setup();
+    await mkdir(join(s.cwd.path, "mod"));
+    await writeFile(join(s.cwd.path, "mod", "content.xml"), `<content id="mymod" enabled="1"/>`);
+
+    const result = runner(["preflight"], { cwd: s.cwd.path, env: s.env });
+
+    expect(result.code).toBe(0);
+    expect(result.stdout).toContain("Test extension:  none found");
+  });
+
+  test("finds it from a folder inside the repo", async () => {
+    await using s = await setup();
+    const folder = await testExtension(s.cwd.path, VALID);
+
+    const result = runner(["preflight"], { cwd: join(s.cwd.path, "tests"), env: s.env });
+
+    expect(result.code).toBe(0);
+    expect(result.stdout).toContain(`Test extension:  ${folder}`);
+  });
+
+  test("refuses two test extensions in one repo, naming both", async () => {
+    await using s = await setup();
+    const first = await testExtension(s.cwd.path, VALID);
+    const second = join(s.cwd.path, "other_tests");
+    await mkdir(second);
+    await writeFile(join(second, "content.xml"), `<content id="other_tests" enabled="0"/>`);
+    await writeFile(join(second, "tests.xml"), VALID);
+
+    const result = runner(["preflight"], { cwd: s.cwd.path, env: s.env });
+
+    expect(result.code).toBe(2);
+    expect(result.stderr).toContain(`More than one test extension in the repo`);
+    expect(result.stderr).toContain(first);
+    expect(result.stderr).toContain(second);
+  });
+});
+
+describe("preflight refuses an invalid tests.xml with exit 2, naming the problem", () => {
+  test.each(INVALID_CASES)("$name", async ({ xml, problem }) => {
+    await using s = await setup();
+    const folder = await testExtension(s.cwd.path, xml);
+
+    const result = runner(["preflight"], { cwd: s.cwd.path, env: s.env });
+
+    expect(result.code).toBe(2);
+    expect(result.stderr).toContain(`Invalid ${join(folder, "tests.xml")}: ${problem}`);
+  });
+
+  test.each(VALID_CASES)("but not a valid one: $name", async ({ xml }) => {
+    await using s = await setup();
+    await testExtension(s.cwd.path, xml);
+
+    const result = runner(["preflight"], { cwd: s.cwd.path, env: s.env });
+
+    expect(result.stderr).toBe("");
+    expect(result.code).toBe(0);
   });
 });
