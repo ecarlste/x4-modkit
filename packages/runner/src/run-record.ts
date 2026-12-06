@@ -26,8 +26,8 @@ export type RepoState = { commit: string; branch: string; dirty: boolean };
 /** What a human attached to a manual run with `attach`. */
 export type HumanResult = { result: "pass" | "fail"; note?: string; at: string };
 
-/** The test tier a harness run ran. */
-export type RunTier = { name: string; gamestart: string; timing: string };
+/** The test tier a harness run ran; for a partial run (`--only`), the ids of its selection, in the tier's order. */
+export type RunTier = { name: string; gamestart: string; timing: string; selection?: string[] };
 
 /** A run record's summary. Contract: `schemas/run-summary.schema.json`. */
 export type RunSummary = {

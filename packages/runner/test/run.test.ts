@@ -84,6 +84,7 @@ describe("run --tier", () => {
       checks: { log: { check: "log", status: "pass" }, gameTests: { check: "game-tests", status: "pass" } },
     });
     expect(summary.checks.gameTests.counts).toMatchObject({ unallowed: 0 });
+    expect(summary.tier).not.toHaveProperty("selection");
     expect(result.stdout).toContain(record);
     expect(result.stdout).toContain("Tier: fast (gamestart mymod_test_start, timing default)");
     expect(result.stderr).toContain("  test capture: PASS: captured");
@@ -107,6 +108,42 @@ describe("run --tier", () => {
     expect(result.stderr).toContain(message);
     expect(existsSync(s.deployed)).toBe(false);
     expect(existsSync(join(s.install.path, "game.lock"))).toBe(false);
+  });
+
+  test("a partial run hands the harness its selection, covers only the selected tests and never passes as the tier's run", async () => {
+    await using s = await runSetup();
+    const md = join(s.harnessFolder, "md", "x4modkit_harness.xml");
+    const game = await s.script({ snapshot: { md } }, [
+      harness(40, "run start: 2 tests"),
+      harness(41, "test board filled: start"),
+      harness(42, "test board filled: PASS: 3 bounties"),
+      harness(45, "test capture: SKIP: not selected"),
+      harness(49, "run end: 1 passed, 0 failed, 1 skipped"),
+    ]);
+
+    const result = runner(["run", "--tier", "fast", "--only", "board filled"], { cwd: s.cwd.path, env: { ...s.env, X4_FAKE_GAME_SCRIPT: game.path } });
+
+    expect(result.stderr).not.toContain("x4-mod-runner:");
+    expect(game.started().snapshot.md).toContain(`<set_value name="$selection" exact="['board filled']"/>`);
+    expect(result.stderr).toContain("Kill limit 4min 38s, hold estimate 4min 18s of the 5min budget (1 of tier fast's 2 tests)");
+    const summary = readSummary(join(s.archive, "mymod", "20261205-140322"));
+    expect(summary).toMatchObject({
+      endReason: "normal",
+      tier: { name: "fast", selection: ["board filled"] },
+      checks: { log: { status: "pass" }, gameTests: { status: "pass" } },
+    });
+    expect(result.stdout).toContain("Partial run: 1 of tier fast's 2 tests (board filled). It never passes as the tier's run.");
+    expect(result.code).toBe(1);
+  });
+
+  test("--only takes comma-separated ids in the tier's order, and naming every test is still a partial run", async () => {
+    await using s = await runSetup();
+    const game = await s.script({}, fastRun("PASS: ok", "PASS: ok"));
+
+    const result = runner(["run", "--tier", "fast", "--only", "capture,board filled"], { cwd: s.cwd.path, env: { ...s.env, X4_FAKE_GAME_SCRIPT: game.path } });
+
+    expect(result.code).toBe(1);
+    expect(readSummary(join(s.archive, "mymod", "20261205-140322")).tier.selection).toEqual(["board filled", "capture"]);
   });
 
   test("a FAIL exits 1, with both reports in the record", async () => {

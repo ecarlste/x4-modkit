@@ -26,7 +26,7 @@ import { formatPreflight, preflight, type PreflightResult } from "./preflight.ts
 import { contentId, DEBUG_LOG, prepareTestProfile, profileFolder } from "./profile.ts";
 import { RUN_LOG_FILE, RUN_SUMMARY_VERSION, startRunRecord, writeRunSummary, type RepoState, type RunSummary, type RunTier } from "./run-record.ts";
 import type { RunnerSettings } from "./settings.ts";
-import { killLimit, tierTests, type DeclaredTier, type TestPlan } from "./tests-xml.ts";
+import { holdEstimate, killLimit, tierTests, type DeclaredTier, type TestPlan } from "./tests-xml.ts";
 
 export type InGameRunOptions = {
   cwd: string;
@@ -105,6 +105,8 @@ async function inGameRun(settings: RunnerSettings, options: InGameRunOptions, ch
         if (interrupts.signal) return EXIT.couldNotRun;
         const env = { ...options.env, ...lock.childEnv(options.env) };
         const times = timings(options.env);
+        const limit = tier && killLimit(tier.plan, tier.tier, tier.selection);
+        if (tier) log(formatTierEstimate(tier, limit!, checked.holdBudget!));
         const launched = await launchAndWait({
           side: checked.side,
           settings,
@@ -113,7 +115,7 @@ async function inGameRun(settings: RunnerSettings, options: InGameRunOptions, ch
           interrupts,
           log,
           timings: times,
-          ...(tier && { watch: { marker: tier.plan.marker, killLimit: times.killLimit ?? killLimit(tier.plan, tier.tier) } }),
+          ...(tier && { watch: { marker: tier.plan.marker, killLimit: times.killLimit ?? limit! } }),
         });
         run = { ...launched, record: startRunRecord(settings.runArchive, stack.top, launched.runId, join(profile, DEBUG_LOG)) };
         if (tier) run.tier = tier;
@@ -144,6 +146,19 @@ function tierPlan(checked: PreflightResult, { name, only }: TierChoice): TierPla
   return { plan, tier, selection: only ? ids.filter((id) => only.includes(id)) : ids, partial: only !== undefined };
 }
 
+/** The run's kill limit and hold estimate against the budget, and for a partial run how much of the tier it runs. */
+function formatTierEstimate({ plan, tier, selection, partial }: TierPlan, limit: number, budget: number): string {
+  const estimate = holdEstimate(plan, tier, selection);
+  const against = tier.hold === "long" ? ` (hold="long": no budget)` : ` of the ${formatDuration(budget)} budget`;
+  return `Kill limit ${formatDuration(limit)}, hold estimate ${formatDuration(estimate)}${against}${partial ? ` (${ofTier({ plan, tier, selection })})` : ""}`;
+}
+
+/** `"1 of tier fast's 2 tests"`. */
+function ofTier({ plan, tier, selection }: Pick<TierPlan, "plan" | "tier" | "selection">): string {
+  const count = tierTests(plan, tier).length;
+  return `${selection.length} of tier ${tier.name}'s ${count} test${count === 1 ? "" : "s"}`;
+}
+
 /** A launch that ended, and the record it started. */
 type Run = Launched & {
   record: { folder: string; runId: string };
@@ -158,7 +173,12 @@ async function finishRecord(settings: RunnerSettings, stack: Stack, run: Run, ho
   const logCopy = join(record.folder, RUN_LOG_FILE);
   const logReport = await checkLog({ cwd: options.cwd, env: options.env, pathHost: settings.host, path: logCopy });
   const gameTests = tier && (await checkGameTests({ cwd: options.cwd, env: options.env, pathHost: settings.host, path: logCopy, marker: tier.plan.marker }));
-  const runTier: RunTier | undefined = tier && { name: tier.tier.name, gamestart: tier.tier.gamestart, timing: tier.tier.timing };
+  const runTier: RunTier | undefined = tier && {
+    name: tier.tier.name,
+    gamestart: tier.tier.gamestart,
+    timing: tier.tier.timing,
+    ...(tier.partial && { selection: tier.selection }),
+  };
   const summary: RunSummary = {
     schemaVersion: RUN_SUMMARY_VERSION,
     kind: tier ? "run" : "manual",
@@ -185,6 +205,7 @@ async function finishRecord(settings: RunnerSettings, stack: Stack, run: Run, ho
       [
         `Run record: ${record.folder}`,
         ...(runTier ? [`  Tier: ${runTier.name} (gamestart ${runTier.gamestart}, timing ${runTier.timing})`] : []),
+        ...(tier?.partial ? [`  Partial run: ${ofTier(tier)} (${tier.selection.join(", ")}). It never passes as the tier's run.`] : []),
         `  End reason: ${run.endReason}${run.hint ? `. ${run.hint}` : ""}`,
         `  Held the game lock: ${formatDuration(hold)}`,
         ...(tier ? [] : [`  Attach your verdict: x4-mod-runner attach ${record.runId} --result pass|fail [--note <text>]`]),
@@ -193,7 +214,7 @@ async function finishRecord(settings: RunnerSettings, stack: Stack, run: Run, ho
       ].join("\n"),
     );
   }
-  return gameTests ? tierExit(run, logReport, gameTests) : manualExit(run, logReport);
+  return gameTests ? tierExit(run, logReport, gameTests, tier!.partial) : manualExit(run, logReport);
 }
 
 function manualExit(run: Run, log: LogCheckReport): number {
@@ -201,11 +222,14 @@ function manualExit(run: Run, log: LogCheckReport): number {
   return log.status === "pass" ? EXIT.passed : log.status === "fail" ? EXIT.failed : EXIT.couldNotRun;
 }
 
-/** A tier run that launched and ended otherwise than normally failed; one that couldn't launch or be checked couldn't run. */
-function tierExit(run: Run, log: LogCheckReport, gameTests: LogCheckReport): number {
+/**
+ * A tier run that launched and ended otherwise than normally failed; one that couldn't launch or be checked couldn't run.
+ * A partial run never passes: at best its selected tests passed, which is no verdict on the tier.
+ */
+function tierExit(run: Run, log: LogCheckReport, gameTests: LogCheckReport, partial: boolean): number {
   if (run.endReason === "launch-failed" || run.endReason === "interrupted") return EXIT.couldNotRun;
   if (log.status === "not-checked" || gameTests.status === "not-checked") return EXIT.couldNotRun;
-  return run.endReason === "normal" && inGameRunPassed({ log, gameTests, partial: false }) ? EXIT.passed : EXIT.failed;
+  return run.endReason === "normal" && inGameRunPassed({ log, gameTests, partial }) ? EXIT.passed : EXIT.failed;
 }
 
 /** The repo's test extension as the deploy takes it: under its content id, switched off for every profile. */
