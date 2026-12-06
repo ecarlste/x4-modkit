@@ -1,5 +1,5 @@
 import { spawnSync } from "node:child_process";
-import { mkdir, writeFile } from "node:fs/promises";
+import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { expect, test } from "vitest";
 import { fakeInstall } from "x4-modkit/testing";
@@ -37,4 +37,9 @@ test("the packed tarball's bin runs preflight", { timeout: 180_000 }, async () =
   expect(result.status).toBe(0);
   expect(result.stdout).toContain("Game version:    8.00 (version.dat 800)");
   expect(result.stdout).toContain("Preflight passed");
+
+  // The tests.xml schema ships for mod repos to point at, and resolves by its package path.
+  const resolved = spawnSync(process.execPath, ["-p", `require.resolve("x4-mod-runner/schemas/tests.xsd")`], { cwd: consumer, encoding: "utf8" });
+  expect(resolved.stderr).toBe("");
+  expect(await readFile(resolved.stdout.trim(), "utf8")).toBe(await readFile(join(repoRoot, "packages/runner/schemas/tests.xsd"), "utf8"));
 });

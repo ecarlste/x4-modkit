@@ -14,6 +14,11 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
   install's `version.dat` and any leftover deploy without touching it. It owns the defaults for `X4_EXE`
   (`X4_nonsteam.exe` if present, else `X4.exe`), `X4_PROFILE_ROOT` (Documents as Windows resolves it, plus
   `Egosoft\X4`), `X4_TEST_PROFILE_ID` (`90000101`) and `X4_RUN_ARCHIVE`.
+- `x4-mod-runner` publishes `schemas/tests.xsd`, the schema of a test extension's `tests.xml` (`<tests marker>`,
+  `<ready limit>`, `<tier name gamestart timing hold>`, `<test id cue tiers speed>` with `<limit timing value>` and
+  `<param name value>`). `preflight` finds the repo's test extension, refuses an invalid `tests.xml` (exit 2),
+  reports each tier's kill limit and hold estimate against `X4_GAME_LOCK_BUDGET` (default `5min`, over it only
+  warns), and warns when the test extension's source `content.xml` is switched on.
 - Plugin skill `/x4-modkit:x4-aiscripts`, which Claude loads when it writes or patches a file under
   `aiscripts/`: interrupt handler order, `shoot_at` only in visible attention, `abort_called_scripts resume`,
   `type="internal"` order params, turrets in burst damage, and patching 8.00's out-of-sight fighter combat.

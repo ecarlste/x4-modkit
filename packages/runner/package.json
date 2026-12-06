@@ -16,16 +16,19 @@
     "x4-mod-runner": "dist/bin.js"
   },
   "exports": {
+    "./schemas/*": "./schemas/*",
     "./package.json": "./package.json"
   },
   "files": [
-    "dist"
+    "dist",
+    "schemas"
   ],
   "scripts": {
     "build": "node -e \"fs.rmSync('dist', { recursive: true, force: true })\" && tsc -p tsconfig.build.json",
     "prepack": "npm run build"
   },
   "dependencies": {
+    "saxes": "^6.0.0",
     "x4-modkit": "1.0.0"
   }
 }

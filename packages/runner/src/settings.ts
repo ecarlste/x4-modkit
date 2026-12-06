@@ -12,6 +12,9 @@ import { documentsFolder } from "./windows.ts";
  */
 export const DEFAULT_TEST_PROFILE_ID = "90000101";
 
+/** How long a run should hold the game lock when `X4_GAME_LOCK_BUDGET` is unset. */
+export const DEFAULT_HOLD_BUDGET = "5min";
+
 /** Everything a runner command needs from config, with the runner's defaults applied. */
 export type RunnerSettings = {
   host: PathHost;
@@ -28,6 +31,8 @@ export type RunnerSettings = {
   profileId: string;
   /** `X4_RUN_ARCHIVE`: default `$XDG_STATE_HOME/x4-modkit/runs`, `%LOCALAPPDATA%\x4-modkit\runs` on Windows. */
   runArchive: string;
+  /** `X4_GAME_LOCK_BUDGET`, as given: default `5min`. Preflight refuses one that isn't a duration. */
+  holdBudget: string;
 };
 
 export type SettingsOptions = {
@@ -59,6 +64,7 @@ export function resolveSettings(cwd: string, options: SettingsOptions = {}): Run
     profileRoot: keys.X4_PROFILE_ROOT?.value ?? defaultProfileRoot(host),
     profileId: keys.X4_TEST_PROFILE_ID?.value ?? DEFAULT_TEST_PROFILE_ID,
     runArchive: keys.X4_RUN_ARCHIVE?.value ?? defaultRunArchive(host, env),
+    holdBudget: keys.X4_GAME_LOCK_BUDGET?.value ?? DEFAULT_HOLD_BUDGET,
   };
 }
 

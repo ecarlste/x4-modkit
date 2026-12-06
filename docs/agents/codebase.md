@@ -52,7 +52,8 @@ Each tool is `packages/mcp/src/tools/<name>.ts` exporting `register…Tool(serve
 
 - **Settings:** `resolveSettings(cwd)` (`settings.ts`) reads core's `runnerKeys` and applies the runner's defaults: `X4_EXE`, `X4_PROFILE_ROOT` (Documents from the registry, through interop on WSL: `windows.ts`), `X4_TEST_PROFILE_ID` (`DEFAULT_TEST_PROFILE_ID`) and `X4_RUN_ARCHIVE`.
 - **Process seam:** `process.ts`. `planLaunch(exe, host)` returns a `ProcessSide` (`running`, `launch`, `kill`) or a refusal. A Windows executable (`MZ`) gets the Windows side (`tasklist`/`taskkill`, `.exe` through interop on WSL) and is refused on plain POSIX; anything else gets the POSIX side, which exists for the fake game and sees only processes of that very exe.
-- **Preflight:** `preflight(settings)` (`preflight.ts`) only looks, collecting every refusal; `formatPreflight` renders it.
+- **Preflight:** `preflight(settings, { cwd })` (`preflight.ts`) only looks, collecting every refusal and warning; `formatPreflight` renders it.
+- **`tests.xml`:** `findTestExtensions(cwd)` (`test-extension.ts`) finds the folder holding both `content.xml` and `tests.xml`. `readTestsXml` (`tests-xml.ts`) returns a `TestPlan` or every problem; its `ELEMENTS` table is the twin of the published `schemas/tests.xsd`. A new rule is a case in `test/tests-xml-cases.ts`, marked `xsd: false` when the schema can't express it: `tests-xsd.test.ts` checks the XSD agrees on every case. `killLimit` and `holdEstimate` take a plan and a tier.
 
 ## Plugin skills, agents and evals
 
