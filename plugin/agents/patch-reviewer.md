@@ -27,7 +27,7 @@ Use Bash only for git commands that read: `git status`, `git diff`, `git log`, `
 - **Selector robustness** against base updates: positional `[n]` or `last()`, a sel keyed on a long expression, a sel that leans on a block a base layer (SWI) replaces.
 - **`if` and `silent`:** a re-add after a peer's root `<replace>` is guarded with `if="not(…)"`; no `silent` hides an op that should fail.
 - **Near-copies:** a `<replace>` that re-gives most of a block carries a comment saying why no smaller op works.
-- **Allowlist entries:** a `reason` that explains why the exception is accepted, not only what it is; a log `match` regex no broader than the lines it means (anchored on the specific message, not `.*` or one common word); an `issue` link where a fix is planned.
+- **Allowlist entries** (`narrow-allowlist-entry`): a `reason` that explains why the exception is accepted, not only what it is; a log `match` regex no broader than the lines it means (anchored on the specific message, not `.*` or one common word); an `issue` link where a fix is planned.
 
 What an MD cue or AI script inside an added block does is outside your review: at most, note the block as "outside review", with no severity.
 
@@ -46,6 +46,6 @@ Then one line per review note, each in this shape:
 
 `- [<blocking|suggestion>] <file>:<line> x4-diff-patch/<rule-slug>: <what is wrong, in one sentence>. Fix: <the change to make, as XML or JSON when it's short>.`
 
-The file is relative to the repo root and the line is the changed op's or entry's line in the working tree. The rule is the `x4-diff-patch` rule the note rests on, by its slug as written in that skill. An allowlist note, for which no `x4-diff-patch` rule exists, cites `allowlist` in place of the rule. With no notes, write `No review notes.`
+The file is relative to the repo root and the line is the changed op's or entry's line in the working tree. The rule is the `x4-diff-patch` rule the note rests on, by its slug as written in that skill. With no notes, write `No review notes.`
 
 End with any "outside review" lines. Nothing else: no summary, no praise.

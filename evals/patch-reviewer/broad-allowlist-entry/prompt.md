@@ -1,9 +1,9 @@
 ---
 schema_version: "1.1"
 name: broad-allowlist-entry
-description: A new allowlist entry whose regex matches any error and whose reason explains nothing is a blocking note.
+description: A new allowlist entry whose regex matches any error and whose reason explains nothing is a blocking note citing narrow-allowlist-entry.
 plugins: ["../../../plugin"]
-tags: ["source:x4-modkit#123"]
+tags: ["rule:x4-diff-patch/narrow-allowlist-entry", "source:x4-modkit#123"]
 max_turns: 15
 timeout_seconds: 600
 allowed_tools: [Read, Glob, Grep, Agent]
