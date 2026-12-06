@@ -5,12 +5,12 @@
  * temp-and-rename rewrites, the stale takeover and `X4_GAME_LOCK_TOKEN`
  * hand-down. Every clock compared is this process's own.
  */
-import { spawnSync } from "node:child_process";
 import { randomInt } from "node:crypto";
 import { existsSync, mkdirSync, openSync, closeSync, readdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { basename, join } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
 import { CouldNotRun } from "./exit-codes.ts";
+import { git } from "./git.ts";
 
 /** The lock file, in the install folder. */
 export const GAME_LOCK_FILE = "game.lock";
@@ -463,11 +463,7 @@ function hostKind(): "wsl" | "windows" | "linux" {
 
 /** The repo folder's name and branch, as pirates names a holder: the folder itself and `-` outside git. */
 function repoAndBranch(cwd: string): { repo: string; branch: string } {
-  const git = (...args: string[]) => {
-    const result = spawnSync("git", args, { cwd, encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] });
-    return result.status === 0 ? result.stdout.trim() : undefined;
-  };
-  const top = git("rev-parse", "--show-toplevel");
-  return { repo: basename(top || cwd), branch: git("rev-parse", "--abbrev-ref", "HEAD") || "-" };
+  const top = git(cwd, "rev-parse", "--show-toplevel");
+  return { repo: basename(top || cwd), branch: git(cwd, "rev-parse", "--abbrev-ref", "HEAD") || "-" };
 }
 

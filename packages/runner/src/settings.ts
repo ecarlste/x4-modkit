@@ -1,8 +1,9 @@
 import { existsSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
-import { currentPathHost, isModkitError, requireConfigKey, resolveConfig, type PathHost } from "x4-modkit";
-import { CouldNotRun } from "./exit-codes.ts";
+import { currentPathHost, requireConfigKey, resolveConfig, type PathHost, type ResolvedConfig } from "x4-modkit";
+import { parseDuration } from "./duration.ts";
+import { asCouldNotRun, CouldNotRun } from "./exit-codes.ts";
 import { gameLockSettings, type GameLockSettings } from "./game-lock.ts";
 import { documentsFolder } from "./windows.ts";
 
@@ -19,6 +20,8 @@ export const DEFAULT_HOLD_BUDGET = "5min";
 /** Everything a runner command needs from config, with the runner's defaults applied. */
 export type RunnerSettings = {
   host: PathHost;
+  /** Core's config for the working folder, as resolved: what the run reads `X4_MOD_PATH` from. */
+  config: ResolvedConfig;
   /** `X4_PATH`. */
   install: string;
   /** `X4_EXE`: default `X4_nonsteam.exe` in the install if it exists, else `X4.exe`. */
@@ -34,8 +37,8 @@ export type RunnerSettings = {
   runArchive: string;
   /** `X4_GAME_LOCK_WAIT`, `_STALE` and `_POLL`, with pirates' defaults. */
   lock: GameLockSettings;
-  /** `X4_GAME_LOCK_BUDGET`, as given: default `5min`. Preflight refuses one that isn't a duration. */
-  holdBudget: string;
+  /** `X4_GAME_LOCK_BUDGET` in ms: default `5min`. */
+  holdBudget: number;
 };
 
 export type SettingsOptions = {
@@ -46,22 +49,21 @@ export type SettingsOptions = {
 /**
  * Resolves the runner's settings for a working folder through core's config
  * resolution (`x4.env` precedence), then fills in the runner's defaults.
- * Throws {@link CouldNotRun} when `X4_PATH` is missing or a lock setting isn't seconds.
+ * Throws {@link CouldNotRun} when `X4_PATH` is missing, a lock setting isn't seconds
+ * or `X4_GAME_LOCK_BUDGET` isn't a duration.
  */
 export function resolveSettings(cwd: string, options: SettingsOptions = {}): RunnerSettings {
-  const env = options.env ?? process.env;
-  const host = options.host ?? currentPathHost();
-  const config = resolveConfig(cwd, { env, pathHost: host });
+  const { env, host, config } = configFor(cwd, options);
   let install: string;
   try {
     install = requireConfigKey(config, "X4_PATH");
   } catch (error) {
-    if (isModkitError(error)) throw new CouldNotRun(error.message, { cause: error });
-    throw error;
+    throw asCouldNotRun(error);
   }
   const keys = config.runnerKeys ?? {};
   return {
     host,
+    config,
     install,
     exe: keys.X4_EXE?.value ?? defaultExe(install),
     profileRoot: keys.X4_PROFILE_ROOT?.value ?? defaultProfileRoot(host),
@@ -72,7 +74,7 @@ export function resolveSettings(cwd: string, options: SettingsOptions = {}): Run
       stale: keys.X4_GAME_LOCK_STALE?.value,
       poll: keys.X4_GAME_LOCK_POLL?.value,
     }),
-    holdBudget: keys.X4_GAME_LOCK_BUDGET?.value ?? DEFAULT_HOLD_BUDGET,
+    holdBudget: holdBudget(keys.X4_GAME_LOCK_BUDGET?.value ?? DEFAULT_HOLD_BUDGET),
   };
 }
 
@@ -81,10 +83,22 @@ export function resolveSettings(cwd: string, options: SettingsOptions = {}): Run
  * archive (`attach`): no `X4_PATH` needed.
  */
 export function resolveRunArchive(cwd: string, options: SettingsOptions = {}): string {
+  const { env, host, config } = configFor(cwd, options);
+  return config.runnerKeys?.X4_RUN_ARCHIVE?.value ?? defaultRunArchive(host, env);
+}
+
+/** Core's config for `cwd`, with the environment and path host it was resolved with. */
+function configFor(cwd: string, options: SettingsOptions) {
   const env = options.env ?? process.env;
   const host = options.host ?? currentPathHost();
-  const config = resolveConfig(cwd, { env, pathHost: host });
-  return config.runnerKeys?.X4_RUN_ARCHIVE?.value ?? defaultRunArchive(host, env);
+  return { env, host, config: resolveConfig(cwd, { env, pathHost: host }) };
+}
+
+/** `X4_GAME_LOCK_BUDGET` in ms: a duration such as `5min`, or a bare number of seconds as pirates' lock settings take. */
+function holdBudget(text: string): number {
+  const ms = /^\d+$/.test(text) ? Number(text) * 1000 : parseDuration(text);
+  if (ms === undefined) throw new CouldNotRun(`X4_GAME_LOCK_BUDGET must be a duration such as 5min, not ${JSON.stringify(text)}`);
+  return ms;
 }
 
 function defaultExe(install: string): string {

@@ -1,6 +1,5 @@
 // In-game runs: a run of a test tier, which the harness extension drives, and a manual run, which a human plays
 // without the harness. Both share one flow: lock, preflight, deploy, launch, record, clean up, judge.
-import { spawnSync } from "node:child_process";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import {
@@ -8,22 +7,22 @@ import {
   checkLog,
   formatReport,
   inGameRunPassed,
-  isModkitError,
   requireConfigKey,
-  resolveConfig,
   resolveStack,
   summarizeStack,
   type LogCheckReport,
+  type PathHost,
   type Stack,
 } from "x4-modkit";
-import { cleanUpLeftoverDeploy, deploy, formatCleanup, type CleanupReport, type DeploySource } from "./deploy.ts";
+import { cleanUpLeftoverDeploy, deploy, formatCleanup, type CleanupReport, type Deploy, type DeploySource } from "./deploy.ts";
 import { formatDuration } from "./duration.ts";
-import { CouldNotRun, EXIT } from "./exit-codes.ts";
+import { asCouldNotRun, CouldNotRun, EXIT } from "./exit-codes.ts";
 import { takeGameLock } from "./game-lock.ts";
+import { git } from "./git.ts";
 import { HARNESS_ID, harnessFolder, writeRunParameters } from "./harness.ts";
 import { catchInterrupts } from "./interrupt.ts";
-import { launchAndWait, timings, type Launched } from "./launch.ts";
-import { formatPreflight, HOLD_BUDGET_FIX, preflight, type PreflightResult } from "./preflight.ts";
+import { launchAndWait, timings, type Launched, type Watch } from "./launch.ts";
+import { againstBudget, formatPreflight, overBudget, preflight, type PreflightResult } from "./preflight.ts";
 import { contentId, DEBUG_LOG, prepareTestProfile, profileFolder } from "./profile.ts";
 import { junitReport, markdownReport } from "./run-reports.ts";
 import { RUN_LOG_FILE, RUN_SUMMARY_VERSION, startRunRecord, writeRunSummary, type RepoState, type RunSummary, type RunTier } from "./run-record.ts";
@@ -76,6 +75,66 @@ export type TierChoice = { name: string; only?: string[] };
  */
 type TierPlan = { plan: TestPlan; tier: DeclaredTier; selection: string[]; partial: boolean; killLimit: number; holdEstimate: number };
 
+/** Where a run's log copy is, as the log and game-tests checks take it. */
+type LogSource = { cwd: string; env: Record<string, string | undefined>; pathHost: PathHost; path: string };
+
+/** What sets a manual run and a tier run apart, past preflight. */
+type RunKind = {
+  kind: RunSummary["kind"];
+  /** The hold budget the measured hold warns against; none for a manual run or a `hold="long"` tier. */
+  budget: number | undefined;
+  /** What to deploy beside the mod and the repo's test extension. */
+  extraSources: DeploySource[];
+  /** Readies the deploy for launch. */
+  configure(deployed: Deploy): void;
+  /** What the launch watches for, given the timings' kill limit override. */
+  watch(killLimitOverride: number | undefined): Watch | undefined;
+  /** The summary's `tier`. */
+  runTier: RunTier | undefined;
+  /** The game-tests check, for a tier run. */
+  checkGameTests(source: LogSource): Promise<LogCheckReport | undefined>;
+  exit(run: Run, log: LogCheckReport, gameTests: LogCheckReport | undefined): number;
+  /** The readable result's lines about the kind, after the record's path and before its end reason. */
+  headLines: string[];
+  /** The readable result's lines about the kind, after the hold. */
+  tailLines(runId: string): string[];
+};
+
+/** A manual run: the human plays and quits, then attaches a result. */
+const MANUAL: RunKind = {
+  kind: "manual",
+  budget: undefined,
+  extraSources: [],
+  configure: () => {},
+  watch: () => undefined,
+  runTier: undefined,
+  checkGameTests: async () => undefined,
+  exit: (run, log) => manualExit(run, log),
+  headLines: [],
+  tailLines: (runId) => [`  Attach your result: x4-mod-runner attach ${runId} --result pass|fail [--note <text>]`],
+};
+
+/** A tier run: the harness runs `planned`'s selection, and the game-tests check judges it with the log check. */
+function tierKind(planned: TierPlan, budget: number): RunKind {
+  const { plan, tier, partial, selection } = planned;
+  const runTier: RunTier = { name: tier.name, gamestart: tier.gamestart, timing: tier.timing, ...(partial && { selection }) };
+  return {
+    kind: "run",
+    budget: tier.hold === "long" ? undefined : budget,
+    extraSources: [{ id: HARNESS_ID, folder: harnessFolder(), disable: true }],
+    configure: (deployed) => writeRunParameters(deployed.folders.find((f) => f.id === HARNESS_ID)!.folder, planned),
+    watch: (killLimitOverride) => ({ marker: plan.marker, killLimit: killLimitOverride ?? planned.killLimit, gamestart: tier.gamestart }),
+    runTier,
+    checkGameTests: async (source) => await checkGameTests({ ...source, marker: plan.marker }),
+    exit: (run, log, gameTests) => tierExit(run, log, gameTests!, partial),
+    headLines: [
+      `  Tier: ${runTier.name} (gamestart ${runTier.gamestart}, timing ${runTier.timing})`,
+      ...(partial ? [`  Partial run: ${ofTier(planned)} (${selection.join(", ")}). It never passes as the tier's run.`] : []),
+    ],
+    tailLines: () => [],
+  };
+}
+
 /**
  * The shared flow. Inside the lock hold it copies the debug log into a new
  * run record and cleans the deploy up; after letting the lock go it checks
@@ -84,13 +143,12 @@ type TierPlan = { plan: TestPlan; tier: DeclaredTier; selection: string[]; parti
  */
 async function inGameRun(settings: RunnerSettings, options: InGameRunOptions, choice: TierChoice | undefined): Promise<number> {
   const { log } = options;
-  const stack = await modStack(settings, options);
+  const stack = await modStack(settings);
   const modFolder = stack.layers.find((l) => l.id === stack.top)!.folder;
   const what = choice === undefined ? "manual" : `run --tier ${choice.name}${choice.only ? " --only" : ""}`;
   const lock = await takeGameLock(settings.install, { what, settings: settings.lock, env: options.env, cwd: options.cwd, log });
   const heldAt = performance.now();
   const interrupts = catchInterrupts(log);
-  let budget: number | undefined;
   try {
     let run: Run;
     try {
@@ -99,24 +157,28 @@ async function inGameRun(settings: RunnerSettings, options: InGameRunOptions, ch
         log(formatPreflight(checked));
         return EXIT.couldNotRun;
       }
-      const tier = choice && tierPlan(checked, choice);
-      if (tier && tier.tier.hold !== "long") budget = checked.holdBudget;
-      if (tier) log(formatEstimates(tier, checked.holdBudget!));
+      let kind = MANUAL;
+      if (choice) {
+        const planned = planTier(checked, choice);
+        log(formatEstimates(planned, settings.holdBudget));
+        kind = tierKind(planned, settings.holdBudget);
+      }
       const leftover = checked.leftoverDeploy && undoLeftoverDeploy(settings.install, log);
       if (interrupts.signal) return EXIT.couldNotRun;
       const profile = profileFolder(settings.profileRoot!, settings.profileId);
       const sources: DeploySource[] = [{ id: stack.top, folder: modFolder }];
       if (checked.testExtension) sources.push(testExtensionSource(checked.testExtension.folder, stack.top));
-      if (tier) sources.push({ id: HARNESS_ID, folder: harnessFolder(), disable: true });
+      sources.push(...kind.extraSources);
       prepareTestProfile(profile, stack, sources.slice(1).map((s) => s.id));
       const repo = repoState(modFolder);
       const deployed = deploy(settings.install, sources);
       try {
-        if (tier) writeRunParameters(deployed.folders.find((f) => f.id === HARNESS_ID)!.folder, tier);
+        kind.configure(deployed);
         log(`Deployed (run ${deployed.runId}):\n${deployed.folders.map((f) => `  ${f.source} to ${f.folder}`).join("\n")}`);
         if (interrupts.signal) return EXIT.couldNotRun;
         const env = { ...options.env, ...lock.childEnv(options.env) };
         const times = timings(options.env);
+        const watch = kind.watch(times.killLimit);
         const launched = await launchAndWait({
           side: checked.side,
           settings,
@@ -125,10 +187,9 @@ async function inGameRun(settings: RunnerSettings, options: InGameRunOptions, ch
           interrupts,
           log,
           timings: times,
-          ...(tier && { watch: { marker: tier.plan.marker, killLimit: times.killLimit ?? tier.killLimit, gamestart: tier.tier.gamestart } }),
+          ...(watch && { watch }),
         });
-        run = { ...launched, record: startRunRecord(settings.runArchive, stack.top, launched.runId, join(profile, DEBUG_LOG)) };
-        if (tier) run.tier = tier;
+        run = { ...launched, kind, record: startRunRecord(settings.runArchive, stack.top, launched.runId, join(profile, DEBUG_LOG)) };
         if (repo) run.repo = repo;
         if (leftover) run.leftoverDeploy = leftover;
       } finally {
@@ -140,9 +201,8 @@ async function inGameRun(settings: RunnerSettings, options: InGameRunOptions, ch
     const hold = Math.round(performance.now() - heldAt);
     const exit = await finishRecord(settings, stack, run, hold, options);
     // The budget only warns: never a refusal, never another exit code. Manual runs and hold="long" tiers have none.
-    if (budget !== undefined && hold > budget) {
-      log(`Warning: this run held the game lock ${formatDuration(hold)}, over the ${formatDuration(budget)} budget (X4_GAME_LOCK_BUDGET). ${HOLD_BUDGET_FIX}`);
-    }
+    const { budget } = run.kind;
+    if (budget !== undefined && hold > budget) log(`Warning: ${overBudget(`this run held the game lock ${formatDuration(hold)},`, budget)}`);
     return exit;
   } finally {
     interrupts.reraise();
@@ -150,7 +210,7 @@ async function inGameRun(settings: RunnerSettings, options: InGameRunOptions, ch
 }
 
 /** The tier to run from preflight's test extension, or why it can't run. */
-function tierPlan(checked: PreflightResult, { name, only }: TierChoice): TierPlan {
+function planTier(checked: PreflightResult, { name, only }: TierChoice): TierPlan {
   const plan = checked.testExtension?.plan;
   if (!plan) throw new CouldNotRun(`run --tier needs a test extension: a folder in the repo with content.xml and tests.xml`);
   const tier = plan.tiers.find((t) => t.name === name);
@@ -173,12 +233,12 @@ function tierPlan(checked: PreflightResult, { name, only }: TierChoice): TierPla
  * The run's kill limit and hold estimate against the budget, and for a partial run how much of the tier it runs;
  * then a warning when the estimate is over the budget, unless the tier is `hold="long"`.
  */
-function formatEstimates(run: TierPlan, budget: number): string {
-  const long = run.tier.hold === "long";
-  const against = long ? ` (hold="long": no budget)` : ` of the ${formatDuration(budget)} budget`;
-  const lines = [`Kill limit ${formatDuration(run.killLimit)}, hold estimate ${formatDuration(run.holdEstimate)}${against}${run.partial ? ` (${ofTier(run)})` : ""}`];
-  if (!long && run.holdEstimate > budget) {
-    lines.push(`Warning: the hold estimate, ${formatDuration(run.holdEstimate)}, is over the ${formatDuration(budget)} budget (X4_GAME_LOCK_BUDGET). ${HOLD_BUDGET_FIX}`);
+function formatEstimates(planned: TierPlan, budget: number): string {
+  const lines = [
+    `Kill limit ${formatDuration(planned.killLimit)}, hold estimate ${formatDuration(planned.holdEstimate)}${againstBudget(planned.tier, budget)}${planned.partial ? ` (${ofTier(planned)})` : ""}`,
+  ];
+  if (planned.tier.hold !== "long" && planned.holdEstimate > budget) {
+    lines.push(`Warning: ${overBudget(`the hold estimate, ${formatDuration(planned.holdEstimate)}, is`, budget)}`);
   }
   return lines.join("\n");
 }
@@ -189,36 +249,30 @@ function ofTier({ plan, tier, selection }: Pick<TierPlan, "plan" | "tier" | "sel
   return `${selection.length} of tier ${tier.name}'s ${count} test${count === 1 ? "" : "s"}`;
 }
 
-/** A launch that ended, and the record it started. */
+/** A launch that ended, what kind of run it was, and the record it started. */
 type Run = Launched & {
+  kind: RunKind;
   record: { folder: string; runId: string };
-  tier?: TierPlan;
   repo?: RepoState;
   leftoverDeploy?: CleanupReport;
 };
 
 /** Checks the record's log, writes its summary and prints the result. Returns the exit code. */
 async function finishRecord(settings: RunnerSettings, stack: Stack, run: Run, hold: number, options: InGameRunOptions): Promise<number> {
-  const { record, tier } = run;
-  const logCopy = join(record.folder, RUN_LOG_FILE);
-  const logReport = await checkLog({ cwd: options.cwd, env: options.env, pathHost: settings.host, path: logCopy });
-  const gameTests = tier && (await checkGameTests({ cwd: options.cwd, env: options.env, pathHost: settings.host, path: logCopy, marker: tier.plan.marker }));
-  const runTier: RunTier | undefined = tier && {
-    name: tier.tier.name,
-    gamestart: tier.tier.gamestart,
-    timing: tier.tier.timing,
-    ...(tier.partial && { selection: tier.selection }),
-  };
+  const { record, kind } = run;
+  const source: LogSource = { cwd: options.cwd, env: options.env, pathHost: settings.host, path: join(record.folder, RUN_LOG_FILE) };
+  const logReport = await checkLog(source);
+  const gameTests = await kind.checkGameTests(source);
   const summary: RunSummary = {
     schemaVersion: RUN_SUMMARY_VERSION,
-    kind: tier ? "run" : "manual",
+    kind: kind.kind,
     runId: record.runId,
     profileId: settings.profileId,
     mod: stack.top,
     ...(run.repo && { repo: run.repo }),
     stack: summarizeStack(stack),
     gameVersion: stack.gameVersion,
-    ...(runTier && { tier: runTier }),
+    ...(kind.runTier && { tier: kind.runTier }),
     endReason: run.endReason,
     ...(run.hint !== undefined && { hint: run.hint }),
     ...(run.leftoverDeploy && { leftoverDeploy: run.leftoverDeploy }),
@@ -228,7 +282,7 @@ async function finishRecord(settings: RunnerSettings, stack: Stack, run: Run, ho
     checks: { log: logReport, ...(gameTests && { gameTests }) },
   };
   writeRunSummary(record.folder, summary);
-  const code = gameTests ? tierExit(run, logReport, gameTests, tier!.partial) : manualExit(run, logReport);
+  const code = kind.exit(run, logReport, gameTests);
   writeRenderings(summary, code, options);
   if (options.json) {
     // stdout holds only the summary; the record's folder, which the summary doesn't name, goes with the progress.
@@ -238,11 +292,10 @@ async function finishRecord(settings: RunnerSettings, stack: Stack, run: Run, ho
     options.out(
       [
         `Run record: ${record.folder}`,
-        ...(runTier ? [`  Tier: ${runTier.name} (gamestart ${runTier.gamestart}, timing ${runTier.timing})`] : []),
-        ...(tier?.partial ? [`  Partial run: ${ofTier(tier)} (${tier.selection.join(", ")}). It never passes as the tier's run.`] : []),
+        ...kind.headLines,
         `  End reason: ${run.endReason}${run.hint ? `. ${run.hint}` : ""}`,
         `  Held the game lock: ${formatDuration(hold)}`,
-        ...(tier ? [] : [`  Attach your result: x4-mod-runner attach ${record.runId} --result pass|fail [--note <text>]`]),
+        ...kind.tailLines(record.runId),
         formatReport(logReport),
         ...(gameTests ? [formatReport(gameTests)] : []),
       ].join("\n"),
@@ -295,24 +348,18 @@ export function undoLeftoverDeploy(install: string, log: (text: string) => void)
 }
 
 /** The stack of the mod under test (`X4_MOD_PATH`) on the install. */
-async function modStack(settings: RunnerSettings, options: InGameRunOptions): Promise<Stack> {
+async function modStack(settings: RunnerSettings): Promise<Stack> {
   try {
-    const config = resolveConfig(options.cwd, { env: options.env, pathHost: settings.host });
-    return await resolveStack(settings.install, requireConfigKey(config, "X4_MOD_PATH"));
+    return await resolveStack(settings.install, requireConfigKey(settings.config, "X4_MOD_PATH"));
   } catch (error) {
-    if (isModkitError(error)) throw new CouldNotRun(error.message, { cause: error });
-    throw error;
+    throw asCouldNotRun(error);
   }
 }
 
 /** The mod folder's commit and branch, and whether its working tree differs from the commit. */
 function repoState(folder: string): RepoState | undefined {
-  const git = (...args: string[]) => {
-    const result = spawnSync("git", args, { cwd: folder, encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] });
-    return result.status === 0 ? result.stdout.trim() : undefined;
-  };
-  const commit = git("rev-parse", "HEAD");
-  const status = git("status", "--porcelain", "--", ".");
+  const commit = git(folder, "rev-parse", "HEAD");
+  const status = git(folder, "status", "--porcelain", "--", ".");
   if (!commit || status === undefined) return undefined;
-  return { commit, branch: git("rev-parse", "--abbrev-ref", "HEAD") ?? "HEAD", dirty: status !== "" };
+  return { commit, branch: git(folder, "rev-parse", "--abbrev-ref", "HEAD") ?? "HEAD", dirty: status !== "" };
 }

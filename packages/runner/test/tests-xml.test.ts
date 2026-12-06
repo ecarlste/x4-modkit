@@ -103,6 +103,17 @@ describe("preflight on a test extension's tests.xml", () => {
     expect(result.code).toBe(2);
     expect(result.stderr).toContain(`X4_GAME_LOCK_BUDGET must be a duration such as 5min, not "five"`);
   });
+
+  test("refuses an X4_GAME_LOCK_BUDGET that isn't a duration as settings resolve, before joining the game lock's line", async () => {
+    await using s = await setup();
+    await mkdir(join(s.env.X4_PATH, "game.queue"));
+    await writeFile(join(s.env.X4_PATH, "game.queue", "000001"), "token=other\nwhat=run\n");
+
+    const result = runner(["run", "--tier", "fast"], { cwd: s.cwd.path, env: { ...s.env, X4_GAME_LOCK_BUDGET: "five", X4_GAME_LOCK_WAIT: "0" } });
+
+    expect(result.code).toBe(2);
+    expect(result.stderr).toBe(`x4-mod-runner: X4_GAME_LOCK_BUDGET must be a duration such as 5min, not "five"\n`);
+  });
 });
 
 describe("finding the test extension", () => {

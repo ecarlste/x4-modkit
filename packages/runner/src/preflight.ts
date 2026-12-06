@@ -3,12 +3,22 @@ import { join } from "node:path";
 import { DEPLOY_MANIFEST } from "./deploy.ts";
 import { planLaunch, probeSide, type ProcessSide } from "./process.ts";
 import type { RunnerSettings } from "./settings.ts";
-import { formatDuration, parseDuration } from "./duration.ts";
+import { formatDuration } from "./duration.ts";
 import { enabledInSource, findTestExtensions } from "./test-extension.ts";
-import { holdEstimate, killLimit, readTestsXml, TESTS_XML, tierTests, type TestPlan } from "./tests-xml.ts";
+import { holdEstimate, killLimit, readTestsXml, TESTS_XML, tierTests, type DeclaredTier, type TestPlan } from "./tests-xml.ts";
 
 /** What every hold budget warning ends with: the fix is the mod's own. */
 export const HOLD_BUDGET_FIX = "A tier is one launch and one hold: move slow tests out of it.";
+
+/** A hold budget warning: `lead` names the hold (`"the hold estimate, 6min, is"`), then the budget and the fix. */
+export function overBudget(lead: string, budget: number): string {
+  return `${lead} over the ${formatDuration(budget)} budget (X4_GAME_LOCK_BUDGET). ${HOLD_BUDGET_FIX}`;
+}
+
+/** What a tier's hold estimate is measured against: `" of the 5min budget"`, or none for a `hold="long"` tier. */
+export function againstBudget(tier: DeclaredTier, budget: number): string {
+  return tier.hold === "long" ? ` (hold="long": no budget)` : ` of the ${formatDuration(budget)} budget`;
+}
 
 /** A leftover deploy: a manifest a dead run never deleted. */
 export type LeftoverDeploy = { manifest: string; runId?: string };
@@ -29,8 +39,6 @@ export type PreflightResult = {
   testExtension?: FoundTestExtension;
   /** What a run could start with but the human should fix, each a sentence. */
   warnings: string[];
-  /** `X4_GAME_LOCK_BUDGET` in ms, when it is a duration. */
-  holdBudget?: number;
 };
 
 export type PreflightOptions = {
@@ -69,9 +77,6 @@ export function preflight(settings: RunnerSettings, options: PreflightOptions): 
 
   refusals.push(...runningX4(settings, side));
 
-  const holdBudget = parseBudget(settings.holdBudget);
-  if (holdBudget === undefined) refusals.push(`X4_GAME_LOCK_BUDGET must be a duration such as 5min, not ${JSON.stringify(settings.holdBudget)}`);
-
   const testExtension = checkTestExtension(options.cwd, refusals);
   const enabled = testExtension && enabledInSource(testExtension.folder);
   if (testExtension && enabled) {
@@ -80,17 +85,15 @@ export function preflight(settings: RunnerSettings, options: PreflightOptions): 
     );
   }
   const plan = testExtension?.plan;
-  if (plan && holdBudget !== undefined) {
+  if (plan) {
     for (const tier of plan.tiers) {
       const estimate = holdEstimate(plan, tier);
-      if (tier.hold === "long" || estimate <= holdBudget) continue;
-      warnings.push(
-        `tier ${tier.name}'s hold estimate, ${formatDuration(estimate)}, is over the ${formatDuration(holdBudget)} budget (X4_GAME_LOCK_BUDGET). ${HOLD_BUDGET_FIX}`,
-      );
+      if (tier.hold === "long" || estimate <= settings.holdBudget) continue;
+      warnings.push(overBudget(`tier ${tier.name}'s hold estimate, ${formatDuration(estimate)}, is`, settings.holdBudget));
     }
   }
 
-  return { settings, refusals, warnings, ...(holdBudget !== undefined && { holdBudget }), ...(testExtension && { testExtension }), ...gameVersion(settings.install), ...leftoverDeploy(settings.install), ...(side && { side }) };
+  return { settings, refusals, warnings, ...(testExtension && { testExtension }), ...gameVersion(settings.install), ...leftoverDeploy(settings.install), ...(side && { side }) };
 }
 
 /**
@@ -122,7 +125,7 @@ export function formatPreflight(result: PreflightResult): string {
         : "none",
     ],
     ["Test extension", result.testExtension?.folder ?? "none found"],
-    ...(result.testExtension?.plan ? tierRows(result.testExtension.plan, result.holdBudget) : []),
+    ...(result.testExtension?.plan ? tierRows(result.testExtension.plan, settings.holdBudget) : []),
   ];
   const width = Math.max(...rows.map(([label]) => label.length)) + 1;
   const lines = [
@@ -134,18 +137,12 @@ export function formatPreflight(result: PreflightResult): string {
 }
 
 /** One row a tier: its tests, kill limit, and hold estimate against the budget. */
-function tierRows(plan: TestPlan, budget: number | undefined): [string, string][] {
+function tierRows(plan: TestPlan, budget: number): [string, string][] {
   return plan.tiers.map((tier) => {
     const count = tierTests(plan, tier).length;
     const tests = `${count} test${count === 1 ? "" : "s"} on gamestart ${tier.gamestart}, timing ${tier.timing}`;
-    const against = tier.hold === "long" ? ` (hold="long": no budget)` : budget === undefined ? "" : ` of the ${formatDuration(budget)} budget`;
-    return [`Tier ${tier.name}`, `${tests}; kill limit ${formatDuration(killLimit(plan, tier))}, hold estimate ${formatDuration(holdEstimate(plan, tier))}${against}`];
+    return [`Tier ${tier.name}`, `${tests}; kill limit ${formatDuration(killLimit(plan, tier))}, hold estimate ${formatDuration(holdEstimate(plan, tier))}${againstBudget(tier, budget)}`];
   });
-}
-
-/** A duration such as `5min`, or a bare number of seconds as pirates' lock settings take. */
-function parseBudget(text: string): number | undefined {
-  return /^\d+$/.test(text) ? Number(text) * 1000 : parseDuration(text);
 }
 
 function checkTestExtension(cwd: string, refusals: string[]): FoundTestExtension | undefined {
