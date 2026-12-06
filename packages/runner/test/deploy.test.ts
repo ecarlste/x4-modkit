@@ -39,8 +39,21 @@ async function killedRun(s: Awaited<ReturnType<typeof setup>>) {
   await until(() => existsSync(join(s.profile, "debuglog.txt")), "the game to start");
   process.kill(run.pid, "SIGKILL");
   await run.done;
-  process.kill(game.started().pid, "SIGKILL");
+  killGame(game.started().pid);
   await until(() => !alive(game.started().pid), "the game to die");
+}
+
+/**
+ * SIGKILLs the killed run's game. On POSIX it outlives the runner, orphaned. On
+ * Windows it is usually gone already: libuv puts every child it spawns in a job
+ * object that kills them when the parent dies, so the game died with the runner.
+ */
+function killGame(pid: number) {
+  try {
+    process.kill(pid, "SIGKILL");
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code !== "ESRCH") throw error;
+  }
 }
 
 function alive(pid: number): boolean {
