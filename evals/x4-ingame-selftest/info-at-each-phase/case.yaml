@@ -1,0 +1,4 @@
+schema_version: "1.1"
+name: info-at-each-phase
+context:
+  scaffold_script: scaffold.sh
