@@ -1,7 +1,7 @@
 /**
  * Structural coverage (spec, Testing Decisions): no percentage, but a named
  * fixture case for every merge rule, op kind, op-outcome kind, id kind and
- * in-game experiment. A case is `"<file>.test.ts > <test title>"`; this test
+ * in-game experiment, and every finding subject kind. A case is `"<file>.test.ts > <test title>"`; this test
  * fails when a table row has no case, a case names a test that doesn't
  * exist, or a table lists a key the data no longer has.
  *
@@ -194,6 +194,26 @@ const EXPERIMENTS: Record<string, Case[]> = {
   "#35 S1": [S35, S35_TEXT],
 };
 
+/** Every finding subject kind, as published in the check report schema's open enum. */
+const GT = "judge-game-tests.test.ts";
+const SUBJECT_KIND_CASES: Record<string, Case[]> = {
+  op: [c("judge-outcomes.test.ts", "an unflagged miss in the top layer fails the check")],
+  lint: [c("diff-lint.test.ts", "relative if and conformance lints on one op both appear")],
+  log: [c("judge-log.test.ts", "error lines are unallowed unless a log entry matches; other levels are not judged")],
+  reference: [c("judge-references.test.ts", "a defined reference is no finding; a dangling one in the top layer fails")],
+  test: [
+    c(GT, "FAIL is unallowed; PASS and SKIP are info"),
+    c(GT, "an unknown result counts as FAIL: as the harness logs it, and in any other word the judge reads"),
+    c(GT, "a partial run's SKIP: not selected results are judged like any SKIP"),
+    c("check-game-tests.test.ts", "test results are not allowlistable: an allowlist entry matching a FAIL line allows nothing"),
+  ],
+  run: [
+    c(GT, "a test that started and never reported is unallowed, as are a missing run end and fewer results than announced"),
+    c(GT, "a log with no harness lines has no run start and no run end, and fails"),
+    c(GT, "run info and test info lines are reported as info and never judged, a late report included"),
+  ],
+};
+
 /** Experiments whose case is another experiment's (named in the case title instead). */
 const SUPERSEDED: Record<string, string> = { "#14 L3": "M1" };
 
@@ -256,6 +276,12 @@ describe("structural coverage", () => {
     const kinds = publishedOpenEnum("text-replace");
     expect(kinds).toContain("applied");
     expectCovered(OUTCOMES, kinds);
+  });
+
+  test("every finding subject kind has a named fixture case", () => {
+    const kinds = publishedOpenEnum("reference");
+    expect(kinds).toContain("test");
+    expectCovered(SUBJECT_KIND_CASES, kinds);
   });
 
   test("every id kind has a named fixture case", () => {
