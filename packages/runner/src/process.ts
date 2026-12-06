@@ -19,6 +19,12 @@ export type ProcessSide = {
   launch(args: string[], env?: Record<string, string | undefined>): ChildProcess;
   /** Kills a process by pid, forcibly. */
   kill(pid: number): void;
+  /**
+   * Kills a game this side launched, forcibly. On WSL the child is only the
+   * interop process, so it kills the X4 processes it sees: preflight refused
+   * any that ran before the launch.
+   */
+  stop(game: ChildProcess): void;
 };
 
 /** How `exe` would be launched on `host`, or why it can't be. */
@@ -71,6 +77,14 @@ function windowsSide(exe: string, host: PathHost): ProcessSide {
     kill(pid) {
       runWindows("taskkill", ["/PID", String(pid), "/T", "/F"], host);
     },
+    stop(game) {
+      if (host.kind === "windows") {
+        if (game.pid !== undefined) this.kill(game.pid);
+        return;
+      }
+      for (const p of this.running() ?? []) this.kill(p.pid);
+      game.kill("SIGKILL");
+    },
   };
 }
 
@@ -103,6 +117,9 @@ function posixSide(exe: string): ProcessSide {
       } catch {
         // Already gone.
       }
+    },
+    stop(game) {
+      if (game.pid !== undefined) this.kill(game.pid);
     },
   };
 }

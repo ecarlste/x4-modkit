@@ -19,6 +19,17 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
   `<param name value>`). `preflight` finds the repo's test extension, refuses an invalid `tests.xml` (exit 2),
   reports each tier's kill limit and hold estimate against `X4_GAME_LOCK_BUDGET` (default `5min`, over it only
   warns), and warns when the test extension's source `content.xml` is switched on.
+- `x4-mod-runner manual` makes a manual run: it takes the game lock, rewrites the test profile's `content.xml`
+  whole (the mod's layer stack on, every other extension off), forces `uisafemode` false in a `config.xml` an
+  earlier launch wrote, deploys the mod's working tree into the install's `extensions\`, launches with
+  `-skipintro -debug all -logfile debuglog.txt -scriptlogfiles -personalfolderid <id>`, waits for you to quit, and
+  removes the deploy inside the hold, also on SIGINT/SIGTERM (after killing the game). It leaves a run record in
+  `X4_RUN_ARCHIVE`, `<mod>/<run id>/`: the whole `debuglog.txt` and `summary.json`, whose schema it publishes as
+  `schemas/run-summary.schema.json` (run id from the log's clock, profile id, the mod's commit, branch and dirty
+  flag, the stack, game version, end reason, wall-clock start and end, `hold`, and the `log` check report). Exit
+  0 when the log check passes, 1 when it fails, 2 when the game wrote no log. `--json` prints the summary.
+- `x4-mod-runner attach <run-id> --result pass|fail [--note <text>]` writes your verdict on a manual run into its
+  record's summary as `humanResult`.
 - Plugin skill `/x4-modkit:x4-aiscripts`, which Claude loads when it writes or patches a file under
   `aiscripts/`: interrupt handler order, `shoot_at` only in visible attention, `abort_called_scripts resume`,
   `type="internal"` order params, turrets in burst damage, and patching 8.00's out-of-sight fighter combat.

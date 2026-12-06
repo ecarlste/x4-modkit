@@ -4,10 +4,10 @@
 // It reads its case script (a FakeGameScript as JSON) from the file named by X4_FAKE_GAME_SCRIPT,
 // then runs the script's steps in order. With no script it exits 0 at once. This file must stay
 // self-contained (node: imports only): it is type-stripped and bundled as is.
-import { appendFileSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { appendFileSync, existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
-import type { FakeGameScript } from "./script.ts";
+import type { FakeGameScript, FakeGameStart } from "./script.ts";
 
 const args = process.argv.slice(2);
 const scriptPath = process.env.X4_FAKE_GAME_SCRIPT;
@@ -25,7 +25,24 @@ const logPath =
     ? join(script.profileRoot, arg("-personalfolderid") ?? "", arg("-logfile") ?? "debuglog.txt")
     : undefined;
 
-if (script.started) writeFileSync(script.started, JSON.stringify({ args, pid: process.pid }));
+// Like X4 on a profile's first launch: write a config.xml when there is none.
+if (script.config !== undefined && script.profileRoot !== undefined) {
+  const config = join(script.profileRoot, arg("-personalfolderid") ?? "", "config.xml");
+  if (!existsSync(config)) {
+    mkdirSync(join(config, ".."), { recursive: true });
+    writeFileSync(config, script.config);
+  }
+}
+
+if (script.started) {
+  const snapshot: FakeGameStart["snapshot"] = {};
+  for (const [name, path] of Object.entries(script.snapshot ?? {})) {
+    if (!existsSync(path)) snapshot[name] = null;
+    else snapshot[name] = statSync(path).isDirectory() ? readdirSync(path).sort() : readFileSync(path, "utf8");
+  }
+  const start: FakeGameStart = { args, pid: process.pid, token: process.env.X4_GAME_LOCK_TOKEN, snapshot };
+  writeFileSync(script.started, JSON.stringify(start));
+}
 
 for (const step of script.steps) {
   if ("log" in step) {
