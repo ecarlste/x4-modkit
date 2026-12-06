@@ -1,8 +1,8 @@
-import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync, rmSync, statSync } from "node:fs";
 import { mkdir, writeFile } from "node:fs/promises";
 import { join, relative } from "node:path";
 import { describe, expect, test } from "vitest";
-import { runner, startRunner, until } from "./helpers.ts";
+import { runner, startGame, startRunner, until } from "./helpers.ts";
 import { LOG_HEADER, readSummary, setup } from "./run-setup.ts";
 
 /** Every file under `folder`, by its relative path, as bytes (base64). */
@@ -95,5 +95,69 @@ describe("deploy", () => {
       restored: [s.deployed],
       leftAlone: [],
     });
+  });
+
+});
+
+describe("clean", () => {
+  test("undoes a killed run's leftover deploy without a run, and says what it did", async () => {
+    await using s = await setup();
+    await playthroughCopy(s.deployed);
+    const before = tree(s.deployed);
+    await killedRun(s);
+
+    const result = runner(["clean"], { cwd: s.cwd.path, env: { ...s.env, X4_GAME_LOCK_STALE: "0.6" } });
+
+    expect(result.stderr).not.toContain("x4-mod-runner:");
+    expect(result.code).toBe(0);
+    expect(tree(s.deployed)).toEqual(before);
+    expect(existsSync(join(s.install.path, "x4modkit.deploy.json"))).toBe(false);
+    expect(existsSync(join(s.install.path, "x4modkit.stash"))).toBe(false);
+    expect(result.stdout).toContain("Undid a leftover deploy");
+    expect(result.stdout).toContain(`Removed ${s.deployed}`);
+    expect(result.stdout).toContain(`Restored ${s.deployed}`);
+    expect(existsSync(join(s.install.path, "game.lock"))).toBe(false);
+  });
+
+  test("with no leftover deploy, says so and exits 0", async () => {
+    await using s = await setup();
+
+    const result = runner(["clean"], { cwd: s.cwd.path, env: s.env });
+
+    expect(result.code).toBe(0);
+    expect(result.stdout).toContain("No leftover deploy");
+  });
+
+  test("leaves alone, and reports, a folder the manifest lists that doesn't carry the run's marker", async () => {
+    await using s = await setup();
+    await playthroughCopy(s.deployed);
+    await killedRun(s);
+    // Someone put their own copy where the killed run's deploy was.
+    rmSync(s.deployed, { recursive: true });
+    await mkdir(s.deployed);
+    await writeFile(join(s.deployed, "content.xml"), "mine");
+    const mine = tree(s.deployed);
+
+    const result = runner(["clean"], { cwd: s.cwd.path, env: { ...s.env, X4_GAME_LOCK_STALE: "0.6" } });
+
+    expect(result.code).toBe(0);
+    expect(tree(s.deployed)).toEqual(mine);
+    expect(result.stdout).toContain(`Left alone: ${s.deployed} is listed in the manifest but carries no .x4modkit-deploy marker`);
+    expect(result.stdout).toContain(`can't go back to ${s.deployed}`);
+    const [stashed] = readdirSync(join(s.install.path, "x4modkit.stash"));
+    expect(readFileSync(join(s.install.path, "x4modkit.stash", stashed!, "mymod", "md", "mymod.xml"), "utf8")).toBe("<mdscript name=\"MyMod\" old=\"1\"/>\n");
+  });
+
+  test("refuses, exit 2, while X4 runs: it may be the dead run's game, still using the deploy", async () => {
+    await using s = await setup();
+    await killedRun(s);
+    await using game = await startGame(join(s.install.path, "X4_nonsteam.exe"), s.cwd.path);
+
+    const result = runner(["clean"], { cwd: s.cwd.path, env: { ...s.env, X4_GAME_LOCK_STALE: "0.6" } });
+
+    expect(result.code).toBe(2);
+    expect(result.stderr).toContain(`X4 is running: `);
+    expect(result.stderr).toContain(`(pid ${game.pid})`);
+    expect(existsSync(join(s.install.path, "x4modkit.deploy.json"))).toBe(true);
   });
 });

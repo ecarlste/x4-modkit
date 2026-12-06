@@ -1,8 +1,8 @@
 import { parseArgs } from "node:util";
 import { CouldNotRun, EXIT } from "./exit-codes.ts";
 import { describeGameLock, takeGameLock } from "./game-lock.ts";
-import { manualRun } from "./manual.ts";
-import { formatPreflight, preflight } from "./preflight.ts";
+import { manualRun, undoLeftoverDeploy } from "./manual.ts";
+import { formatPreflight, preflight, runningX4 } from "./preflight.ts";
 import { attachHumanResult } from "./run-record.ts";
 import { resolveRunArchive, resolveSettings } from "./settings.ts";
 
@@ -22,6 +22,7 @@ Commands:
               when you quit, clean up, check the log and leave a run record. --json prints the record's summary.
   attach <run-id> --result pass|fail [--note <text>]
               Write your verdict on a manual run into its run record's summary.
+  clean       Take the game lock and undo a leftover deploy a dead run left in the install, saying what it did.
   lock        Show who holds the game lock and who is waiting in line.
 
 Exit codes: 0 passed, 1 tests or the log failed, 2 couldn't run.`;
@@ -66,6 +67,18 @@ export async function main(argv: string[], io: CliIo): Promise<number> {
       const archive = resolveRunArchive(io.cwd, { env: io.env });
       const folder = attachHumanResult(archive, runId, { result: values.result, ...(values.note !== undefined && { note: values.note }) });
       io.out(`Attached ${values.result} to the run record ${folder}`);
+      return EXIT.passed;
+    }
+    if (command === "clean") {
+      parseArgs({ args: rest, options: {}, strict: true });
+      const settings = resolveSettings(io.cwd, { env: io.env });
+      await using _lock = await takeGameLock(settings.install, { what: "clean", settings: settings.lock, env: io.env, cwd: io.cwd, log: io.err });
+      const running = runningX4(settings);
+      if (running.length) {
+        io.err(["Can't clean up while X4 runs:", ...running.map((r) => `  - ${r}`)].join("\n"));
+        return EXIT.couldNotRun;
+      }
+      if (!undoLeftoverDeploy(settings.install, io.out)) io.out(`No leftover deploy in ${settings.install}.`);
       return EXIT.passed;
     }
     if (command === "lock") {
