@@ -6,7 +6,7 @@ import { describe, expect, test } from "vitest";
 import { fromJSONSchema } from "zod";
 import { contentXml, fakeInstall, layer } from "x4-modkit/testing";
 import type { FakeGameScript, FakeGameStart } from "./fake-game/script.ts";
-import { addFakeGame, repo, runner, writeScript } from "./helpers.ts";
+import { addFakeGame, repo, runner, startRunner, until, writeScript } from "./helpers.ts";
 
 /** The first line X4 writes to a debug log: the run id comes from its clock. */
 const LOG_HEADER = "Logfile started, time Sat Dec  5 14:03:22 2026";
@@ -192,5 +192,117 @@ describe("manual", () => {
     expect(readdirSync(join(s.archive, "mymod"))).toEqual(["20261205-140322", "20261205-140322-2"]);
     expect(readSummary(join(s.archive, "mymod", "20261205-140322-2")).runId).toBe("20261205-140322-2");
     expect(readSummary(join(s.archive, "mymod", "20261205-140322")).repo).toBeUndefined();
+  });
+
+  test("records its hold and never warns about the hold budget", async () => {
+    await using s = await setup();
+    const game = await s.script({ steps: [{ log: LOG_HEADER }, { log: "[General] 0.00 started" }, { wait: 300 }] });
+
+    const result = runner(["manual"], { cwd: s.cwd.path, env: { ...s.env, X4_GAME_LOCK_BUDGET: "1ms", X4_FAKE_GAME_SCRIPT: game.path } });
+
+    expect(result.code).toBe(0);
+    expect(result.stderr + result.stdout).not.toMatch(/budget/i);
+    expect(readSummary(join(s.archive, "mymod", "20261205-140322")).hold).toBeGreaterThanOrEqual(300);
+  });
+
+  test("keeps the game lock's heartbeat going through a long hold, and hands its token down to the game", async () => {
+    await using s = await setup();
+    const lock = join(s.install.path, "game.lock");
+    const game = await s.script({ steps: [{ log: LOG_HEADER }, { log: "[General] 0.00 started" }, { wait: 1500 }] });
+    const beat = () => /^heartbeat=(\d+) /m.exec(readFileSync(lock, "utf8"))?.[1];
+
+    const run = startRunner(["manual"], { cwd: s.cwd.path, env: { ...s.env, X4_GAME_LOCK_STALE: "0.6", X4_FAKE_GAME_SCRIPT: game.path } });
+    await until(() => existsSync(join(s.profile, "debuglog.txt")), "the game's log");
+    const first = Number(beat());
+    const later = await until(() => Number(beat()) >= first + 3 && Number(beat()), "three more heartbeats", 1200);
+    const token = /^token=(.*)$/m.exec(readFileSync(lock, "utf8"))?.[1];
+    const result = await run.done;
+
+    expect(later).toBeGreaterThanOrEqual(first + 3);
+    expect(result.code).toBe(0);
+    expect(game.started().token).toBe(token);
+    expect(existsSync(lock)).toBe(false);
+  });
+
+  test.skipIf(process.platform === "win32").each(["SIGINT", "SIGTERM"] as const)(
+    "on %s kills the game, removes the deploy, keeps the record, then lets the lock go and ends by the signal",
+    async (signal) => {
+      await using s = await setup();
+      const game = await s.script({ steps: [{ log: LOG_HEADER }, { log: "[General] 0.00 started" }, { hang: true }] });
+
+      const run = startRunner(["manual"], { cwd: s.cwd.path, env: { ...s.env, X4_FAKE_GAME_SCRIPT: game.path } });
+      await until(() => existsSync(join(s.profile, "debuglog.txt")), "the game to start");
+      process.kill(run.pid, signal);
+      const result = await run.done;
+
+      expect(result.code).toBeNull();
+      expect(() => process.kill(game.started().pid, 0)).toThrow();
+      expect(existsSync(s.deployed)).toBe(false);
+      expect(existsSync(join(s.install.path, "game.lock"))).toBe(false);
+      expect(readSummary(join(s.archive, "mymod", "20261205-140322")).endReason).toBe("interrupted");
+      expect(result.stderr).toContain(`Got ${signal}`);
+    },
+  );
+
+  test("--json prints the run record's summary", async () => {
+    await using s = await setup();
+    const game = await s.script();
+
+    const result = runner(["manual", "--json"], { cwd: s.cwd.path, env: { ...s.env, X4_FAKE_GAME_SCRIPT: game.path } });
+
+    expect(result.code).toBe(0);
+    expect(JSON.parse(result.stdout)).toEqual(readSummary(join(s.archive, "mymod", "20261205-140322")));
+  });
+
+  test("a game that writes no log ends as launch-failed with the Steam hint, exit 2, and still leaves a record", async () => {
+    await using s = await setup();
+    const game = await s.script({ steps: [] });
+
+    const result = runner(["manual"], { cwd: s.cwd.path, env: { ...s.env, X4_FAKE_GAME_SCRIPT: game.path } });
+
+    expect(result.code).toBe(2);
+    expect(result.stdout).toContain("hands the launch to Steam");
+    const [runId] = readdirSync(join(s.archive, "mymod"));
+    const summary = readSummary(join(s.archive, "mymod", runId!));
+    expect(summary).toMatchObject({ endReason: "launch-failed", checks: { log: { status: "not-checked" } } });
+    expect(existsSync(s.deployed)).toBe(false);
+  });
+});
+
+describe("attach", () => {
+  test("writes humanResult, with an optional note, into the record's summary", async () => {
+    await using s = await setup();
+    const game = await s.script();
+    expect(runner(["manual"], { cwd: s.cwd.path, env: { ...s.env, X4_FAKE_GAME_SCRIPT: game.path } }).code).toBe(0);
+    const record = join(s.archive, "mymod", "20261205-140322");
+
+    const failed = runner(["attach", "20261205-140322", "--result", "fail", "--note", "the menu opened twice"], { cwd: s.cwd.path, env: s.env });
+
+    expect(failed.code).toBe(0);
+    expect(failed.stdout).toContain(record);
+    expect(readSummary(record).humanResult).toMatchObject({ result: "fail", note: "the menu opened twice" });
+
+    const passed = runner(["attach", "20261205-140322", "--result", "pass"], { cwd: s.cwd.path, env: { X4_RUN_ARCHIVE: s.archive } });
+
+    expect(passed.code).toBe(0);
+    const summary = readSummary(record);
+    expect(summary.humanResult).toEqual({ result: "pass", at: expect.any(String) });
+    expect(summary.endReason).toBe("normal");
+  });
+
+  test.each([
+    [["attach", "20990101-000000", "--result", "pass"], "No run record 20990101-000000"],
+    [["attach", "20261205-140322", "--result", "maybe"], "--result takes pass or fail"],
+    [["attach", "20261205-140322"], "--result takes pass or fail"],
+    [["attach"], "attach needs a run id"],
+  ])("refuses %j with exit 2", async (args, message) => {
+    await using s = await setup();
+    await mkdir(join(s.archive, "mymod", "20261205-140322"), { recursive: true });
+    await writeFile(join(s.archive, "mymod", "20261205-140322", "summary.json"), "{}");
+
+    const result = runner(args, { cwd: s.cwd.path, env: { X4_RUN_ARCHIVE: s.archive } });
+
+    expect(result.code).toBe(2);
+    expect(result.stderr).toContain(message);
   });
 });
