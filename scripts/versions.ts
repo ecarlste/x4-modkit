@@ -9,6 +9,7 @@ type Json = Record<string, any>;
 type JsonPlace = {
   file: string;
   what: string;
+  text?: false;
   get: (json: Json) => unknown;
   set: (json: Json, version: string) => void;
   /** The value this place holds for a version. */
@@ -113,7 +114,7 @@ export const VERSION_PLACES: Place[] = [
 
 const readText = (root: string, file: string) => readFileSync(join(root, file), "utf8");
 const read = (root: string, file: string) => JSON.parse(readText(root, file)) as Json;
-const isText = (p: Place): p is TextPlace => "text" in p;
+const isText = (p: Place): p is TextPlace => p.text === true;
 
 /** Each place whose value doesn't match `version`, as "file what: value". */
 export function versionMismatches(root: string, version: string): string[] {
