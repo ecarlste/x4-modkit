@@ -146,4 +146,11 @@ export {
   type LogCheckReport,
   type LogSummary,
 } from "./check-log.ts";
-export { inGameRunPassed, judgeGameTests, type InGameRunReports, type JudgeGameTestsOptions } from "./check-game-tests.ts";
+export {
+  checkGameTests,
+  inGameRunPassed,
+  judgeGameTests,
+  type CheckGameTestsOptions,
+  type InGameRunReports,
+  type JudgeGameTestsOptions,
+} from "./check-game-tests.ts";

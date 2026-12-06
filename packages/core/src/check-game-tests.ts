@@ -1,6 +1,10 @@
-import type { LogLine } from "./log.ts";
+import type { LogCheckReport } from "./check-log.ts";
+import { requireConfigKey, resolveConfig, type ResolveConfigOptions } from "./config.ts";
+import { isModkitError } from "./errors.ts";
+import { readLog, type LogLine } from "./log.ts";
 import {
   buildReport,
+  notCheckedReport,
   FindingSet,
   type CheckReport,
   type FindingSubject,
@@ -108,6 +112,31 @@ export function judgeGameTests(lines: LogLine[], options: JudgeGameTestsOptions)
     runProblem("missing-results", `${reported.size} of ${runStart.tests} announced test results`, runStart.line);
   }
   return buildReport({ check: "game-tests", runs: [{ id: "default", order: [] }], findings: findings.list() });
+}
+
+export type CheckGameTestsOptions = ResolveConfigOptions &
+  JudgeGameTestsOptions & {
+    /** The folder config is resolved from. */
+    cwd: string;
+    /** The debug log of one in-game run. Default `X4_LOG`; never guessed. */
+    path?: string;
+  };
+
+/**
+ * The game-tests check: reads the debug log (`path`, else `X4_LOG`) and
+ * judges its harness lines ({@link judgeGameTests}). It reads no allowlist:
+ * test results are not allowlistable. Never throws an expected failure: a
+ * `ModkitError` (missing config, unreadable log) becomes `not-checked`.
+ */
+export async function checkGameTests(options: CheckGameTestsOptions): Promise<LogCheckReport> {
+  try {
+    const path = options.path ?? requireConfigKey(resolveConfig(options.cwd, options), "X4_LOG");
+    const read = await readLog(path);
+    return { ...judgeGameTests(read.lines, options), log: { path, header: read.header } };
+  } catch (error) {
+    if (isModkitError(error)) return notCheckedReport("game-tests", error);
+    throw error;
+  }
 }
 
 /** An in-game run's two check reports, and whether it ran a hand-picked selection of a test tier's game tests. */
