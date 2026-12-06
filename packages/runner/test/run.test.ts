@@ -5,6 +5,7 @@ import { SaxesParser } from "saxes";
 import { describe, expect, test } from "vitest";
 import { contentXml } from "x4-modkit/testing";
 import { runner } from "./helpers.ts";
+import type { FakeGameStep } from "./fake-game/script.ts";
 import { LOG_HEADER, readSummary, setup } from "./run-setup.ts";
 
 const MARKER = "[mymod-test]";
@@ -145,6 +146,45 @@ describe("run --tier", () => {
     expect(Date.parse(summary.ended) - Date.parse(summary.started)).toBeGreaterThanOrEqual(1500);
     expect(existsSync(s.harnessFolder)).toBe(false);
     expect(existsSync(join(s.install.path, "game.lock"))).toBe(false);
+  });
+
+  /** Runs `fast` with these steps after the log's header and fast timings; returns the result and the record's summary. */
+  async function endedRun(s: Awaited<ReturnType<typeof runSetup>>, steps: FakeGameStep[], timings: object = {}) {
+    const game = await s.script({ steps: [{ log: LOG_HEADER }, ...steps] });
+    const env = { ...s.env, X4_FAKE_GAME_SCRIPT: game.path, X4_MOD_RUNNER_TIMINGS: JSON.stringify({ poll: 50, killLimit: 8000, ...timings }) };
+    const result = runner(["run", "--tier", "fast"], { cwd: s.cwd.path, env });
+    const [runId] = readdirSync(join(s.archive, "mymod"));
+    return { game, result, summary: readSummary(join(s.archive, "mymod", runId!)) };
+  }
+
+  /** Asserts the run's deploy is gone and its lock let go, and the game is no longer running. */
+  function expectCleanedUp(s: Awaited<ReturnType<typeof runSetup>>, pid?: number) {
+    if (pid !== undefined) expect(() => process.kill(pid, 0)).toThrow();
+    expect(existsSync(s.deployed)).toBe(false);
+    expect(existsSync(s.harnessFolder)).toBe(false);
+    expect(existsSync(join(s.install.path, "game.lock"))).toBe(false);
+  }
+
+  test.each([
+    ["player-died", "[General] 50.00 Game Over - Player has died"],
+    ["restarted", "[Init   ] 50.00 Starting new game using gamestart 'mymod_test_start' in 8.00 (590967)"],
+  ])("ends %s and kills the game, exit 1, with no hint", async (endReason, line) => {
+    await using s = await runSetup();
+    const steps = [
+      { log: "[Init   ] 0.00 Starting new game using gamestart 'mymod_test_start' in 8.00 (590967)" },
+      { log: harness(40, "run start: 2 tests") },
+      { log: harness(41, "test board filled: start") },
+      { log: line },
+      { hang: true as const },
+    ];
+
+    const { game, result, summary } = await endedRun(s, steps);
+
+    expect(result.code).toBe(1);
+    expect(summary.endReason).toBe(endReason);
+    expect(summary.hint).toBeUndefined();
+    expect(result.stdout).toContain(`End reason: ${endReason}\n`);
+    expectCleanedUp(s, game.started().pid);
   });
 
   test("generates the run parameters and the gamestart line into the deployed harness only: well-formed, with no comments", async () => {

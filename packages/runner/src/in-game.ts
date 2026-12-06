@@ -110,7 +110,7 @@ async function inGameRun(settings: RunnerSettings, options: InGameRunOptions, ti
           interrupts,
           log,
           timings: times,
-          ...(tier && { watch: { marker: tier.plan.marker, killLimit: times.killLimit ?? killLimit(tier.plan, tier.tier) } }),
+          ...(tier && { watch: { marker: tier.plan.marker, killLimit: times.killLimit ?? killLimit(tier.plan, tier.tier), gamestart: tier.tier.gamestart } }),
         });
         run = { ...launched, record: startRunRecord(settings.runArchive, stack.top, launched.runId, join(profile, DEBUG_LOG)) };
         if (tier) run.tier = tier;

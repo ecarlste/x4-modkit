@@ -48,6 +48,8 @@ export type Watch = {
   marker: string;
   /** Past this many ms from the launch the game is killed and the run ends as `timeout`. */
   killLimit: number;
+  /** The tier's gamestart: a second game started with it means the player died and X4 restarted. */
+  gamestart: string;
 };
 
 /** A launch that ended. */
@@ -93,7 +95,8 @@ export async function launchAndWait(options: LaunchOptions): Promise<Launched> {
       ? `Launched ${settings.exe} in test profile ${settings.profileId}; the harness runs the tests and quits the game.`
       : `Launched ${settings.exe} in test profile ${settings.profileId}. Play, then quit the game when you're done.`,
   );
-  const lines = watch && new MarkedLines(logPath, watch.marker);
+  const lines = watch && new LogLines(logPath);
+  let gamesStarted = 0;
   let runEndAt: number | undefined;
   let stopped: EndReason | undefined;
   const stop = async (reason: EndReason) => {
@@ -103,11 +106,24 @@ export async function launchAndWait(options: LaunchOptions): Promise<Launched> {
   };
   for (;;) {
     const gone = done;
-    for (const text of lines?.read() ?? []) {
-      log(`  ${text}`);
-      if (/^run end\b/.test(text)) runEndAt ??= Date.now();
+    let ended: EndReason | undefined;
+    for (const line of lines?.read() ?? []) {
+      const text = markedText(line, watch!.marker);
+      if (text !== undefined) {
+        log(`  ${text}`);
+        if (/^run end\b/.test(text)) runEndAt ??= Date.now();
+      } else if (runEndAt === undefined && line.includes("Player has died")) {
+        ended ??= "player-died";
+      } else if (runEndAt === undefined && line.includes(`Starting new game using gamestart '${watch!.gamestart}'`) && ++gamesStarted > 1) {
+        ended ??= "restarted";
+      }
     }
     if (gone) break;
+    if (ended) {
+      log(ended === "player-died" ? "The player died before the run's end: killed the game." : "The game restarted before the run's end: killed it.");
+      await stop(ended);
+      break;
+    }
     const elapsed = Date.now() - started.getTime();
     if (!existsSync(logPath) && elapsed > launchLog) {
       await stop("launch-failed");
@@ -144,19 +160,17 @@ export async function launchAndWait(options: LaunchOptions): Promise<Launched> {
 }
 
 /**
- * Reads a growing debug log's new complete lines that carry the marker, as the
- * grammar text after it. Only lines X4 starts (`[<channel>] <time> …`) count, so
- * a script error's `* Expression:` line quoting the grammar is never read as it.
+ * Reads a growing debug log's new complete lines, only those X4 starts
+ * (`[<channel>] <time> …`), so a script error's `* Expression:` line quoting
+ * one is never read as it.
  */
-class MarkedLines {
+class LogLines {
   #offset = 0;
   #partial = "";
   readonly #decoder = new StringDecoder("utf8");
   readonly #path: string;
-  readonly #marker: string;
-  constructor(path: string, marker: string) {
+  constructor(path: string) {
     this.#path = path;
-    this.#marker = marker;
   }
 
   read(): string[] {
@@ -178,12 +192,14 @@ class MarkedLines {
     const text = this.#partial + this.#decoder.write(buffer);
     const all = text.split(/\r?\n/);
     this.#partial = all.pop()!;
-    return all.flatMap((line) => {
-      const at = line.indexOf(this.#marker);
-      if (at < 0 || !/^\[[^\]]+\] /.test(line)) return [];
-      return [line.slice(at + this.#marker.length).replace(/^[\s:]+/, "").trimEnd()];
-    });
+    return all.filter((line) => /^\[[^\]]+\] /.test(line));
   }
+}
+
+/** The harness grammar text after the marker in a log line, or `undefined` when the line doesn't carry it. */
+function markedText(line: string, marker: string): string | undefined {
+  const at = line.indexOf(marker);
+  return at < 0 ? undefined : line.slice(at + marker.length).replace(/^[\s:]+/, "").trimEnd();
 }
 
 /** Resolves when the game exits, or couldn't start. */
