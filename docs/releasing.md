@@ -61,14 +61,14 @@ git push --atomic origin main vX.Y.Z
 
 `npm run release` (`scripts/release.ts`):
 1. Works out the bump from `## Unreleased`: `### Breaking` gives major, `### Added` gives minor, anything else gives patch.
-2. Sets every version to the new one: the three package versions, mcp's and the runner's exact dependency on core, the workspace entries in `package-lock.json`, the plugin manifest's version, the `x4-mod-mcp@X.Y.Z` pin in `plugin/.mcp.json`, and the marketplace entry's `version` and `source.ref`.
+2. Sets every version to the new one: the three package versions, mcp's and the runner's exact dependency on core, the workspace entries in `package-lock.json`, the plugin manifest's version, the `x4-mod-mcp@X.Y.Z` pin in `plugin/.mcp.json`, every `x4-mod-runner@X.Y.Z` pin in the game-test runner subagent's prompt (`plugin/agents/game-test-runner.md`), and the marketplace entry's `version` and `source.ref`.
 3. Renames `## Unreleased` to `## [X.Y.Z] - date` and opens a fresh `## Unreleased` above it.
 4. Commits `Release vX.Y.Z` and creates an annotated tag.
 
 **The first release** (when no `vX.Y.Z` tag exists yet) ships the version already in the files, `1.0.0`, without a bump.
 
 On the tag, `.github/workflows/release.yml`:
-1. Checks that every version, pin and ref agrees with the tag (`node scripts/release.ts verify vX.Y.Z`), and that the tag is on `main`.
+1. Checks that every version, pin (the MCP server's and the runner subagent's) and ref agrees with the tag (`node scripts/release.ts verify vX.Y.Z`), and that the tag is on `main`.
 2. Re-runs both gate layers against the previous release tag, and refuses a bump smaller than the changes need.
 3. Runs typecheck and tests on Ubuntu and Windows.
 4. Publishes `x4-modkit`, then `x4-mod-mcp` and `x4-mod-runner`, through npm trusted publishing (OIDC) with provenance. Each publish is skipped when npm already has that version, so re-running a failed workflow completes a partial release.

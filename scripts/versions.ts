@@ -1,11 +1,12 @@
 // Every place the release version lives. `npm run release` sets them all;
 // release.yml and a test check they agree (ADR 0002: lockstep versions).
+// Most live in JSON files; a text place is a pin written in prose, such as an agent prompt's.
 import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
 type Json = Record<string, any>;
 
-type Place = {
+type JsonPlace = {
   file: string;
   what: string;
   get: (json: Json) => unknown;
@@ -13,6 +14,33 @@ type Place = {
   /** The value this place holds for a version. */
   expect: (version: string) => string;
 };
+
+type TextPlace = {
+  file: string;
+  what: string;
+  text: true;
+  get: (text: string) => unknown;
+  set: (text: string, version: string) => string;
+  expect: (version: string) => string;
+};
+
+type Place = JsonPlace | TextPlace;
+
+/** Every `<pkg>@<version>` in a text file, which must all name the release: one pin, however often the text repeats it. */
+function textPin(file: string, pkg: string): TextPlace {
+  const pin = new RegExp(`${pkg}@\\d+\\.\\d+\\.\\d+(?:-[0-9A-Za-z.-]+)?`, "g");
+  return {
+    file,
+    what: "runner pin",
+    text: true,
+    get: (text) => {
+      const pins = [...new Set(text.match(pin) ?? [])];
+      return pins.length === 1 ? pins[0] : pins.length ? pins.join(", ") : "none";
+    },
+    set: (text, v) => text.replace(pin, `${pkg}@${v}`),
+    expect: (v) => `${pkg}@${v}`,
+  };
+}
 
 const plain = (v: string) => v;
 const pluginEntry = (json: Json) => (json.plugins as Json[]).find((p) => p.name === "x4-modkit")!;
@@ -65,6 +93,8 @@ export const VERSION_PLACES: Place[] = [
     },
     expect: (v) => `x4-mod-mcp@${v}`,
   },
+  // The game-test runner subagent calls `npx -y x4-mod-runner@<version>`, pinned like the MCP server.
+  textPin("plugin/agents/game-test-runner.md", "x4-mod-runner"),
   {
     file: ".claude-plugin/marketplace.json",
     what: "x4-modkit version",
@@ -81,22 +111,29 @@ export const VERSION_PLACES: Place[] = [
   },
 ];
 
-const read = (root: string, file: string) => JSON.parse(readFileSync(join(root, file), "utf8")) as Json;
+const readText = (root: string, file: string) => readFileSync(join(root, file), "utf8");
+const read = (root: string, file: string) => JSON.parse(readText(root, file)) as Json;
+const isText = (p: Place): p is TextPlace => "text" in p;
 
 /** Each place whose value doesn't match `version`, as "file what: value". */
 export function versionMismatches(root: string, version: string): string[] {
   return VERSION_PLACES.flatMap((p) => {
-    const value = p.get(read(root, p.file));
+    const value = isText(p) ? p.get(readText(root, p.file)) : p.get(read(root, p.file));
     return value === p.expect(version) ? [] : [`${p.file} ${p.what}: ${String(value)} (expected ${p.expect(version)})`];
   });
 }
 
-/** Sets every place to `version`, rewriting each file once (2-space JSON, trailing newline). */
+/** Sets every place to `version`, rewriting each file once (JSON as 2-space JSON with a trailing newline, text as it was). */
 export function setVersions(root: string, version: string): string[] {
   const files = [...new Set(VERSION_PLACES.map((p) => p.file))];
   for (const file of files) {
+    const places = VERSION_PLACES.filter((p) => p.file === file);
+    if (places.every(isText)) {
+      writeFileSync(join(root, file), places.reduce((text, p) => p.set(text, version), readText(root, file)));
+      continue;
+    }
     const json = read(root, file);
-    for (const p of VERSION_PLACES) if (p.file === file) p.set(json, version);
+    for (const p of places) if (!isText(p)) p.set(json, version);
     writeFileSync(join(root, file), `${JSON.stringify(json, null, 2)}\n`);
   }
   return files;
