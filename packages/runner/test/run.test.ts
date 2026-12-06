@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { describe, expect, test } from "vitest";
 import { contentXml } from "x4-modkit/testing";
 import { runner } from "./helpers.ts";
-import { readSummary, setup } from "./run-setup.ts";
+import { LOG_HEADER, readSummary, setup } from "./run-setup.ts";
 
 const MARKER = "[mymod-test]";
 
@@ -96,5 +96,21 @@ describe("run --tier", () => {
 
     expect(result.code).toBe(1);
     expect(readSummary(join(s.archive, "mymod", "20261205-140322")).checks).toMatchObject({ log: { status: "fail" }, gameTests: { status: "pass" } });
+  });
+
+  test("a game that hangs past the kill limit is killed, ends timeout and exits 1", async () => {
+    await using s = await runSetup();
+    const game = await s.script({ steps: [{ log: LOG_HEADER }, { log: harness(40, "run start: 2 tests") }, { log: harness(41, "test board filled: start") }, { hang: true }] });
+    const env = { ...s.env, X4_FAKE_GAME_SCRIPT: game.path, X4_MOD_RUNNER_TIMINGS: JSON.stringify({ poll: 50, killLimit: 1500 }) };
+
+    const result = runner(["run", "--tier", "fast"], { cwd: s.cwd.path, env });
+
+    expect(result.code).toBe(1);
+    expect(() => process.kill(game.started().pid, 0)).toThrow();
+    const summary = readSummary(join(s.archive, "mymod", "20261205-140322"));
+    expect(summary).toMatchObject({ endReason: "timeout", checks: { gameTests: { status: "fail" } } });
+    expect(Date.parse(summary.ended) - Date.parse(summary.started)).toBeGreaterThanOrEqual(1500);
+    expect(existsSync(s.harnessFolder)).toBe(false);
+    expect(existsSync(join(s.install.path, "game.lock"))).toBe(false);
   });
 });
