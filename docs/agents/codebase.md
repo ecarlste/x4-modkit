@@ -43,3 +43,11 @@ Each tool is `packages/mcp/src/tools/<name>.ts` exporting `register…Tool(serve
 - `check-tool.ts`: `checkInput`, `judgedRunsInput`, `checkOptions`, `pageReport`, `pagedReportSchema`.
 - `open-enum.ts`: `idKind`, `opOutcomeKind`, built on `openEnum` from `x4-modkit/zod`.
 - Every path argument goes through `context.nativePath`.
+
+## Plugin skills, agents and evals
+
+Skills are `plugin/skills/<name>/SKILL.md`, agents `plugin/agents/<name>.md`, and eval cases `evals/<skill-or-agent>/<case>/` (never shipped). `scripts/plugin/read.ts` reads them as data; `scripts/plugin/lint.ts` is the structural lint, run by `scripts/test/plugin-lint.test.ts`, which also lints the repo's own files.
+
+- **Rules:** every bullet under a skill's `## Rules` heading starts with its id, `` - `slug`: Imperative, because reason. ``; add ` (ungraded)` after the id for a rule no offline case can grade. It is cited as `<skill>/<slug>`.
+- **Cases:** `prompt.md` frontmatter carries `plugins: ["../../../plugin"]` (the suite sits outside the plugin), one `source:` tag and a `rule:<skill>/<slug>` tag per rule it exercises. Every graded rule needs a case. Check a suite loads, for free, with `claude plugin eval --trust-plugin --no-publish --case none .` from the repo root.
+- **Contract:** `contract/plugin.json` snapshots the plugin's names (`pluginSnapshot`); a new skill or agent needs `npm run contract:update`.
