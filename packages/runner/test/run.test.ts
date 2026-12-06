@@ -512,7 +512,7 @@ describe("run --junit", () => {
 });
 
 describe("run --markdown", () => {
-  test("shows the verdict, the end reason, the failed tests with their details and the unallowed log lines", async () => {
+  test("shows the result, the end reason, the failed tests with their details and the unallowed log lines", async () => {
     await using s = await runSetup();
     const game = await s.script({}, [
       harness(40, "run start: 2 tests"),

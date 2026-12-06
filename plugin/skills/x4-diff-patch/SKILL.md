@@ -1,11 +1,11 @@
 ---
 name: x4-diff-patch
-description: How an X4 Foundations extension's files reach the game. Use when writing, reviewing or moving a diff patch (a file with a <diff> root, its add, replace and remove ops and their sel), an extension's content.xml (dependencies, load order), a text file under t/, or any file an extension ships under libraries/, md/, aiscripts/ or extensions/<folder>/, including patches onto vanilla, DLC or another mod such as Star Wars Interworlds (SWI).
+description: How an X4 Foundations extension's files reach the game. Use when writing, reviewing or moving a diff patch (a file with a <diff> root, its add, replace and remove ops and their sel), an extension's content.xml (dependencies, load order), a text file under t/, an entry in x4-allowlist.json, or any file an extension ships under libraries/, md/, aiscripts/ or extensions/<folder>/, including patches onto vanilla, DLC or another mod such as Star Wars Interworlds (SWI).
 ---
 
 # X4 diff patches and extension files
 
-How an extension's files reach the game: diff ops and their selectors, `content.xml` dependencies and load order, file paths and case, `t/` text files, and where an op goes in vanilla MD. What a patched MD script or AI script then does is for `/x4-modkit:x4-md-cues` and `/x4-modkit:x4-aiscripts`.
+How an extension's files reach the game: diff ops and their selectors, `content.xml` dependencies and load order, file paths and case, `t/` text files, where an op goes in vanilla MD, and the allowlist entries that accept what a check finds. What a patched MD script or AI script then does is for `/x4-modkit:x4-md-cues` and `/x4-modkit:x4-aiscripts`.
 
 The rules were seen on X4 8.00 with Star Wars Interworlds (SWI) as the base layer unless a rule names another version. SWI is the worked example: its content id is `SW Interworlds`, its folder `starwarsmod_m1`, and it replaces whole blocks of vanilla files. The rules hold for any base layer.
 
@@ -65,3 +65,7 @@ The rules were seen on X4 8.00 with Star Wars Interworlds (SWI) as the base laye
 ### Vanilla MD op placement
 
 - `insert-before-catch-all`: To add a branch to a vanilla `do_if`/`do_elseif` chain that ends in a catch-all (comm's `SectionHandler`, which logs `Unexpected section` for any section it doesn't name), insert yours with `pos="before"` on the catch-all, keyed on its exact `@value`: added after it, or not at all, the catch-all logs an error for your section.
+
+### Allowlist entries
+
+- `narrow-allowlist-entry`: Give every entry in `x4-allowlist.json` a `reason` that says why the exception is accepted, not only what it is, a log `match` regex anchored on the one message it means (its cue and text, never `.*` or a common word such as `Error`), and an `issue` link when a fix is planned: a check never fails on what an entry matches, so a broad or unexplained entry hides every later failure it also matches.

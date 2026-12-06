@@ -1,6 +1,5 @@
 ---
 type: regex
-target: trace
 pattern: '\[blocking\]'
 match: not_contains
 ---

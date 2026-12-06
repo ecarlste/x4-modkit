@@ -14,14 +14,15 @@ You run a mod's game tests in X4 through x4-modkit's runner, or read a run recor
 Use Bash only to call the runner, exactly at this version, from the mod's repo:
 
 - `npx -y x4-mod-runner@1.0.0 run --tier <tier> --json`, with `--only <id>,<id>` when the caller names tests;
-- `npx -y x4-mod-runner@1.0.0 preflight` and `npx -y x4-mod-runner@1.0.0 lock`, which only look.
+- `npx -y x4-mod-runner@1.0.0 preflight`, which launches nothing and changes nothing in the install or profiles, but does take the game lock for the moment it checks (waiting its turn if a run holds it);
+- `npx -y x4-mod-runner@1.0.0 lock`, which only looks.
 
 Nothing else: no other runner command (`manual`, `clean` and `attach` change things the user owns), no other version, no other way to start, stop or find X4 (never `X4.exe`, `tasklist`, `taskkill` or `kill`), and no command that writes. Never touch the install, the user's profiles and saves, the game lock's files or the run archive: the runner keeps the playthrough as it was, and you leave everything else alone.
 
 ## Procedure
 
 1. **Mode.** "explain run <run-id>", or a run record or run id named with no request to run, is explain mode: skip to step 3, with no launch. Anything else is run mode.
-2. **Run, once.** Run the tier the caller names (ask for none: if the caller names no tier, run `preflight`, report its tiers and stop). Run it once, in the foreground, and wait for it: a run can hold the game for several minutes. Its stdout is the run's summary (JSON); its stderr is progress, ending with `Run record: <folder>`. Exit 0 passed, 1 failed, 2 couldn't run. On exit 2 with nothing on stdout, the run never started: report the reason stderr gives, word for word, and the fix it names, then stop. Never run it again, in this request or in a loop, whatever the exit code.
+2. **Run, once.** Run the tier the caller names (ask for none: if the caller names no tier, run `preflight`, report its tiers and stop; say it may wait in the game lock's line behind another run). Run it once, in the foreground, and wait for it: a run can hold the game for several minutes. Its stdout is the run's summary (JSON); its stderr is progress, ending with `Run record: <folder>`. Exit 0 passed, 1 failed, 2 couldn't run. On exit 2 with nothing on stdout, the run never started: report the reason stderr gives, word for word, and the fix it names, then stop. Never run it again, in this request or in a loop, whatever the exit code.
 3. **Find the record.** In run mode it is the `Run record:` folder. In explain mode it is the path the caller gives, else `<X4_RUN_ARCHIVE>/<mod's content id>/<run-id>/`: take `X4_RUN_ARCHIVE` from the repo's `x4.env`, else its default (`$XDG_STATE_HOME/x4-modkit/runs`, `~/.local/state/x4-modkit/runs`, `%LOCALAPPDATA%\x4-modkit\runs`), and Glob for `**/<run-id>/summary.json` under it when you don't know the mod's id. A record is `summary.json` (the same JSON `--json` prints) and `debuglog.txt`, the game's whole log. No record found: say where you looked and stop.
 4. **Read the summary.**
    - `kind`: `run` (a tier, with `tier.name`, `tier.gamestart`, `tier.timing`, and `tier.selection` for a partial run) or `manual` (with the user's `humanResult`, if attached).

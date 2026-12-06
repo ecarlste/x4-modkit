@@ -130,7 +130,7 @@ export function readRunSummary(folder: string): RunSummary {
 }
 
 /**
- * Writes a human's verdict on a manual run into its record's summary,
+ * Writes a human's result on a manual run into its record's summary,
  * replacing any earlier one. Returns the record's folder.
  */
 export function attachHumanResult(archive: string, runId: string, human: Omit<HumanResult, "at">): string {

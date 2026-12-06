@@ -25,14 +25,14 @@ Commands:
               Take the game lock, deploy the mod (and its test extension) and launch the game in the test profile without the harness;
               when you quit, clean up, check the log and leave a run record.
   attach <run-id> --result pass|fail [--note <text>]
-              Write your verdict on a manual run into its run record's summary.
+              Write your result on a manual run into its run record's summary.
   clean       Take the game lock and undo a leftover deploy a dead run left in the install, saying what it did.
   lock        Show who holds the game lock and who is waiting in line.
 
 Output of run and manual (readable progress and result by default):
   --json             Print the run record's summary (schemas/run-summary.schema.json) instead of the readable result.
   --junit <path>     Also write the record as JUnit XML: a test case per game test, the end reason and the log check.
-  --markdown <path>  Also write the record as Markdown: the verdict, end reason, failed tests and unallowed log lines.
+  --markdown <path>  Also write the record as Markdown: the result, end reason, failed tests and unallowed log lines.
 
 Exit codes: 0 passed, 1 tests or the log failed, 2 couldn't run.`;
 

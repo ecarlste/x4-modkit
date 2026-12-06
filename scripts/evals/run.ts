@@ -70,11 +70,11 @@ export async function runEvals({ claude: [command, ...prefix], args, outputDir, 
     log(`No report at ${reportPath}.`);
     return cliCode || 1;
   }
-  const verdicts = applyPassBar(JSON.parse(readFileSync(reportPath, "utf8")) as EvalReport);
-  const text = summary(verdicts);
+  const results = applyPassBar(JSON.parse(readFileSync(reportPath, "utf8")) as EvalReport);
+  const text = summary(results);
   writeFileSync(join(outputDir, "summary.md"), text);
   log(text);
-  return cliCode || (verdicts.some((v) => v.problems.length) ? 1 : 0);
+  return cliCode || (results.some((v) => v.problems.length) ? 1 : 0);
 }
 
 if (import.meta.main) {

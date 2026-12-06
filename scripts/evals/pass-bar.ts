@@ -24,7 +24,8 @@ export type EvalCase = {
 
 export type EvalRun = { score: number; error: string | null };
 
-export type SuiteVerdict = {
+/** How one suite measures against the pass bar. */
+export type SuiteBarResult = {
   /** The skill or agent: the case's parent folder under `evals/`. */
   suite: string;
   /** Mean with-plugin score over every case. */
@@ -46,13 +47,13 @@ export const BAR = { withScore: 0.8, delta: 0.2, runs: 3 } as const;
 const round = (n: number) => Math.round(n * 1e9) / 1e9;
 const mean = (xs: number[]) => round(xs.reduce((a, b) => a + b, 0) / xs.length);
 
-export function applyPassBar(report: EvalReport): SuiteVerdict[] {
+export function applyPassBar(report: EvalReport): SuiteBarResult[] {
   const suites = Map.groupBy(report.cases, (c) => suiteOf(c.dir));
   return [...suites].map(([suite, cases]) => {
     const unpaired = cases.filter((c) => c.aggregates.scoreWithout === undefined);
     const guards = cases.filter((c) => (c.aggregates.scoreWithout ?? 0) >= BAR.withScore);
     const measured = cases.filter((c) => !guards.includes(c));
-    const verdict: SuiteVerdict = {
+    const result: SuiteBarResult = {
       suite,
       withScore: mean(cases.map((c) => c.aggregates.score)),
       delta: measured.length && !unpaired.length ? mean(measured.map((c) => c.aggregates.delta ?? 0)) : null,
@@ -61,23 +62,23 @@ export function applyPassBar(report: EvalReport): SuiteVerdict[] {
       flagged: cases.filter((c) => round(c.aggregates.delta ?? 0) < 0).map((c) => c.name),
       problems: [],
     };
-    const { problems } = verdict;
+    const { problems } = result;
     if (report.partial) problems.push(`the report is partial (${report.partialReason ?? "no reason given"})`);
     for (const c of cases) {
       const runs = c.arms.with.length;
       if (runs < BAR.runs) problems.push(`${c.name}: ran ${runs} time${runs === 1 ? "" : "s"} with the plugin; the bar is measured at ${BAR.runs} runs`);
     }
     for (const c of unpaired) problems.push(`${c.name}: no without-plugin arm; run with the default --ablation with-without`);
-    if (problems.length) return verdict;
-    if (verdict.withScore < BAR.withScore) {
-      problems.push(`mean with-plugin score ${verdict.withScore.toFixed(2)} is below ${BAR.withScore}`);
+    if (problems.length) return result;
+    if (result.withScore < BAR.withScore) {
+      problems.push(`mean with-plugin score ${result.withScore.toFixed(2)} is below ${BAR.withScore}`);
     }
-    if (verdict.delta === null) {
+    if (result.delta === null) {
       problems.push(`every case scores ${BAR.withScore} or more without the plugin: no Δ to measure`);
-    } else if (verdict.delta < BAR.delta) {
-      problems.push(`mean Δ ${signed(verdict.delta)} is below +${BAR.delta}`);
+    } else if (result.delta < BAR.delta) {
+      problems.push(`mean Δ ${signed(result.delta)} is below +${BAR.delta}`);
     }
-    return verdict;
+    return result;
   });
 }
 
@@ -88,17 +89,17 @@ function suiteOf(dir: string): string {
   return parts.at(-2) ?? parts[0] ?? dir;
 }
 
-/** The verdicts as Markdown, to paste into a PR or an issue: a table, the bar, then every problem and flagged case. */
-export function summary(verdicts: SuiteVerdict[]): string {
-  const rows = verdicts.map((v) =>
+/** The suites' bar results as Markdown, to paste into a PR or an issue: a table, the bar, then every problem and flagged case. */
+export function summary(results: SuiteBarResult[]): string {
+  const rows = results.map((v) =>
     [v.suite, v.withScore.toFixed(2), v.delta === null ? "n/a" : signed(v.delta), v.cases, v.guards.length, v.problems.length ? "misses the bar" : "passes"],
   );
-  const notes = verdicts.flatMap((v) => [
+  const notes = results.flatMap((v) => [
     ...v.problems.map((p) => `- ${v.suite}: ${p}`),
     ...v.flagged.map((name) => `- ${v.suite}: ${name} scores lower with the plugin than without (flagged)`),
   ]);
   return [
-    "| Suite | With plugin | Δ | Cases | Guards | Verdict |",
+    "| Suite | With plugin | Δ | Cases | Guards | Bar |",
     "| --- | --- | --- | --- | --- | --- |",
     ...rows.map((r) => `| ${r.join(" | ")} |`),
     "",
@@ -111,7 +112,7 @@ export function summary(verdicts: SuiteVerdict[]): string {
 if (import.meta.main) {
   const path = process.argv[2];
   if (!path) throw new Error("usage: node scripts/evals/pass-bar.ts <aggregate-result.json>");
-  const verdicts = applyPassBar(JSON.parse(readFileSync(path, "utf8")) as EvalReport);
-  process.stdout.write(summary(verdicts));
-  process.exitCode = verdicts.some((v) => v.problems.length) ? 1 : 0;
+  const results = applyPassBar(JSON.parse(readFileSync(path, "utf8")) as EvalReport);
+  process.stdout.write(summary(results));
+  process.exitCode = results.some((v) => v.problems.length) ? 1 : 0;
 }
