@@ -1,0 +1,4 @@
+---
+---
+
+{"check": "patches", "status": "fail", "modkit": {"version": "1.0.0"}, "stack": {"install": "/x4", "top": "mymod", "gameVersion": "8.00", "order": ["SW Interworlds", "mymod"], "orderVerified": true, "preferLooseFiles": false, "layers": []}, "runs": [{"id": "run-1", "order": ["SW Interworlds", "mymod"]}], "findings": [{"verdict": "unallowed", "subject": {"kind": "op", "outcome": {"kind": "multi-match", "op": "replace", "sel": "//cue[@name='Bounty']//reward_player/@money", "silent": false, "matched": 2, "at": {"layer": "mymod", "source": "md/bounty.xml", "gamePath": "md/bounty.xml", "line": 6}, "target": "md/bounty.xml", "opIndex": 0}}}], "entries": {"stale": [], "unused": [], "inactive": []}, "counts": {"unallowed": 1, "allowed": 0, "info": 0, "stale": 0, "unused": 0, "inactive": 0}}

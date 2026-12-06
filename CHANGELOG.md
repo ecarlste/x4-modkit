@@ -14,6 +14,11 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
   install's `version.dat` and any leftover deploy without touching it. It owns the defaults for `X4_EXE`
   (`X4_nonsteam.exe` if present, else `X4.exe`), `X4_PROFILE_ROOT` (Documents as Windows resolves it, plus
   `Egosoft\X4`), `X4_TEST_PROFILE_ID` (`90000101`) and `X4_RUN_ARCHIVE`.
+- `x4-mod-runner` publishes `schemas/tests.xsd`, the schema of a test extension's `tests.xml` (`<tests marker>`,
+  `<ready limit>`, `<tier name gamestart timing hold>`, `<test id cue tiers speed>` with `<limit timing value>` and
+  `<param name value>`). `preflight` finds the repo's test extension, refuses an invalid `tests.xml` (exit 2),
+  reports each tier's kill limit and hold estimate against `X4_GAME_LOCK_BUDGET` (default `5min`, over it only
+  warns), and warns when the test extension's source `content.xml` is switched on.
 - Plugin skill `/x4-modkit:x4-aiscripts`, which Claude loads when it writes or patches a file under
   `aiscripts/`: interrupt handler order, `shoot_at` only in visible attention, `abort_called_scripts resume`,
   `type="internal"` order params, turrets in burst damage, and patching 8.00's out-of-sight fighter combat.
@@ -23,6 +28,18 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
   timing, non-event conditions, `@` and `?`, unit values, properties checked against `scriptproperties.xml`,
   0 read as null, table keys, wrecks and `isoperational`, spawned ships, and `readtext` ids. 29 rules, each
   with a `x4-md-cues/<slug>` id and an eval case.
+- Plugin skill `/x4-modkit:x4-diff-patch`, which Claude loads when it writes a diff patch, `content.xml` or a
+  `t/` file: `<diff>` roots, `--` in comments, selectors that match exactly one node on the merged stack, op
+  shape (name-keyed sels, attribute replaces, add over replace, remove + add to wrap), guarded re-adds after
+  a root `<replace>`, dependencies by content id, paths under `extensions/<folder>/`, lowercase file names,
+  `t/` overrides and escaped parentheses, and inserts before vanilla MD catch-alls. Each rule has a
+  `x4-diff-patch/<slug>` id; the patch reviewer will cite them.
+- Plugin agent `x4-modkit:patch-reviewer`, which Claude calls after changing diff patches or `x4-allowlist.json`
+  and before a PR. Read-only: it reviews the changes since the merge-base with the default branch, uncommitted
+  ones included, or the paths named; runs `check_patches` (every allowed load order) and `check_references`
+  over the whole stack and reports their verdicts as returned; and returns review notes on the changed ops and
+  allowlist entries, each with file and line, `blocking` or `suggestion`, an `x4-diff-patch/<slug>` rule id
+  and a proposed fix. The notes are advice and fail nothing.
 - `contract/plugin.json`: the plugin name, MCP server key, skill names with who can invoke each, and agent
   names are now contract (ADR 0002, item 6). The contract gate treats a removed or renamed name, or a
   narrowed invocation, as breaking.

@@ -10,10 +10,17 @@
       "model": true
     },
     {
+      "name": "x4-diff-patch",
+      "user": true,
+      "model": true
+    },
+    {
       "name": "x4-md-cues",
       "user": true,
       "model": true
     }
   ],
-  "agents": []
+  "agents": [
+    "patch-reviewer"
+  ]
 }

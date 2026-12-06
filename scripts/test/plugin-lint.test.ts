@@ -176,6 +176,14 @@ describe("the structural lint on agents", () => {
     ]);
   });
 
+  test("an agent's MCP tools must name the plugin's server, not the bare server key", async () => {
+    const bare = agent("patch-reviewer", "Read, mcp__x4-modkit__*, mcp__x4-modkit__check_patches");
+    expect(await lint({ ...clean, "plugin/agents/patch-reviewer.md": bare })).toEqual([
+      "plugin/agents/patch-reviewer.md: tools: mcp__x4-modkit__* resolves to no tool; write mcp__plugin_x4-modkit_x4-modkit__*",
+      "plugin/agents/patch-reviewer.md: tools: mcp__x4-modkit__check_patches resolves to no tool; write mcp__plugin_x4-modkit_x4-modkit__check_patches",
+    ]);
+  });
+
   test("an agent needs a name and a description", async () => {
     expect(await lint({ ...clean, "plugin/agents/runner.md": "---\ntools: Read\n---\n\nRun.\n" })).toEqual([
       "plugin/agents/runner.md: name is missing or empty",

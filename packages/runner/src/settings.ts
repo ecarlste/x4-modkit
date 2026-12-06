@@ -13,6 +13,9 @@ import { documentsFolder } from "./windows.ts";
  */
 export const DEFAULT_TEST_PROFILE_ID = "90000101";
 
+/** How long a run should hold the game lock when `X4_GAME_LOCK_BUDGET` is unset. */
+export const DEFAULT_HOLD_BUDGET = "5min";
+
 /** Everything a runner command needs from config, with the runner's defaults applied. */
 export type RunnerSettings = {
   host: PathHost;
@@ -31,6 +34,8 @@ export type RunnerSettings = {
   runArchive: string;
   /** `X4_GAME_LOCK_WAIT`, `_STALE` and `_POLL`, with pirates' defaults. */
   lock: GameLockSettings;
+  /** `X4_GAME_LOCK_BUDGET`, as given: default `5min`. Preflight refuses one that isn't a duration. */
+  holdBudget: string;
 };
 
 export type SettingsOptions = {
@@ -67,6 +72,7 @@ export function resolveSettings(cwd: string, options: SettingsOptions = {}): Run
       stale: keys.X4_GAME_LOCK_STALE?.value,
       poll: keys.X4_GAME_LOCK_POLL?.value,
     }),
+    holdBudget: keys.X4_GAME_LOCK_BUDGET?.value ?? DEFAULT_HOLD_BUDGET,
   };
 }
 
