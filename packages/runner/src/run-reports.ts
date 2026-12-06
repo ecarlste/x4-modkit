@@ -224,7 +224,7 @@ export function markdownReport(summary: RunSummary, code: number): string {
     `End reason: **${summary.endReason}**${summary.hint ? `. ${summary.hint}` : ""}`,
   ];
   if (summary.humanResult) {
-    lines.push("", `Human verdict: **${summary.humanResult.result}**${summary.humanResult.note ? `: ${summary.humanResult.note}` : ""}`);
+    lines.push("", `Human result: **${summary.humanResult.result}**${summary.humanResult.note ? `: ${summary.humanResult.note}` : ""}`);
   }
   if (tests.length) {
     lines.push("", "| Test | Result | Detail |", "| --- | --- | --- |");

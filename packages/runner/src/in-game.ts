@@ -242,7 +242,7 @@ async function finishRecord(settings: RunnerSettings, stack: Stack, run: Run, ho
         ...(tier?.partial ? [`  Partial run: ${ofTier(tier)} (${tier.selection.join(", ")}). It never passes as the tier's run.`] : []),
         `  End reason: ${run.endReason}${run.hint ? `. ${run.hint}` : ""}`,
         `  Held the game lock: ${formatDuration(hold)}`,
-        ...(tier ? [] : [`  Attach your verdict: x4-mod-runner attach ${record.runId} --result pass|fail [--note <text>]`]),
+        ...(tier ? [] : [`  Attach your result: x4-mod-runner attach ${record.runId} --result pass|fail [--note <text>]`]),
         formatReport(logReport),
         ...(gameTests ? [formatReport(gameTests)] : []),
       ].join("\n"),
@@ -270,7 +270,7 @@ function manualExit(run: Run, log: LogCheckReport): number {
 
 /**
  * A tier run that launched and ended otherwise than normally failed; one that couldn't launch or be checked couldn't run.
- * A partial run never passes: at best its selected tests passed, which is no verdict on the tier.
+ * A partial run never passes: at best its selected tests passed, which says nothing of the whole tier.
  */
 function tierExit(run: Run, log: LogCheckReport, gameTests: LogCheckReport, partial: boolean): number {
   if (run.endReason === "launch-failed" || run.endReason === "interrupted") return EXIT.couldNotRun;
