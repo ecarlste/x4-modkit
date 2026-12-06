@@ -15,12 +15,29 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - `contract/plugin.json`: the plugin name, MCP server key, skill names with who can invoke each, and agent
   names are now contract (ADR 0002, item 6). The contract gate treats a removed or renamed name, or a
   narrowed invocation, as breaking.
+- `x4.env` keys for `x4-mod-runner`: `X4_EXE`, `X4_PROFILE_ROOT`, `X4_TEST_PROFILE_ID`, `X4_RUN_ARCHIVE`,
+  `X4_GAME_LOCK_WAIT`, `X4_GAME_LOCK_STALE`, `X4_GAME_LOCK_POLL` and `X4_GAME_LOCK_BUDGET`. `resolveConfig`
+  resolves them with the usual precedence into `ResolvedConfig.runnerKeys` (explicit values via
+  `ResolveConfigOptions.runnerArgs`), and never defaults them: the runner does. New exports
+  `RUNNER_CONFIG_KEYS` and `RunnerConfigKey`. The `x4.env` JSON Schema and `x4.env.example` describe them,
+  and the `config` tool reports those that are set under `keys`; an unset one is never `missing`.
 - `x4-mod-mcp` sends MCP server instructions on initialize: use its tools instead of grepping game files or
   searching the web, in the order `config` → `stack` → lookups (`get_merged_file`, `find_id`, `schema`,
   `list_files`) → checks (`check_patches`, `check_references`, `read_log`).
 - `IdKind.ignoreCase`: the kind's ids match without case. Set on `macro` only, the one kind the base game
   references in another case (8.00 + DLC: 689 references such as md/'s `cluster_23_macro` for
   `Cluster_23_macro`; no other kind has any).
+- A fourth check, `game-tests`: `checkGameTests(opts)` reads a debug log (`path`, else `X4_LOG`) and
+  `judgeGameTests(lines, { marker })` judges the harness log grammar purely. A `FAIL` (or any result other
+  than `PASS` and `SKIP`) is `unallowed`; `PASS` and `SKIP` are `info`; `run info` and `test <id>: info`
+  lines are `info` (`why` `run-info`, `test-info`). A test that started and never reported, a missing
+  `run start` or `run end`, and fewer test results than `run start` announced are `unallowed`. Test results
+  are not allowlistable. `inGameRunPassed({ log, gameTests, partial })` is the in-game run pass rule: both
+  checks pass and the run is not a partial run.
+- Open-enum values: `CheckReport.check` `game-tests`; `Finding.subject.kind` `test`
+  (`{ kind: "test", id, result?, detail, line? }`) and `run` (`{ kind: "run", problem?, detail, line? }`,
+  `problem` one of `no-run-start`, `no-run-end`, `missing-results`); `Finding.why` `run-info` and
+  `test-info`. `formatReport` renders them.
 
 ### Fixed
 

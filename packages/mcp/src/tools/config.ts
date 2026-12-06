@@ -1,5 +1,5 @@
 import type { McpServer } from "@modelcontextprotocol/server";
-import { CONFIG_KEYS, resolveConfig, type ConfigKey } from "x4-modkit";
+import { CONFIG_KEYS, resolveConfig, RUNNER_CONFIG_KEYS, type ConfigKey, type ResolvedKey, type RunnerConfigKey } from "x4-modkit";
 import { z } from "zod";
 import type { ToolContext } from "../server.ts";
 
@@ -20,6 +20,10 @@ export const configOutput = z.object({
     X4_PATH: resolvedKey.optional(),
     X4_MOD_PATH: resolvedKey.optional(),
     X4_LOG: resolvedKey.optional(),
+    ...(Object.fromEntries(RUNNER_CONFIG_KEYS.map((key) => [key, resolvedKey.optional()])) as Record<
+      RunnerConfigKey,
+      z.ZodOptional<typeof resolvedKey>
+    >),
   }),
   missing: z.array(z.enum(CONFIG_KEYS)),
   searched: z.array(z.string()),
@@ -37,22 +41,31 @@ export function registerConfigTool(server: McpServer, context: ToolContext): voi
         "Shows each x4.env key (X4_PATH, X4_MOD_PATH, X4_LOG) as resolved for the server's working folder, " +
         "where each came from (argument, environment, an x4.env file, the per-user file, or the mod's " +
         "content.xml), which are missing, the config files searched, any content.xml files found when " +
-        "looking for the mod folder, and the server version. Use it to diagnose setup.",
+        "looking for the mod folder, and the server version. Also shows x4-mod-runner's keys (X4_EXE, " +
+        "X4_PROFILE_ROOT, X4_TEST_PROFILE_ID, X4_RUN_ARCHIVE, X4_GAME_LOCK_*) that are set; an unset one " +
+        "takes the runner's default and is never missing. Use it to diagnose setup.",
       outputSchema: configOutput,
       annotations: { readOnlyHint: true, openWorldHint: false },
     },
     () => {
-      const { keys, searched, modCandidates } = resolveConfig(context.cwd, context);
+      const { keys, runnerKeys = {}, searched, modCandidates } = resolveConfig(context.cwd, context);
       const missing = CONFIG_KEYS.filter((key: ConfigKey) => !keys[key]);
-      const output: ConfigOutput = { server: { ...context.server }, keys, missing, searched, modCandidates };
+      const output: ConfigOutput = {
+        server: { ...context.server },
+        keys: { ...keys, ...runnerKeys },
+        missing,
+        searched,
+        modCandidates,
+      };
+      const line = (key: string, resolved: ResolvedKey | undefined, unset: string) => {
+        if (!resolved) return `${key}: ${unset}`;
+        const from = "path" in resolved.source ? resolved.source.path : resolved.source.kind;
+        return `${key}=${resolved.value} (from ${from})`;
+      };
       const lines = [
         `${context.server.name} ${context.server.version}`,
-        ...CONFIG_KEYS.map((key) => {
-          const resolved = keys[key];
-          if (!resolved) return `${key}: missing`;
-          const from = "path" in resolved.source ? resolved.source.path : resolved.source.kind;
-          return `${key}=${resolved.value} (from ${from})`;
-        }),
+        ...CONFIG_KEYS.map((key) => line(key, keys[key], "missing")),
+        ...RUNNER_CONFIG_KEYS.map((key) => line(key, runnerKeys[key], "unset (x4-mod-runner's default)")),
       ];
       if (modCandidates.length > 1) lines.push(`Several content.xml files found: ${modCandidates.join(", ")}`);
       return { content: [{ type: "text", text: lines.join("\n") }], structuredContent: output };

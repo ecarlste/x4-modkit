@@ -54,6 +54,31 @@ describe("config tool", () => {
   });
 });
 
+describe("config tool with runner keys", () => {
+  test("reports the runner's keys like the others, but never as missing: the runner defaults them", async () => {
+    await using tmp = await mkdtempDisposable(join(tmpdir(), "x4-mcp-"));
+    await mkdir(join(tmp.path, ".git"));
+    const envFile = join(tmp.path, "x4.env");
+    await writeFile(envFile, "X4_EXE=/games/x4/X4_nonsteam.exe\nX4_GAME_LOCK_BUDGET=10min\n");
+    await using mcp = await connect({ cwd: tmp.path, env: { X4_TEST_PROFILE_ID: "4242" } });
+
+    const result = await mcp.call("config");
+
+    expect(result.isError).toBeFalsy();
+    expect(result.structuredContent).toMatchObject({
+      keys: {
+        X4_EXE: { value: "/games/x4/X4_nonsteam.exe", source: { kind: "repo-file", path: envFile } },
+        X4_GAME_LOCK_BUDGET: { value: "10min", source: { kind: "repo-file", path: envFile } },
+        X4_TEST_PROFILE_ID: { value: "4242", source: { kind: "environment" } },
+      },
+      missing: ["X4_PATH", "X4_MOD_PATH", "X4_LOG"],
+    });
+    const text = result.content.map((c) => ("text" in c ? c.text : "")).join("\n");
+    expect(text).toContain("X4_TEST_PROFILE_ID=4242 (from environment)");
+    expect(text).toContain("X4_RUN_ARCHIVE: unset (x4-mod-runner's default)");
+  });
+});
+
 describe("config tool with discovered sources", () => {
   test("reports a per-user file source and a discovered mod folder", async () => {
     await using tmp = await mkdtempDisposable(join(tmpdir(), "x4-mcp-"));

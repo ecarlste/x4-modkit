@@ -3,11 +3,13 @@ export {
   CONFIG_KEYS,
   requireConfigKey,
   resolveConfig,
+  RUNNER_CONFIG_KEYS,
   type ConfigKey,
   type ConfigSource,
   type ResolveConfigOptions,
   type ResolvedConfig,
   type ResolvedKey,
+  type RunnerConfigKey,
 } from "./config.ts";
 export { currentPathHost, detectPathHost, toNativePath, type PathHost, type PathHostInputs } from "./paths.ts";
 export { toGamePath } from "./game-path.ts";
@@ -103,6 +105,8 @@ export {
   type FindingSubject,
   type FindingWhy,
   type FormatReportOptions,
+  type RunProblem,
+  type TestResult,
   type Verdict,
 } from "./report.ts";
 export {
@@ -144,3 +148,11 @@ export {
   type LogCheckReport,
   type LogSummary,
 } from "./check-log.ts";
+export {
+  checkGameTests,
+  inGameRunPassed,
+  judgeGameTests,
+  type CheckGameTestsOptions,
+  type InGameRunReports,
+  type JudgeGameTestsOptions,
+} from "./check-game-tests.ts";
