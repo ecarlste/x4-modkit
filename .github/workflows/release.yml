@@ -1,7 +1,7 @@
 name: Release
 
 # Runs when `npm run release` pushes a vX.Y.Z tag (git push --atomic origin main vX.Y.Z).
-# Publishes x4-modkit, then x4-mod-mcp, through npm trusted publishing (OIDC) with
+# Publishes x4-modkit, then x4-mod-mcp and x4-mod-runner, through npm trusted publishing (OIDC) with
 # provenance: no token. See docs/releasing.md for the one-time bootstrap.
 
 on:
@@ -78,7 +78,7 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run build
-      # Core first: mcp depends on it at exactly this version. Each step skips a
+      # Core first: mcp and the runner depend on it at exactly this version. Each step skips a
       # version npm already has, so a re-run after a partial failure finishes the job.
       - name: Publish x4-modkit
         run: |
@@ -95,4 +95,12 @@ jobs:
             echo "x4-mod-mcp@$version is already published"
           else
             npm publish --workspace packages/mcp --provenance --access public
+          fi
+      - name: Publish x4-mod-runner
+        run: |
+          version="${GITHUB_REF_NAME#v}"
+          if npm view "x4-mod-runner@$version" version >/dev/null 2>&1; then
+            echo "x4-mod-runner@$version is already published"
+          else
+            npm publish --workspace packages/runner --provenance --access public
           fi

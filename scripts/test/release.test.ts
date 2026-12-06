@@ -13,6 +13,7 @@ async function fakeRepo(dir: string, changelog: string) {
   const files = [
     "packages/core/package.json",
     "packages/mcp/package.json",
+    "packages/runner/package.json",
     "package-lock.json",
     "plugin/.claude-plugin/plugin.json",
     "plugin/.mcp.json",
@@ -58,6 +59,8 @@ describe("npm run release", () => {
     expect(release(dir.path, { date: "2026-12-04", ...quiet })).toBe("1.1.0");
     expect(verify(dir.path, "v1.1.0")).toEqual([]);
     expect(await json(dir.path, "packages/mcp/package.json")).toMatchObject({ version: "1.1.0", dependencies: { "x4-modkit": "1.1.0" } });
+    expect(await json(dir.path, "packages/runner/package.json")).toMatchObject({ version: "1.1.0", dependencies: { "x4-modkit": "1.1.0" } });
+    expect((await json(dir.path, "package-lock.json")).packages["packages/runner"]).toMatchObject({ version: "1.1.0", dependencies: { "x4-modkit": "1.1.0" } });
     expect(await json(dir.path, "plugin/.mcp.json")).toMatchObject({ mcpServers: { "x4-modkit": { args: ["-y", "x4-mod-mcp@1.1.0"] } } });
     expect((await json(dir.path, ".claude-plugin/marketplace.json")).plugins[0]).toMatchObject({
       version: "1.1.0",
@@ -101,6 +104,6 @@ describe("npm run release", () => {
     await writeFile(join(dir.path, "plugin/.claude-plugin/plugin.json"), JSON.stringify({ ...plugin, version: "1.0.1" }));
 
     expect(verify(dir.path, "v1.0.0")).toEqual(["plugin/.claude-plugin/plugin.json version: 1.0.1 (expected 1.0.0)"]);
-    expect(verify(dir.path, "v1.0.1")).toHaveLength(10);
+    expect(verify(dir.path, "v1.0.1")).toHaveLength(14);
   });
 });

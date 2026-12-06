@@ -17,37 +17,37 @@ type Place = {
 const plain = (v: string) => v;
 const pluginEntry = (json: Json) => (json.plugins as Json[]).find((p) => p.name === "x4-modkit")!;
 
+/** A workspace package's version and its exact dependency on core, in its package.json and in package-lock.json. */
+function packagePlaces(folder: string, dependsOnCore: boolean): Place[] {
+  const entry = (j: Json) => j.packages[folder] as Json;
+  return [
+    { file: `${folder}/package.json`, what: "version", get: (j) => j.version, set: (j, v) => void (j.version = v), expect: plain },
+    { file: "package-lock.json", what: `${folder} version`, get: (j) => entry(j).version, set: (j, v) => void (entry(j).version = v), expect: plain },
+    ...(dependsOnCore
+      ? [
+          {
+            file: `${folder}/package.json`,
+            what: "dependencies.x4-modkit",
+            get: (j: Json) => j.dependencies["x4-modkit"],
+            set: (j: Json, v: string) => void (j.dependencies["x4-modkit"] = v),
+            expect: plain,
+          },
+          {
+            file: "package-lock.json",
+            what: `${folder} dependencies.x4-modkit`,
+            get: (j: Json) => entry(j).dependencies["x4-modkit"],
+            set: (j: Json, v: string) => void (entry(j).dependencies["x4-modkit"] = v),
+            expect: plain,
+          },
+        ]
+      : []),
+  ];
+}
+
 export const VERSION_PLACES: Place[] = [
-  { file: "packages/core/package.json", what: "version", get: (j) => j.version, set: (j, v) => void (j.version = v), expect: plain },
-  { file: "packages/mcp/package.json", what: "version", get: (j) => j.version, set: (j, v) => void (j.version = v), expect: plain },
-  {
-    file: "packages/mcp/package.json",
-    what: "dependencies.x4-modkit",
-    get: (j) => j.dependencies["x4-modkit"],
-    set: (j, v) => void (j.dependencies["x4-modkit"] = v),
-    expect: plain,
-  },
-  {
-    file: "package-lock.json",
-    what: "packages/core version",
-    get: (j) => j.packages["packages/core"].version,
-    set: (j, v) => void (j.packages["packages/core"].version = v),
-    expect: plain,
-  },
-  {
-    file: "package-lock.json",
-    what: "packages/mcp version",
-    get: (j) => j.packages["packages/mcp"].version,
-    set: (j, v) => void (j.packages["packages/mcp"].version = v),
-    expect: plain,
-  },
-  {
-    file: "package-lock.json",
-    what: "packages/mcp dependencies.x4-modkit",
-    get: (j) => j.packages["packages/mcp"].dependencies["x4-modkit"],
-    set: (j, v) => void (j.packages["packages/mcp"].dependencies["x4-modkit"] = v),
-    expect: plain,
-  },
+  ...packagePlaces("packages/core", false),
+  ...packagePlaces("packages/mcp", true),
+  ...packagePlaces("packages/runner", true),
   {
     file: "plugin/.claude-plugin/plugin.json",
     what: "version",
