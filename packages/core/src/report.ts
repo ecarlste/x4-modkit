@@ -314,5 +314,13 @@ function describeSubject(subject: FindingSubject): string {
     const languages = subject.languages ? ` in ${subject.languages.join(", ")}` : "";
     return `dangling ${subject.idKind} ${r.id}${languages}: ${where} ${r.path} ${r.attribute === undefined ? "text" : `@${r.attribute}`}="${r.value}"`;
   }
+  if (subject.kind === "test") {
+    const line = subject.line === undefined ? "" : ` (line ${subject.line})`;
+    return `test ${subject.id}: ${subject.result === undefined ? "" : `${subject.result}: `}${subject.detail}${line}`;
+  }
+  if (subject.kind === "run") {
+    const line = subject.line === undefined ? "" : ` (line ${subject.line})`;
+    return `run: ${subject.problem === undefined ? "" : `${subject.problem}: `}${subject.detail}${line}`;
+  }
   return JSON.stringify(subject);
 }

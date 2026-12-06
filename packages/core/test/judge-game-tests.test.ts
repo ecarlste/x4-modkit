@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { CHECK_REPORT_SCHEMA, inGameRunPassed, judgeGameTests, judgeLog, type LogLine } from "x4-modkit";
+import { CHECK_REPORT_SCHEMA, formatReport, inGameRunPassed, judgeGameTests, judgeLog, type LogLine } from "x4-modkit";
 import { fromJSONSchema } from "zod";
 
 const MARKER = "[X4MK-TEST]";
@@ -274,6 +274,31 @@ describe("judgeGameTests", () => {
 
     expect(judgeGameTests(lines, { marker: MARKER }).findings).toEqual([
       { verdict: "info", subject: { kind: "test", id: "capture", result: "PASS", detail: "captured", line: 6 }, runs: ["default"] },
+    ]);
+  });
+});
+
+describe("formatReport on a game-tests report", () => {
+  test("shows each test result, info line and run problem with its log line", () => {
+    const lines = log(
+      harness("run info: tier fast"),
+      harness("run start: 3 tests"),
+      harness("test capture: start"),
+      harness("test capture: info: phase board"),
+      harness("test capture: FAIL: ship destroyed"),
+      harness("test bounty-paid: start"),
+    );
+
+    const text = formatReport(judgeGameTests(lines, { marker: MARKER }));
+
+    expect(text.split("\n")).toEqual([
+      "game-tests check: FAIL (4 unallowed, 0 allowed, 2 info)",
+      "unallowed test capture: FAIL: ship destroyed (line 6)",
+      "unallowed test bounty-paid: started and never reported a test result (line 7)",
+      "unallowed run: no-run-end: no run end line",
+      "unallowed run: missing-results: 1 of 3 announced test results (line 3)",
+      "info      run: tier fast (line 2) (run-info)",
+      "info      test capture: phase board (line 5) (test-info)",
     ]);
   });
 });
