@@ -223,14 +223,14 @@ From [Game-test model](https://github.com/ecarlste/x4-modkit/issues/126):
   - `test <id>: info: <text>` (reported, never judged)
   - `run end: P passed, F failed, S skipped`
 - **Core gains a fourth check**, `checkGameTests(opts)`, built on a pure judge over read log lines, alongside `checkLog`. Core stays read-only.
-  - `CheckReport.check` gains `game-tests` and `Finding.subject.kind` gains `test`, with `{ kind: "test", id, result, detail }`. Both enums are open, so this is additive.
-  - FAIL → `unallowed`; PASS and SKIP → `info`.
-  - A test that started with no result, a missing `run end`, or fewer results than `run start` announced → `unallowed`.
+  - `CheckReport.check` gains `game-tests` and `Finding.subject.kind` gains `test`, with `{ kind: "test", id, result, detail }`, and `run`, with `{ kind: "run", problem?, detail }`, for the run as a whole. `run`'s `problem` is an open enum: `no-run-start`, `no-run-end`, `missing-results`. `Finding.why` gains `run-info` and `test-info` for the grammar's `run info` and `test <id>: info` lines. All of these enums are open, so this is additive.
+  - FAIL → `unallowed`; PASS and SKIP → `info`; `run info` and `test <id>: info` lines → `info`.
+  - A test that started with no result → `unallowed` on its `test` finding. A missing `run start`, a missing `run end`, or fewer results than `run start` announced → `unallowed` on a `run` finding.
   - Its report shapes, schemas and `formatReport` rendering follow the other checks. Test results aren't allowlistable.
 - **An in-game run passes** only when both its `log` and `game-tests` reports pass and it is not a partial run. Each launch is one entry in `runs[]`. JUnit and Markdown are renderings of these reports.
 - **Expected-log-line assertions** get no assertion type: behaviour assertions become MD tests (a hook sets state, a test checks it), and bounty-hunter's `CapErrors` need nothing, since `checkLog` reports lines naming another layer as `info`.
 - **Test tiers:** a named set of tests, their gamestart and timing scale. Each test tags its tiers; tier names are the mod's own.
-- **Launch kinds:** an in-game run (harness-driven by default), a manual run (no harness, `log` check only, a human may attach a result), and the playthrough, which is never launched, touched or archived.
+- **Launch kinds:** an in-game run (harness-driven by default), a manual run (no harness, `log` check only, a human may attach a result; the repo's test extension is deployed too, switched on only in the test profile, so its cues can be played by hand), and the playthrough, which is never launched, touched or archived.
 
 ### Harness extension and `tests.xml`
 
@@ -262,20 +262,21 @@ From [ADR 0004](../adr/0004-game-test-runner-package-and-game-lock.md), [Runner 
 - One Node program on WSL (launching through interop) or Windows (natively), no PowerShell. Paths go through `PathHost`. Launching, probing for running X4 processes and killing sit behind one process seam (`tasklist`/`taskkill` on the Windows side). An `X4_EXE` that can't be launched from the current platform is refused at preflight; a real X4 on plain Linux stays unsupported.
 - **Commands:**
   - `run --tier <name> [--only <ids>]`
-  - `manual`: take the lock, prepare the profile and deploy without the harness, launch, wait for the human to quit, archive the record with its `log` check
+  - `manual`: take the lock, prepare the profile and deploy the mod and the repo's test extension (switched on only in the test profile) without the harness, launch, wait for the human to quit, archive the record with its `log` check
   - `preflight`
   - `lock`: the holder and the line
   - `attach <run-id> --result pass|fail [--note]`: writes `humanResult` into that record's summary
   - `clean`: undo a leftover deploy without a run
-- **Output:** readable progress by default; `--json` prints the run record's summary; `--junit <path>` and `--markdown <path>` write those renderings.
+- **Output:** readable progress by default; `--json` prints the run record's summary on stdout, and `Run record: <folder>` on stderr with the progress, since the summary doesn't name its folder; `--junit <path>` and `--markdown <path>` write those renderings.
 - **Exit codes:** 0 passed, 1 tests or log failed, 2 couldn't run (preflight, lock wait, config).
 - **Config keys** join `x4.env` with the usual precedence, resolved through core's config resolution, and its JSON Schema widens (additive):
   - `X4_EXE`: default `X4_nonsteam.exe` under `X4_PATH` if it exists, else `X4.exe`.
   - `X4_PROFILE_ROOT`: default the Windows Documents folder resolved as Windows does (following OneDrive and other redirects; on WSL a registry read through interop) plus `\Egosoft\X4`.
   - `X4_TEST_PROFILE_ID`: numeric, one modkit default shared by every repo.
   - `X4_RUN_ARCHIVE`: default `$XDG_STATE_HOME/x4-modkit/runs`, `%LOCALAPPDATA%` on Windows.
-  - `X4_GAME_LOCK_WAIT`, `X4_GAME_LOCK_STALE`, `X4_GAME_LOCK_POLL` with pirates' defaults, and `X4_GAME_LOCK_BUDGET` (default `5min`).
-- **Preflight** (exit 2 on refusal) refuses: a missing exe ("`X4_EXE` not found: <path>", never by its name); a missing profile root (says to set `X4_PROFILE_ROOT`); any X4 process running, which it names and leaves to the human; an invalid `tests.xml`. It reports the install's `version.dat` (no version gate), the kill limit, the hold estimate against the budget, any leftover deploy (without fixing it), and warns when the test extension's source `content.xml` says `enabled="true"`.
+  - `X4_GAME_LOCK_WAIT`, `X4_GAME_LOCK_STALE`, `X4_GAME_LOCK_POLL` with pirates' defaults, and `X4_GAME_LOCK_BUDGET` (default `5min`, or bare seconds). A lock setting that isn't seconds, or a budget that isn't a duration, is refused (exit 2) as the settings resolve, before the lock is taken.
+  - MCP's `get_config` shows the runner's keys too: its `keys` output gains each one as an optional field (additive), unset when the runner's default applies.
+- **Preflight** (exit 2 on refusal) refuses: a missing exe ("`X4_EXE` not found: <path>", never by its name); a missing profile root (says to set `X4_PROFILE_ROOT`); any X4 process running, which it names and leaves to the human; an invalid `tests.xml`; an `X4_TEST_PROFILE_ID` that isn't a number (X4 falls back to the playthrough's profile for any other `-personalfolderid`). It reports the install's `version.dat` (no version gate), the kill limit, the hold estimate against the budget, any leftover deploy (without fixing it), and warns when the test extension's source `content.xml` says `enabled="true"`.
 - **Test profile:** a numeric `-personalfolderid` profile the runner owns. Every run it rewrites `content.xml` whole (the layer stack plus the test extension and harness on, everything else off) and forces `uisafemode` false. Only the first launch's `config.xml` is kept.
 - **Launch:** `-skipintro -debug all -logfile debuglog.txt -scriptlogfiles -personalfolderid <id>`.
 - **End of run:** poll every 2 s, checking process exit *before* reading the log.
@@ -287,6 +288,7 @@ From [ADR 0004](../adr/0004-game-test-runner-package-and-game-lock.md), [Runner 
   | No log within 60 s of launch | Kills the game | launch failed |
   | The run passes its kill limit | Kills the game | timeout |
   | `Player has died`, or a second `Starting new game` | Kills the game | player died / restarted |
+  | SIGINT or SIGTERM reaches the runner | Kills the game, cleans up, then ends by that signal | interrupted |
 
   "Exited early" and "launch failed" carry a hint: an `X4_EXE` that hands the launch to Steam loses the runner's arguments (use a NoSteam copy or a DRM-free install), or `X4_PROFILE_ROOT` is wrong.
 - **Kill limit:** from `tests.xml` at 1×: 60 s launch, the ready limit, 5 s settle, the selected tests' limits at the tier's timing, 3 s per test, and a 60 s margin.
