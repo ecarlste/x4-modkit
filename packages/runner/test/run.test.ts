@@ -85,8 +85,25 @@ describe("run --tier", () => {
     });
     expect(summary.checks.gameTests.counts).toMatchObject({ unallowed: 0 });
     expect(result.stdout).toContain(record);
+    expect(result.stdout).toContain("Tier: fast (gamestart mymod_test_start, timing default)");
+    expect(result.stderr).toContain("  test capture: PASS: captured");
     expect(existsSync(s.harnessFolder)).toBe(false);
     expect(existsSync(s.deployed)).toBe(false);
+  });
+
+  test.each([
+    [[], "run needs a tier"],
+    [["--tier", "nightly"], 'No tier "nightly"'],
+  ])("refuses run %j with exit 2", async (args, message) => {
+    await using s = await runSetup();
+    const game = await s.script({}, fastRun("PASS: ok", "PASS: ok"));
+
+    const result = runner(["run", ...args], { cwd: s.cwd.path, env: { ...s.env, X4_FAKE_GAME_SCRIPT: game.path } });
+
+    expect(result.code).toBe(2);
+    expect(result.stderr).toContain(message);
+    expect(existsSync(s.deployed)).toBe(false);
+    expect(existsSync(join(s.install.path, "game.lock"))).toBe(false);
   });
 
   test("a FAIL exits 1, with both reports in the record", async () => {
