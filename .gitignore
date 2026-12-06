@@ -10,3 +10,6 @@ x4.env
 
 # Contract replay: the last release tag's contract tests, extracted by npm run contract:replay
 contract/.replay/
+
+# claude plugin eval results
+evals/results/
