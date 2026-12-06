@@ -1,5 +1,5 @@
 // Applies the eval pass bar (spec "Evals") to a `claude plugin eval` report, `aggregate-result.json`.
-// Usage: node scripts/evals/pass-bar.ts <aggregate-result.json>
+// Usage: npm run evals:bar -- <aggregate-result.json>
 //
 // The CLI's Δ never changes its exit code, so this script is what fails a run that misses the bar.
 
