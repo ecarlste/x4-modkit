@@ -22,10 +22,12 @@ export default defineConfig({
         extends: true,
         // global-setup.ts builds the fake game (a Node single executable) once per run. On Windows the probe for a
         // running X4 sees every X4* process, so one file's running fake X4 would refuse another file's preflight.
+        // `*.real-game.test.ts` launch the real game: the `real-game` project below, never plain `npm test`.
         test: {
           name: "runner",
           root: "./packages/runner",
           include: ["test/**/*.test.ts"],
+          exclude: ["**/*.real-game.test.ts"],
           globalSetup: ["test/global-setup.ts"],
           fileParallelism: process.platform !== "win32",
         },
@@ -54,6 +56,22 @@ export default defineConfig({
                 fileParallelism: false,
                 testTimeout: 300_000,
                 hookTimeout: 300_000,
+              },
+            },
+          ]
+        : []),
+      // `npm run test:real-game` (scripts/test-real-game.ts) launches the real game on X4_PATH's install: one run of
+      // the tiny test extension's tier, up to the runner's own kill limit.
+      ...(process.env.X4_MODKIT_REAL_GAME
+        ? [
+            {
+              extends: true,
+              test: {
+                name: "real-game",
+                root: "./packages/runner",
+                include: ["test/real-game/**/*.real-game.test.ts"],
+                fileParallelism: false,
+                testTimeout: 1_800_000,
               },
             },
           ]

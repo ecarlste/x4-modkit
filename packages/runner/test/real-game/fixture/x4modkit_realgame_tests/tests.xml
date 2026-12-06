@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<tests marker="[x4modkit-realgame]">
+  <ready limit="1min"/>
+  <tier name="smoke" gamestart="x4modkit_realgame_start"/>
+  <test id="passes" cue="md.X4Modkit_RealGame_Tests.Passes" tiers="smoke">
+    <limit timing="default" value="30s"/>
+    <param name="answer" value="42"/>
+  </test>
+  <test id="fails" cue="md.X4Modkit_RealGame_Tests.Fails" tiers="smoke" speed="realtime">
+    <limit timing="default" value="30s"/>
+  </test>
+  <test id="skips" cue="md.X4Modkit_RealGame_Tests.Skips" tiers="smoke">
+    <limit timing="default" value="30s"/>
+  </test>
+</tests>
