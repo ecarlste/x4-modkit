@@ -1,0 +1,61 @@
+name: Evals (paid)
+
+# A paid run of the plugin's eval suites, then the pass bar (spec "Evals"). Every run is a real model call billed to
+# the ANTHROPIC_API_KEY secret, so this runs only when started by hand: never on push, PR or release, and never as
+# part of the release gate.
+on:
+  workflow_dispatch:
+    inputs:
+      max_cost_usd:
+        description: Cost ceiling in USD (the run stops with partial results once reached)
+        default: "10"
+      case:
+        description: Run only this case (optional)
+        default: ""
+      tag:
+        description: Run only cases with this tag, e.g. rule:x4-aiscripts/narrow-first (optional)
+        default: ""
+
+permissions:
+  contents: read
+
+concurrency:
+  group: evals
+  cancel-in-progress: false
+
+jobs:
+  evals:
+    name: Evals
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      # Pinned so a CLI release can't change a score without a commit here.
+      - run: npm install --global @anthropic-ai/claude-code@2.1.322
+      # The eval sandbox needs both on Linux for any case that grants Bash.
+      - run: sudo apt-get update && sudo apt-get install --yes bubblewrap socat
+      - name: Run the suites and apply the pass bar
+        env:
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          MAX_COST_USD: ${{ inputs.max_cost_usd }}
+          CASE: ${{ inputs.case }}
+          TAG: ${{ inputs.tag }}
+        run: |
+          args=(--max-cost-usd "$MAX_COST_USD")
+          if [ -n "$CASE" ]; then args+=(--case "$CASE"); fi
+          if [ -n "$TAG" ]; then args+=(--tag "$TAG"); fi
+          npm run evals -- "${args[@]}"
+      - name: Pass-bar summary
+        if: always()
+        run: |
+          cat evals/results/*/summary.md >> "$GITHUB_STEP_SUMMARY" 2>/dev/null || echo "The run made no report."
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: eval-results
+          path: evals/results/
+          if-no-files-found: ignore
