@@ -1,13 +1,11 @@
 import { existsSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
+import { DEPLOY_MANIFEST } from "./deploy.ts";
 import { planLaunch, probeSide, type ProcessSide } from "./process.ts";
 import type { RunnerSettings } from "./settings.ts";
 import { formatDuration, parseDuration } from "./duration.ts";
 import { enabledInSource, findTestExtensions } from "./test-extension.ts";
 import { holdEstimate, killLimit, readTestsXml, TESTS_XML, tierTests, type TestPlan } from "./tests-xml.ts";
-
-/** The deploy manifest a run writes into the install, and deletes last when it cleans up. */
-export const DEPLOY_MANIFEST = "x4modkit.deploy.json";
 
 /** A leftover deploy: a manifest a dead run never deleted. */
 export type LeftoverDeploy = { manifest: string; runId?: string };

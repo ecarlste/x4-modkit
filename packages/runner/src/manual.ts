@@ -4,7 +4,7 @@ import { existsSync } from "node:fs";
 import { join } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
 import { checkLog, formatReport, isModkitError, readLog, requireConfigKey, resolveConfig, resolveStack, summarizeStack, type Stack } from "x4-modkit";
-import { deployMod } from "./deploy.ts";
+import { deploy, formatCleanup } from "./deploy.ts";
 import { formatDuration } from "./duration.ts";
 import { CouldNotRun, EXIT } from "./exit-codes.ts";
 import { takeGameLock } from "./game-lock.ts";
@@ -79,17 +79,16 @@ export async function manualRun(settings: RunnerSettings, options: ManualRunOpti
       const profile = profileFolder(settings.profileRoot!, settings.profileId);
       prepareTestProfile(profile, stack);
       const repo = repoState(modFolder);
-      const deploy = deployMod(settings.install, { id: stack.top, folder: modFolder });
+      const deployed = deploy(settings.install, [{ id: stack.top, folder: modFolder }]);
       try {
-        log(`Deployed ${modFolder} to ${deploy.folders.map((f) => f.folder).join(", ")}`);
+        log(`Deployed ${modFolder} to ${deployed.folders.map((f) => f.folder).join(", ")}`);
         if (interrupts.signal) return EXIT.couldNotRun;
         const env = { ...options.env, ...lock.childEnv(options.env) };
         run = await launchAndWait(checked.side, settings, join(profile, DEBUG_LOG), env, interrupts, log);
         run.record = startRunRecord(settings.runArchive, stack.top, run.runId, join(profile, DEBUG_LOG));
         if (repo) run.repo = repo;
       } finally {
-        deploy.cleanup();
-        log("Cleaned up the deploy.");
+        log(`Cleaned up the deploy:\n${formatCleanup(deployed.cleanup())}`);
       }
     } finally {
       lock.release();

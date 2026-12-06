@@ -32,7 +32,7 @@ describe("manual", () => {
     expect(result.code).toBe(0);
     const start = game.started();
     expect(start.args).toEqual(["-skipintro", "-debug", "all", "-logfile", "debuglog.txt", "-scriptlogfiles", "-personalfolderid", "90000101"]);
-    expect(start.snapshot.deployed).toEqual(["content.xml", "md"]);
+    expect(start.snapshot.deployed).toEqual([".x4modkit-deploy", "content.xml", "md"]);
     expect(start.snapshot.md).toBe("<mdscript name=\"MyMod\"/>\n");
     expect(existsSync(s.deployed)).toBe(false);
   });
