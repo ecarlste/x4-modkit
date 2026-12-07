@@ -7,7 +7,8 @@ const root = join(import.meta.dirname, "..", "..");
 
 test("the eval mocks list the real server's tools, as the contract snapshots them (rewrite with node scripts/evals/mock-tools.ts)", async () => {
   const contract = JSON.parse(await readFile(join(root, "contract", "tools.json"), "utf8"));
-  expect(await readFile(join(root, MOCK_TOOLS_PATH), "utf8")).toBe(mockTools(contract));
+  // Parsed, not as text: a Windows checkout may have CRLF line endings.
+  expect(JSON.parse(await readFile(join(root, MOCK_TOOLS_PATH), "utf8"))).toEqual(JSON.parse(mockTools(contract)));
 });
 
 test("a mocked tool keeps its name, description and input schema, and drops its output schema", () => {
