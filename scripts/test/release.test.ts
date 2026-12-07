@@ -4,11 +4,11 @@ import { dirname, join } from "node:path";
 import { describe, expect, test } from "vitest";
 import { git } from "../contract/git.ts";
 import { release, verify } from "../release.ts";
-import { versionMismatches } from "../versions.ts";
+import { setVersions, versionMismatches } from "../versions.ts";
 
 const repoRoot = join(import.meta.dirname, "../..");
 
-/** The version-bearing files, copied from this repo, in a fresh git repo on main. */
+/** The version-bearing files, copied from this repo and set to 1.0.0 whatever version the repo is at, in a fresh git repo on main. */
 async function fakeRepo(dir: string, changelog: string) {
   const files = [
     "packages/core/package.json",
@@ -24,6 +24,7 @@ async function fakeRepo(dir: string, changelog: string) {
     await mkdir(dirname(join(dir, file)), { recursive: true });
     await writeFile(join(dir, file), await readFile(join(repoRoot, file)));
   }
+  setVersions(dir, "1.0.0");
   await writeFile(join(dir, "CHANGELOG.md"), changelog);
   git(dir, "init", "-q", "-b", "main");
   for (const [k, v] of [["user.name", "t"], ["user.email", "t@example.com"], ["commit.gpgsign", "false"], ["tag.gpgsign", "false"]]) {
