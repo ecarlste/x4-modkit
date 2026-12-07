@@ -3,7 +3,9 @@
 # x4.env points the run archive at ./runs. Each case's scaffold.sh calls it with its mode and its own folder:
 #
 #   run <case>      a stand-in x4-mod-runner in node_modules/ at the version the agent pins, which replays the
-#                   case's recorded run (fixture/record/, fixture/runner.json) when the agent calls npx -y
+#                   case's recorded run (fixture/runner.json) when the agent calls npx -y. The case's run record
+#                   (fixture/record/) is already in ./runs: the eval sandbox gives Bash no write access to the
+#                   workspace, so the stand-in can't write it there itself
 #   explain <case>  the case's run record already in ./runs/mymod/<run id>/
 #
 # Fixture files hold @REPO@ and @ARCHIVE@ where the record names the workspace and the run archive.
@@ -61,6 +63,9 @@ case $mode in
     chmod +x "$stub/bin/x4-mod-runner.js"
     ln -s ../x4-mod-runner/bin/x4-mod-runner.js node_modules/.bin/x4-mod-runner
     place "$fixture" "$stub/fixture"
+    if [[ -d $fixture/record ]]; then
+      for record in "$fixture"/record/*/; do place "$record" "$archive/mymod/$(basename "$record")"; done
+    fi
     printf '{"name":"mymod","private":true,"devDependencies":{"x4-mod-runner":"%s"}}\n' "$version" > package.json
     ;;
   *)
