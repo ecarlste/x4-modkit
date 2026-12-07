@@ -174,16 +174,13 @@ describe("the game lock", () => {
     await until(() => tickets(s.queue).length === 1, "the first run's ticket");
     const second = startRunner(["preflight"], { cwd: s.cwd.path, env: s.env });
     await until(() => second.stderr().includes("Waiting for the game lock"), "the second run to wait");
-    const order: string[] = [];
-    void first.done.then(() => order.push("first"));
-    void second.done.then(() => order.push("second"));
-
     await rm(s.lock);
     const [a, b] = await Promise.all([first.done, second.done]);
 
     expect(a.code).toBe(0);
     expect(b.code).toBe(0);
-    expect(order).toEqual(["first", "second"]);
+    // The lock order shows in stderr, not in which process exits first: the first run releases the lock and only
+    // then exits, so the second can take it and finish its preflight before the first's exit is seen.
     expect(a.stderr).toContain("Took the game lock; 1 waiting behind you; keep this run short");
     expect(b.stderr).toMatch(
       new RegExp(`Waiting for the game lock: 2nd in line, behind preflight \\(${escape(basename(s.cwd.path))}, -\\), pid ${first.pid} on (wsl|linux|windows), since \\S+Z; held by ${escape(PIRATES_HOLDER)}`),
