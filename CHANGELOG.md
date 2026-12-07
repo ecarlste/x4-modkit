@@ -6,6 +6,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## Unreleased
 
+## [1.1.0] - 2026-12-07
+
 ### Added
 
 - `x4-mod-runner`, the game-test runner's package and CLI, at the lockstep version. `x4-mod-runner preflight` says
