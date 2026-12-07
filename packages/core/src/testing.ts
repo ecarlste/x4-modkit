@@ -8,7 +8,7 @@
  * out in a temp folder that is removed on dispose (`await using`).
  */
 import { createHash } from "node:crypto";
-import { mkdir, mkdtempDisposable, writeFile } from "node:fs/promises";
+import { mkdir, mkdtempDisposable, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { closeCatalogs } from "./sources.ts";
@@ -118,7 +118,8 @@ export async function fakeInstall(spec: InstallSpec = {}): Promise<FakeInstall> 
     extension: (folder) => join(dir.path, "extensions", folder),
     [Symbol.asyncDispose]: async () => {
       await closeCatalogs(dir.path);
-      await dir.remove();
+      // Retried: on Windows a game exe can stay locked (EBUSY) for a moment after its process exits.
+      await rm(dir.path, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
     },
   };
 }

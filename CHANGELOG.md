@@ -108,6 +108,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Fixed
 
+- `x4-modkit/testing`: disposing a `fakeInstall` retries removing its folder, so a game exe still locked on Windows
+  just after its process exits no longer fails the test with `EBUSY`.
 - Macro ids resolve without case in `findId`, `buildIdIndex` and `checkReferences`: in the index entry, its
   file and references. Dozens of base-game cluster and sector macro references no longer dangle.
 
