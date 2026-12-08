@@ -75,13 +75,15 @@ const refMatcher = z.strictObject({
 const _refMatcher: SameType<z.infer<typeof refMatcher>, RefMatcher> = true;
 
 /** The file problems a check reports, an open enum. */
-const FILE_PROBLEMS = ["not-utf8", "not-well-formed", "content-id"];
+const FILE_PROBLEMS = ["not-utf8", "not-well-formed", "content-id", "unknown-element", "script-name", "duplicate-cue", "elements-unchecked"];
+/** The file problems only ever reported as `info`, which no allowlist entry needs. */
+const INFO_FILE_PROBLEMS = ["elements-unchecked"];
 
 const fileMatcher = z.strictObject({
   layer: nonEmpty.describe("The content id of the layer shipping the file."),
   file: nonEmpty.describe("The file's game path in that layer; content.xml for the layer's own."),
   problem: nonEmpty
-    .meta({ "x-open-enum": FILE_PROBLEMS.filter((p) => !UNALLOWABLE_FILE_PROBLEMS.includes(p)), not: { enum: [...UNALLOWABLE_FILE_PROBLEMS] } })
+    .meta({ "x-open-enum": FILE_PROBLEMS.filter((p) => !UNALLOWABLE_FILE_PROBLEMS.includes(p) && !INFO_FILE_PROBLEMS.includes(p)), not: { enum: [...UNALLOWABLE_FILE_PROBLEMS] } })
     .describe("The layer-files problem it accepts. not-utf8 and not-well-formed can never be allowlisted."),
 });
 const _fileMatcher: SameType<z.infer<typeof fileMatcher>, FileMatcher> = true;
@@ -292,7 +294,7 @@ const finding = z.object({
   verdict: z.enum(["unallowed", "allowed", "info"]),
   subject,
   entry: entryRefSchema.optional(),
-  why: openEnum(["not-judged-layer", "if-false", "silent", "identical", "lint", "run-info", "test-info"]).optional(),
+  why: openEnum(["not-judged-layer", "if-false", "silent", "identical", "lint", "run-info", "test-info", "no-schema"]).optional(),
   runs: z.array(z.string()),
 });
 const _finding: SameType<z.infer<typeof finding>, Finding> = true;

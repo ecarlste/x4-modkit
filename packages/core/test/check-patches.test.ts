@@ -704,7 +704,7 @@ describe("CHECK_REPORT_SCHEMA", () => {
     expect(props.status!.enum).toEqual(["pass", "fail", "not-checked"]);
     const text = JSON.stringify(CHECK_REPORT_SCHEMA);
     expect(text).toContain('"x-open-enum":["applied","if-false","no-match"');
-    expect(text).toContain('"x-open-enum":["not-judged-layer","if-false","silent","identical","lint","run-info","test-info"]');
+    expect(text).toContain('"x-open-enum":["not-judged-layer","if-false","silent","identical","lint","run-info","test-info","no-schema"]');
     expect(text).toContain('"x-open-enum":["op","lint","log","reference","test","run","file","if"]');
     expect(text).toContain('"x-open-enum":["relative-if","xsd-unknown-element"');
   });

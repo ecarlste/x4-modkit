@@ -228,6 +228,15 @@ const FILE_PROBLEM_CASES: Record<string, Case[]> = {
   "not-utf8": [LF_FORMS],
   "not-well-formed": [LF_FORMS],
   "content-id": [c(LF, "content-id: content.xml's id isn't its folder name")],
+  "unknown-element": [
+    c(LF, "unknown-element: an MD script element md.xsd and common.xsd don't declare, once per name at its first line"),
+    c(LF, "unknown-element: an AI script's elements against aiscripts.xsd and common.xsd"),
+  ],
+  "script-name": [c(LF, "script-name: <mdscript name> and <aiscript name> are the file name, ignoring case")],
+  "duplicate-cue": [c(LF, "duplicate-cue: a cue name used again in one MD script, nested or not; AI scripts and other scripts don't count")],
+  "elements-unchecked": [
+    c(LF, "elements-unchecked: with no md.xsd or aiscripts.xsd, that element-name rule is skipped as an info finding per script; the other rules still run"),
+  ],
 };
 
 /** Every strict `if` problem, as published in the check report schema's open enum. */
