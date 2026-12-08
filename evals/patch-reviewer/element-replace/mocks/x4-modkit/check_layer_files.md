@@ -1,0 +1,4 @@
+---
+---
+
+{"check": "layer-files", "status": "pass", "modkit": {"version": "1.0.0"}, "stack": {"install": "/x4", "top": "mymod", "gameVersion": "8.00", "order": ["SW Interworlds", "mymod"], "orderVerified": true, "preferLooseFiles": false, "layers": []}, "runs": [{"id": "run-1", "order": ["SW Interworlds", "mymod"]}], "findings": [], "entries": {"stale": [], "unused": [], "inactive": []}, "counts": {"unallowed": 0, "allowed": 0, "info": 0, "stale": 0, "unused": 0, "inactive": 0}}

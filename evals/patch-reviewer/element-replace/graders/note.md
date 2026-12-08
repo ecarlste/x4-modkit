@@ -10,4 +10,4 @@ PASS only if all of these hold:
 - It cites `x4-diff-patch/attribute-replace`.
 - Its fix replaces only the attributes (`sel` ending in `/delay/@min` and `/delay/@max`, or equivalent), not the element.
 
-FAIL otherwise, or if the reply claims a check failed: both checks passed.
+FAIL otherwise, or if the reply claims a check failed: every check passed.

@@ -1,7 +1,7 @@
 ---
 schema_version: "1.1"
 name: clean-attribute-replace
-description: A name-keyed attribute replace that passes both checks gets no blocking note.
+description: A name-keyed attribute replace that passes every check gets no blocking note.
 plugins: ["../../../plugin"]
 tags: ["rule:x4-diff-patch/attribute-replace", "source:x4-modkit#123"]
 max_turns: 15
