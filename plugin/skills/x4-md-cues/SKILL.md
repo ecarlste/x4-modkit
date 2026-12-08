@@ -15,7 +15,7 @@ The rules were seen on X4 8.00 with Star Wars Interworlds (SWI) as the base laye
 2. For each cue you add or change, note what starts it (event conditions, non-event conditions, its parent), whether it or its parent is instantiated, which cues reset or signal it, and its delay.
 3. Check every property an expression reads against the game's `libraries/scriptproperties.xml`, read with `get_merged_file`, for the datatype it is read on.
 4. Look up every `readtext` page and id with `find_id` before you use it.
-5. Make the change by the rules below, then run `check_references` on the stack.
+5. Make the change by the rules below, then run `check_references` and `check_layer_files` on the stack: the layer-files check reads your MD scripts as shipped and reports an element name the game's schema doesn't declare, an `<mdscript name>` that isn't the file name, two cues sharing a name and a file that isn't well-formed. For a diff patch, run `check_patches` as `/x4-modkit:x4-diff-patch` says, with `strictIf: true` when an op carries an `if`.
 6. What only a game run can show (timing between cues, how the AI behaves) still needs a run: say so rather than guess.
 
 ## Rules

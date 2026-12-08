@@ -14,8 +14,9 @@ The rules were seen on X4 8.00 with Star Wars Interworlds (SWI) as the base laye
 1. Read the file you are patching as the game merges it on your stack, with `get_merged_file`, not a copy from memory or from vanilla alone. `list_files` shows which layers ship or patch a path, and `find_id` where an id is defined.
 2. Write the smallest ops that make the change, by the rules below, in a file with a `<diff>` root at the right path.
 3. Name in `content.xml` every extension and DLC whose files you patch.
-4. Run `check_patches` on the stack, and `check_references` when you add ids or text references. Fix every op that doesn't apply exactly once.
-5. What only a game run can show (what the change does in play) still needs a run: say so rather than guess.
+4. Run `check_patches` on the stack, and `check_references` when you add ids or text references. When an op carries an `if` (a guarded add above all), pass `strictIf: true`, or set a top-level `"strictIf": true` in `x4-allowlist.json` to make it the repo's default: strict `if` reports an `if` false in every run (`never-runs`), an `if` path matching several nodes (`ambiguous-if`) and a guarded add leaving other than one node (`guarded-add`). Fix every op that doesn't apply exactly once, and every strict `if` finding.
+5. Run `check_layer_files` when you add or change any file the extension ships: it reads each as shipped, before any merge, and reports a file X4 can't read (not UTF-8, not well-formed) and a `content.xml` whose `id` isn't the folder name.
+6. What only a game run can show (what the change does in play) still needs a run: say so rather than guess.
 
 ## Rules
 

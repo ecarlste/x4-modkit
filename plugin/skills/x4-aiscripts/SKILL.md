@@ -14,7 +14,7 @@ The rules were seen on X4 8.00 with Star Wars Interworlds (SWI) as the base laye
 1. Read the script you are changing. For a vanilla, DLC or base-layer script, read the merged file the game loads with `get_merged_file`, not a copy from memory.
 2. Note which attention level each block runs in, the order of the handlers under `<interrupts>`, and which scripts it calls with `run_script`.
 3. Make the change by the rules below.
-4. For a diff patch, run `check_patches` on it.
+4. For a diff patch, run `check_patches` on it, with `strictIf: true` when an op carries an `if`. For a script of your own, run `check_layer_files`: it reads the script as shipped and reports an element name the game's schema doesn't declare, an `<aiscript name>` that isn't the file name and a file that isn't well-formed.
 5. What only a game run can show (timing, how the AI flies, tuning) still needs a run: say so rather than guess.
 
 ## Rules

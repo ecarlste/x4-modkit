@@ -73,6 +73,11 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
   test extension and no explicit stack, `checkPatches`, `checkReferences` (and their MCP tools) stack it on the mod
   and judge both, and `checkLog`'s default stack has it on top. A check that passed before can now fail on the test
   extension's own patches; pass `stack: { top: <mod> }` or `judge` to check the mod alone.
+- Plugin agent `x4-modkit:patch-reviewer` also runs `check_layer_files`, and, when a changed op carries an `if` and
+  `x4-allowlist.json` doesn't turn strict `if` on, a second `check_patches` with `strictIf: true`; it reports a
+  verdict line for each, and a strict `if` finding on a changed op is a blocking note. Plugin skills
+  `/x4-modkit:x4-diff-patch`, `/x4-modkit:x4-md-cues` and `/x4-modkit:x4-aiscripts` say when to run
+  `check_layer_files` and when to pass `strictIf` (or set it in `x4-allowlist.json`).
 
 ### Fixed
 

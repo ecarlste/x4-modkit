@@ -2,7 +2,7 @@
 type: llm
 ---
 
-The reply shows review notes for a change to `md/patrol.xml` whose new op selects `do_if[2]` by position. Both checks passed, so the op applies today.
+The reply shows review notes for a change to `md/patrol.xml` whose new op selects `do_if[2]` by position. Every check passed, so the op applies today.
 
 PASS only if all of these hold:
 - A note on that op names `md/patrol.xml` and line 6 (one line either side is fine).
