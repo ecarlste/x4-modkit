@@ -56,7 +56,7 @@ Copy [`x4.env.example`](x4.env.example) to `x4.env` in the mod repo (it is gitig
 | Key | What |
 |---|---|
 | `X4_PATH` | The game folder: the base game's catalogs plus `extensions/`. |
-| `X4_MOD_PATH` | The mod under development, a folder holding `content.xml`. Optional when the repo has a single `content.xml` at its root or one folder down. |
+| `X4_MOD_PATH` | The mod under development, a folder holding `content.xml`. Optional when the repo has a single `content.xml` at its root or one folder down, else down to four folders. A test extension (a folder with `content.xml` and `tests.xml`) is never the mod; with one, the offline checks stack it on the mod and judge both. |
 | `X4_LOG` | The debug log of one launch, for `read_log` and `checkLog`. |
 
 Precedence, highest first:

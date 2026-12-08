@@ -63,7 +63,7 @@ export async function main(argv: string[], io: CliIo): Promise<number> {
         cwd: io.cwd,
         log: io.err,
       });
-      const result = preflight(settings, { cwd: io.cwd });
+      const result = preflight(settings);
       (result.refusals.length ? io.err : io.out)(formatPreflight(result));
       return result.refusals.length ? EXIT.couldNotRun : EXIT.passed;
     }

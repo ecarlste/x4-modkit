@@ -3,7 +3,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, test } from "vitest";
 import { ALLOWLIST_FILE, CHECK_REPORT_SCHEMA, checkPatches, formatReport, type CheckReport } from "x4-modkit";
-import { contentXml, diff, fakeInstall, layer, type Files } from "x4-modkit/testing";
+import { contentXml, diff, fakeInstall, layer, writeLayer, type Files } from "x4-modkit/testing";
 import { fromJSONSchema } from "zod";
 
 /** Vanilla ships md/a.xml; `swi` patches it (one miss); `mod` on top of swi patches it too. */
@@ -638,6 +638,94 @@ describe("checkPatches with strict if", () => {
       ["guarded-add", 2, "allowed"],
     ]);
     expect(report.entries.stale).toEqual([]);
+  });
+});
+
+describe("checkPatches default stack (finding the mod and its test extension)", () => {
+  /** An install whose vanilla ships md/a.xml, and a repo (with `.git`) holding the layers given by folder. */
+  async function repoWith(layers: Record<string, Parameters<typeof layer>[0]>) {
+    const fixture = await fakeInstall({ vanilla: layer({ catalogs: [{ "md/a.xml": "<r><a/></r>" }] }) });
+    const repo = await mkdtempDisposable(join(tmpdir(), "x4-repo-"));
+    await mkdir(join(repo.path, ".git"));
+    for (const [folder, spec] of Object.entries(layers)) await writeLayer(join(repo.path, folder), layer(spec));
+    return {
+      install: fixture.path,
+      repo: repo.path,
+      async [Symbol.asyncDispose]() {
+        await repo[Symbol.asyncDispose]();
+        await fixture[Symbol.asyncDispose]();
+      },
+    };
+  }
+
+  const MOD = { content: contentXml({ id: "hh" }), loose: { "md/a.xml": diff({ op: "remove", sel: "/r/mod_miss" }) } };
+  const TESTS = {
+    content: contentXml({ id: "hh_checks", dependencies: ["hh"] }),
+    loose: { "tests.xml": "<tests/>", "md/a.xml": diff({ op: "remove", sel: "/r/tests_miss" }) },
+  };
+  const missedSels = (report: CheckReport) =>
+    report.findings.map((f) => f.subject.kind === "op" && [f.subject.outcome.at.layer, f.subject.outcome.op === "remove" && f.subject.outcome.sel, f.verdict]);
+
+  test("a nested mod is found with no x4.env and is the top layer", async () => {
+    await using fixture = await repoWith({ "patch/hh_swi_patch": MOD });
+
+    const report = await checkPatches({ cwd: fixture.repo, env: { X4_PATH: fixture.install } });
+
+    expect(report.stack?.order).toEqual(["vanilla", "hh"]);
+    expect(missedSels(report)).toEqual([["hh", "/r/mod_miss", "unallowed"]]);
+  });
+
+  test("one test extension is stacked on the mod, and both are judged", async () => {
+    await using fixture = await repoWith({ "patch/hh_swi_patch": MOD, "checks/hh_swi_checks": TESTS });
+
+    const report = await checkPatches({ cwd: fixture.repo, env: { X4_PATH: fixture.install } });
+
+    expect(report.stack?.top).toBe("hh_checks");
+    expect(report.stack?.order).toEqual(["vanilla", "hh", "hh_checks"]);
+    expect(missedSels(report)).toEqual([
+      ["hh", "/r/mod_miss", "unallowed"],
+      ["hh_checks", "/r/tests_miss", "unallowed"],
+    ]);
+    validate(report);
+  });
+
+  test("an explicit top is checked as given, with only it judged", async () => {
+    await using fixture = await repoWith({ "patch/hh_swi_patch": MOD, "checks/hh_swi_checks": TESTS });
+
+    const report = await checkPatches({ cwd: fixture.repo, env: { X4_PATH: fixture.install }, stack: { top: join(fixture.repo, "patch", "hh_swi_patch") } });
+
+    expect(report.stack?.order).toEqual(["vanilla", "hh"]);
+    expect(missedSels(report)).toEqual([["hh", "/r/mod_miss", "unallowed"]]);
+  });
+
+  test("two test extensions stack neither", async () => {
+    await using fixture = await repoWith({
+      "patch/hh_swi_patch": MOD,
+      "checks/a": TESTS,
+      "checks/b": { ...TESTS, content: contentXml({ id: "hh_checks_b", dependencies: ["hh"] }) },
+    });
+
+    const report = await checkPatches({ cwd: fixture.repo, env: { X4_PATH: fixture.install } });
+
+    expect(report.stack?.order).toEqual(["vanilla", "hh"]);
+  });
+
+  test("no mod is not-checked with mod-not-found and where core looked, never a check of vanilla", async () => {
+    await using fixture = await repoWith({ "checks/hh_swi_checks": TESTS });
+
+    const report = await checkPatches({ cwd: fixture.repo, env: { X4_PATH: fixture.install } });
+
+    expect(report).toMatchObject({ status: "not-checked", reason: { code: "mod-not-found" } });
+    expect(report.reason?.details).toEqual({
+      searched: [join(fixture.repo, "x4.env")],
+      folders: [
+        fixture.repo,
+        join(fixture.repo, "checks"),
+        join(fixture.repo, "checks", "hh_swi_checks"),
+        join(fixture.repo, "checks", "hh_swi_checks", "md"),
+      ],
+    });
+    validate(report);
   });
 });
 

@@ -230,8 +230,10 @@ export type CheckPatchesOptions = ResolveConfigOptions &
     /**
      * The stack to check, or several judged together (e.g. one with an
      * optional dependency `disabled` and the full one), so that an entry for
-     * a miss on one stack isn't stale. `top` defaults to `X4_MOD_PATH`, else
-     * vanilla. The report's `stack` is the first.
+     * a miss on one stack isn't stale. With no `top`: the repo's one test
+     * extension with `X4_MOD_PATH` as an extra layer, else `X4_MOD_PATH`, else
+     * `not-checked` with `mod-not-found`; with the test extension, `judge`
+     * defaults to the mod and the test extension. The report's `stack` is the first.
      */
     stack?: CheckStackOptions | CheckStackOptions[];
     /**
@@ -268,10 +270,10 @@ export type CheckPatchesOptions = ResolveConfigOptions &
 export async function checkPatches(options: CheckPatchesOptions): Promise<CheckReport> {
   let summary: StackSummary | undefined;
   try {
-    const { install, stacks } = await resolveCheckStacks(options);
+    const { install, stacks, judge: defaultJudge } = await resolveCheckStacks(options);
     summary = summarizeStack(stacks[0]!.stack);
     const allowlist = checkAllowlist(options);
-    const judge = options.judge ?? [summary.top];
+    const judge = options.judge ?? defaultJudge;
 
     const runs: PatchRun[] = [];
     let ordersTruncated = false;

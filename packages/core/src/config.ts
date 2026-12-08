@@ -29,6 +29,10 @@ export type RunnerConfigKey = (typeof RUNNER_CONFIG_KEYS)[number];
 export const CONFIG_FILE = "x4.env";
 
 const CONTENT_XML = "content.xml";
+const TESTS_XML = "tests.xml";
+
+/** How many folders below the repo root the deeper mod search and the test-extension search go. */
+const SEARCH_DEPTH = 4;
 
 /** Where a resolved key came from, highest precedence first. */
 export type ConfigSource =
@@ -52,8 +56,22 @@ export type ResolvedConfig = {
   /**
    * The `content.xml` files found when looking for the mod folder, which happens
    * only when no other source sets `X4_MOD_PATH`. Two or more leave it unset.
+   * A test extension's `content.xml` is never one.
    */
   modCandidates: string[];
+  /**
+   * Every folder whose `content.xml` was looked for when looking for the mod
+   * folder, in search order: empty when another source sets `X4_MOD_PATH` or
+   * there is no repo. Always set by {@link resolveConfig}.
+   */
+  modSearched?: string[];
+  /**
+   * The repo's test extensions: each folder holding both a `content.xml` and
+   * a `tests.xml`, down to four folders below the repo root (else the working
+   * folder), skipping dot-folders and `node_modules`, sorted. Always set by
+   * {@link resolveConfig}.
+   */
+  testExtensions?: string[];
 };
 
 export type ResolveConfigOptions = {
@@ -75,8 +93,11 @@ export type ResolveConfigOptions = {
  * `$XDG_CONFIG_HOME/x4-modkit/x4.env` (default `~/.config`). The runner's
  * keys ({@link RUNNER_CONFIG_KEYS}) follow the same precedence. An `X4_MOD_PATH`
  * set by none of these falls back to the folder of the single `content.xml`
- * at the repo root or one folder down. Every value goes through
- * {@link toNativePath}.
+ * at the repo root or one folder down; only when those hold none, down to
+ * four folders, skipping dot-folders and `node_modules`. A test extension
+ * (a folder with both `content.xml` and `tests.xml`) is never the mod
+ * folder; the test extensions found are `testExtensions`. Every value goes
+ * through {@link toNativePath}.
  *
  * It never throws for a missing key; see {@link requireConfigKey}.
  */
@@ -117,8 +138,10 @@ export function resolveConfig(cwd: string, options: ResolveConfigOptions = {}): 
   }
 
   let modCandidates: string[] = [];
+  let modSearched: string[] = [];
   if (!keys.X4_MOD_PATH && root) {
-    modCandidates = findContentXml(root);
+    ({ found: modCandidates, searched: modSearched } = findModContentXml(root, "shallow"));
+    if (modCandidates.length === 0) ({ found: modCandidates, searched: modSearched } = findModContentXml(root, "deep"));
     const [only] = modCandidates;
     if (only && modCandidates.length === 1) {
       keys.X4_MOD_PATH = { value: dirname(only), source: { kind: "content-xml", path: only } };
@@ -128,7 +151,8 @@ export function resolveConfig(cwd: string, options: ResolveConfigOptions = {}): 
   for (const resolved of [...Object.values(keys), ...Object.values(runnerKeys)]) {
     resolved.value = toNativePath(resolved.value, host);
   }
-  return { keys, runnerKeys, searched, modCandidates };
+  const testExtensions = findTestExtensionFolders(root ?? resolve(cwd));
+  return { keys, runnerKeys, searched, modCandidates, modSearched, testExtensions };
 }
 
 /**
@@ -186,19 +210,61 @@ export function findRepoRoot(cwd: string): string | undefined {
   return findRepoFile(resolve(cwd), []).root;
 }
 
-/** `content.xml` at the repo root and in each folder directly under it, sorted. */
-function findContentXml(root: string): string[] {
+/** Whether `folder` is a test extension: it holds both `content.xml` and `tests.xml`. */
+function isTestExtension(folder: string): boolean {
+  return existsSync(join(folder, CONTENT_XML)) && existsSync(join(folder, TESTS_XML));
+}
+
+/**
+ * Visits `root` and every folder below it down to `depth`, parents first and
+ * siblings sorted, skipping the folders `skip` names.
+ */
+function visitFolders(root: string, depth: number, skip: (name: string) => boolean, visit: (folder: string) => void): void {
+  const walk = (folder: string, level: number) => {
+    visit(folder);
+    if (level === depth) return;
+    let entries;
+    try {
+      entries = readdirSync(folder, { withFileTypes: true });
+    } catch {
+      return;
+    }
+    const names = entries
+      .filter((e) => e.isDirectory() && !skip(e.name))
+      .map((e) => e.name)
+      .sort();
+    for (const name of names) walk(join(folder, name), level + 1);
+  };
+  walk(root, 0);
+}
+
+/** Dot-folders and `node_modules`, which the deeper searches skip. */
+const skipHiddenAndPackages = (name: string) => name.startsWith(".") || name === "node_modules";
+
+/**
+ * The `content.xml` of each folder that isn't a test extension, in search
+ * order, and every folder looked in. `shallow`: the repo root and each folder
+ * directly under it but `.git`, as before the deeper search existed. `deep`:
+ * down to four folders, skipping dot-folders and `node_modules`.
+ */
+function findModContentXml(root: string, pass: "shallow" | "deep"): { found: string[]; searched: string[] } {
   const found: string[] = [];
-  const atRoot = join(root, CONTENT_XML);
-  if (existsSync(atRoot)) found.push(atRoot);
-  const folders = readdirSync(root, { withFileTypes: true })
-    .filter((entry) => entry.isDirectory() && entry.name !== ".git")
-    .map((entry) => entry.name)
-    .sort();
-  for (const folder of folders) {
-    const path = join(root, folder, CONTENT_XML);
-    if (existsSync(path)) found.push(path);
-  }
+  const searched: string[] = [];
+  const [depth, skip] = pass === "shallow" ? [1, (name: string) => name === ".git"] : [SEARCH_DEPTH, skipHiddenAndPackages];
+  visitFolders(root, depth, skip, (folder) => {
+    searched.push(folder);
+    const path = join(folder, CONTENT_XML);
+    if (existsSync(path) && !isTestExtension(folder)) found.push(path);
+  });
+  return { found, searched };
+}
+
+/** The test extensions from `root` down to four folders, skipping dot-folders and `node_modules`, in search order. */
+function findTestExtensionFolders(root: string): string[] {
+  const found: string[] = [];
+  visitFolders(root, SEARCH_DEPTH, skipHiddenAndPackages, (folder) => {
+    if (isTestExtension(folder)) found.push(folder);
+  });
   return found;
 }
 

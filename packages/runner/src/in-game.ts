@@ -152,7 +152,7 @@ async function inGameRun(settings: RunnerSettings, options: InGameRunOptions, ch
   try {
     let run: Run;
     try {
-      const checked = preflight(settings, { cwd: options.cwd });
+      const checked = preflight(settings);
       if (checked.refusals.length || !checked.side) {
         log(formatPreflight(checked));
         return EXIT.couldNotRun;
@@ -264,7 +264,8 @@ type Run = Launched & {
 async function finishRecord(settings: RunnerSettings, stack: Stack, run: Run, hold: number, options: InGameRunOptions): Promise<number> {
   const { record, kind } = run;
   const source: LogSource = { cwd: options.cwd, env: options.env, pathHost: settings.host, path: join(record.folder, RUN_LOG_FILE) };
-  const logReport = await checkLog({ ...source, judge: run.judge });
+  // The mod's own stack, as before the checks' default stacked the test extension: the harness it depends on is gone.
+  const logReport = await checkLog({ ...source, stack: { top: stack.layers.find((l) => l.id === stack.top)!.folder }, judge: run.judge });
   const gameTests = await kind.checkGameTests(source);
   const summary: RunSummary = {
     schemaVersion: RUN_SUMMARY_VERSION,

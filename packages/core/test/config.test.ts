@@ -280,6 +280,96 @@ describe("resolveConfig X4_MOD_PATH discovery", () => {
   });
 });
 
+describe("resolveConfig finding the mod and its test extension", () => {
+  /** A repo with `.git` and an empty `content.xml` in each folder given, plus `tests.xml` in each test extension. */
+  async function layout(root: string, mods: string[], testExtensions: string[] = []) {
+    await mkdir(join(root, ".git"));
+    for (const folder of [...mods, ...testExtensions]) {
+      await mkdir(join(root, folder), { recursive: true });
+      await writeFile(join(root, folder, "content.xml"), "<content/>");
+    }
+    for (const folder of testExtensions) await writeFile(join(root, folder, "tests.xml"), "<tests/>");
+  }
+
+  test("a mod nested two folders down is found when the root and one folder down hold none", async () => {
+    await using tmp = await mkdtempDisposable(join(tmpdir(), "x4-config-"));
+    await layout(tmp.path, ["patch/hh_swi_patch"], ["checks/hh_swi_checks"]);
+
+    const config = resolveConfig(tmp.path, { env: {} });
+
+    expect(config.keys.X4_MOD_PATH).toEqual({
+      value: join(tmp.path, "patch", "hh_swi_patch"),
+      source: { kind: "content-xml", path: join(tmp.path, "patch", "hh_swi_patch", "content.xml") },
+    });
+    expect(config.modCandidates).toEqual([join(tmp.path, "patch", "hh_swi_patch", "content.xml")]);
+    expect(config.testExtensions).toEqual([join(tmp.path, "checks", "hh_swi_checks")]);
+  });
+
+  test("a test extension is never a mod candidate", async () => {
+    await using tmp = await mkdtempDisposable(join(tmpdir(), "x4-config-"));
+    await layout(tmp.path, ["mod"], ["tests"]);
+
+    const config = resolveConfig(tmp.path, { env: {} });
+
+    expect(config.keys.X4_MOD_PATH?.value).toBe(join(tmp.path, "mod"));
+    expect(config.modCandidates).toEqual([join(tmp.path, "mod", "content.xml")]);
+    expect(config.testExtensions).toEqual([join(tmp.path, "tests")]);
+  });
+
+  test("a repo with only a test extension has no mod", async () => {
+    await using tmp = await mkdtempDisposable(join(tmpdir(), "x4-config-"));
+    await layout(tmp.path, [], ["tests/game/mymod_tests"]);
+
+    const config = resolveConfig(tmp.path, { env: {} });
+
+    expect(config.keys.X4_MOD_PATH).toBeUndefined();
+    expect(config.modCandidates).toEqual([]);
+    expect(config.testExtensions).toEqual([join(tmp.path, "tests", "game", "mymod_tests")]);
+  });
+
+  test("a mod at the root keeps it the mod folder however many content.xml files lie deeper", async () => {
+    await using tmp = await mkdtempDisposable(join(tmpdir(), "x4-config-"));
+    await layout(tmp.path, [".", "test/fixtures/a", "test/fixtures/b"], ["tests/game/mymod_tests"]);
+
+    const config = resolveConfig(tmp.path, { env: {} });
+
+    expect(config.keys.X4_MOD_PATH?.value).toBe(tmp.path);
+    expect(config.modCandidates).toEqual([join(tmp.path, "content.xml")]);
+  });
+
+  test("the deeper search goes down to four folders, skipping dot-folders and node_modules", async () => {
+    await using tmp = await mkdtempDisposable(join(tmpdir(), "x4-config-"));
+    await layout(tmp.path, ["a/b/c/mod", "a/b/c/d/too_deep", ".hidden/x/mod", "node_modules/pkg/mod"]);
+
+    const config = resolveConfig(tmp.path, { env: {} });
+
+    expect(config.keys.X4_MOD_PATH?.value).toBe(join(tmp.path, "a", "b", "c", "mod"));
+    expect(config.modCandidates).toEqual([join(tmp.path, "a", "b", "c", "mod", "content.xml")]);
+  });
+
+  test("two mods found by the deeper search are ambiguous", async () => {
+    await using tmp = await mkdtempDisposable(join(tmpdir(), "x4-config-"));
+    await layout(tmp.path, ["x/one", "y/two"]);
+
+    const config = resolveConfig(tmp.path, { env: {} });
+
+    expect(config.keys.X4_MOD_PATH).toBeUndefined();
+    expect(isModkitError(catchError(() => requireConfigKey(config, "X4_MOD_PATH")), "config-ambiguous-mod-path")).toBe(true);
+  });
+
+  test("the test extension is found even when X4_MOD_PATH is set, and with no repo from the working folder", async () => {
+    await using tmp = await mkdtempDisposable(join(tmpdir(), "x4-config-"));
+    await mkdir(join(tmp.path, "tests"));
+    await writeFile(join(tmp.path, "tests", "content.xml"), "<content/>");
+    await writeFile(join(tmp.path, "tests", "tests.xml"), "<tests/>");
+
+    const config = resolveConfig(tmp.path, { env: { X4_MOD_PATH: "/mods/mine" } });
+
+    expect(config.keys.X4_MOD_PATH?.value).toBe("/mods/mine");
+    expect(config.testExtensions).toEqual([join(tmp.path, "tests")]);
+  });
+});
+
 describe("resolveConfig native paths", () => {
   test("every value from every source is made native for the path host", async () => {
     await using tmp = await mkdtempDisposable(join(tmpdir(), "x4-config-"));
