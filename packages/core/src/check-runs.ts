@@ -45,22 +45,15 @@ export async function resolveCheckStacks(
   const stacks: CheckStack[] = [];
   let judge: string[] | undefined;
   for (const opts of Array.isArray(options.stack) ? options.stack : [options.stack ?? {}]) {
-    if (opts.top !== undefined) {
-      stacks.push({ top: opts.top, options: opts, stack: await resolve(install, opts.top, opts) });
-      judge ??= [stacks.at(-1)!.stack.top];
-      continue;
-    }
-    const mod = defaultMod(config);
+    const mod = opts.top ?? defaultMod(config);
     const [testExtension, ...more] = config.testExtensions ?? [];
-    if (testExtension === undefined || more.length > 0 || samePath(testExtension, mod)) {
-      stacks.push({ top: mod, options: opts, stack: await resolve(install, mod, opts) });
-      judge ??= [stacks.at(-1)!.stack.top];
-      continue;
-    }
-    const stackOptions = { ...opts, extraLayers: [mod, ...(opts.extraLayers ?? [])] };
-    const stack = await resolve(install, testExtension, stackOptions);
-    stacks.push({ top: testExtension, options: stackOptions, stack });
-    const modId = stack.layers.find((l) => samePath(l.folder, mod))?.id;
+    // With no top given, the repo's one test extension is the top, with the mod as an extra layer.
+    const withTestExtension = opts.top === undefined && testExtension !== undefined && more.length === 0 && !samePath(testExtension, mod);
+    const top = withTestExtension ? testExtension : mod;
+    const stackOptions = withTestExtension ? { ...opts, extraLayers: [mod, ...(opts.extraLayers ?? [])] } : opts;
+    const stack = await resolve(install, top, stackOptions);
+    stacks.push({ top, options: stackOptions, stack });
+    const modId = withTestExtension ? stack.layers.find((l) => samePath(l.folder, mod))?.id : undefined;
     judge ??= modId === undefined ? [stack.top] : [modId, stack.top];
   }
   if (stacks.length === 0) throw new Error("a check needs at least one stack");
