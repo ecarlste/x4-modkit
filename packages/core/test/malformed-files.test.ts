@@ -104,20 +104,54 @@ describe("an unrelated malformed file doesn't break whole-stack operations", () 
     expect(references.findings.map((f) => [f.subject.kind, f.verdict, f.why])).toEqual([["reference", "info", "not-judged-layer"]]);
   });
 
-  test("the id index skips a language whose text has a file that isn't well-formed, and lists it as unparsed", async () => {
+  test("a broken text file is skipped alone: the rest of its language still defines ids", async () => {
     await using fixture = await fakeInstall({
-      vanilla: layer({ catalogs: [{ "libraries/wares.xml": '<wares><ware id="energycells"/></wares>' }] }),
+      vanilla: layer({
+        catalogs: [
+          {
+            "libraries/wares.xml": '<wares><ware id="energycells"/></wares>',
+            "t/0001-l044.xml": '<language id="44"><page id="1001"><t id="1">Base</t></page></language>',
+          },
+        ],
+      }),
       extensions: {
         swi: layer({ content: contentXml({ id: "swi" }), loose: { "t/0001-l044.xml": '<language><page id="1"><t id="1">x</language>' } }),
-        mod: layer({ content: contentXml({ id: "mod", dependencies: ["swi"] }), loose: { "md/mod.xml": script("Mod", "ware.energycells") } }),
+        mod: layer({
+          content: contentXml({ id: "mod", dependencies: ["swi"] }),
+          loose: {
+            "t/0001-l044.xml": '<language id="44"><page id="90000"><t id="1">Mine</t></page></language>',
+            "md/mod.xml": script("Mod", "ware.energycells", "{1001, 1}", "{90000, 1}"),
+          },
+        }),
       },
     });
     const stack = await resolveStack(fixture.path, "mod");
 
     const index = await buildIdIndex(stack);
+    const references = await checkReferences({ cwd: fixture.path, env: { X4_PATH: fixture.path }, stack: { top: "mod" } });
 
     expect(index.unparsed).toEqual([expect.objectContaining({ layer: "swi", gamePath: "t/0001-l044.xml" })]);
-    expect(index.definitions.find((d) => d.kind === "ware")?.id).toBe("energycells");
+    expect(index.definitions.filter((d) => d.kind === "text").map((d) => d.id)).toEqual(expect.arrayContaining(["{1001,1}", "{90000,1}"]));
+    expect(references.status).toBe("pass");
+    expect(references.findings.filter((f) => f.verdict !== "info")).toEqual([]);
+  });
+
+  test("checkPatches still finds a judged text write another replaced when an unjudged text file is broken", async () => {
+    await using fixture = await fakeInstall({
+      vanilla: layer({ catalogs: [{ "t/0001-l044.xml": '<language id="44"><page id="1001"><t id="1">Base</t></page></language>' }] }),
+      extensions: {
+        swi: layer({ content: contentXml({ id: "swi" }), loose: { "t/0001-l044.xml": '<language><page id="1"><t id="1">x</language>' } }),
+        mod: layer({
+          content: contentXml({ id: "mod", dependencies: ["swi"] }),
+          loose: { "t/0001-l044.xml": '<language id="44"><page id="90000"><t id="1">a</t><t id="1">b</t></page></language>' },
+        }),
+      },
+    });
+
+    const patches = await checkPatches({ cwd: fixture.path, env: { X4_PATH: fixture.path }, stack: { top: "mod" } });
+
+    expect(patches.findings.map((f) => [f.subject.kind, f.verdict])).toEqual([["op", "unallowed"]]);
+    expect(patches.findings[0]!.subject).toMatchObject({ outcome: { kind: "shadowed", target: "t/0001-l044.xml" } });
   });
 });
 

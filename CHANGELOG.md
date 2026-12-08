@@ -81,8 +81,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Fixed
 
-- The id index (`buildIdIndex`, `findId`, `checkReferences`) skips a language whose text has a file that isn't
-  well-formed, listing it in `unparsed`, instead of throwing `install-xml-parse`.
+- The id index (`buildIdIndex`, `findId`, `checkReferences`) skips a text file that isn't well-formed, listing it
+  in `unparsed`, instead of throwing `install-xml-parse`; the rest of that language's text still defines ids.
+  `checkPatches` likewise still compares the rest of a language's text when one of its files is broken.
 
 ## [1.1.0] - 2026-12-07
 

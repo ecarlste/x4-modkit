@@ -195,7 +195,8 @@ const plainIndexes = new WeakMap<LazyIdIndex, Promise<IdIndex>>();
  * merged files each kind row names, and every reference in the merged files
  * under `scope`. Text definitions come from the merged text of each language
  * (rule 4), and with `t` in scope, the text entries are read for nested refs.
- * A file that isn't well-formed is skipped and listed in `unparsed`.
+ * A file that isn't well-formed is skipped and listed in `unparsed`; a
+ * text file is skipped alone, so the rest of its language still defines ids.
  * Built on first use and cached per stack. Throws `id-unknown-kind`,
  * `text-invalid-language`, `install-xml-parse` and the install read errors.
  */
@@ -490,13 +491,8 @@ async function build(
   const textOf = (language: string) => {
     let found = texts.get(language);
     if (!found) {
-      // A language whose text has a broken file is skipped, as a file is: it defines nothing.
-      found = mergeText(stack, language, { judged })
-        .catch((error: unknown): MergedText => {
-          skip(error);
-          return { language, entries: [], overwritten: [], outcomes: [], rules: [] };
-        })
-        .then((t) => textDefinitions(text!.kind, t));
+      // A broken text file is skipped alone: the rest of its language still defines ids.
+      found = mergeText(stack, language, { judged, skipBroken: skip }).then((t) => textDefinitions(text!.kind, t));
       texts.set(language, found);
     }
     return found;

@@ -26,6 +26,12 @@ export type MergeOptions = {
    * being repaired. Other layers' files are decoded leniently. Default: none.
    */
   judged?: readonly string[];
+  /**
+   * Called with a file's parse or decode error (`install-xml-parse`,
+   * `NotUtf8Error`) instead of throwing it: that file alone is skipped and
+   * contributes nothing. Default: the error is thrown.
+   */
+  skipBroken?: (error: unknown) => void;
 };
 
 /** The merge as the own DOM, before it is turned into plain JSON. Internal. */
@@ -61,7 +67,7 @@ export type MergedDocument = {
  */
 export async function mergeDocument(stack: Stack, gamePathArg: string, options: MergeOptions = {}): Promise<MergedDocument> {
   const gamePath = toGamePath(gamePathArg);
-  const merge = new Merge(stack, gamePath, options.evaluator ?? createFastEvaluator(), options.judged ?? []);
+  const merge = new Merge(stack, gamePath, options.evaluator ?? createFastEvaluator(), options.judged ?? [], options.skipBroken);
   const doc = await merge.run();
   return {
     gamePath,
@@ -212,12 +218,14 @@ class Merge {
   private readonly gamePath: string;
   private readonly evaluator: Evaluator;
   private readonly judged: readonly string[];
+  private readonly skipBroken: ((error: unknown) => void) | undefined;
 
-  constructor(stack: Stack, gamePath: string, evaluator: Evaluator, judged: readonly string[]) {
+  constructor(stack: Stack, gamePath: string, evaluator: Evaluator, judged: readonly string[], skipBroken?: (error: unknown) => void) {
     this.stack = stack;
     this.gamePath = gamePath;
     this.evaluator = evaluator;
     this.judged = judged;
+    this.skipBroken = skipBroken;
   }
 
   async run(): Promise<XDocument | undefined> {
@@ -356,7 +364,7 @@ class Merge {
   /**
    * Reads one source's copy of `file`, recording its contribution. Returns
    * nothing for a file the source lacks, an unread file (an `unread` outcome),
-   * a non-XML file, or an empty one.
+   * a non-XML file, an empty one, or (with `skipBroken`) one that doesn't parse.
    */
   private async read(
     layer: Layer,
@@ -382,9 +390,17 @@ class Merge {
       this.relied.add("empty-file");
       return undefined;
     }
+    let doc: XDocument;
+    try {
+      doc = parseXml(bytes, at, { fatal: this.judged.includes(layer.id) });
+    } catch (error) {
+      if (!this.skipBroken) throw error;
+      this.skipBroken(error);
+      return undefined;
+    }
     const contribution: FileContribution = { at, rule: "2" };
     this.contributions.push(contribution);
-    return { doc: parseXml(bytes, at, { fatal: this.judged.includes(layer.id) }), contribution };
+    return { doc, contribution };
   }
 
   /** Applies one file to `doc` by rule 1 (diff), 2 (new file) or 3 (append); returns the result. */

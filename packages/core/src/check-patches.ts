@@ -259,8 +259,8 @@ export type CheckPatchesOptions = ResolveConfigOptions &
  * judged layer that a later write replaced, and judges every op outcome
  * (dead content included) and diff lint there ({@link judgeOutcomes}). A
  * judged layer's file that isn't UTF-8 or well-formed is skipped (with the
- * path it is merged into) and is one `file` finding; another layer's is
- * skipped silently. Run
+ * path it is merged into, but a text file alone) and is one `file` finding;
+ * another layer's is skipped silently. Run
  * ids: `default`, `order-2`, `order-3`… for one stack; `stack-1`,
  * `stack-1.order-2`, `stack-2`… for several. Never throws an expected
  * failure: a `ModkitError` (missing config, broken install, invalid
@@ -303,13 +303,8 @@ export async function checkPatches(options: CheckPatchesOptions): Promise<CheckR
             skip(error);
           }
         }
-        for (const language of languages) {
-          try {
-            outcomes.push(...(await shadowedText(run, language, judge)));
-          } catch (error) {
-            skip(error);
-          }
-        }
+        // A broken text file is skipped alone: the rest of its language is still compared.
+        for (const language of languages) outcomes.push(...(await shadowedText(run, language, judge, skip)));
         runs.push({ id, stack: summarizeStack(run), outcomes, lints, ...(broken.length > 0 ? { broken } : {}) });
       }
     }
@@ -369,8 +364,8 @@ const NEUTRAL_TEXT_FILE = "t/0001.xml";
  * the final write as the winner. A judged layer replacing a lower layer's
  * text is how text is overridden, so the lower copy is no outcome.
  */
-async function shadowedText(stack: Stack, language: string, judge: string[]): Promise<OpOutcome[]> {
-  const text = await mergeText(stack, language, { judged: judge });
+async function shadowedText(stack: Stack, language: string, judge: string[], skipBroken: (error: unknown) => void): Promise<OpOutcome[]> {
+  const text = await mergeText(stack, language, { judged: judge, skipBroken });
   const winners = new Map(text.entries.map((e) => [`${e.page},${e.t}`, e]));
   const target = `t/0001-l${text.language}.xml`;
   return text.overwritten.flatMap((loser): OpOutcome[] => {
