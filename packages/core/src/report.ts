@@ -42,7 +42,7 @@ export type RunProblem = "no-run-start" | "no-run-end" | "missing-results" | (st
  * - `content-id`: a layer's `content.xml` `id` isn't its folder name (layer-files check);
  * - `unknown-element`: an MD or AI script's element whose name the base layer's
  *   `md.xsd` (or `aiscripts.xsd`) and `common.xsd` don't declare; once per name, at its first line (layer-files check);
- * - `script-name`: an MD or AI script's `<mdscript name>` or `<aiscript name>` isn't its file name, ignoring case (layer-files check);
+ * - `script-name`: an MD or AI script's `<mdscript name>` or `<aiscript name>` isn't its file name, ignoring case, or its root is another element (layer-files check);
  * - `duplicate-cue`: an MD script's cue has the name of an earlier cue in the same script (layer-files check);
  * - `elements-unchecked`: `info` with why `no-schema`: the base layer lacks a
  *   schema `unknown-element` needs, so the script's element names weren't checked (layer-files check).

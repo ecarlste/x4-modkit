@@ -18,8 +18,8 @@ export function registerCheckLayerFilesTool(server: McpServer, context: ToolCont
         "content.xml's id must equal its folder name (content-id). MD and AI scripts (md/*.xml, aiscripts/*.xml " +
         "that aren't diffs; diffs are check_patches') are linted: every element name must be declared in the base " +
         "game's md.xsd (or aiscripts.xsd) or common.xsd (unknown-element; element names only, not content models), " +
-        "<mdscript name> or <aiscript name> must equal the file name ignoring case (script-name), and no two cues in " +
-        "one MD script may share a name (duplicate-cue). Without those schemas, each script gets an info " +
+        "the root must be <mdscript name> (or <aiscript name>) with the file name as its name, ignoring case " +
+        "(script-name), and no two cues in one MD script may share a name (duplicate-cue). Without those schemas, each script gets an info " +
         "elements-unchecked finding instead. Any of these problems is accepted by an x4-allowlist.json file entry " +
         "{layer, file, problem}; an entry that matched nothing where active is stale and fails. Returns a " +
         "check report (status pass, fail or not-checked with a reason) of file findings; findings are paged.",

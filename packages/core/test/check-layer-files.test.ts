@@ -295,6 +295,31 @@ describe("checkLayerFiles", () => {
     validate(report);
   });
 
+  test("script-name: an MD or AI script whose root isn't its kind's script root has no script name", async () => {
+    await using fixture = await install({
+      "md/cues.xml": "<cues/>",
+      "aiscripts/order.mod.xml": '<mdscript name="order.mod"/>',
+    });
+
+    const report = await checkLayerFiles({ cwd: fixture.path, env: { X4_PATH: fixture.path }, stack: { top: "mod" } });
+
+    expect(report.findings.filter((f) => f.subject.kind === "file" && f.subject.problem === "script-name").map((f) => f.subject)).toEqual([
+      {
+        kind: "file",
+        problem: "script-name",
+        at: { layer: "mod", source: "loose", gamePath: "aiscripts/order.mod.xml", line: 1 },
+        detail: 'the root is <mdscript>, not <aiscript name="order.mod">',
+      },
+      {
+        kind: "file",
+        problem: "script-name",
+        at: { layer: "mod", source: "loose", gamePath: "md/cues.xml", line: 1 },
+        detail: 'the root is <cues>, not <mdscript name="cues">',
+      },
+    ]);
+    validate(report);
+  });
+
   test("unknown-element: an AI script's elements against aiscripts.xsd and common.xsd", async () => {
     const script = `<aiscript name="mod.trade">
   <attention><actions><debug_text/><wait/><event_cue_signalled/></actions></attention>

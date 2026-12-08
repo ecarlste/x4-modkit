@@ -114,13 +114,21 @@ const contentId: FileRule = ({ layer, at, doc }) => {
 /** Each script kind's root element, whose `name` is the script's name. */
 const SCRIPT_ROOT: Record<ScriptKind, string> = { md: "mdscript", aiscripts: "aiscript" };
 
-/** `script-name`: a script's `<mdscript name>` or `<aiscript name>` is its file name, ignoring case. */
+/**
+ * `script-name`: a script's root is `<mdscript>` (or `<aiscript>`), and its
+ * `name` is the file name, ignoring case. A script with another root has no
+ * script name, and is reported too.
+ */
 const scriptName: FileRule = (file) => {
   const kind = scriptKind(file);
   const root = file.doc.documentElement;
-  if (!kind || root?.tagName !== SCRIPT_ROOT[kind]) return [];
-  const name = root.getAttribute("name");
+  if (!kind || !root) return [];
   const fileName = basename(file.at.gamePath, ".xml");
+  if (root.tagName !== SCRIPT_ROOT[kind]) {
+    const detail = `the root is <${root.tagName}>, not <${SCRIPT_ROOT[kind]} name="${fileName}">`;
+    return [{ problem: "script-name", at: { ...file.at, ...lineOf(root) }, detail }];
+  }
+  const name = root.getAttribute("name");
   if (name?.toLowerCase() === fileName.toLowerCase()) return [];
   const detail = name === null ? `no name; the file name is "${fileName}"` : `name "${name}" is not the file name "${fileName}"`;
   return [{ problem: "script-name", at: { ...file.at, ...lineOf(root) }, detail }];
@@ -189,7 +197,7 @@ export type CheckLayerFilesOptions = CheckRunsOptions & {
  *   diffs are `checkPatches`' to judge): `unknown-element` for an element name
  *   the base layer's `md.xsd` (or `aiscripts.xsd`) and `common.xsd` don't
  *   declare, `script-name` when `<mdscript name>` (or `<aiscript name>`) isn't
- *   the file name, ignoring case, and in MD scripts `duplicate-cue` for a cue
+ *   the file name, ignoring case, or the root is another element, and in MD scripts `duplicate-cue` for a cue
  *   name used twice. Without those schemas, each script gets an `info`
  *   `elements-unchecked` (why `no-schema`) instead of the element-name rule.
  *

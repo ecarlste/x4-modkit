@@ -130,7 +130,7 @@ One minor release, **1.2.0**, that closes each gap additively under ADR 0002:
 - **Scope:** every shipped file of every judged layer. Judged layers default as for the other checks (after ADR 0005, the mod plus its test extension). Unjudged layers' files are never read.
 - **Rules (v1):**
   1. Every `.xml` decodes as UTF-8 with a fatal decoder (`not-utf8`, with the byte offset) and is well-formed (`not-well-formed`, with the parser's reason and line).
-  2. MD scripts (`md/*.xml` that aren't diffs): every element name is declared in the base install's `md.xsd` or `common.xsd` (`unknown-element`); `<mdscript name>` equals the file name ignoring case (`script-name`); no two cues share a name (`duplicate-cue`).
+  2. MD scripts (`md/*.xml` that aren't diffs): every element name is declared in the base install's `md.xsd` or `common.xsd` (`unknown-element`); the root is `<mdscript>` and its `name` equals the file name ignoring case (`script-name`); no two cues share a name (`duplicate-cue`).
   3. AI scripts (`aiscripts/*.xml` that aren't diffs): element names against `aiscripts.xsd` and `common.xsd`, and `<aiscript name>` equals the file name. No cue rule.
   4. `content.xml`: `id` equals the folder name (`content-id`).
 - Element names only, never full content models. The schemas come from the base layer's `libraries/`. When `md.xsd` or `aiscripts.xsd` is missing, the element-name rule for that script kind is skipped; the check records that it was skipped as an `info` finding rather than failing.
