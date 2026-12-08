@@ -434,6 +434,7 @@ export type JudgeLogOptions = {
     stack?: LogStack;
     labels?: string[];
     levels?: LogLevel[];
+    judge?: string[];
 };
 
 // @public
