@@ -31,6 +31,16 @@ export function cutRelease(changelog: string, version: string, date: string): st
   return changelog.replace(UNRELEASED, `## Unreleased\n\n## [${version}] - ${date}`);
 }
 
+/**
+ * The version `after` releases when it is exactly `before` with `## Unreleased` cut (what `npm run release` writes),
+ * else undefined. A release PR's changelog diff is that cut and nothing else.
+ */
+export function releaseCut(before: string, after: string): string | undefined {
+  const m = /^## Unreleased[ \t]*\n\n## \[(\d+\.\d+\.\d+)\] - (\d{4}-\d{2}-\d{2})$/m.exec(after);
+  if (!m || !UNRELEASED.test(before)) return undefined;
+  return cutRelease(before, m[1]!, m[2]!) === after ? m[1] : undefined;
+}
+
 /** Whether the changelog has a released `## [version]` heading. */
 export function hasRelease(changelog: string, version: string): boolean {
   return new RegExp(`^## \\[${version.replaceAll(".", "\\.")}\\]`, "m").test(changelog);

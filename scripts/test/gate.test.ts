@@ -1,7 +1,10 @@
+import { mkdir, mkdtempDisposable, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { describe, expect, test } from "vitest";
 import { bumpBetween, bumpFor, bumpVersion, cutRelease, hasRelease, unreleased } from "../changelog.ts";
 import type { Change } from "../contract/classify.ts";
-import { judgePullRequest, judgeRelease, requiredBump, staleLockfiles } from "../contract/gate.ts";
+import { judgePullRequest, judgeRelease, pendingRelease, requiredBump, staleLockfiles } from "../contract/gate.ts";
 
 const breaking: Change = { kind: "breaking", where: "tools.json stack", message: "tool removed" };
 const additive: Change = { kind: "additive", where: "tools.json x", message: "tool added" };
@@ -51,6 +54,16 @@ describe("the release gate", () => {
   test("a version that skips or goes backwards is refused", () => {
     expect(judgeRelease([], "v1.2.3", "v1.2.5")).toMatchObject({ ok: false });
     expect(judgeRelease([], "v1.2.3", "v1.2.2")).toMatchObject({ ok: false });
+  });
+});
+
+describe("a release not tagged yet", () => {
+  test("is judged as a release when the package version is above the last release tag", async () => {
+    await using dir = await mkdtempDisposable(join(tmpdir(), "x4-gate-"));
+    await mkdir(join(dir.path, "packages/core"), { recursive: true });
+    await writeFile(join(dir.path, "packages/core/package.json"), JSON.stringify({ version: "1.2.0" }));
+    expect(pendingRelease(dir.path, "v1.1.0")).toBe("v1.2.0");
+    expect(pendingRelease(dir.path, "v1.2.0")).toBeUndefined();
   });
 });
 

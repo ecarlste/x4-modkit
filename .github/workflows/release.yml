@@ -1,6 +1,6 @@
 name: Release
 
-# Runs when `npm run release` pushes a vX.Y.Z tag (git push --atomic origin main vX.Y.Z).
+# Runs when a vX.Y.Z tag is pushed (npm run release -- tag on main once the release PR is merged, then git push origin vX.Y.Z).
 # Publishes x4-modkit, then x4-mod-mcp and x4-mod-runner, through npm trusted publishing (OIDC) with
 # provenance: no token. See docs/releasing.md for the one-time bootstrap.
 

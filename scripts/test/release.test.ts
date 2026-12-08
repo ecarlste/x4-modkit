@@ -3,7 +3,7 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { describe, expect, test } from "vitest";
 import { git } from "../contract/git.ts";
-import { release, verify } from "../release.ts";
+import { release, tagRelease, verify } from "../release.ts";
 import { setVersions, versionMismatches } from "../versions.ts";
 
 const repoRoot = join(import.meta.dirname, "../..");
@@ -27,11 +27,23 @@ async function fakeRepo(dir: string, changelog: string) {
   setVersions(dir, "1.0.0");
   await writeFile(join(dir, "CHANGELOG.md"), changelog);
   git(dir, "init", "-q", "-b", "main");
-  for (const [k, v] of [["user.name", "t"], ["user.email", "t@example.com"], ["commit.gpgsign", "false"], ["tag.gpgsign", "false"]]) {
+  for (const [k, v] of [["user.name", "t"], ["user.email", "t@example.com"], ["commit.gpgsign", "false"], ["tag.gpgsign", "false"], ["core.autocrlf", "false"]]) {
     git(dir, "config", k!, v!);
   }
   git(dir, "add", ".");
   git(dir, "commit", "-q", "-m", "init");
+}
+
+/** Merges `branch` into main the way the PR would be merged, and deletes it. */
+function merge(dir: string, branch: string, how: "merge" | "squash" | "rebase") {
+  git(dir, "switch", "-q", "main");
+  if (how === "merge") git(dir, "merge", "-q", "--no-ff", "-m", `Merge ${branch}`, branch);
+  if (how === "rebase") git(dir, "merge", "-q", "--ff-only", branch);
+  if (how === "squash") {
+    git(dir, "merge", "-q", "--squash", branch);
+    git(dir, "commit", "-q", "-m", `${branch} (#1)`);
+  }
+  git(dir, "branch", "-q", "-D", branch);
 }
 
 const json = async (dir: string, file: string) => JSON.parse(await readFile(join(dir, file), "utf8"));
@@ -47,17 +59,23 @@ describe("npm run release", () => {
     await using dir = await mkdtempDisposable(join(tmpdir(), "x4-release-"));
     await fakeRepo(dir.path, "# Changelog\n\n## Unreleased\n\n### Breaking\n\n- Everything is new.\n");
 
+    git(dir.path, "switch", "-q", "-c", "release/v1.0.0");
     expect(release(dir.path, { date: "2026-12-03", ...quiet })).toBe("1.0.0");
-    expect(git(dir.path, "tag", "--list")).toBe("v1.0.0");
+    expect(git(dir.path, "tag", "--list")).toBe("");
     expect(verify(dir.path, "v1.0.0")).toEqual([]);
     expect(await readFile(join(dir.path, "CHANGELOG.md"), "utf8")).toBe(
       "# Changelog\n\n## Unreleased\n\n## [1.0.0] - 2026-12-03\n\n### Breaking\n\n- Everything is new.\n",
     );
+    merge(dir.path, "release/v1.0.0", "merge");
+    expect(tagRelease(dir.path, quiet)).toBe("v1.0.0");
 
+    git(dir.path, "switch", "-q", "-c", "feature");
     const text = await readFile(join(dir.path, "CHANGELOG.md"), "utf8");
     await writeFile(join(dir.path, "CHANGELOG.md"), text.replace("## Unreleased\n", "## Unreleased\n\n### Added\n\n- A tool.\n"));
     git(dir.path, "commit", "-q", "-am", "feature");
+    merge(dir.path, "feature", "merge");
 
+    git(dir.path, "switch", "-q", "-c", "release/v1.1.0");
     expect(release(dir.path, { date: "2026-12-04", ...quiet })).toBe("1.1.0");
     expect(verify(dir.path, "v1.1.0")).toEqual([]);
     expect(await json(dir.path, "packages/mcp/package.json")).toMatchObject({ version: "1.1.0", dependencies: { "x4-modkit": "1.1.0" } });
@@ -73,7 +91,25 @@ describe("npm run release", () => {
     });
     expect((await json(dir.path, "package-lock.json")).packages["packages/core"].version).toBe("1.1.0");
     expect(git(dir.path, "log", "-1", "--format=%s")).toBe("Release v1.1.0");
-    expect(git(dir.path, "describe", "--tags")).toBe("v1.1.0");
+    expect(git(dir.path, "tag", "--list")).toBe("v1.0.0");
+  });
+
+  test.each(["merge", "squash", "rebase"] as const)("after a %s, tag puts the tag on the commit that brought the release onto main", async (how) => {
+    await using dir = await mkdtempDisposable(join(tmpdir(), "x4-release-"));
+    await fakeRepo(dir.path, "# Changelog\n\n## Unreleased\n\n### Fixed\n\n- x\n");
+    git(dir.path, "tag", "-a", "v1.0.0", "-m", "v1.0.0");
+
+    git(dir.path, "switch", "-q", "-c", "release/v1.0.1");
+    release(dir.path, { date: "2026-12-04", ...quiet });
+    merge(dir.path, "release/v1.0.1", how);
+    const released = git(dir.path, "rev-parse", "HEAD");
+    await writeFile(join(dir.path, "later"), "");
+    git(dir.path, "add", "later");
+    git(dir.path, "commit", "-q", "-m", "a later PR, merged before the tag");
+
+    expect(tagRelease(dir.path, quiet)).toBe("v1.0.1");
+    expect(git(dir.path, "rev-parse", "v1.0.1^{commit}")).toBe(released);
+    expect(() => tagRelease(dir.path, quiet)).toThrow(/already exists/);
   });
 
   test.each([
@@ -84,22 +120,23 @@ describe("npm run release", () => {
     await using dir = await mkdtempDisposable(join(tmpdir(), "x4-release-"));
     await fakeRepo(dir.path, `# Changelog\n\n## Unreleased\n\n${entry}`);
     git(dir.path, "tag", "-a", "v1.0.0", "-m", "v1.0.0");
+    git(dir.path, "switch", "-q", "-c", "release");
 
     expect(release(dir.path, { dryRun: true, ...quiet })).toBe(expected);
     expect(git(dir.path, "status", "--porcelain")).toBe("");
   });
 
-  test("refuses a dirty tree, another branch, or nothing to release", async () => {
+  test("release refuses main, a dirty tree, or nothing to release; tag refuses another branch or an unreleased version", async () => {
     await using dir = await mkdtempDisposable(join(tmpdir(), "x4-release-"));
     await fakeRepo(dir.path, "# Changelog\n\n## Unreleased\n\n");
 
+    expect(() => release(dir.path, quiet)).toThrow(/through a PR/);
+    expect(() => tagRelease(dir.path, quiet)).toThrow(/no ## \[1\.0\.0\] section/);
+    git(dir.path, "switch", "-q", "-c", "topic");
     expect(() => release(dir.path, quiet)).toThrow(/nothing to release/);
+    expect(() => tagRelease(dir.path, quiet)).toThrow(/tagged on main/);
     await writeFile(join(dir.path, "x"), "");
     expect(() => release(dir.path, quiet)).toThrow(/uncommitted/);
-    git(dir.path, "add", "x");
-    git(dir.path, "commit", "-q", "-m", "x");
-    git(dir.path, "switch", "-q", "-c", "topic");
-    expect(() => release(dir.path, quiet)).toThrow(/on main/);
   });
 
   test("verify names every place that disagrees with the tag", async () => {
