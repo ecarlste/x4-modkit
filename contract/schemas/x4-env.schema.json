@@ -8,7 +8,7 @@
     },
     "X4_MOD_PATH": {
       "type": "string",
-      "description": "The mod under development (a folder holding content.xml). Optional when the repo has a single content.xml at its root or one folder down (source content-xml)."
+      "description": "The mod under development (a folder holding content.xml). Optional when the repo has a single content.xml at its root or one folder down, else down to four folders (source content-xml). A test extension (a folder with content.xml and tests.xml) is never the mod."
     },
     "X4_LOG": {
       "type": "string",

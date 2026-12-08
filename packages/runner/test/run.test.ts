@@ -1,5 +1,5 @@
 import { existsSync, readdirSync, readFileSync } from "node:fs";
-import { mkdir, writeFile } from "node:fs/promises";
+import { mkdir, rename, writeFile } from "node:fs/promises";
 import { join, relative } from "node:path";
 import { parse as parseJUnit, type TestCase, type TestSuites } from "junit2json";
 import { SaxesParser } from "saxes";
@@ -204,6 +204,25 @@ describe("run --tier", () => {
     expect(result.stdout).toContain("the ship got away");
   });
 
+  test("finds a nested mod and its nested test extension with core's search, with no X4_MOD_PATH", async () => {
+    await using s = await runSetup();
+    const mod = join(s.cwd.path, "patch", "mymod");
+    const tests = join(s.cwd.path, "checks", "mymod_tests");
+    await mkdir(join(s.cwd.path, "patch"));
+    await mkdir(join(s.cwd.path, "checks"));
+    await rename(s.mod, mod);
+    await rename(s.tests, tests);
+    const { X4_MOD_PATH: _, ...env } = s.env;
+    const game = await s.script({}, fastRun("PASS: ok", "PASS: ok"));
+
+    const result = runner(["run", "--tier", "fast"], { cwd: s.cwd.path, env: { ...env, X4_FAKE_GAME_SCRIPT: game.path } });
+
+    expect(result.stderr).not.toContain("x4-mod-runner:");
+    expect(result.code).toBe(0);
+    expect(result.stderr).toContain(`${mod} to ${s.deployed}`);
+    expect(result.stderr).toContain(`${tests} to ${join(s.install.path, "extensions", "mymod_tests")}`);
+  });
+
   test("a log failure fails a run whose tests passed", async () => {
     await using s = await runSetup();
     const game = await s.script({}, [...fastRun("PASS: ok", "PASS: ok"), "[=ERROR=] 50.00 Error in MD cue md.MyMod.Setup: something"]);
@@ -212,6 +231,39 @@ describe("run --tier", () => {
 
     expect(result.code).toBe(1);
     expect(readSummary(join(s.archive, "mymod", "20261205-140322")).checks).toMatchObject({ log: { status: "fail" }, gameTests: { status: "pass" } });
+  });
+
+  test("the log check judges only the mod and its test extension: another layer's error is info and passes", async () => {
+    await using s = await runSetup();
+    const dlcError = "[=ERROR=] 50.00 No matching node for path '/a' in patch file 'extensions\\ego_dlc_split\\md\\x.xml'. Skipping node.";
+    const game = await s.script({}, [...fastRun("PASS: ok", "PASS: ok"), dlcError]);
+
+    const result = runner(["run", "--tier", "fast"], { cwd: s.cwd.path, env: { ...s.env, X4_FAKE_GAME_SCRIPT: game.path } });
+
+    expect(result.code).toBe(0);
+    expect(readSummary(join(s.archive, "mymod", "20261205-140322")).checks.log).toMatchObject({
+      status: "pass",
+      findings: [{ verdict: "info", why: "not-judged-layer", subject: { kind: "log", line: { layer: "ego_dlc_split" } } }],
+    });
+  });
+
+  test("the test extension's and unowned error lines are still judged, each with its owner", async () => {
+    await using s = await runSetup();
+    const game = await s.script({}, [
+      ...fastRun("PASS: ok", "PASS: ok"),
+      "[=ERROR=] 50.00 Error in MD cue md.MyMod_Tests.Board: boom",
+      "[=ERROR=] 50.00 CheckGzipHeader() failed",
+    ]);
+
+    const result = runner(["run", "--tier", "fast"], { cwd: s.cwd.path, env: { ...s.env, X4_FAKE_GAME_SCRIPT: game.path } });
+
+    expect(result.code).toBe(1);
+    const log = readSummary(join(s.archive, "mymod", "20261205-140322")).checks.log;
+    expect(log).toMatchObject({ status: "fail", counts: { unallowed: 2 } });
+    expect(log.findings.map((f: any) => [f.verdict, f.subject.line.layer])).toEqual([
+      ["unallowed", "mymod_tests"],
+      ["unallowed", undefined],
+    ]);
   });
 
   test("a game that hangs past the kill limit is killed, ends timeout and exits 1", async () => {

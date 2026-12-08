@@ -64,6 +64,18 @@ export type OpOutcome = {
   /** The diff op; `"append"` for a rule-3 `shadowed` outcome, `"file"` for an `unread` one. */
   op: OpKind | "append" | "file";
   sel: string;
+  /** The op's `if`, when it has one. */
+  if?: string;
+  /**
+   * How many nodes the `if` matched: its path, or the path inside
+   * `not(path)`. Absent when the `if` is neither, or wasn't evaluated.
+   */
+  ifMatched?: number;
+  /**
+   * For a guarded add (an `add` whose `if` is `not(path)`): how many nodes are
+   * at `path` after the op, whether it ran or was skipped.
+   */
+  guardAfter?: number;
   /** The op's `silent` (`1`/`true`). */
   silent: boolean;
   /** How many nodes `sel` matched, when it was evaluated to a node-set. */

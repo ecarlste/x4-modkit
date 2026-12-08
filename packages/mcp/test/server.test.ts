@@ -12,7 +12,7 @@ describe("server", () => {
     const instructions = mcp.client.getInstructions() ?? "";
 
     expect(instructions).toMatch(/instead of grepping game files or searching the web/i);
-    const order = ["config", "stack", "get_merged_file", "find_id", "schema", "list_files", "check_patches", "check_references", "read_log"];
+    const order = ["config", "stack", "get_merged_file", "find_id", "schema", "list_files", "check_patches", "check_references", "check_layer_files", "read_log"];
     const positions = order.map((name) => instructions.indexOf(`\`${name}\``));
     expect(positions.every((p) => p >= 0)).toBe(true);
     expect(positions).toEqual([...positions].sort((a, b) => a - b));

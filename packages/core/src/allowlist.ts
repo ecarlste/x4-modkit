@@ -3,6 +3,7 @@ import { isNotFound } from "./catalog.ts";
 import { ModkitError } from "./errors.ts";
 import { toGamePath } from "./game-path.ts";
 import { stripLogPrefix } from "./log.ts";
+import type { FileProblem, IfProblem } from "./report.ts";
 
 /** The allowlist file looked for at the mod repo's root. */
 export const ALLOWLIST_FILE = "x4-allowlist.json";
@@ -19,6 +20,14 @@ export type AllowableOpOutcome = "no-match" | "multi-match" | "orphan";
 export type OpMatcher =
   | { layer: string; file: string; sel: string; outcome: "no-match" | "multi-match" }
   | { layer: string; file: string; outcome: "orphan" };
+
+/**
+ * Accepts one strict `if` `problem` (`never-runs`, `ambiguous-if`,
+ * `guarded-add`) for every op in one diff file with the same `sel` (compared
+ * after trimming): an `if` finding. `layer` and `file` are as for an
+ * {@link OpMatcher}. Judged only with strict `if` on.
+ */
+export type IfMatcher = { layer: string; file: string; sel: string; problem: IfProblem };
 
 /**
  * Accepts a `shadowed` definition in `layer` that differs from the winner:
@@ -42,6 +51,17 @@ export type RefMatcher = { layer: string; kind: string; id: string };
  * log entry is never stale, only unused.
  */
 export type LogMatcher = { match: string; example: string };
+
+/**
+ * Accepts one `problem` the layer-files check finds in `layer`'s shipped
+ * file at `file` (a game path; `content.xml` for the layer's own). An encoding
+ * or parse problem (`not-utf8`, `not-well-formed`) can never be allowed: an
+ * entry naming one is an allowlist error.
+ */
+export type FileMatcher = { layer: string; file: string; problem: FileProblem };
+
+/** The file problems no allowlist entry may name: a file the game can't read. */
+export const UNALLOWABLE_FILE_PROBLEMS: readonly FileProblem[] = ["not-utf8", "not-well-formed"];
 
 /**
  * Where an entry applies. Every given condition must hold in a run for the
@@ -73,14 +93,20 @@ export type AllowlistEnvelope = {
 };
 
 /**
- * Exactly one matcher per entry: `op`, `log`, `def` or `ref`. More matcher kinds
- * join this union; each check reads only the kinds it judges.
+ * Exactly one matcher per entry: `op`, `if`, `log`, `def`, `ref` or `file`.
+ * More matcher kinds join this union; each check reads only the kinds it judges.
  */
-export type AllowlistMatcher = { op: OpMatcher } | { log: LogMatcher } | { def: DefMatcher } | { ref: RefMatcher };
+export type AllowlistMatcher =
+  | { op: OpMatcher }
+  | { if: IfMatcher }
+  | { log: LogMatcher }
+  | { def: DefMatcher }
+  | { ref: RefMatcher }
+  | { file: FileMatcher };
 
 export type AllowlistEntry = AllowlistEnvelope & AllowlistMatcher;
 
-/** Whether an entry's matcher is of kind `key` (`op`, `log`, `def`, `ref`). Internal. */
+/** Whether an entry's matcher is of kind `key` (`op`, `if`, `log`, `def`, `ref`, `file`). Internal. */
 export function hasMatcher<K extends KeysOf<AllowlistMatcher>>(
   entry: AllowlistEntry,
   key: K,
@@ -90,8 +116,12 @@ export function hasMatcher<K extends KeysOf<AllowlistMatcher>>(
 
 type KeysOf<U> = U extends unknown ? keyof U : never;
 
-/** A loaded allowlist. Entries keep their file order; an entry's index is its identity in reports. */
-export type Allowlist = { entries: AllowlistEntry[] };
+/**
+ * A loaded allowlist. Entries keep their file order; an entry's index is its
+ * identity in reports. `strictIf` turns on strict `if` for the patch check
+ * unless a call says otherwise.
+ */
+export type Allowlist = { entries: AllowlistEntry[]; strictIf?: boolean };
 
 // --- Validation: hand-written, as core has no schema library at runtime (scripts/schemas.ts generates the JSON Schema) ---
 
@@ -105,17 +135,34 @@ type Check = (value: unknown, at: Path, problems: Problem[]) => boolean;
 /** The matcher kinds, by key. Add a kind here and to {@link AllowlistMatcher}. */
 const MATCHERS: Record<string, Check> = {
   op: object(validateOpMatcher),
+  if: object((matcher, at, problems) =>
+    fields(matcher, at, problems, { layer: nonEmpty, file: nonEmpty, sel: nonBlankSel, problem: nonEmpty }),
+  ),
   log: object(validateLogMatcher),
   def: object((def, at, problems) => fields(def, at, problems, { layer: nonEmpty, kind: nonEmpty, id: nonEmpty })),
   ref: object((ref, at, problems) => fields(ref, at, problems, { layer: nonEmpty, kind: nonEmpty, id: nonEmpty })),
+  file: object((file, at, problems) =>
+    fields(file, at, problems, {
+      layer: nonEmpty,
+      file: nonEmpty,
+      problem: (value, a, p) =>
+        nonEmpty(value, a, p) &&
+        (!UNALLOWABLE_FILE_PROBLEMS.includes(value as string) || fail(a, p, `${value as string} can't be allowlisted: fix the file`)),
+    }),
+  ),
 };
 const MATCHER_KEYS = Object.keys(MATCHERS);
 
-/** Checks a parsed allowlist file, pushing every problem; returns its entries (meaningful only without problems). */
-function validateAllowlist(json: unknown, problems: Problem[]): AllowlistEntry[] {
-  if (!isObject(json)) return (fail([], problems, "expected an object"), []);
-  fields(json, [], problems, { $schema: optional(string), entries: optional(arrayOf(object(validateEntry))) });
-  return (Array.isArray(json.entries) ? json.entries : []) as AllowlistEntry[];
+/** Checks a parsed allowlist file, pushing every problem; returns the allowlist (meaningful only without problems). */
+function validateAllowlist(json: unknown, problems: Problem[]): Allowlist {
+  if (!isObject(json)) return (fail([], problems, "expected an object"), { entries: [] });
+  fields(json, [], problems, {
+    $schema: optional(string),
+    strictIf: optional(boolean),
+    entries: optional(arrayOf(object(validateEntry))),
+  });
+  const entries = (Array.isArray(json.entries) ? json.entries : []) as AllowlistEntry[];
+  return typeof json.strictIf === "boolean" ? { entries, strictIf: json.strictIf } : { entries };
 }
 
 function validateEntry(entry: Json, at: Path, problems: Problem[]): void {
@@ -148,15 +195,14 @@ function validateOpMatcher(op: Json, at: Path, problems: Problem[]): void {
   if (op.outcome === "orphan") {
     fields(op, at, problems, { layer: nonEmpty, file: nonEmpty, outcome: string });
   } else if (op.outcome === "no-match" || op.outcome === "multi-match") {
-    fields(op, at, problems, {
-      layer: nonEmpty,
-      file: nonEmpty,
-      sel: (value, a, p) => nonEmpty(value, a, p) && notBlank(value as string, a, p, "sel"),
-      outcome: string,
-    });
+    fields(op, at, problems, { layer: nonEmpty, file: nonEmpty, sel: nonBlankSel, outcome: string });
   } else {
     fail([...at, "outcome"], problems, 'outcome must be "no-match", "multi-match" or "orphan"');
   }
+}
+
+function nonBlankSel(value: unknown, at: Path, problems: Problem[]): boolean {
+  return nonEmpty(value, at, problems) && notBlank(value as string, at, problems, "sel");
 }
 
 function validateLogMatcher(log: Json, at: Path, problems: Problem[]): void {
@@ -204,6 +250,10 @@ function string(value: unknown, at: Path, problems: Problem[]): boolean {
   return typeof value === "string" || fail(at, problems, value === undefined ? "required" : "expected a string");
 }
 
+function boolean(value: unknown, at: Path, problems: Problem[]): boolean {
+  return typeof value === "boolean" || fail(at, problems, "expected a boolean");
+}
+
 function nonEmpty(value: unknown, at: Path, problems: Problem[]): boolean {
   return string(value, at, problems) && (value !== "" || fail(at, problems, "must not be empty"));
 }
@@ -246,9 +296,9 @@ export function loadAllowlist(path: string): Allowlist {
     throw invalid(path, [{ at: [], message: `not valid JSON: ${(error as Error).message}` }]);
   }
   const problems: Problem[] = [];
-  const entries = validateAllowlist(json, problems);
+  const allowlist = validateAllowlist(json, problems);
   if (problems.length > 0) throw invalid(path, problems);
-  return { entries };
+  return allowlist;
 }
 
 function invalid(path: string, problems: ModkitError<"allowlist-invalid">["details"]["problems"]) {
@@ -267,6 +317,16 @@ export function opMatches(
   if (matcher.layer !== outcome.at.layer || matcher.outcome !== outcome.kind) return false;
   if (toGamePath(matcher.file) !== toGamePath(outcome.at.gamePath)) return false;
   return matcher.outcome === "orphan" || matcher.sel.trim() === outcome.sel.trim();
+}
+
+/** Whether an if matcher accepts a strict `if` finding: same layer, file (as a game path), trimmed `sel` and problem. Internal. */
+export function ifMatches(matcher: IfMatcher, finding: { problem: string; sel: string; at: { layer: string; gamePath: string } }): boolean {
+  return (
+    matcher.layer === finding.at.layer &&
+    matcher.problem === finding.problem &&
+    toGamePath(matcher.file) === toGamePath(finding.at.gamePath) &&
+    matcher.sel.trim() === finding.sel.trim()
+  );
 }
 
 /** A log matcher as a regex. Internal. */
@@ -349,6 +409,11 @@ export function defMatches(
 /** Whether a ref matcher accepts a reference: same layer (by provenance), kind and id. Internal. */
 export function refMatches(matcher: RefMatcher, reference: { kind: string; id: string; at: { layer: string } }): boolean {
   return matcher.layer === reference.at.layer && matcher.kind === reference.kind && sameId(reference.kind, matcher.id, reference.id);
+}
+
+/** Whether a file matcher accepts a layer-files problem: same layer, file (as a game path) and problem. Internal. */
+export function fileMatches(matcher: FileMatcher, file: { problem: string; at: { layer: string; gamePath: string } }): boolean {
+  return matcher.layer === file.at.layer && matcher.problem === file.problem && toGamePath(matcher.file) === toGamePath(file.at.gamePath);
 }
 
 /** Ids compare exactly, except that spaces in a text id `{page,t}` are ignored. */

@@ -5,6 +5,10 @@
     "$schema": {
       "type": "string"
     },
+    "strictIf": {
+      "description": "Strict if for the patch check: judge every op's if across all runs. An explicit strictIf option overrides it.",
+      "type": "boolean"
+    },
     "entries": {
       "default": [],
       "type": "array",
@@ -106,6 +110,43 @@
               }
             ]
           },
+          "if": {
+            "type": "object",
+            "properties": {
+              "layer": {
+                "type": "string",
+                "minLength": 1,
+                "description": "The content id of the layer shipping the diff."
+              },
+              "file": {
+                "type": "string",
+                "minLength": 1,
+                "description": "The diff's game path in that layer."
+              },
+              "sel": {
+                "type": "string",
+                "minLength": 1,
+                "description": "The op's sel, compared after trimming."
+              },
+              "problem": {
+                "type": "string",
+                "minLength": 1,
+                "x-open-enum": [
+                  "never-runs",
+                  "ambiguous-if",
+                  "guarded-add"
+                ],
+                "description": "The strict if problem it accepts. Judged only with strict if on."
+              }
+            },
+            "required": [
+              "layer",
+              "file",
+              "sel",
+              "problem"
+            ],
+            "additionalProperties": false
+          },
           "log": {
             "type": "object",
             "properties": {
@@ -177,6 +218,44 @@
               "id"
             ],
             "additionalProperties": false
+          },
+          "file": {
+            "type": "object",
+            "properties": {
+              "layer": {
+                "type": "string",
+                "minLength": 1,
+                "description": "The content id of the layer shipping the file."
+              },
+              "file": {
+                "type": "string",
+                "minLength": 1,
+                "description": "The file's game path in that layer; content.xml for the layer's own."
+              },
+              "problem": {
+                "type": "string",
+                "minLength": 1,
+                "x-open-enum": [
+                  "content-id",
+                  "unknown-element",
+                  "script-name",
+                  "duplicate-cue"
+                ],
+                "not": {
+                  "enum": [
+                    "not-utf8",
+                    "not-well-formed"
+                  ]
+                },
+                "description": "The layer-files problem it accepts. not-utf8 and not-well-formed can never be allowlisted."
+              }
+            },
+            "required": [
+              "layer",
+              "file",
+              "problem"
+            ],
+            "additionalProperties": false
           }
         },
         "required": [
@@ -187,6 +266,11 @@
           {
             "required": [
               "op"
+            ]
+          },
+          {
+            "required": [
+              "if"
             ]
           },
           {
@@ -202,6 +286,11 @@
           {
             "required": [
               "ref"
+            ]
+          },
+          {
+            "required": [
+              "file"
             ]
           }
         ]

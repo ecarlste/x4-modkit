@@ -6,6 +6,89 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## Unreleased
 
+### Added
+
+- Core finds a mod nested deeper in the repo (ADR 0005): when no `x4.env` source sets `X4_MOD_PATH` and neither the
+  repo root nor a folder directly under it holds a `content.xml`, it searches down to four folders, skipping
+  dot-folders and `node_modules`. A repo that resolves today resolves the same way. A test extension (a folder with
+  both `content.xml` and `tests.xml`) is never a mod candidate. No new `x4.env` key.
+- `resolveConfig` reports `testExtensions` (the repo's test extensions, found by the rule the runner used, which now
+  uses core's search) and `modSearched` (each folder looked in for the mod). The `config` tool shows both, and
+  says when no mod was found and where it looked.
+- A check with no explicit top, no `X4_MOD_PATH` and no mod found is `not-checked` with the new reason
+  `mod-not-found`, whose details list the config files read and the folders searched, instead of checking vanilla.
+- `checkLog`, `judgeLog` and the `read_log` tool take `judge`, the layer ids whose log lines are judged. A line
+  owned by a layer outside it is `info` with why `not-judged-layer`, so SWI, DLC or base-game errors no longer fail
+  your check; a line no layer owns is still judged, and a `log` allowlist entry can accept it. Without `judge`,
+  every line is judged, as before. `x4-mod-runner manual` and `run` judge only the mod and its test extension,
+  stacking the test extension on the mod so that its lines are its own.
+- A new offline check over the judged layers' shipped files: `checkLayerFiles` in core (report `check:
+  "layer-files"`) and the `check_layer_files` tool. It takes a stack (or several), `judge`, `labels` and the
+  allowlist like the other offline checks, judges the same layers by default, and reads only the judged layers'
+  files: their `content.xml` and every `.xml` in their loose folder and catalogs, as shipped, before any merge.
+  Its `file` findings: `not-utf8` and `not-well-formed` for every `.xml`, and `content-id` when `content.xml`'s
+  `id` isn't the layer's folder name.
+- A new allowlist matcher, `file`: `{ layer, file, problem }` accepts one layer-files problem in one file (a game
+  path; `content.xml` for the layer's own). An entry naming `not-utf8` or `not-well-formed` is an allowlist error:
+  a file the game can't read can't be waved through. Exported type `FileMatcher`; the `file` problem enum gains
+  `content-id`.
+- The layer-files check lints MD and AI scripts in the judged layers (`md/*.xml` and `aiscripts/*.xml` that aren't
+  diffs; diffs stay `checkPatches`'): `unknown-element` for an element name the base layer's `md.xsd` (or
+  `aiscripts.xsd`) and `common.xsd` don't declare, once per name at its first line (names only, not content
+  models); `script-name` when `<mdscript name>` or `<aiscript name>` isn't the file name, ignoring case, or the script's
+  root is another element; and in MD
+  scripts `duplicate-cue` when two cues share a name. A `file` allowlist entry accepts each. When the base layer
+  lacks one of those schemas, each script of that kind gets an `info` `elements-unchecked` finding (new why
+  `no-schema`) instead, and the other rules still run.
+- `parseContentXml` is exported, and its result (`ContentInfo`, now exported) gains `enabled`: false when
+  `content.xml`'s `enabled` is `0` or `false`, else true. Use it to enforce your repo's own `enabled` policy.
+- Strict `if`, opt-in: `strictIf` on `checkPatches`, `judgeOutcomes` and the `check_patches` tool, or a top-level
+  `"strictIf": true` in `x4-allowlist.json` (an explicit option overrides the file). It judges each op's `if` across
+  every run, in a new finding subject kind `if` (`problem`, the op's `op`, `sel`, `if`, `at`, `target` and
+  `opIndex`, and the runs in the finding's `runs`). Its first problem is `never-runs`: an op whose `if` is false in
+  every run where it is reached. It is `unallowed` in a judged layer, unless an `if` allowlist entry allows it, and
+  `info` with why `not-judged-layer` elsewhere. Off, nothing changes: `if-false` stays `info` with why `if-false`,
+  and `if` entries aren't judged.
+- A new allowlist matcher, `if`: `{ layer, file, sel, problem }` accepts one strict `if` problem for the ops in one
+  diff file with that `sel` (compared after trimming). Exported type `IfMatcher`. The `op` matcher is unchanged.
+- Op outcomes carry the op's `if`, when it has one, so `mergedFile` and `get_merged_file` show it.
+- Strict `if` gains two more problems, judged per run: `ambiguous-if`, an op whose `if` path (or the path inside
+  `not(path)`) matches more than one node, and `guarded-add`, a **guarded add** (an `add` whose `if` is `not(path)`)
+  that leaves other than exactly one node at `path`, whether it ran or was skipped. An `if` allowlist entry with that
+  `problem` accepts each.
+- Op outcomes gain `ifMatched`, how many nodes the `if` path (or the path inside `not(path)`) matched, and, for a
+  guarded add, `guardAfter`, how many nodes are at `path` after the op. `mergedFile` and `get_merged_file` show both.
+  The merge still evaluates `if` by truthiness.
+
+### Changed
+
+- `checkPatches` and `checkReferences` (and the `check_patches` and `check_references` tools) no longer turn the
+  whole check `not-checked` when a judged layer ships a file that isn't well-formed. They skip it (with the game
+  path it merges into), report it as one `unallowed` finding of the new subject kind `file`, and judge everything
+  else as usual. Judged layers' files are now decoded with a fatal UTF-8 decoder, so one that isn't valid UTF-8 is
+  reported the same way instead of being silently repaired; other layers' files are read as before, and their
+  broken files are still skipped silently. `not-checked` stays for missing config, a broken install and an invalid
+  allowlist.
+- New finding subject kind `file` (`{ kind, problem, at, offset?, detail? }`), with the open enum `problem`:
+  `not-utf8` (`offset` is the byte offset of the first bad byte) and `not-well-formed` (`at.line` is where the
+  parser stopped, `detail` its reason). It is never allowlistable. Exported types `FileProblem` and `BrokenFile`;
+  `PatchRun` and `ReferenceRun` gain `broken`, which `judgeOutcomes` and `judgeReferences` judge.
+- Repos with a test extension (pirates, bounty-hunter, headhunter) now have it judged by default: with exactly one
+  test extension and no explicit stack, `checkPatches`, `checkReferences` (and their MCP tools) stack it on the mod
+  and judge both, and `checkLog`'s default stack has it on top. A check that passed before can now fail on the test
+  extension's own patches; pass `stack: { top: <mod> }` or `judge` to check the mod alone.
+- Plugin agent `x4-modkit:patch-reviewer` also runs `check_layer_files`, and, when a changed op carries an `if` and
+  `x4-allowlist.json` doesn't turn strict `if` on, a second `check_patches` with `strictIf: true`; it reports a
+  verdict line for each, and a strict `if` finding on a changed op is a blocking note. Plugin skills
+  `/x4-modkit:x4-diff-patch`, `/x4-modkit:x4-md-cues` and `/x4-modkit:x4-aiscripts` say when to run
+  `check_layer_files` and when to pass `strictIf` (or set it in `x4-allowlist.json`).
+
+### Fixed
+
+- The id index (`buildIdIndex`, `findId`, `checkReferences`) skips a text file that isn't well-formed, listing it
+  in `unparsed`, instead of throwing `install-xml-parse`; the rest of that language's text still defines ids.
+  `checkPatches` likewise still compares the rest of a language's text when one of its files is broken.
+
 ## [1.1.0] - 2026-12-07
 
 ### Added

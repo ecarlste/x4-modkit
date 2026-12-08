@@ -8,7 +8,8 @@
         "patches",
         "log",
         "references",
-        "game-tests"
+        "game-tests",
+        "layer-files"
       ]
     },
     "status": {
@@ -27,6 +28,7 @@
           "x-open-enum": [
             "config-missing-key",
             "config-ambiguous-mod-path",
+            "mod-not-found",
             "install-missing-catalog",
             "install-md5-mismatch",
             "install-unsupported-catalog",
@@ -215,7 +217,9 @@
                       "log",
                       "reference",
                       "test",
-                      "run"
+                      "run",
+                      "file",
+                      "if"
                     ]
                   },
                   "outcome": {
@@ -249,6 +253,19 @@
                       },
                       "sel": {
                         "type": "string"
+                      },
+                      "if": {
+                        "type": "string"
+                      },
+                      "ifMatched": {
+                        "type": "integer",
+                        "minimum": -9007199254740991,
+                        "maximum": 9007199254740991
+                      },
+                      "guardAfter": {
+                        "type": "integer",
+                        "minimum": -9007199254740991,
+                        "maximum": 9007199254740991
                       },
                       "silent": {
                         "type": "boolean"
@@ -380,7 +397,9 @@
                       "log",
                       "reference",
                       "test",
-                      "run"
+                      "run",
+                      "file",
+                      "if"
                     ]
                   },
                   "lint": {
@@ -483,7 +502,9 @@
                       "log",
                       "reference",
                       "test",
-                      "run"
+                      "run",
+                      "file",
+                      "if"
                     ]
                   },
                   "line": {
@@ -592,7 +613,9 @@
                       "log",
                       "reference",
                       "test",
-                      "run"
+                      "run",
+                      "file",
+                      "if"
                     ]
                   },
                   "reference": {
@@ -713,7 +736,9 @@
                       "log",
                       "reference",
                       "test",
-                      "run"
+                      "run",
+                      "file",
+                      "if"
                     ]
                   },
                   "id": {
@@ -755,7 +780,9 @@
                       "log",
                       "reference",
                       "test",
-                      "run"
+                      "run",
+                      "file",
+                      "if"
                     ]
                   },
                   "problem": {
@@ -778,6 +805,161 @@
                 "required": [
                   "kind",
                   "detail"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "kind": {
+                    "type": "string",
+                    "const": "file",
+                    "x-open-enum": [
+                      "op",
+                      "lint",
+                      "log",
+                      "reference",
+                      "test",
+                      "run",
+                      "file",
+                      "if"
+                    ]
+                  },
+                  "problem": {
+                    "type": "string",
+                    "x-open-enum": [
+                      "not-utf8",
+                      "not-well-formed",
+                      "content-id",
+                      "unknown-element",
+                      "script-name",
+                      "duplicate-cue",
+                      "elements-unchecked"
+                    ]
+                  },
+                  "at": {
+                    "type": "object",
+                    "properties": {
+                      "layer": {
+                        "type": "string"
+                      },
+                      "source": {
+                        "type": "string"
+                      },
+                      "gamePath": {
+                        "type": "string"
+                      },
+                      "line": {
+                        "type": "integer",
+                        "minimum": -9007199254740991,
+                        "maximum": 9007199254740991
+                      }
+                    },
+                    "required": [
+                      "layer",
+                      "source",
+                      "gamePath"
+                    ],
+                    "additionalProperties": false
+                  },
+                  "offset": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 9007199254740991
+                  },
+                  "detail": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "kind",
+                  "problem",
+                  "at"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "kind": {
+                    "type": "string",
+                    "const": "if",
+                    "x-open-enum": [
+                      "op",
+                      "lint",
+                      "log",
+                      "reference",
+                      "test",
+                      "run",
+                      "file",
+                      "if"
+                    ]
+                  },
+                  "problem": {
+                    "type": "string",
+                    "x-open-enum": [
+                      "never-runs",
+                      "ambiguous-if",
+                      "guarded-add"
+                    ]
+                  },
+                  "op": {
+                    "type": "string",
+                    "enum": [
+                      "add",
+                      "replace",
+                      "remove"
+                    ]
+                  },
+                  "sel": {
+                    "type": "string"
+                  },
+                  "if": {
+                    "type": "string"
+                  },
+                  "at": {
+                    "type": "object",
+                    "properties": {
+                      "layer": {
+                        "type": "string"
+                      },
+                      "source": {
+                        "type": "string"
+                      },
+                      "gamePath": {
+                        "type": "string"
+                      },
+                      "line": {
+                        "type": "integer",
+                        "minimum": -9007199254740991,
+                        "maximum": 9007199254740991
+                      }
+                    },
+                    "required": [
+                      "layer",
+                      "source",
+                      "gamePath"
+                    ],
+                    "additionalProperties": false
+                  },
+                  "target": {
+                    "type": "string"
+                  },
+                  "opIndex": {
+                    "type": "integer",
+                    "minimum": -9007199254740991,
+                    "maximum": 9007199254740991
+                  }
+                },
+                "required": [
+                  "kind",
+                  "problem",
+                  "op",
+                  "sel",
+                  "if",
+                  "at",
+                  "target",
+                  "opIndex"
                 ],
                 "additionalProperties": false
               }
@@ -813,7 +995,8 @@
               "identical",
               "lint",
               "run-info",
-              "test-info"
+              "test-info",
+              "no-schema"
             ]
           },
           "runs": {

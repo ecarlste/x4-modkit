@@ -12,11 +12,13 @@ import { gamePathOf } from "./merge/list-files.ts";
 import {
   languageFileLanguage,
   mergeDocument,
+  skipBrokenFile,
   unparsedFile,
 } from "./merge/merged-file.ts";
-import { mergedText, type MergedText } from "./merge/text.ts";
+import { mergeText, type MergedText } from "./merge/text.ts";
 import type { Location, UnparsedFile } from "./merge/types.ts";
 import { listSourceFiles } from "./sources.ts";
+import type { BrokenFile } from "./report.ts";
 import type { Stack } from "./stack.ts";
 import {
   literalTextIds,
@@ -123,6 +125,8 @@ export type IdIndex = {
 export type LazyIdIndex = {
   /** Files skipped as not well-formed so far (index kinds' files are read when first needed). */
   unparsed: UnparsedFile[];
+  /** Every file skipped so far, as not well-formed or (in a judged layer) not UTF-8. */
+  broken: BrokenFile[];
   kinds: IdKindName[];
   scope: string[];
   /** The text languages indexed, sorted. */
@@ -191,7 +195,8 @@ const plainIndexes = new WeakMap<LazyIdIndex, Promise<IdIndex>>();
  * merged files each kind row names, and every reference in the merged files
  * under `scope`. Text definitions come from the merged text of each language
  * (rule 4), and with `t` in scope, the text entries are read for nested refs.
- * A file that isn't well-formed is skipped and listed in `unparsed`.
+ * A file that isn't well-formed is skipped and listed in `unparsed`; a
+ * text file is skipped alone, so the rest of its language still defines ids.
  * Built on first use and cached per stack. Throws `id-unknown-kind`,
  * `text-invalid-language`, `install-xml-parse` and the install read errors.
  */
@@ -215,10 +220,13 @@ async function listDefinitions(index: LazyIdIndex): Promise<IdIndex> {
   return { kinds, scope, languages, references, definitions, unparsed: [...index.unparsed] };
 }
 
+/** The lazy id index's options: {@link BuildIdIndexOptions}, and the judged layers, whose files are decoded with a fatal UTF-8 decoder. Internal. */
+export type IdIndexOptions = BuildIdIndexOptions & { judged?: readonly string[] };
+
 /** The lazy id index {@link buildIdIndex} lists, cached per stack and options. Internal. */
 export function idIndex(
   stack: Stack,
-  options: BuildIdIndexOptions = {},
+  options: IdIndexOptions = {},
 ): Promise<LazyIdIndex> {
   const kinds =
     options.kinds === undefined ? ID_KINDS : options.kinds.map(kindRow);
@@ -245,16 +253,18 @@ export function idIndex(
       ...new Set(options.languages.map((l) => l.padStart(3, "0"))),
     ].sort();
   }
+  const judged = [...new Set(options.judged ?? [])].sort();
   const key = JSON.stringify([
     kinds.map((k) => k.kind).sort(),
     scope,
     languages ?? null,
+    judged,
   ]);
   let cache = indexes.get(stack);
   if (!cache) indexes.set(stack, (cache = new Map()));
   let index = cache.get(key);
   if (!index) {
-    index = build(stack, kinds, scope, languages);
+    index = build(stack, kinds, scope, languages, judged);
     cache.set(key, index);
     index.catch(() => cache.delete(key));
   }
@@ -415,6 +425,7 @@ async function build(
   kinds: readonly IdKind[],
   scope: string[],
   requestedLanguages: string[] | undefined,
+  judged: readonly string[],
 ): Promise<LazyIdIndex> {
   const text = kinds.find((k) => "perLanguage" in k.definition);
   const plain = kinds.filter(
@@ -447,15 +458,19 @@ async function build(
   // A file that isn't well-formed is skipped and listed: one broken file
   // elsewhere in the stack must not stop the whole index.
   const unparsed: UnparsedFile[] = [];
+  const broken: BrokenFile[] = [];
+  const skip = skipBrokenFile((file, error) => {
+    const { at } = file;
+    if (broken.some((b) => b.at.layer === at.layer && b.at.source === at.source && b.at.gamePath === at.gamePath)) return;
+    broken.push(file);
+    const notWellFormed = unparsedFile(error);
+    if (notWellFormed) unparsed.push(notWellFormed);
+  });
   const merge = async (gamePath: string) => {
     try {
-      return (await mergeDocument(stack, gamePath)).doc;
+      return (await mergeDocument(stack, gamePath, { judged })).doc;
     } catch (error) {
-      const file = unparsedFile(error);
-      if (!file) throw error;
-      if (!unparsed.some((u) => u.layer === file.layer && u.source === file.source && u.gamePath === file.gamePath)) {
-        unparsed.push(file);
-      }
+      skip(error);
       return "unparsed" as const;
     }
   };
@@ -474,9 +489,8 @@ async function build(
   const textOf = (language: string) => {
     let found = texts.get(language);
     if (!found) {
-      found = mergedText(stack, language).then((t) =>
-        textDefinitions(text!.kind, t),
-      );
+      // A broken text file is skipped alone: the rest of its language still defines ids.
+      found = mergeText(stack, language, { judged, skipBroken: skip }).then((t) => textDefinitions(text!.kind, t));
       texts.set(language, found);
     }
     return found;
@@ -564,6 +578,7 @@ async function build(
         : [];
   return {
     unparsed,
+    broken,
     kinds: kinds.map((k) => k.kind),
     scope,
     languages,

@@ -196,6 +196,7 @@ const EXPERIMENTS: Record<string, Case[]> = {
 
 /** Every finding subject kind, as published in the check report schema's open enum. */
 const GT = "judge-game-tests.test.ts";
+const LF = "check-layer-files.test.ts";
 const SUBJECT_KIND_CASES: Record<string, Case[]> = {
   op: [c("judge-outcomes.test.ts", "an unflagged miss in the top layer fails the check")],
   lint: [c("diff-lint.test.ts", "relative if and conformance lints on one op both appear")],
@@ -207,11 +208,50 @@ const SUBJECT_KIND_CASES: Record<string, Case[]> = {
     c(GT, "a partial run's SKIP: not selected results are judged like any SKIP"),
     c("check-game-tests.test.ts", "test results are not allowlistable: an allowlist entry matching a FAIL line allows nothing"),
   ],
+  if: [c("check-patches.test.ts", "an op whose if is false in every load order never runs; a guard true in one order is no finding")],
   run: [
     c(GT, "a test that started and never reported is unallowed, as are a missing run end and fewer results than announced"),
     c(GT, "a log with no harness lines has no run start and no run end, and fails"),
     c(GT, "run info and test info lines are reported as info and never judged, a late report included"),
   ],
+  file: [
+    c("check-patches.test.ts", "a judged diff that isn't well-formed is one unallowed file finding; the rest is judged as usual"),
+    c("check-patches.test.ts", "a judged file that isn't UTF-8 is one unallowed file finding with the offset of its first bad byte"),
+    c("check-references.test.ts", "a judged file that isn't UTF-8 is skipped as one unallowed file finding; the rest is judged as usual"),
+    c(LF, "content-id: content.xml's id isn't its folder name"),
+  ],
+};
+
+/** Every file problem, as published in the check report schema's open enum. */
+const LF_FORMS = c(LF, "not-utf8 and not-well-formed: every .xml in the judged layer's loose folder and catalogs, with offset or line and reason");
+const FILE_PROBLEM_CASES: Record<string, Case[]> = {
+  "not-utf8": [LF_FORMS],
+  "not-well-formed": [LF_FORMS],
+  "content-id": [c(LF, "content-id: content.xml's id isn't its folder name")],
+  "unknown-element": [
+    c(LF, "unknown-element: an MD script element md.xsd and common.xsd don't declare, once per name at its first line"),
+    c(LF, "unknown-element: an AI script's elements against aiscripts.xsd and common.xsd"),
+  ],
+  "script-name": [
+    c(LF, "script-name: <mdscript name> and <aiscript name> are the file name, ignoring case"),
+    c(LF, "script-name: an MD or AI script whose root isn't its kind's script root has no script name"),
+  ],
+  "duplicate-cue": [c(LF, "duplicate-cue: a cue name used again in one MD script, nested or not; AI scripts and other scripts don't count")],
+  "elements-unchecked": [
+    c(LF, "elements-unchecked: with no md.xsd or aiscripts.xsd, that element-name rule is skipped as an info finding per script; the other rules still run"),
+  ],
+};
+
+/** Every strict `if` problem, as published in the check report schema's open enum. */
+const CONVERGENCE = c("check-patches.test.ts", "an if matching several nodes is ambiguous, and a guarded add leaving zero or several is a guarded-add, in the runs where it happens");
+const CONVERGENCE_ALLOWED = c("check-patches.test.ts", "if entries with problem ambiguous-if and guarded-add allow those findings");
+const IF_PROBLEM_CASES: Record<string, Case[]> = {
+  "never-runs": [
+    c("check-patches.test.ts", "an op whose if is false in every load order never runs; a guard true in one order is no finding"),
+    c("check-patches.test.ts", "an if entry with problem never-runs allows it; one for an op that runs in some order is stale"),
+  ],
+  "ambiguous-if": [CONVERGENCE, CONVERGENCE_ALLOWED],
+  "guarded-add": [CONVERGENCE, CONVERGENCE_ALLOWED],
 };
 
 /** Experiments whose case is another experiment's (named in the case title instead). */
@@ -282,6 +322,16 @@ describe("structural coverage", () => {
     const kinds = publishedOpenEnum("reference");
     expect(kinds).toContain("test");
     expectCovered(SUBJECT_KIND_CASES, kinds);
+  });
+
+  test("every file problem has a named fixture case", () => {
+    const problems = publishedOpenEnum("not-well-formed");
+    expect(problems).toContain("content-id");
+    expectCovered(FILE_PROBLEM_CASES, problems);
+  });
+
+  test("every strict if problem has a named fixture case", () => {
+    expectCovered(IF_PROBLEM_CASES, publishedOpenEnum("never-runs"));
   });
 
   test("every id kind has a named fixture case", () => {

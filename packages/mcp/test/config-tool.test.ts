@@ -32,7 +32,11 @@ describe("config tool", () => {
       missing: ["X4_PATH", "X4_MOD_PATH", "X4_LOG"],
       searched: [join(tmp.path, "x4.env")],
       modCandidates: [],
+      modSearched: [tmp.path],
+      testExtensions: [],
     });
+    const text = result.content.map((c) => ("text" in c ? c.text : "")).join("\n");
+    expect(text).toContain(`No mod found: no content.xml in the 1 folder searched under ${tmp.path}`);
   });
 
   test("shows each resolved key and where it came from", async () => {
@@ -51,6 +55,33 @@ describe("config tool", () => {
       },
       missing: ["X4_MOD_PATH"],
     });
+  });
+});
+
+describe("config tool finding the mod and its test extension", () => {
+  test("shows a nested mod's content.xml and the test extension, and the test extension is no candidate", async () => {
+    await using tmp = await mkdtempDisposable(join(tmpdir(), "x4-mcp-"));
+    await mkdir(join(tmp.path, ".git"));
+    const mod = join(tmp.path, "patch", "hh_swi_patch");
+    const tests = join(tmp.path, "checks", "hh_swi_checks");
+    await mkdir(mod, { recursive: true });
+    await mkdir(tests, { recursive: true });
+    await writeFile(join(mod, "content.xml"), "<content/>");
+    await writeFile(join(tests, "content.xml"), "<content/>");
+    await writeFile(join(tests, "tests.xml"), "<tests/>");
+    await using mcp = await connect({ cwd: tmp.path, env: {} });
+
+    const result = await mcp.call("config");
+
+    expect(result.structuredContent).toMatchObject({
+      keys: { X4_MOD_PATH: { value: mod, source: { kind: "content-xml", path: join(mod, "content.xml") } } },
+      modCandidates: [join(mod, "content.xml")],
+      modSearched: expect.arrayContaining([tmp.path, join(tmp.path, "patch"), mod, tests]),
+      testExtensions: [tests],
+    });
+    const text = result.content.map((c) => ("text" in c ? c.text : "")).join("\n");
+    expect(text).toContain(`X4_MOD_PATH=${mod} (from ${join(mod, "content.xml")})`);
+    expect(text).toContain(`Test extension: ${tests} (stacked on the mod and judged by the checks)`);
   });
 });
 

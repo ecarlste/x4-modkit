@@ -3,7 +3,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, test } from "vitest";
 import { checkReferences, formatReport, type CheckReport } from "x4-modkit";
-import { contentXml, diff, fakeInstall, layer } from "x4-modkit/testing";
+import { contentXml, diff, fakeInstall, layer, type Files } from "x4-modkit/testing";
 
 const WARES = '<wares><ware id="energycells"/><ware id="food"/></wares>';
 
@@ -19,7 +19,7 @@ const dangling = (report: CheckReport) =>
       : [f.subject.kind],
   );
 
-async function modInstall(modFiles: Record<string, string>, vanillaFiles: Record<string, string> = {}) {
+async function modInstall(modFiles: Files, vanillaFiles: Record<string, string> = {}) {
   return await fakeInstall({
     vanilla: layer({ catalogs: [{ "libraries/wares.xml": WARES, ...vanillaFiles }] }),
     extensions: { mod: layer({ content: contentXml({ id: "mod" }), loose: modFiles }) },
@@ -27,6 +27,35 @@ async function modInstall(modFiles: Record<string, string>, vanillaFiles: Record
 }
 
 describe("checkReferences", () => {
+  test("a judged file that isn't UTF-8 is skipped as one unallowed file finding; the rest is judged as usual", async () => {
+    const bytes = Buffer.concat([Buffer.from('<mdscript name="Bad">\n<!-- '), Buffer.from([0xc3, 0x28]), Buffer.from(" --></mdscript>")]);
+    await using install = await modInstall({ "md/bad.xml": bytes, "md/mod.xml": script("Mod", "ware.energycels") });
+
+    const report = await checkReferences({ cwd: install.path, env: { X4_PATH: install.path }, stack: { top: "mod" } });
+
+    expect(report.status).toBe("fail");
+    expect(dangling(report)).toEqual([["file"], ["ware", "energycels", "mod", "md/mod.xml", "unallowed", undefined]]);
+    expect(report.findings[0]).toMatchObject({
+      verdict: "unallowed",
+      subject: { kind: "file", problem: "not-utf8", at: { layer: "mod", source: "loose", gamePath: "md/bad.xml" }, offset: 27 },
+    });
+  });
+
+  test("a judged text file that isn't well-formed is one file finding; references into it dangle", async () => {
+    await using install = await modInstall({
+      "t/0001-l044.xml": '<language id="44"><page id="90000"><t id="1">Hi</t></language>',
+      "md/mod.xml": script("Mod", "ware.energycells", "{90000, 1}"),
+    });
+
+    const report = await checkReferences({ cwd: install.path, env: { X4_PATH: install.path }, stack: { top: "mod" } });
+
+    expect(report.findings.map((f) => [f.subject.kind, f.verdict])).toEqual([
+      ["file", "unallowed"],
+      ["reference", "unallowed"],
+    ]);
+    expect(report.findings[0]!.subject).toMatchObject({ problem: "not-well-formed", at: { layer: "mod", gamePath: "t/0001-l044.xml" } });
+  });
+
   test("an id the top layer names that nothing defines fails; a defined one is no finding; other layers' are info", async () => {
     await using install = await modInstall(
       { "md/mod.xml": script("Mod", "ware.energycells", "ware.energycels", "faction.argon") },

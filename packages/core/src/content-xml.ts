@@ -1,17 +1,29 @@
 import type { LayerDependency } from "./stack.ts";
 import { XElement, type XNode } from "./xml/dom.ts";
-import { parseXml, type FileProvenance } from "./xml/parse.ts";
+import type { Location } from "./merge/types.ts";
+import { parseXml } from "./xml/parse.ts";
 
-/** What core reads from a layer's `content.xml`: its content id, version and content-id dependencies. */
-export type ContentInfo = { id: string | undefined; version: string; dependencies: LayerDependency[] };
+/** A layer's `content.xml`: its file name in the layer's folder, and its game path. Internal. */
+export const CONTENT_XML = "content.xml";
 
 /**
- * Parses a `content.xml` and reads the `<content>` root's `id` and `version`
- * and each `<dependency>` element that names a content id. A dependency
- * without `id` is a game-version dependency and is skipped.
- * `optional="true"` (or `"1"`) marks it optional. Throws `install-xml-parse`.
+ * What core reads from a layer's `content.xml`: its content id, version,
+ * whether it is enabled by default (`enabled`, true unless the attribute is
+ * `0` or `false`) and its content-id dependencies.
  */
-export function parseContentXml(bytes: Uint8Array, file: FileProvenance): ContentInfo {
+export type ContentInfo = { id: string | undefined; version: string; enabled: boolean; dependencies: LayerDependency[] };
+
+/**
+ * Parses a `content.xml` and reads the `<content>` root's `id`, `version` and
+ * `enabled`, and each `<dependency>` element that names a content id. A dependency
+ * without `id` is a game-version dependency and is skipped.
+ * `optional="true"` (or `"1"`) marks it optional. Throws `install-xml-parse`,
+ * naming `file` (default: a loose `content.xml` of an unnamed layer).
+ */
+export function parseContentXml(
+  bytes: Uint8Array,
+  file: Omit<Location, "line"> = { layer: "", source: "loose", gamePath: CONTENT_XML },
+): ContentInfo {
   const root = parseXml(bytes, file).documentElement;
   const dependencies: LayerDependency[] = [];
   const walk = (node: XNode) => {
@@ -26,5 +38,10 @@ export function parseContentXml(bytes: Uint8Array, file: FileProvenance): Conten
   };
   if (root) walk(root);
   const content = root?.tagName === "content" ? root : undefined;
-  return { id: content?.getAttribute("id") ?? undefined, version: content?.getAttribute("version") ?? "", dependencies };
+  return {
+    id: content?.getAttribute("id") ?? undefined,
+    version: content?.getAttribute("version") ?? "",
+    enabled: !/^(0|false)$/i.test(content?.getAttribute("enabled")?.trim() ?? ""),
+    dependencies,
+  };
 }

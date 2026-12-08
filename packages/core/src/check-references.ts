@@ -1,9 +1,19 @@
 import { hasMatcher, refMatches, type Allowlist, type AllowlistEntry } from "./allowlist.ts";
 import { checkAllowlist, resolveCheckStacks, stackRuns, type CheckRunsOptions, type CheckStackOptions, type StackResolver } from "./check-runs.ts";
-import { isModkitError, ModkitError } from "./errors.ts";
+import { isModkitError } from "./errors.ts";
 import { idIndex, type LazyIdIndex, type Reference } from "./id-index.ts";
 import { ID_KINDS } from "./id-kinds.ts";
-import { buildReport, entryRef, EntryUsage, FindingSet, notCheckedReport, type CheckReport, type Finding } from "./report.ts";
+import {
+  addBrokenFiles,
+  buildReport,
+  entryRef,
+  EntryUsage,
+  FindingSet,
+  notCheckedReport,
+  type BrokenFile,
+  type CheckReport,
+  type Finding,
+} from "./report.ts";
 import { summarizeStack, type StackSummary } from "./stack.ts";
 
 /**
@@ -15,8 +25,12 @@ import { summarizeStack, type StackSummary } from "./stack.ts";
  */
 export type ResolvedReference = { reference: Reference; defined: boolean | Record<string, boolean> };
 
-/** One index build of a stack the reference check judges: its id, the stack (and load order) it used, and every reference resolved. */
-export type ReferenceRun = { id: string; stack: StackSummary; references: ResolvedReference[] };
+/**
+ * One index build of a stack the reference check judges: its id, the stack
+ * (and load order) it used, every reference resolved, and every broken file
+ * it skipped.
+ */
+export type ReferenceRun = { id: string; stack: StackSummary; references: ResolvedReference[]; broken?: BrokenFile[] };
 
 export type JudgeReferencesOptions = {
   /** The judged layers, by content id. Default: the first run's top layer. */
@@ -38,6 +52,9 @@ const DEFAULT_LANGUAGES = ["044"];
  * - else `allowed` by the first active `ref` entry for its layer, kind and
  *   id (every language), else `unallowed`.
  *
+ * A broken file, never allowlistable: `unallowed` in a judged layer, else
+ * `info`, `not-judged-layer`.
+ *
  * Findings are deduplicated across runs by (subject identity, verdict). A
  * `ref` entry that allowed nothing in every run where it was active is
  * stale; one active in no run is inactive.
@@ -52,6 +69,7 @@ export function judgeReferences(runs: ReferenceRun[], allowlist: Allowlist, opti
 
   for (const run of runs) {
     const active = usage.activeIn({ gameVersion: run.stack.gameVersion, layers: run.stack.order, labels });
+    addBrokenFiles(findings, run.id, run.broken ?? [], judged);
     for (const { reference, defined } of run.references) {
       let dangling: string[] | undefined;
       if (typeof defined === "boolean") {
@@ -91,8 +109,11 @@ export type CheckReferencesOptions = CheckRunsOptions &
     /** The folder config (and the default allowlist) is resolved from. */
     cwd: string;
     /**
-     * The stack to check, or several judged together. `top` defaults to
-     * `X4_MOD_PATH`, else vanilla. The report's `stack` is the first.
+     * The stack to check, or several judged together. With no `top`: the
+     * repo's one test extension with `X4_MOD_PATH` as an extra layer, else
+     * `X4_MOD_PATH`, else `not-checked` with `mod-not-found`; with the test
+     * extension, `judge` defaults to the mod and the test extension. The
+     * report's `stack` is the first.
      */
     stack?: CheckStackOptions | CheckStackOptions[];
     /** `default`: each stack in its own order. `all`: also every other order its dependencies allow, judged together. */
@@ -111,8 +132,9 @@ export type CheckReferencesOptions = CheckRunsOptions &
  * the run's definitions, and judges the dangling ones ({@link judgeReferences}).
  * References are read from merged files, so a reference a judged layer's diff
  * adds to a base file is that layer's, and one built from a variable is no
- * reference. A file that isn't well-formed is skipped, unless it is in a
- * judged layer: then the check is `not-checked` with `install-xml-parse`.
+ * reference. A file that isn't well-formed is skipped (with the path it is
+ * merged into); in a judged layer, whose files are also decoded as strict
+ * UTF-8, it is one `file` finding, and so is one that isn't UTF-8.
  * Run ids as for `checkPatches`. Never throws an expected failure:
  * a `ModkitError` becomes `not-checked` with its code and details as
  * `reason`, and `nothing-to-check` when no judged layer holds a reference in
@@ -121,10 +143,10 @@ export type CheckReferencesOptions = CheckRunsOptions &
 export async function checkReferences(options: CheckReferencesOptions): Promise<CheckReport> {
   let summary: StackSummary | undefined;
   try {
-    const { install, stacks } = await resolveCheckStacks(options);
+    const { install, stacks, judge: defaultJudge } = await resolveCheckStacks(options);
     summary = summarizeStack(stacks[0]!.stack);
     const allowlist = checkAllowlist(options);
-    const judge = options.judge ?? [summary.top];
+    const judge = options.judge ?? defaultJudge;
     const languages = (options.languages ?? DEFAULT_LANGUAGES).map((l) => (/^\d{1,3}$/.test(l) ? l.padStart(3, "0") : l));
 
     const runs: ReferenceRun[] = [];
@@ -134,18 +156,15 @@ export async function checkReferences(options: CheckReferencesOptions): Promise<
       const { runs: stackRunList, truncated } = await stackRuns(install, checked, s, stacks.length, options.orders, options.resolveStack);
       ordersTruncated ||= truncated;
       for (const { id, stack: run } of stackRunList) {
-        const index = await idIndex(run, { languages, ...(options.scope === undefined ? {} : { scope: options.scope }) });
+        const index = await idIndex(run, { languages, judged: judge, ...(options.scope === undefined ? {} : { scope: options.scope }) });
         const references: ResolvedReference[] = [];
         for (const reference of index.references) {
           if (judge.includes(reference.at.layer)) anyJudged = true;
           references.push({ reference, defined: await resolve(index, reference, languages) });
         }
-        // A judged layer's file that isn't well-formed can't be judged; other layers' are skipped.
-        const broken = index.unparsed.find((u) => judge.includes(u.layer));
-        if (broken) {
-          throw new ModkitError("install-xml-parse", broken, `${broken.gamePath} (${broken.layer}, ${broken.source}) is not well-formed`);
-        }
-        runs.push({ id, stack: summarizeStack(run), references });
+        // A judged layer's broken file is a finding; other layers' are skipped silently.
+        const broken = index.broken.filter((b) => judge.includes(b.at.layer));
+        runs.push({ id, stack: summarizeStack(run), references, ...(broken.length > 0 ? { broken } : {}) });
       }
     }
     if (!anyJudged) return notCheckedReport("references", { code: "nothing-to-check", details: { judge } }, summary);

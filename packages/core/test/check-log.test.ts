@@ -1,4 +1,4 @@
-import { mkdtempDisposable, writeFile } from "node:fs/promises";
+import { mkdir, mkdtempDisposable, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, test } from "vitest";
@@ -81,6 +81,25 @@ describe("checkLog", () => {
     expect(report.stack?.top).toBe("x4mk");
   });
 
+  test("judge keeps other layers' lines as info and still judges unowned ones", async () => {
+    await using fixture = await install();
+    const path = await logIn(fixture.path, [
+      "[=ERROR=] 0.00 Error in MD cue md.X4MK_L.Start[0x1]: boom",
+      "[=ERROR=] 0.00 Error in MD cue md.SWI_Main.Start[0x1]: boom",
+      "[=ERROR=] 0.00 Error in AI script move.race on entity 0x1: x",
+      "[=ERROR=] 0.00 CheckGzipHeader() failed",
+    ]);
+
+    const report = await checkLog({ cwd: fixture.path, env: { X4_PATH: fixture.path }, path, stack: { top: "x4mk" }, judge: ["x4mk"] });
+
+    expect(report.findings.map((f) => [f.verdict, f.why ?? null])).toEqual([
+      ["unallowed", null],
+      ["info", "not-judged-layer"],
+      ["info", "not-judged-layer"],
+      ["unallowed", null],
+    ]);
+  });
+
   test("path, scope, levels and trace", async () => {
     await using fixture = await install();
     const path = await logIn(fixture.path, [
@@ -112,7 +131,7 @@ describe("checkLog", () => {
     await using fixture = await install();
     const path = await logIn(fixture.path, ["[=ERROR=] 0.00 x"]);
 
-    const report = await checkLog({ cwd: fixture.path, env: { X4_PATH: fixture.path }, path, scope: { marker: "nope" } });
+    const report = await checkLog({ cwd: fixture.path, env: { X4_PATH: fixture.path }, path, scope: { marker: "nope" }, stack: { top: "vanilla" } });
 
     expect(report).toMatchObject({ status: "not-checked", reason: { code: "nothing-to-check", details: { scope: { marker: "nope" } } } });
     expect(report.log?.header.started).toBe("2026-12-02T22:18:32");
@@ -122,7 +141,7 @@ describe("checkLog", () => {
     await using fixture = await install();
     const path = join(fixture.path, "missing.txt");
 
-    const report = await checkLog({ cwd: fixture.path, env: { X4_PATH: fixture.path }, path });
+    const report = await checkLog({ cwd: fixture.path, env: { X4_PATH: fixture.path }, path, stack: { top: "vanilla" } });
 
     expect(report).toMatchObject({ status: "not-checked", reason: { code: "log-unreadable", details: { path } } });
     expect(report.log).toBeUndefined();
@@ -134,5 +153,16 @@ describe("checkLog", () => {
     const report = await checkLog({ cwd: dir.path, env: {} });
 
     expect(report).toMatchObject({ status: "not-checked", reason: { code: "config-missing-key", details: { key: "X4_LOG" } } });
+  });
+
+  test("with no top, no X4_MOD_PATH and no mod in the repo it is not-checked with mod-not-found", async () => {
+    await using fixture = await install();
+    const path = await logIn(fixture.path, ["[=ERROR=] 0.00 x"]);
+    await using repo = await mkdtempDisposable(join(tmpdir(), "x4-repo-"));
+    await mkdir(join(repo.path, ".git"));
+
+    const report = await checkLog({ cwd: repo.path, env: { X4_PATH: fixture.path }, path });
+
+    expect(report).toMatchObject({ status: "not-checked", reason: { code: "mod-not-found", details: { folders: [repo.path] } } });
   });
 });

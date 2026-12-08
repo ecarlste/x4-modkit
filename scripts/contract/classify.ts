@@ -607,13 +607,22 @@ function pointer(root: Schema, ref: string): unknown {
  */
 export const OPEN_TYPES = new Set(["ModkitErrorDetailsMap", "FindingSubject"]);
 
+/**
+ * Types that only describe what a caller passes in, so accepting more is
+ * additive (ADR 0002): a union that keeps every arm may gain arms. Any other
+ * change to them is breaking. `AllowlistMatcher` is the allowlist file's
+ * matchers, which gain a kind per new check or finding subject.
+ */
+export const INPUT_TYPES = new Set(["AllowlistMatcher"]);
+
 type Declaration = { name: string; body: string[]; comments: string[] };
 
 /**
  * Compares two api-extractor reports, one exported declaration at a time. A
  * removed export or a changed declaration is breaking (the checker can't tell
  * an input type from an output type), except: a declaration that only gains
- * optional members, or an open type that only gains members, is additive.
+ * optional members, an open type that only gains members, or a listed input
+ * type that only gains union arms, is additive.
  * Comment-only changes are cosmetic.
  */
 export function compareApiReports(before: string, after: string, where: string): Change[] {
@@ -638,6 +647,8 @@ export function compareApiReports(before: string, after: string, where: string):
     const armsKept = armsBefore !== undefined && armsAfter !== undefined && armsBefore.every((x) => armsAfter.includes(x));
     if (open && armsKept) {
       changes.push({ kind: "additive", where: at, message: "open type widened" });
+    } else if (INPUT_TYPES.has(name) && armsKept) {
+      changes.push({ kind: "additive", where: at, message: "input type widened" });
     } else if (removed.length === 0 && (open || onlyOptional)) {
       changes.push({ kind: "additive", where: at, message: open ? "open type widened" : "optional members added" });
     } else {

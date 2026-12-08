@@ -32,6 +32,17 @@ const opOutcome = z.object({
     .enum(["add", "replace", "remove", "append", "file"])
     .describe('The diff op; "append" for a rule-3 shadowed definition, "file" for an unread file.'),
   sel: z.string(),
+  if: z.string().optional().describe("The op's if, when it has one."),
+  ifMatched: z
+    .number()
+    .int()
+    .optional()
+    .describe("How many nodes the if's path matched, or the path inside not(path); absent for any other if."),
+  guardAfter: z
+    .number()
+    .int()
+    .optional()
+    .describe("For a guarded add (an add whose if is not(path)): how many nodes are at path after the op, whether it ran or was skipped."),
   silent: z.boolean(),
   matched: z.number().int().optional(),
   at: location.describe("The op: its layer, source, the diff file's game path and line."),

@@ -15,6 +15,7 @@ export { currentPathHost, detectPathHost, toNativePath, type PathHost, type Path
 export { toGamePath } from "./game-path.ts";
 export { closeCatalogs, listSourceFiles, readSourceFile, type Source } from "./sources.ts";
 export { stackFingerprint } from "./fingerprint.ts";
+export { parseContentXml, type ContentInfo } from "./content-xml.ts";
 export {
   allowedOrders,
   resolveStack,
@@ -86,6 +87,8 @@ export {
   type AllowlistEnvelope,
   type AllowlistMatcher,
   type DefMatcher,
+  type FileMatcher,
+  type IfMatcher,
   type LogMatcher,
   type AllowlistWhen,
   type OpMatcher,
@@ -95,6 +98,7 @@ export { ALLOWLIST_SCHEMA, CHECK_REPORT_SCHEMA, LOG_CHECK_REPORT_SCHEMA } from "
 export {
   formatReport,
   OP_OUTCOME_KINDS,
+  type BrokenFile,
   type CheckName,
   type CheckReason,
   type CheckReport,
@@ -104,7 +108,9 @@ export {
   type Finding,
   type FindingSubject,
   type FindingWhy,
+  type FileProblem,
   type FormatReportOptions,
+  type IfProblem,
   type RunProblem,
   type TestResult,
   type Verdict,
@@ -117,6 +123,7 @@ export {
   type PatchRun,
 } from "./check-patches.ts";
 export type { CheckStackOptions, StackResolver } from "./check-runs.ts";
+export { checkLayerFiles, type CheckLayerFilesOptions } from "./check-layer-files.ts";
 export {
   checkReferences,
   judgeReferences,

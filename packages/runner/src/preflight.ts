@@ -4,7 +4,7 @@ import { DEPLOY_MANIFEST } from "./deploy.ts";
 import { planLaunch, probeSide, type ProcessSide } from "./process.ts";
 import type { RunnerSettings } from "./settings.ts";
 import { formatDuration } from "./duration.ts";
-import { enabledInSource, findTestExtensions } from "./test-extension.ts";
+import { enabledInSource } from "./test-extension.ts";
 import { holdEstimate, killLimit, readTestsXml, TESTS_XML, tierTests, type DeclaredTier, type TestPlan } from "./tests-xml.ts";
 
 /** What every hold budget warning ends with: the fix is the mod's own. */
@@ -41,17 +41,12 @@ export type PreflightResult = {
   warnings: string[];
 };
 
-export type PreflightOptions = {
-  /** The folder the runner runs from: its repo is searched for the test extension. */
-  cwd: string;
-};
-
 /**
  * Decides whether a run could start. It only looks: a running X4 is named and
  * left alone, and a leftover deploy is reported, not undone. There is no
  * version gate.
  */
-export function preflight(settings: RunnerSettings, options: PreflightOptions): PreflightResult {
+export function preflight(settings: RunnerSettings): PreflightResult {
   const refusals: string[] = [];
   const warnings: string[] = [];
   let side: ProcessSide | undefined;
@@ -77,7 +72,7 @@ export function preflight(settings: RunnerSettings, options: PreflightOptions): 
 
   refusals.push(...runningX4(settings, side));
 
-  const testExtension = checkTestExtension(options.cwd, refusals);
+  const testExtension = checkTestExtension(settings.config.testExtensions ?? [], refusals);
   const enabled = testExtension && enabledInSource(testExtension.folder);
   if (testExtension && enabled) {
     warnings.push(
@@ -145,8 +140,9 @@ function tierRows(plan: TestPlan, budget: number): [string, string][] {
   });
 }
 
-function checkTestExtension(cwd: string, refusals: string[]): FoundTestExtension | undefined {
-  const [folder, ...more] = findTestExtensions(cwd);
+/** The repo's one test extension, as core's config found it, with its plan; a refusal for several or an invalid `tests.xml`. */
+function checkTestExtension(found: string[], refusals: string[]): FoundTestExtension | undefined {
+  const [folder, ...more] = found;
   if (folder === undefined) return undefined;
   if (more.length) {
     refusals.push(`More than one test extension in the repo (a folder with content.xml and ${TESTS_XML}): ${[folder, ...more].join(", ")}. Keep one.`);

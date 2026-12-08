@@ -16,6 +16,7 @@ export function allowedOrders(stack: Stack, cap?: number): {
 // @public
 export type Allowlist = {
     entries: AllowlistEntry[];
+    strictIf?: boolean;
 };
 
 // @public
@@ -38,11 +39,15 @@ export type AllowlistEnvelope = {
 export type AllowlistMatcher = {
     op: OpMatcher;
 } | {
+    if: IfMatcher;
+} | {
     log: LogMatcher;
 } | {
     def: DefMatcher;
 } | {
     ref: RefMatcher;
+} | {
+    file: FileMatcher;
 };
 
 // @public
@@ -51,6 +56,11 @@ export type AllowlistWhen = {
     layers?: string[];
     labels?: string[];
 };
+
+// @public
+export type BrokenFile = Omit<Extract<FindingSubject, {
+    kind: "file";
+}>, "kind">;
 
 // @public
 export function buildIdIndex(stack: Stack, options?: BuildIdIndexOptions): Promise<IdIndex>;
@@ -75,6 +85,19 @@ export type CheckGameTestsOptions = ResolveConfigOptions & JudgeGameTestsOptions
 };
 
 // @public
+export function checkLayerFiles(options: CheckLayerFilesOptions): Promise<CheckReport>;
+
+// @public (undocumented)
+export type CheckLayerFilesOptions = CheckRunsOptions & {
+    cwd: string;
+    stack?: CheckStackOptions | CheckStackOptions[];
+    judge?: string[];
+    labels?: string[];
+    allowlist?: string | Allowlist;
+    resolveStack?: StackResolver;
+};
+
+// @public
 export function checkLog(options: CheckLogOptions): Promise<LogCheckReport>;
 
 // @public (undocumented)
@@ -89,7 +112,7 @@ export type CheckLogOptions = ResolveConfigOptions & Omit<JudgeLogOptions, "stac
 };
 
 // @public
-export type CheckName = "patches" | "log" | "references" | "game-tests" | (string & {});
+export type CheckName = "patches" | "log" | "references" | "game-tests" | "layer-files" | (string & {});
 
 // @public
 export function checkPatches(options: CheckPatchesOptions): Promise<CheckReport>;
@@ -197,6 +220,14 @@ export type ConfigSource = {
 };
 
 // @public
+export type ContentInfo = {
+    id: string | undefined;
+    version: string;
+    enabled: boolean;
+    dependencies: LayerDependency[];
+};
+
+// @public
 export function currentPathHost(): PathHost;
 
 // @public
@@ -276,6 +307,16 @@ export type FileList = {
 };
 
 // @public
+export type FileMatcher = {
+    layer: string;
+    file: string;
+    problem: FileProblem;
+};
+
+// @public
+export type FileProblem = "not-utf8" | "not-well-formed" | "content-id" | "unknown-element" | "script-name" | "duplicate-cue" | "elements-unchecked" | (string & {});
+
+// @public
 export type FileRead = {
     line: number;
     path: string;
@@ -339,10 +380,25 @@ export type FindingSubject = {
     problem?: RunProblem;
     detail: string;
     line?: number;
+} | {
+    kind: "file";
+    problem: FileProblem;
+    at: Location;
+    offset?: number;
+    detail?: string;
+} | {
+    kind: "if";
+    problem: IfProblem;
+    op: OpKind;
+    sel: string;
+    if: string;
+    at: Location;
+    target: string;
+    opIndex: number;
 };
 
 // @public
-export type FindingWhy = "not-judged-layer" | "if-false" | "silent" | "identical" | "lint" | "run-info" | "test-info" | (string & {});
+export type FindingWhy = "not-judged-layer" | "if-false" | "silent" | "identical" | "lint" | "run-info" | "test-info" | "no-schema" | (string & {});
 
 // @public
 export function formatReport(report: CheckReport, options?: FormatReportOptions): string;
@@ -392,6 +448,17 @@ export type IdKindMatch = {
 export type IdKindName = "macro" | "component" | "ware" | "faction" | "loadout" | "job" | "md-script" | "md-cue" | "aiscript" | "text" | (string & {});
 
 // @public
+export type IfMatcher = {
+    layer: string;
+    file: string;
+    sel: string;
+    problem: IfProblem;
+};
+
+// @public
+export type IfProblem = "never-runs" | "ambiguous-if" | "guarded-add" | (string & {});
+
+// @public
 export function inGameRunPassed(run: InGameRunReports): boolean;
 
 // @public
@@ -420,6 +487,7 @@ export type JudgeLogOptions = {
     stack?: LogStack;
     labels?: string[];
     levels?: LogLevel[];
+    judge?: string[];
 };
 
 // @public
@@ -429,6 +497,7 @@ export function judgeOutcomes(runs: PatchRun[], allowlist: Allowlist, options?: 
 export type JudgeOutcomesOptions = {
     judge?: string[];
     labels?: string[];
+    strictIf?: boolean;
 };
 
 // @public
@@ -714,6 +783,10 @@ export interface ModkitErrorDetailsMap {
     "merge-bad-sel": {
         sel: string;
     };
+    "mod-not-found": {
+        searched: string[];
+        folders: string[];
+    };
     "schema-ambiguous-sel": {
         file: string;
         sel: string;
@@ -781,6 +854,9 @@ export type OpOutcome = {
     kind: OpOutcomeKind;
     op: OpKind | "append" | "file";
     sel: string;
+    if?: string;
+    ifMatched?: number;
+    guardAfter?: number;
     silent: boolean;
     matched?: number;
     at: Location;
@@ -793,6 +869,9 @@ export type OpOutcome = {
 export type OpOutcomeKind = "applied" | "if-false" | "no-match" | "multi-match" | "orphan" | "text-replace" | "bad-pos" | "bad-sel" | "bad-if" | "shadowed" | "unread" | (string & {});
 
 // @public
+export function parseContentXml(bytes: Uint8Array, file?: Omit<Location, "line">): ContentInfo;
+
+// @public
 export function parseTextId(id: string): string | undefined;
 
 // @public
@@ -801,6 +880,7 @@ export type PatchRun = {
     stack: StackSummary;
     outcomes: OpOutcome[];
     lints?: DiffLint[];
+    broken?: BrokenFile[];
 };
 
 // @public
@@ -846,6 +926,7 @@ export type ReferenceRun = {
     id: string;
     stack: StackSummary;
     references: ResolvedReference[];
+    broken?: BrokenFile[];
 };
 
 // @public
@@ -883,6 +964,8 @@ export type ResolvedConfig = {
     runnerKeys?: Partial<Record<RunnerConfigKey, ResolvedKey>>;
     searched: string[];
     modCandidates: string[];
+    modSearched?: string[];
+    testExtensions?: string[];
 };
 
 // @public (undocumented)

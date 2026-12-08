@@ -5,11 +5,11 @@ import type { LogCheckReport } from "./check-log.ts";
 import type { FileRead, KnownLogMessage, LogHeader, LogLine } from "./log.ts";
 import { ID_KINDS, type IdKindName } from "./id-kinds.ts";
 import type { Reference } from "./id-index.ts";
-import type { DiffLint, Location, OpOutcome, OpOutcomeKind } from "./merge/types.ts";
+import type { DiffLint, Location, OpKind, OpOutcome, OpOutcomeKind } from "./merge/types.ts";
 import type { StackSummary } from "./stack.ts";
 
 /** Which check made a report. An open enum. */
-export type CheckName = "patches" | "log" | "references" | "game-tests" | (string & {});
+export type CheckName = "patches" | "log" | "references" | "game-tests" | "layer-files" | (string & {});
 
 /** `fail` when any run has an unallowed finding or any op/ref/def entry is stale. Closed. */
 export type CheckStatus = "pass" | "fail" | "not-checked";
@@ -23,8 +23,9 @@ export type Verdict = "unallowed" | "allowed" | "info";
 /**
  * Why a finding is `info`. An open enum. `lint`: a lint that never fails the check (`diff.xsd` conformance).
  * `run-info`, `test-info`: a harness `run info` or `test <id>: info` line, reported and never judged.
+ * `no-schema`: a layer-files rule skipped a file because the base layer lacks the schema it needs.
  */
-export type FindingWhy = "not-judged-layer" | "if-false" | "silent" | "identical" | "lint" | "run-info" | "test-info" | (string & {});
+export type FindingWhy = "not-judged-layer" | "if-false" | "silent" | "identical" | "lint" | "run-info" | "test-info" | "no-schema" | (string & {});
 
 /**
  * What is wrong with an in-game run as a whole, by the harness log grammar. An open enum.
@@ -34,8 +35,44 @@ export type FindingWhy = "not-judged-layer" | "if-false" | "silent" | "identical
  */
 export type RunProblem = "no-run-start" | "no-run-end" | "missing-results" | (string & {});
 
+/**
+ * What is wrong with a judged layer's shipped file. An open enum.
+ * - `not-utf8`: it isn't valid UTF-8; `offset` is the byte offset of the first bad byte;
+ * - `not-well-formed`: it isn't well-formed XML; `line` is where the parser stopped, `detail` its reason;
+ * - `content-id`: a layer's `content.xml` `id` isn't its folder name (layer-files check);
+ * - `unknown-element`: an MD or AI script's element whose name the base layer's
+ *   `md.xsd` (or `aiscripts.xsd`) and `common.xsd` don't declare; once per name, at its first line (layer-files check);
+ * - `script-name`: an MD or AI script's `<mdscript name>` or `<aiscript name>` isn't its file name, ignoring case, or its root is another element (layer-files check);
+ * - `duplicate-cue`: an MD script's cue has the name of an earlier cue in the same script (layer-files check);
+ * - `elements-unchecked`: `info` with why `no-schema`: the base layer lacks a
+ *   schema `unknown-element` needs, so the script's element names weren't checked (layer-files check).
+ */
+export type FileProblem =
+  | "not-utf8"
+  | "not-well-formed"
+  | "content-id"
+  | "unknown-element"
+  | "script-name"
+  | "duplicate-cue"
+  | "elements-unchecked"
+  | (string & {});
+
+/**
+ * A judged layer's shipped file that a check couldn't read, which it skipped:
+ * a `file` finding's subject, without its `kind`.
+ */
+export type BrokenFile = Omit<Extract<FindingSubject, { kind: "file" }>, "kind">;
+
 /** What a game test reported: `PASS`, `FAIL` or `SKIP`. An open enum: a result the harness logs in another word counts as `FAIL`. */
 export type TestResult = "PASS" | "FAIL" | "SKIP" | (string & {});
+
+/**
+ * What strict `if` finds wrong with an op's `if`, judged across every run. An open enum.
+ * - `never-runs`: the `if` is false in every run where the op is reached, so the op never runs.
+ * - `ambiguous-if`: the `if`'s path (or the path inside `not(path)`) matches more than one node.
+ * - `guarded-add`: a guarded add leaves other than exactly one node at its path.
+ */
+export type IfProblem = "never-runs" | "ambiguous-if" | "guarded-add" | (string & {});
 
 /** An allowlist entry, by its index in the file. */
 export type EntryRef = { index: number; reason: string; issue?: string };
@@ -54,6 +91,12 @@ export type EntryRef = { index: number; reason: string; issue?: string };
  *   test that started and never reported. `line` is the log line. Never allowlistable.
  * - `run`: an in-game run as a whole: a `run info` line (`why: "run-info"`),
  *   or a `problem` with the run. Never allowlistable.
+ * - `file`: a `problem` with a judged layer's shipped file at `at` (its
+ *   layer, source and game path; `line` where known), with the byte `offset`
+ *   or a `detail` where known. A check skips such a file and judges the rest.
+ * - `if`: with strict `if`, a `problem` with a diff op's `if` across runs:
+ *   the op (`op`, `sel`, `if`, where it is and its index) and, in the
+ *   finding's `runs`, the runs where it happened.
  */
 export type FindingSubject =
   | { kind: "op"; outcome: OpOutcome }
@@ -61,7 +104,9 @@ export type FindingSubject =
   | { kind: "log"; line: LogLine }
   | { kind: "reference"; reference: Reference; idKind: IdKindName; languages?: string[] }
   | { kind: "test"; id: string; result?: TestResult; detail: string; line?: number }
-  | { kind: "run"; problem?: RunProblem; detail: string; line?: number };
+  | { kind: "run"; problem?: RunProblem; detail: string; line?: number }
+  | { kind: "file"; problem: FileProblem; at: Location; offset?: number; detail?: string }
+  | { kind: "if"; problem: IfProblem; op: OpKind; sel: string; if: string; at: Location; target: string; opIndex: number };
 
 export type Finding = {
   verdict: Verdict;
@@ -195,6 +240,19 @@ export class FindingSet {
   }
 }
 
+/**
+ * Adds a finding per broken file of one run: `unallowed` in a judged layer
+ * (never allowlistable), else `info` with why `not-judged-layer`. Internal.
+ */
+export function addBrokenFiles(findings: FindingSet, run: string, broken: readonly BrokenFile[], judged: ReadonlySet<string>): void {
+  for (const file of broken) {
+    const { at } = file;
+    const identity = JSON.stringify(["file", file.problem, at.layer, at.source, at.gamePath]);
+    const judgement: Pick<Finding, "verdict" | "why"> = judged.has(at.layer) ? { verdict: "unallowed" } : { verdict: "info", why: "not-judged-layer" };
+    findings.add(identity, run, { subject: { kind: "file", ...file }, ...judgement });
+  }
+}
+
 /** Assembles a judged report: counts and status from findings and entries. Internal. */
 export function buildReport(input: {
   check: CheckName;
@@ -318,9 +376,19 @@ function describeSubject(subject: FindingSubject): string {
     const line = subject.line === undefined ? "" : ` (line ${subject.line})`;
     return `test ${subject.id}: ${subject.result === undefined ? "" : `${subject.result}: `}${subject.detail}${line}`;
   }
+  if (subject.kind === "file") {
+    const at = subject.at;
+    const offset = subject.offset === undefined ? "" : ` at byte ${subject.offset}`;
+    const detail = subject.detail === undefined ? "" : `: ${subject.detail}`;
+    return `${subject.problem}: ${at.layer} ${at.gamePath}${at.line === undefined ? "" : `:${at.line}`} (${at.source})${offset}${detail}`;
+  }
   if (subject.kind === "run") {
     const line = subject.line === undefined ? "" : ` (line ${subject.line})`;
     return `run: ${subject.problem === undefined ? "" : `${subject.problem}: `}${subject.detail}${line}`;
+  }
+  if (subject.kind === "if") {
+    const where = `${subject.at.layer} ${subject.at.gamePath}${subject.at.line === undefined ? "" : `:${subject.at.line}`} (${subject.at.source})`;
+    return `if ${subject.problem}: ${where} op ${subject.opIndex} <${subject.op} sel="${subject.sel}" if="${subject.if}">`;
   }
   return JSON.stringify(subject);
 }

@@ -19,7 +19,11 @@ export const stackOptionsInput = z.object({
   top: z
     .string()
     .optional()
-    .describe('The top layer: a layer folder or content id. Default X4_MOD_PATH, else "vanilla".'),
+    .describe(
+      'The top layer: a layer folder or content id. Default X4_MOD_PATH, else "vanilla". For a check: the repo\'s ' +
+        "one test extension (content.xml and tests.xml) with X4_MOD_PATH as an extra layer, else X4_MOD_PATH, " +
+        "else not-checked with mod-not-found.",
+    ),
   extraLayers: z
     .array(z.string())
     .optional()

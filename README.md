@@ -3,7 +3,7 @@
 Build and check X4: Foundations mods against the real game, its DLC and total conversions such as SWI. Everything is read straight from the install's catalogs, with no unpacking.
 
 - **`x4-modkit`** (core): a Node library. It merges any game file through the layer stack the way the game does, with provenance and an outcome for every diff op. It also checks patches, references and debug logs against an allowlist, and answers schema and id lookups.
-- **`x4-mod-mcp`**: an MCP server that offers the same features as read-only tools for agents: `config`, `stack`, `list_files`, `get_merged_file`, `check_patches`, `check_references`, `find_id`, `schema` and `read_log`.
+- **`x4-mod-mcp`**: an MCP server that offers the same features as read-only tools for agents: `config`, `stack`, `list_files`, `get_merged_file`, `check_patches`, `check_references`, `check_layer_files`, `find_id`, `schema` and `read_log`.
 - **The `x4-modkit` Claude Code plugin**: runs `x4-mod-mcp` for you.
 
 Both packages need **Node 26 or later**.
@@ -56,7 +56,7 @@ Copy [`x4.env.example`](x4.env.example) to `x4.env` in the mod repo (it is gitig
 | Key | What |
 |---|---|
 | `X4_PATH` | The game folder: the base game's catalogs plus `extensions/`. |
-| `X4_MOD_PATH` | The mod under development, a folder holding `content.xml`. Optional when the repo has a single `content.xml` at its root or one folder down. |
+| `X4_MOD_PATH` | The mod under development, a folder holding `content.xml`. Optional when the repo has a single `content.xml` at its root or one folder down, else down to four folders. A test extension (a folder with `content.xml` and `tests.xml`) is never the mod; with one, the offline checks stack it on the mod and judge both. |
 | `X4_LOG` | The debug log of one launch, for `read_log` and `checkLog`. |
 
 Precedence, highest first:

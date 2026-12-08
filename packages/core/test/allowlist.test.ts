@@ -47,6 +47,28 @@ describe("loadAllowlist", () => {
     expect(loadAllowlist(dir.file)).toEqual({ entries });
   });
 
+  test("reads a top-level strictIf and if entries; an if entry needs a layer, file, sel and problem", async () => {
+    const entries = [
+      { if: { layer: "mod", file: "md/a.xml", sel: "/r/x", problem: "never-runs" }, reason: "guard for 9.00" },
+      { if: { layer: "mod", file: "md/a.xml", sel: "/r", problem: "ambiguous-if" }, reason: "both match" },
+      { if: { layer: "mod", file: "md/a.xml", sel: "/r", problem: "guarded-add" }, reason: "two by design" },
+    ];
+    await using dir = await allowlistFile({ strictIf: true, entries });
+
+    expect(loadAllowlist(dir.file)).toEqual({ strictIf: true, entries });
+    expect((await lintProblems({ strictIf: "yes" })).problems).toContainEqual({ at: ["strictIf"], message: "expected a boolean" });
+    expect((await lintProblems({ entries: [{ if: { layer: "mod", file: "md/a.xml", problem: "never-runs" }, reason: "r" }] })).problems).toContainEqual({
+      at: ["entries", 0, "if", "sel"],
+      message: expect.any(String),
+    });
+  });
+
+  test("an op entry's outcome is a merge outcome: a strict if problem there is an error", async () => {
+    const problems = (await lintProblems({ entries: [{ op: { layer: "mod", file: "md/a.xml", sel: "/r", outcome: "never-runs" }, reason: "r" }] })).problems;
+
+    expect(problems).toContainEqual({ at: ["entries", 0, "op", "outcome"], message: expect.any(String) });
+  });
+
   test("reads def entries; a def needs a layer, kind and id, and an entry holds one matcher", async () => {
     const entries = [{ def: { layer: "mod", kind: "macro", id: "ship_s_macro" }, reason: "deliberate copy" }];
     await using dir = await allowlistFile({ entries });
@@ -206,6 +228,11 @@ describe("ALLOWLIST_SCHEMA", () => {
     const text = JSON.stringify(ALLOWLIST_SCHEMA);
     expect(text).toContain('"no-match"');
     expect(text).toContain('"orphan"');
+    expect(text).toContain('"never-runs"');
+    expect(text).toContain('"ambiguous-if"');
+    expect(text).toContain('"guarded-add"');
+    expect(text).toContain('"strictIf"');
+    expect(ALLOWLIST_SCHEMA).toMatchObject({ properties: { entries: { items: { properties: { if: expect.anything() } } } } });
     expect(text).not.toContain('"text-replace"');
   });
 });

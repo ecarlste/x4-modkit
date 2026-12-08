@@ -7,9 +7,12 @@ import {
   ALLOWLIST_FILE,
   type AllowlistEnvelope,
   type DefMatcher,
+  type FileMatcher,
+  type IfMatcher,
   type LogMatcher,
   type OpMatcher,
   type RefMatcher,
+  UNALLOWABLE_FILE_PROBLEMS,
 } from "../src/allowlist.ts";
 import type { LogCheckReport } from "../src/check-log.ts";
 import { CONFIG_FILE, CONFIG_KEYS, RUNNER_CONFIG_KEYS, type ConfigSource } from "../src/config.ts";
@@ -45,6 +48,17 @@ const opMatcher = z.discriminatedUnion("outcome", [
 ]);
 const _opMatcher: SameType<z.infer<typeof opMatcher>, OpMatcher> = true;
 
+/** The strict `if` problems, an open enum. */
+const IF_PROBLEMS = ["never-runs", "ambiguous-if", "guarded-add"];
+
+const ifMatcher = z.strictObject({
+  layer: nonEmpty.describe("The content id of the layer shipping the diff."),
+  file: nonEmpty.describe("The diff's game path in that layer."),
+  sel: nonEmpty.describe("The op's sel, compared after trimming."),
+  problem: nonEmpty.meta({ "x-open-enum": IF_PROBLEMS }).describe("The strict if problem it accepts. Judged only with strict if on."),
+});
+const _ifMatcher: SameType<z.infer<typeof ifMatcher>, IfMatcher> = true;
+
 const logMatcher = z
   .strictObject({
     match: nonEmpty.describe("A JavaScript regex, tested against the line with its [channel] time prefix stripped."),
@@ -65,6 +79,20 @@ const refMatcher = z.strictObject({
   id: nonEmpty.describe("The id; for text, {page,t}. Covers every language."),
 });
 const _refMatcher: SameType<z.infer<typeof refMatcher>, RefMatcher> = true;
+
+/** The file problems a check reports, an open enum. */
+const FILE_PROBLEMS = ["not-utf8", "not-well-formed", "content-id", "unknown-element", "script-name", "duplicate-cue", "elements-unchecked"];
+/** The file problems only ever reported as `info`, which no allowlist entry needs. */
+const INFO_FILE_PROBLEMS = ["elements-unchecked"];
+
+const fileMatcher = z.strictObject({
+  layer: nonEmpty.describe("The content id of the layer shipping the file."),
+  file: nonEmpty.describe("The file's game path in that layer; content.xml for the layer's own."),
+  problem: nonEmpty
+    .meta({ "x-open-enum": FILE_PROBLEMS.filter((p) => !UNALLOWABLE_FILE_PROBLEMS.includes(p) && !INFO_FILE_PROBLEMS.includes(p)), not: { enum: [...UNALLOWABLE_FILE_PROBLEMS] } })
+    .describe("The layer-files problem it accepts. not-utf8 and not-well-formed can never be allowlisted."),
+});
+const _fileMatcher: SameType<z.infer<typeof fileMatcher>, FileMatcher> = true;
 
 const envelope = {
   reason: nonEmpty.describe("Why this exception is accepted."),
@@ -87,7 +115,7 @@ const envelope = {
 const _envelope: SameType<z.infer<z.ZodObject<typeof envelope>>, AllowlistEnvelope> = true;
 
 /** The matcher kinds, by key. Add a kind here and to {@link AllowlistMatcher}. */
-const matchers = { op: opMatcher, log: logMatcher, def: defMatcher, ref: refMatcher };
+const matchers = { op: opMatcher, if: ifMatcher, log: logMatcher, def: defMatcher, ref: refMatcher, file: fileMatcher };
 const MATCHER_KEYS = Object.keys(matchers);
 
 const entry = z
@@ -97,6 +125,10 @@ const entry = z
 const allowlistFile = z
   .strictObject({
     $schema: z.string().optional(),
+    strictIf: z
+      .boolean()
+      .optional()
+      .describe("Strict if for the patch check: judge every op's if across all runs. An explicit strictIf option overrides it."),
     entries: z.array(entry).default([]),
   })
   .meta({ title: "x4-modkit allowlist", description: `The ${ALLOWLIST_FILE} at a mod repo's root.` });
@@ -120,6 +152,9 @@ const opOutcome = z.object({
   kind: openEnum(OP_OUTCOME_KINDS),
   op: z.enum(["add", "replace", "remove", "append", "file"]),
   sel: z.string(),
+  if: z.string().optional(),
+  ifMatched: int.optional(),
+  guardAfter: int.optional(),
   silent: z.boolean(),
   matched: int.optional(),
   at: location,
@@ -220,7 +255,7 @@ const reference = z.object({
 const _reference: SameType<z.infer<typeof reference>, Reference> = true;
 
 // The discriminator literals are marked by hand: openEnum is a z.string(), which would stop the union discriminating.
-const SUBJECT_KINDS = ["op", "lint", "log", "reference", "test", "run"];
+const SUBJECT_KINDS = ["op", "lint", "log", "reference", "test", "run", "file", "if"];
 const subject = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("op").meta({ "x-open-enum": SUBJECT_KINDS }), outcome: opOutcome }),
   z.object({ kind: z.literal("lint").meta({ "x-open-enum": SUBJECT_KINDS }), lint: diffLint }),
@@ -244,20 +279,37 @@ const subject = z.discriminatedUnion("kind", [
     detail: z.string(),
     line: int.optional(),
   }),
+  z.object({
+    kind: z.literal("file").meta({ "x-open-enum": SUBJECT_KINDS }),
+    problem: openEnum(FILE_PROBLEMS),
+    at: location,
+    offset: int.nonnegative().optional(),
+    detail: z.string().optional(),
+  }),
+  z.object({
+    kind: z.literal("if").meta({ "x-open-enum": SUBJECT_KINDS }),
+    problem: openEnum(IF_PROBLEMS),
+    op: z.enum(["add", "replace", "remove"]),
+    sel: z.string(),
+    if: z.string(),
+    at: location,
+    target: z.string(),
+    opIndex: int,
+  }),
 ]);
 
 const finding = z.object({
   verdict: z.enum(["unallowed", "allowed", "info"]),
   subject,
   entry: entryRefSchema.optional(),
-  why: openEnum(["not-judged-layer", "if-false", "silent", "identical", "lint", "run-info", "test-info"]).optional(),
+  why: openEnum(["not-judged-layer", "if-false", "silent", "identical", "lint", "run-info", "test-info", "no-schema"]).optional(),
   runs: z.array(z.string()),
 });
 const _finding: SameType<z.infer<typeof finding>, Finding> = true;
 
 const count = int.nonnegative();
 const checkReport = z.object({
-  check: openEnum(["patches", "log", "references", "game-tests"]),
+  check: openEnum(["patches", "log", "references", "game-tests", "layer-files"]),
   status: z.enum(["pass", "fail", "not-checked"]),
   reason: z.object({ code: openEnum([...MODKIT_ERROR_CODES, "nothing-to-check"]), details: z.record(z.string(), z.unknown()) }).optional(),
   modkit: z.object({ version: z.string() }),
@@ -318,7 +370,8 @@ const CONFIG_KEY_DESCRIPTIONS: Record<(typeof ALL_CONFIG_KEYS)[number], string> 
   X4_PATH: "The game folder: the base game's catalogs plus extensions/.",
   X4_MOD_PATH:
     "The mod under development (a folder holding content.xml). Optional when the repo has a single content.xml " +
-    "at its root or one folder down (source content-xml).",
+    "at its root or one folder down, else down to four folders (source content-xml). A test extension (a folder " +
+    "with content.xml and tests.xml) is never the mod.",
   X4_LOG: "The debug log of one launch.",
   X4_EXE:
     "x4-mod-runner: the game executable to launch. Unset, the runner uses X4_nonsteam.exe under X4_PATH if it " +

@@ -1,5 +1,5 @@
 import { cloneInto, TEXT, XCharData, XDocument, XElement, type Provenance, type XChild, type XNode } from "../xml/dom.ts";
-import { hasRelativePath, isAttr, truthy, XPathSyntaxError, type Evaluator, type Selected } from "../xml/evaluate.ts";
+import { hasRelativePath, isAttr, truthy, XPathSyntaxError, type Evaluator, type Selected, type XPathValue } from "../xml/evaluate.ts";
 import type { MergeRuleId } from "./rules.ts";
 import type { OpKind, OpOutcome, OpOutcomeKind } from "./types.ts";
 
@@ -32,33 +32,45 @@ export function applyDiff(doc: XDocument | undefined, diff: XElement, ctx: Apply
     if (!OPS.has(node.tagName)) continue;
     const op = node;
     const sel = op.getAttribute("sel") ?? "";
+    const condition = op.getAttribute("if");
     const base = {
       op: op.tagName as OpKind,
       sel,
+      ...(condition === null ? {} : { if: condition }),
       silent: /^(1|true)$/i.test(op.getAttribute("silent") ?? ""),
       at: { ...ctx.at, line: op.at.line },
       target: ctx.target,
       opIndex,
     };
-    const record = (kind: OpOutcomeKind, matched?: number) =>
-      ctx.outcome(matched === undefined ? { kind, ...base } : { kind, ...base, matched });
+    const guard = condition === null ? undefined : guardPath(condition);
+    let ifMatched: number | undefined;
+    const record = (kind: OpOutcomeKind, matched?: number) => {
+      const guardAfter = doc && guard !== undefined && op.tagName === "add" ? countNodes(doc, guard, ctx) : undefined;
+      ctx.outcome({
+        kind,
+        ...base,
+        ...(matched === undefined ? {} : { matched }),
+        ...(ifMatched === undefined ? {} : { ifMatched }),
+        ...(guardAfter === undefined ? {} : { guardAfter }),
+      });
+    };
 
     if (!doc) {
       record("orphan");
       continue;
     }
-    const condition = op.getAttribute("if");
     if (condition !== null) {
-      let holds;
+      let value: XPathValue;
       try {
-        holds = truthy(ctx.evaluator.evaluate(condition, doc));
+        value = ctx.evaluator.evaluate(condition, doc);
       } catch (error) {
         if (!(error instanceof XPathSyntaxError)) throw error;
         ctx.relied("bad-if");
-        record("bad-if");
+        ctx.outcome({ kind: "bad-if", ...base });
         continue;
       }
-      if (!holds) {
+      ifMatched = "nodes" in value ? value.nodes.length : guard === undefined ? undefined : countNodes(doc, guard, ctx);
+      if (!truthy(value)) {
         record("if-false");
         continue;
       }
@@ -81,6 +93,42 @@ export function applyDiff(doc: XDocument | undefined, diff: XElement, ctx: Apply
     }
     const kind = applyOp(doc, op, nodes[0]!, { ...ctx.at, line: op.at.line }, ctx);
     record(kind, 1);
+  }
+}
+
+/**
+ * The path inside an `if` of the form `not(path)`, the whole `if` being that
+ * one call (`not(a) and not(b)` is not); else `undefined`.
+ */
+function guardPath(condition: string): string | undefined {
+  const text = condition.trim();
+  const open = /^not\s*\(/.exec(text);
+  if (!open) return undefined;
+  let depth = 0;
+  let quote: string | undefined;
+  for (let i = open[0].length - 1; i < text.length; i++) {
+    const ch = text[i]!;
+    if (quote) {
+      if (ch === quote) quote = undefined;
+    } else if (ch === "'" || ch === '"') {
+      quote = ch;
+    } else if (ch === "(") {
+      depth++;
+    } else if (ch === ")" && --depth === 0) {
+      return i === text.length - 1 ? text.slice(open[0].length, i).trim() : undefined;
+    }
+  }
+  return undefined;
+}
+
+/** How many nodes `path` matches in `doc`, or `undefined` when it isn't a node-set (or doesn't parse). */
+function countNodes(doc: XDocument, path: string, ctx: ApplyContext): number | undefined {
+  try {
+    const value = ctx.evaluator.evaluate(path, doc);
+    return "nodes" in value ? value.nodes.length : undefined;
+  } catch (error) {
+    if (!(error instanceof XPathSyntaxError)) throw error;
+    return undefined;
   }
 }
 

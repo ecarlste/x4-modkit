@@ -216,6 +216,49 @@ describe("mergedFile", () => {
     });
   });
 
+  describe("if counts", () => {
+    test("ifMatched counts the nodes an if path matched, or the path inside not(path); an if that is no path has none", async () => {
+      const file = await patch(
+        script("m", "m", "x"),
+        { op: "remove", sel: marker("x"), if: marker("m") },
+        { op: "remove", sel: marker("x"), if: `not(${marker("m")})` },
+        { op: "remove", sel: marker("x"), if: " not( //nothing ) " },
+        { op: "remove", sel: marker("x"), if: `count(${marker("m")}) = 2` },
+        { op: "remove", sel: marker("x"), if: `not(${marker("m")}) and not(//nothing)` },
+      );
+
+      expect(file.outcomes.map((o) => [o.kind, o.ifMatched])).toEqual([
+        ["applied", 2],
+        ["if-false", 2],
+        ["no-match", 0],
+        ["no-match", undefined],
+        ["if-false", undefined],
+      ]);
+      expect(file.outcomes[3]).not.toHaveProperty("ifMatched");
+    });
+
+    test("guardAfter counts the nodes at a guarded add's path after the op, whether it ran or was skipped; other ops have none", async () => {
+      const file = await patch(
+        script("end"),
+        { op: "add", sel: marker("end"), pos: "after", if: `not(${marker("g")})`, content: '<debug_text comment="g"/>' },
+        { op: "add", sel: marker("end"), pos: "after", if: `not(${marker("g")})`, content: '<debug_text comment="g"/>' },
+        { op: "add", sel: "//nowhere", if: `not(${marker("h")})`, content: '<debug_text comment="h"/>' },
+        { op: "add", sel: marker("end"), pos: "after", if: `not(//cue)`, content: '<debug_text comment="g"/>' },
+        { op: "remove", sel: marker("g"), if: `not(${marker("i")})` },
+        { op: "add", sel: marker("end"), pos: "after", if: marker("g"), content: '<debug_text comment="j"/>' },
+      );
+
+      expect(file.outcomes.map((o) => [o.kind, o.ifMatched, o.guardAfter])).toEqual([
+        ["applied", 0, 1],
+        ["if-false", 1, 1],
+        ["no-match", 0, 0],
+        ["if-false", 1, 1],
+        ["applied", 0, undefined],
+        ["if-false", 0, undefined],
+      ]);
+    });
+  });
+
   describe("ops", () => {
     test("add appends by default; before, after and prepend place the content", async () => {
       const file = await patch(

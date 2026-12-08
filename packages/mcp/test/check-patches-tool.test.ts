@@ -46,6 +46,31 @@ describe("check_patches tool", () => {
     expect(result.content).toContainEqual({ type: "text", text: expect.stringMatching(/^patches check: FAIL/) });
   });
 
+  test("a judged file that isn't well-formed is a file finding, and the rest is judged", async () => {
+    await using fixture = await fakeInstall({
+      vanilla: layer({ catalogs: [{ "md/a.xml": "<r/>", "md/b.xml": "<r/>" }] }),
+      extensions: {
+        mod: layer({
+          content: contentXml({ id: "mod" }),
+          loose: { "md/a.xml": "<diff><remove sel='/r/x'></diff>", "md/b.xml": diff({ op: "remove", sel: "/r/x0" }) },
+        }),
+      },
+    });
+    await using mcp = await connect({ cwd: fixture.path, env: { X4_PATH: fixture.path } });
+
+    const result = await mcp.call("check_patches", { stack: { top: "mod" } });
+
+    expect(result.isError).toBeFalsy();
+    expect(result.structuredContent).toMatchObject({
+      status: "fail",
+      findings: [
+        { verdict: "unallowed", subject: { kind: "file", problem: "not-well-formed", at: { layer: "mod", gamePath: "md/a.xml" } } },
+        { verdict: "unallowed", subject: { kind: "op", outcome: { sel: "/r/x0" } } },
+      ],
+    });
+    expect(result.content).toContainEqual({ type: "text", text: expect.stringContaining("not-well-formed: mod md/a.xml:1 (loose)") });
+  });
+
   test("a missing config key is not-checked, not a tool error", async () => {
     await using tmp = await mkdtempDisposable(join(tmpdir(), "x4-mcp-"));
     await using mcp = await connect({ cwd: tmp.path, env: {} });
@@ -93,6 +118,66 @@ describe("check_patches tool", () => {
       entries: { inactive: [{ index: 0 }] },
     });
     expect(labelled.structuredContent).toMatchObject({ status: "pass", counts: { allowed: 1, inactive: 0 } });
+  });
+
+  test("strictIf judges each op's if across runs; strictIf false overrides the allowlist's", async () => {
+    await using fixture = await fakeInstall({
+      vanilla: layer({ catalogs: [{ "md/a.xml": "<r/>" }] }),
+      extensions: {
+        mod: layer({ content: contentXml({ id: "mod" }), loose: { "md/a.xml": diff({ op: "remove", sel: "/r/x", if: "/r/never" }) } }),
+      },
+    });
+    await using dir = await mkdtempDisposable(join(tmpdir(), "x4-mcp-"));
+    const path = join(dir.path, "al.json");
+    await writeFile(path, JSON.stringify({ strictIf: true, entries: [] }));
+    await using mcp = await connect({ cwd: dir.path, env: { X4_PATH: fixture.path } });
+
+    const strict = await mcp.call("check_patches", { stack: { top: "mod" }, strictIf: true });
+    const fromFile = await mcp.call("check_patches", { stack: { top: "mod" }, allowlist: path });
+    const overridden = await mcp.call("check_patches", { stack: { top: "mod" }, allowlist: path, strictIf: false });
+
+    const report = strict.structuredContent as { status: string; findings: { subject: { kind: string } }[] };
+    expect(strict.isError).toBeFalsy();
+    expect(report.status).toBe("fail");
+    expect(report.findings.filter((f) => f.subject.kind === "if")).toMatchObject([
+      {
+        verdict: "unallowed",
+        subject: { kind: "if", problem: "never-runs", op: "remove", sel: "/r/x", if: "/r/never", at: { layer: "mod", gamePath: "md/a.xml" }, opIndex: 0 },
+        runs: ["default"],
+      },
+    ]);
+    expect(fromFile.structuredContent).toMatchObject({ status: "fail", counts: { unallowed: 1 } });
+    expect(overridden.structuredContent).toMatchObject({ status: "pass", counts: { unallowed: 0 } });
+  });
+
+  test("strictIf reports an ambiguous if and a guarded add that doesn't leave one node; if entries allow them", async () => {
+    await using fixture = await fakeInstall({
+      vanilla: layer({ catalogs: [{ "md/a.xml": "<r><s/><s/></r>" }] }),
+      extensions: {
+        mod: layer({
+          content: contentXml({ id: "mod" }),
+          loose: { "md/a.xml": diff({ op: "add", sel: "/r", if: "not(/r/s)", content: "<s/>" }) },
+        }),
+      },
+    });
+    await using dir = await mkdtempDisposable(join(tmpdir(), "x4-mcp-"));
+    const path = join(dir.path, "al.json");
+    const entry = (problem: string) => ({ if: { layer: "mod", file: "md/a.xml", sel: "/r", problem }, reason: "two by design" });
+    await writeFile(path, JSON.stringify({ entries: [entry("ambiguous-if"), entry("guarded-add")] }));
+    await using mcp = await connect({ cwd: dir.path, env: { X4_PATH: fixture.path } });
+
+    const strict = await mcp.call("check_patches", { stack: { top: "mod" }, strictIf: true });
+    const allowed = await mcp.call("check_patches", { stack: { top: "mod" }, strictIf: true, allowlist: path });
+
+    const report = strict.structuredContent as { status: string; findings: { subject: { kind: string } }[] };
+    expect(strict.isError).toBeFalsy();
+    expect(report.status).toBe("fail");
+    expect(report.findings.filter((f) => f.subject.kind === "if")).toMatchObject([
+      { verdict: "unallowed", subject: { problem: "never-runs" } },
+      { verdict: "unallowed", subject: { problem: "ambiguous-if", op: "add", sel: "/r", if: "not(/r/s)" }, runs: ["default"] },
+      { verdict: "unallowed", subject: { problem: "guarded-add", op: "add", sel: "/r", if: "not(/r/s)" }, runs: ["default"] },
+    ]);
+    expect(allowed.structuredContent).toMatchObject({ status: "fail", counts: { allowed: 2, unallowed: 1 } });
   });
 
   describe("several stacks judged together", () => {
@@ -195,5 +280,42 @@ describe("check_patches tool", () => {
 
     expect(result.isError).toBe(true);
     expect(result.structuredContent).toMatchObject({ error: { code: "invalid-cursor", details: { cursor: "nope" } } });
+  });
+});
+
+describe("check_patches tool default stack", () => {
+  test("stacks the repo's test extension on its nested mod and judges both", async () => {
+    await using fixture = await fakeInstall({ vanilla: layer({ catalogs: [{ "md/a.xml": "<r/>" }] }) });
+    await using repo = await mkdtempDisposable(join(tmpdir(), "x4-repo-"));
+    await mkdir(join(repo.path, ".git"));
+    await writeLayer(join(repo.path, "patch", "hh_swi_patch"), layer({ content: contentXml({ id: "hh" }), loose: { "md/a.xml": diff({ op: "remove", sel: "/r/mod" }) } }));
+    await writeLayer(
+      join(repo.path, "checks", "hh_swi_checks"),
+      layer({ content: contentXml({ id: "hh_checks", dependencies: ["hh"] }), loose: { "tests.xml": "<tests/>", "md/a.xml": diff({ op: "remove", sel: "/r/tests" }) } }),
+    );
+    await using mcp = await connect({ cwd: repo.path, env: { X4_PATH: fixture.path } });
+
+    const result = await mcp.call("check_patches", {});
+
+    expect(result.structuredContent).toMatchObject({
+      status: "fail",
+      stack: { top: "hh_checks", order: ["vanilla", "hh", "hh_checks"] },
+      findings: [
+        { verdict: "unallowed", subject: { outcome: { sel: "/r/mod", at: { layer: "hh" } } } },
+        { verdict: "unallowed", subject: { outcome: { sel: "/r/tests", at: { layer: "hh_checks" } } } },
+      ],
+    });
+  });
+
+  test("with no mod in the repo it is not-checked with mod-not-found", async () => {
+    await using fixture = await fakeInstall({ vanilla: layer({ catalogs: [{ "md/a.xml": "<r/>" }] }) });
+    await using repo = await mkdtempDisposable(join(tmpdir(), "x4-repo-"));
+    await mkdir(join(repo.path, ".git"));
+    await using mcp = await connect({ cwd: repo.path, env: { X4_PATH: fixture.path } });
+
+    const result = await mcp.call("check_patches", {});
+
+    expect(result.isError).toBeFalsy();
+    expect(result.structuredContent).toMatchObject({ status: "not-checked", reason: { code: "mod-not-found", details: { folders: [repo.path] } } });
   });
 });

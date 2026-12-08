@@ -2,6 +2,7 @@ import { matchesGlob } from "node:path/posix";
 import {
   defMatches,
   hasMatcher,
+  ifMatches,
   opMatches,
   type Allowlist,
   type AllowlistEntry,
@@ -10,33 +11,43 @@ import { checkAllowlist, resolveCheckStacks, stackRuns, type CheckStackOptions, 
 import type { ResolveConfigOptions } from "./config.ts";
 import { isModkitError } from "./errors.ts";
 import { DEFINITIONS } from "./id-kinds.ts";
-import { languageFileLanguage, mergeDocument } from "./merge/merged-file.ts";
-import { mergedText } from "./merge/text.ts";
-import type { DiffLint, OpOutcome } from "./merge/types.ts";
+import { languageFileLanguage, mergeDocument, skipBrokenFile } from "./merge/merged-file.ts";
+import { mergeText } from "./merge/text.ts";
+import type { DiffLint, OpKind, OpOutcome } from "./merge/types.ts";
 import { listSourceFiles, readSourceFile } from "./sources.ts";
 import { summarizeStack, type Stack, type StackSummary } from "./stack.ts";
 import {
+  addBrokenFiles,
   buildReport,
   entryRef,
   EntryUsage,
   FindingSet,
   notCheckedReport,
+  type BrokenFile,
   type CheckReport,
   type Finding,
+  type FindingSubject,
   type FindingWhy,
+  type IfProblem,
 } from "./report.ts";
 
 /**
  * One merge of a stack the patch check judges: its id, the stack (and load
- * order) it used, every op outcome and every diff lint.
+ * order) it used, every op outcome, every diff lint, and every broken file
+ * it skipped.
  */
-export type PatchRun = { id: string; stack: StackSummary; outcomes: OpOutcome[]; lints?: DiffLint[] };
+export type PatchRun = { id: string; stack: StackSummary; outcomes: OpOutcome[]; lints?: DiffLint[]; broken?: BrokenFile[] };
 
 export type JudgeOutcomesOptions = {
   /** The judged layers, by content id. Default: the first run's top layer. */
   judge?: string[];
   /** Opaque caller labels; an entry with `when.labels` is active only when they are all among these. */
   labels?: string[];
+  /**
+   * Strict `if`: also judge every op's `if` across all runs (an `if`
+   * finding). Default: the allowlist's `strictIf`, else off.
+   */
+  strictIf?: boolean;
 };
 
 /** Outcome kinds an `op` entry can allow, when unflagged. */
@@ -56,24 +67,42 @@ const ALLOWABLE = new Set(["no-match", "multi-match", "orphan"]);
  * - anything else (`text-replace`, `bad-pos`, `bad-sel`, `unread`…):
  *   `unallowed`, never allowlistable.
  *
+ * Per broken file, never allowlistable: in a layer that isn't judged,
+ * `info`, `not-judged-layer`; else `unallowed`.
+ *
  * Per lint, never allowlistable: in a layer that isn't judged, `info`,
  * `not-judged-layer`; a `relative-if`, `unallowed`; any other (`xsd-*`),
  * `info`, `why: "lint"`.
  *
+ * With strict `if` (`strictIf`, else the allowlist's), per op with an `if`
+ * across all runs: `never-runs` when its outcome is `if-false` in every run
+ * where it is reached (has a file below it); `ambiguous-if` in each run where
+ * its `if` matched more than one node (`ifMatched`); `guarded-add` in each run
+ * where a guarded add left other than one node at its path (`guardAfter`).
+ * In a layer that isn't judged: `info`, `not-judged-layer`; else `allowed` by
+ * the first `if` entry matching it, else `unallowed`. Without it, `if` entries
+ * aren't judged.
+ *
  * Only entries active in a run (their `when` holds for its stack and
  * `labels`) allow anything there. Findings are deduplicated across runs by
- * (subject identity, verdict). An `op` or `def` entry that allowed nothing in
- * every run where it was active is stale; one active in no run is inactive.
+ * (subject identity, verdict). An `op`, `def` or (judged) `if` entry that
+ * allowed nothing in every run where it was active is stale; one active in no
+ * run is inactive.
  */
 export function judgeOutcomes(runs: PatchRun[], allowlist: Allowlist, options: JudgeOutcomesOptions = {}): CheckReport {
   const stack = runs[0]?.stack;
   const judged = new Set(options.judge ?? (stack ? [stack.top] : []));
   const labels = options.labels ?? [];
-  const usage = new EntryUsage(allowlist.entries.flatMap((entry, index) => ("op" in entry || "def" in entry ? [{ entry, index }] : [])));
+  const strictIf = options.strictIf ?? allowlist.strictIf ?? false;
+  const judgedEntry = (entry: AllowlistEntry) => hasMatcher(entry, "op") || hasMatcher(entry, "def") || (strictIf && hasMatcher(entry, "if"));
+  const usage = new EntryUsage(allowlist.entries.flatMap((entry, index) => (judgedEntry(entry) ? [{ entry, index }] : [])));
   const findings = new FindingSet();
+  const activeByRun = new Map<string, { entry: AllowlistEntry; index: number }[]>();
 
   for (const run of runs) {
     const active = usage.activeIn({ gameVersion: run.stack.gameVersion, layers: run.stack.order, labels });
+    addBrokenFiles(findings, run.id, run.broken ?? [], judged);
+    activeByRun.set(run.id, active);
     for (const outcome of run.outcomes) {
       const judgement = judgeOne(outcome, active);
       if (!judgement) continue;
@@ -86,6 +115,21 @@ export function judgeOutcomes(runs: PatchRun[], allowlist: Allowlist, options: J
           ? { verdict: "unallowed" }
           : { verdict: "info", why: "lint" };
       findings.add(lintIdentity(lint), run.id, { subject: { kind: "lint", lint }, ...judgement });
+    }
+  }
+
+  if (strictIf) {
+    for (const { subject, runs: runIds } of ifSubjects(runs)) {
+      for (const runId of runIds) {
+        const judgement: Pick<Finding, "verdict" | "why" | "entry"> = !judged.has(subject.at.layer)
+          ? { verdict: "info", why: "not-judged-layer" }
+          : allowedBy(
+              activeByRun
+                .get(runId)!
+                .find((e) => hasMatcher(e.entry, "if") && ifMatches(e.entry.if, subject)),
+            );
+        findings.add(ifIdentity(subject), runId, { subject, ...judgement });
+      }
     }
   }
 
@@ -125,6 +169,54 @@ function opIdentity(o: OpOutcome): string {
   return JSON.stringify(["op", o.at.layer, o.at.source, o.at.gamePath, o.opIndex, o.kind, ...definition]);
 }
 
+type IfSubject = Extract<FindingSubject, { kind: "if" }>;
+
+/**
+ * The strict `if` finding subjects across runs, each with the runs it happened in:
+ * `never-runs` for an op with an `if` whose outcome is `if-false` in every
+ * run where it is reached (not an `orphan`); `ambiguous-if` in the runs where
+ * its `ifMatched` is over one; `guarded-add` in the runs where its
+ * `guardAfter` isn't one.
+ */
+function ifSubjects(runs: PatchRun[]): { subject: IfSubject; runs: string[] }[] {
+  type Op = { outcome: OpOutcome & { if: string }; reached: string[]; ran: boolean; ambiguous: string[]; unguarded: string[] };
+  const ops = new Map<string, Op>();
+  const add = (list: string[], runId: string) => list.includes(runId) || list.push(runId);
+  for (const run of runs) {
+    for (const outcome of run.outcomes) {
+      if (outcome.if === undefined || outcome.kind === "orphan") continue;
+      const key = JSON.stringify([outcome.at.layer, outcome.at.source, outcome.at.gamePath, outcome.opIndex]);
+      const op = ops.get(key) ?? { outcome: { ...outcome, if: outcome.if }, reached: [], ran: false, ambiguous: [], unguarded: [] };
+      ops.set(key, op);
+      add(op.reached, run.id);
+      if (outcome.kind !== "if-false") op.ran = true;
+      if (outcome.ifMatched !== undefined && outcome.ifMatched > 1) add(op.ambiguous, run.id);
+      if (outcome.guardAfter !== undefined && outcome.guardAfter !== 1) add(op.unguarded, run.id);
+    }
+  }
+  return [...ops.values()].flatMap(({ outcome: o, reached, ran, ambiguous, unguarded }) => {
+    const subject = (problem: IfProblem): IfSubject => ({
+      kind: "if",
+      problem,
+      op: o.op as OpKind,
+      sel: o.sel,
+      if: o.if,
+      at: { ...o.at },
+      target: o.target,
+      opIndex: o.opIndex,
+    });
+    return [
+      ...(ran ? [] : [{ subject: subject("never-runs"), runs: reached }]),
+      ...(ambiguous.length > 0 ? [{ subject: subject("ambiguous-if"), runs: ambiguous }] : []),
+      ...(unguarded.length > 0 ? [{ subject: subject("guarded-add"), runs: unguarded }] : []),
+    ];
+  });
+}
+
+function ifIdentity(s: IfSubject): string {
+  return JSON.stringify(["if", s.problem, s.at.layer, s.at.source, s.at.gamePath, s.opIndex]);
+}
+
 function lintIdentity(l: DiffLint): string {
   return JSON.stringify(["lint", l.at.layer, l.at.source, l.at.gamePath, l.at.line, l.opIndex, l.element, l.attribute, l.kind]);
 }
@@ -136,8 +228,10 @@ export type CheckPatchesOptions = ResolveConfigOptions &
     /**
      * The stack to check, or several judged together (e.g. one with an
      * optional dependency `disabled` and the full one), so that an entry for
-     * a miss on one stack isn't stale. `top` defaults to `X4_MOD_PATH`, else
-     * vanilla. The report's `stack` is the first.
+     * a miss on one stack isn't stale. With no `top`: the repo's one test
+     * extension with `X4_MOD_PATH` as an extra layer, else `X4_MOD_PATH`, else
+     * `not-checked` with `mod-not-found`; with the test extension, `judge`
+     * defaults to the mod and the test extension. The report's `stack` is the first.
      */
     stack?: CheckStackOptions | CheckStackOptions[];
     /**
@@ -161,7 +255,10 @@ export type CheckPatchesOptions = ResolveConfigOptions &
  * judged layer ships a diff, a first-wins definition file or an unread file
  * for in every run (one per stack and order), finds the text writes in a
  * judged layer that a later write replaced, and judges every op outcome
- * (dead content included) and diff lint there ({@link judgeOutcomes}). Run
+ * (dead content included) and diff lint there ({@link judgeOutcomes}). A
+ * judged layer's file that isn't UTF-8 or well-formed is skipped (with the
+ * path it is merged into, but a text file alone) and is one `file` finding;
+ * another layer's is skipped silently. Run
  * ids: `default`, `order-2`, `order-3`… for one stack; `stack-1`,
  * `stack-1.order-2`, `stack-2`… for several. Never throws an expected
  * failure: a `ModkitError` (missing config, broken install, invalid
@@ -171,10 +268,10 @@ export type CheckPatchesOptions = ResolveConfigOptions &
 export async function checkPatches(options: CheckPatchesOptions): Promise<CheckReport> {
   let summary: StackSummary | undefined;
   try {
-    const { install, stacks } = await resolveCheckStacks(options);
+    const { install, stacks, judge: defaultJudge } = await resolveCheckStacks(options);
     summary = summarizeStack(stacks[0]!.stack);
     const allowlist = checkAllowlist(options);
-    const judge = options.judge ?? [summary.top];
+    const judge = options.judge ?? defaultJudge;
 
     const runs: PatchRun[] = [];
     let ordersTruncated = false;
@@ -188,17 +285,27 @@ export async function checkPatches(options: CheckPatchesOptions): Promise<CheckR
       for (const { id, stack: run } of stackRunList) {
         const outcomes: OpOutcome[] = [];
         const lints: DiffLint[] = [];
+        const broken: BrokenFile[] = [];
+        // A broken file can't be merged: the path is skipped, and reported when the file is a judged layer's.
+        const skip = skipBrokenFile((file) => {
+          if (judge.includes(file.at.layer)) broken.push(file);
+        });
         for (const path of paths) {
-          const merged = await mergeDocument(run, path);
-          outcomes.push(...merged.outcomes);
-          lints.push(...merged.lints);
+          try {
+            const merged = await mergeDocument(run, path, { judged: judge });
+            outcomes.push(...merged.outcomes);
+            lints.push(...merged.lints);
+          } catch (error) {
+            skip(error);
+          }
         }
-        for (const language of languages) outcomes.push(...(await shadowedText(run, language, judge)));
-        runs.push({ id, stack: summarizeStack(run), outcomes, lints });
+        // A broken text file is skipped alone: the rest of its language is still compared.
+        for (const language of languages) outcomes.push(...(await shadowedText(run, language, judge, skip)));
+        runs.push({ id, stack: summarizeStack(run), outcomes, lints, ...(broken.length > 0 ? { broken } : {}) });
       }
     }
     if (!anyPaths) return notCheckedReport("patches", { code: "nothing-to-check", details: { judge } }, summary);
-    const report = judgeOutcomes(runs, allowlist, { judge, labels: options.labels });
+    const report = judgeOutcomes(runs, allowlist, { judge, labels: options.labels, strictIf: options.strictIf });
     report.stack = summary;
     if (ordersTruncated) report.ordersTruncated = true;
     return report;
@@ -253,8 +360,8 @@ const NEUTRAL_TEXT_FILE = "t/0001.xml";
  * the final write as the winner. A judged layer replacing a lower layer's
  * text is how text is overridden, so the lower copy is no outcome.
  */
-async function shadowedText(stack: Stack, language: string, judge: string[]): Promise<OpOutcome[]> {
-  const text = await mergedText(stack, language);
+async function shadowedText(stack: Stack, language: string, judge: string[], skipBroken: (error: unknown) => void): Promise<OpOutcome[]> {
+  const text = await mergeText(stack, language, { judged: judge, skipBroken });
   const winners = new Map(text.entries.map((e) => [`${e.page},${e.t}`, e]));
   const target = `t/0001-l${text.language}.xml`;
   return text.overwritten.flatMap((loser): OpOutcome[] => {
