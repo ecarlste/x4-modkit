@@ -95,6 +95,7 @@ export { ALLOWLIST_SCHEMA, CHECK_REPORT_SCHEMA, LOG_CHECK_REPORT_SCHEMA } from "
 export {
   formatReport,
   OP_OUTCOME_KINDS,
+  type BrokenFile,
   type CheckName,
   type CheckReason,
   type CheckReport,
@@ -104,6 +105,7 @@ export {
   type Finding,
   type FindingSubject,
   type FindingWhy,
+  type FileProblem,
   type FormatReportOptions,
   type RunProblem,
   type TestResult,

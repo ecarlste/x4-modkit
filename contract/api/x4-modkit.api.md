@@ -53,6 +53,11 @@ export type AllowlistWhen = {
 };
 
 // @public
+export type BrokenFile = Omit<Extract<FindingSubject, {
+    kind: "file";
+}>, "kind">;
+
+// @public
 export function buildIdIndex(stack: Stack, options?: BuildIdIndexOptions): Promise<IdIndex>;
 
 // @public (undocumented)
@@ -276,6 +281,9 @@ export type FileList = {
 };
 
 // @public
+export type FileProblem = "not-utf8" | "not-well-formed" | (string & {});
+
+// @public
 export type FileRead = {
     line: number;
     path: string;
@@ -339,6 +347,12 @@ export type FindingSubject = {
     problem?: RunProblem;
     detail: string;
     line?: number;
+} | {
+    kind: "file";
+    problem: FileProblem;
+    at: Location;
+    offset?: number;
+    detail?: string;
 };
 
 // @public
@@ -802,6 +816,7 @@ export type PatchRun = {
     stack: StackSummary;
     outcomes: OpOutcome[];
     lints?: DiffLint[];
+    broken?: BrokenFile[];
 };
 
 // @public
@@ -847,6 +862,7 @@ export type ReferenceRun = {
     id: string;
     stack: StackSummary;
     references: ResolvedReference[];
+    broken?: BrokenFile[];
 };
 
 // @public

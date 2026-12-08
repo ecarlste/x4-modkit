@@ -215,7 +215,8 @@
                       "log",
                       "reference",
                       "test",
-                      "run"
+                      "run",
+                      "file"
                     ]
                   },
                   "outcome": {
@@ -380,7 +381,8 @@
                       "log",
                       "reference",
                       "test",
-                      "run"
+                      "run",
+                      "file"
                     ]
                   },
                   "lint": {
@@ -483,7 +485,8 @@
                       "log",
                       "reference",
                       "test",
-                      "run"
+                      "run",
+                      "file"
                     ]
                   },
                   "line": {
@@ -592,7 +595,8 @@
                       "log",
                       "reference",
                       "test",
-                      "run"
+                      "run",
+                      "file"
                     ]
                   },
                   "reference": {
@@ -713,7 +717,8 @@
                       "log",
                       "reference",
                       "test",
-                      "run"
+                      "run",
+                      "file"
                     ]
                   },
                   "id": {
@@ -755,7 +760,8 @@
                       "log",
                       "reference",
                       "test",
-                      "run"
+                      "run",
+                      "file"
                     ]
                   },
                   "problem": {
@@ -778,6 +784,70 @@
                 "required": [
                   "kind",
                   "detail"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "kind": {
+                    "type": "string",
+                    "const": "file",
+                    "x-open-enum": [
+                      "op",
+                      "lint",
+                      "log",
+                      "reference",
+                      "test",
+                      "run",
+                      "file"
+                    ]
+                  },
+                  "problem": {
+                    "type": "string",
+                    "x-open-enum": [
+                      "not-utf8",
+                      "not-well-formed"
+                    ]
+                  },
+                  "at": {
+                    "type": "object",
+                    "properties": {
+                      "layer": {
+                        "type": "string"
+                      },
+                      "source": {
+                        "type": "string"
+                      },
+                      "gamePath": {
+                        "type": "string"
+                      },
+                      "line": {
+                        "type": "integer",
+                        "minimum": -9007199254740991,
+                        "maximum": 9007199254740991
+                      }
+                    },
+                    "required": [
+                      "layer",
+                      "source",
+                      "gamePath"
+                    ],
+                    "additionalProperties": false
+                  },
+                  "offset": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 9007199254740991
+                  },
+                  "detail": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "kind",
+                  "problem",
+                  "at"
                 ],
                 "additionalProperties": false
               }

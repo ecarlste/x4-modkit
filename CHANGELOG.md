@@ -13,6 +13,25 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
   your check; a line no layer owns is still judged, and a `log` allowlist entry can accept it. Without `judge`,
   every line is judged, as before. `x4-mod-runner manual` and `run` judge only the mod and its test extension.
 
+### Changed
+
+- `checkPatches` and `checkReferences` (and the `check_patches` and `check_references` tools) no longer turn the
+  whole check `not-checked` when a judged layer ships a file that isn't well-formed. They skip it (with the game
+  path it merges into), report it as one `unallowed` finding of the new subject kind `file`, and judge everything
+  else as usual. Judged layers' files are now decoded with a fatal UTF-8 decoder, so one that isn't valid UTF-8 is
+  reported the same way instead of being silently repaired; other layers' files are read as before, and their
+  broken files are still skipped silently. `not-checked` stays for missing config, a broken install and an invalid
+  allowlist.
+- New finding subject kind `file` (`{ kind, problem, at, offset?, detail? }`), with the open enum `problem`:
+  `not-utf8` (`offset` is the byte offset of the first bad byte) and `not-well-formed` (`at.line` is where the
+  parser stopped, `detail` its reason). It is never allowlistable. Exported types `FileProblem` and `BrokenFile`;
+  `PatchRun` and `ReferenceRun` gain `broken`, which `judgeOutcomes` and `judgeReferences` judge.
+
+### Fixed
+
+- The id index (`buildIdIndex`, `findId`, `checkReferences`) skips a language whose text has a file that isn't
+  well-formed, listing it in `unparsed`, instead of throwing `install-xml-parse`.
+
 ## [1.1.0] - 2026-12-07
 
 ### Added
