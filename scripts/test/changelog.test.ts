@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { misplacedEntries } from "../changelog.ts";
+import { cutRelease, misplacedEntries, releaseCut } from "../changelog.ts";
 
 const changelog = [
   "# Changelog", //                1
@@ -60,5 +60,18 @@ describe("misplacedEntries", () => {
     const released = changelog.replace("## Unreleased", "## [1.1.0] - 2026-02-01");
     const diff = ["@@ -6,0 +7 @@", "+- new thing"].join("\n");
     expect(misplacedEntries(released, diff)).toEqual([{ line: 7, text: "- new thing" }]);
+  });
+});
+
+describe("releaseCut", () => {
+  test("a changelog that is exactly the release cut of the one before releases its version", () => {
+    expect(releaseCut(changelog, cutRelease(changelog, "1.1.0", "2026-02-01"))).toBe("1.1.0");
+  });
+
+  test("a cut with anything else changed, or no cut at all, is not a release cut", () => {
+    const cut = cutRelease(changelog, "1.1.0", "2026-02-01");
+    expect(releaseCut(changelog, cut.replace("- new thing", "- new thing, reworded"))).toBeUndefined();
+    expect(releaseCut(changelog, cut.replace("- old thing", "- old thing, rewritten"))).toBeUndefined();
+    expect(releaseCut(changelog, changelog.replace("- new thing", "- newer thing"))).toBeUndefined();
   });
 });

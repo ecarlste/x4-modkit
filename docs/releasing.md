@@ -51,19 +51,35 @@ Commit the result. This applies to merges too: if a merge adds exports, re-run `
 
 ## Cutting a release
 
-On a clean, up-to-date `main`:
+A release goes through a PR like any other change: `main` takes no direct pushes (see [Branch protection](#branch-protection)).
 
-```sh
-npm run release -- --dry-run   # shows the version it would cut
-npm run release
-git push --atomic origin main vX.Y.Z
-```
+1. In a fresh worktree made from `origin/main` (`git worktree add .claude/worktrees/release/vX.Y.Z -b release/vX.Y.Z origin/main`, then `npm ci`):
 
-`npm run release` (`scripts/release.ts`):
+   ```sh
+   npm run release -- --dry-run   # shows the version it would cut
+   npm run release                # commits "Release vX.Y.Z" on this branch
+   git push -u origin release/vX.Y.Z
+   ```
+
+2. Open a PR titled `Release vX.Y.Z` and merge it once CI passes. Any merge method works. Merge nothing else between cutting the release and merging it: a changelog entry merged meanwhile lands outside the cut, and the release PR's changelog check fails. Re-cut it from a fresh branch if that happens.
+3. Straight after the merge, on a clean, up-to-date `main` (the main checkout is fine: tagging commits nothing):
+
+   ```sh
+   npm run release -- tag         # tags the commit that brought the release onto main
+   git push origin vX.Y.Z
+   ```
+
+   Then watch `release.yml` through to the end.
+
+`npm run release` (`scripts/release.ts`), on any branch but `main`:
 1. Works out the bump from `## Unreleased`: `### Breaking` gives major, `### Added` gives minor, anything else gives patch.
 2. Sets every version to the new one: the three package versions, mcp's and the runner's exact dependency on core, the workspace entries in `package-lock.json`, the plugin manifest's version, the `x4-mod-mcp@X.Y.Z` pin in `plugin/.mcp.json`, every `x4-mod-runner@X.Y.Z` pin in the game-test runner subagent's prompt (`plugin/agents/game-test-runner.md`), and the marketplace entry's `version` and `source.ref`.
 3. Renames `## Unreleased` to `## [X.Y.Z] - date` and opens a fresh `## Unreleased` above it.
-4. Commits `Release vX.Y.Z` and creates an annotated tag.
+4. Commits `Release vX.Y.Z`. It doesn't tag.
+
+`npm run release -- tag`, on `main`: reads the version from the package files, checks that every place agrees with it (as `verify` does) and that the tag doesn't exist yet, and puts an annotated `vX.Y.Z` tag on the first-parent commit that added the `## [X.Y.Z]` heading to `CHANGELOG.md`: the merge commit, the squash commit or the rebased release commit. A PR merged after the release stays out of the tag.
+
+CI treats the release PR as a release. The changelog check accepts a `CHANGELOG.md` change that is exactly the release cut, and the contract gate, seeing a package version above the last release tag, judges the bump size as `release.yml` will (the PR's `## Unreleased` is empty by then). That judgement also holds on `main` between the merge and the tag.
 
 **The first release** (when no `vX.Y.Z` tag exists yet) ships the version already in the files, `1.0.0`, without a bump.
 
@@ -75,13 +91,22 @@ On the tag, `.github/workflows/release.yml`:
 
 There is no prerelease channel. To fix a bad release, ship a fix release, then run `npm deprecate x4-mod-mcp@X.Y.Z "<why>"` (and the same for `x4-modkit` and `x4-mod-runner`).
 
+## Branch protection
+
+A repository ruleset, `main`, guards `main` for everyone, admins included (no bypass list):
+- Changes arrive only through a pull request. No approval is required: GitHub doesn't let you approve your own PR.
+- The PR's CI must pass: Conflict markers, Test (ubuntu-latest), Test (windows-latest), Lint, Plugin validate, Contract gate and Changelog entry. Rename a job in `ci.yml` and the ruleset must follow, or every PR waits for a check that never reports.
+- No force pushes, and `main` can't be deleted.
+
+Tags aren't covered: `npm run release -- tag` pushes `vX.Y.Z` directly, and `release.yml` refuses a tag that isn't on `main`.
+
 ## The marketplace pins the release tag
 
 `.claude-plugin/marketplace.json` lists the plugin with a `git-subdir` source, `{ url: "ecarlste/x4-modkit", path: "plugin", ref: "vX.Y.Z" }`, rather than the relative path `./plugin`. Claude Code resolves a relative-path source from wherever it fetched the marketplace, which is the tip of `main`. That would hand users the plugin folder from `main` with any unreleased changes, such as a skill that calls a tool not yet published. With `ref` set, users get exactly the plugin folder that shipped with the release. `npm run release` moves `ref` along with the version.
 
 Two consequences follow:
 - The marketplace can't install until the `v1.0.0` tag exists. That doesn't matter, because nothing is installable before the first npm publish anyway.
-- Between the push and the end of `release.yml`, the plugin pins an `x4-mod-mcp` version that npm doesn't have yet. Push `main` and the tag in one `git push --atomic`, and watch the workflow through to the end.
+- From the release PR's merge to the end of `release.yml`, the plugin on `main` pins a `ref` and an `x4-mod-mcp` version that don't exist yet, so a fresh install fails. Tag and push straight after the merge, and watch the workflow through to the end.
 
 ## One-time bootstrap (a human, before v1.0.0)
 
@@ -90,6 +115,6 @@ npm trusted publishing can only be configured for a package that already exists.
 1. Claim both names on npm. Publish a placeholder of each package from a local checkout (`npm publish --workspace packages/core --access public`, then the same for `packages/mcp`), using a version below 1.0.0 such as `0.0.0-bootstrap`. Then deprecate both placeholders. Do not publish `1.0.0` by hand.
 2. For each package on npmjs.com, go to **Settings → Trusted publishing** and add a GitHub Actions publisher with repository `ecarlste/x4-modkit`, workflow `release.yml` and environment `npm`.
 3. In the GitHub repo settings, create the `npm` environment. Optionally, restrict it to `v*` tags and add required reviewers.
-4. Within 2 days, run `npm run release` on `main` and push the tag, so the first tagged release follows the bootstrap.
+4. Within 2 days, cut the release through a PR and push its tag, so the first tagged release follows the bootstrap.
 
 **A package added after v1.0.0** (`x4-mod-runner`) needs steps 1 and 2 for its own name before the first release that ships it: publish a deprecated `0.0.0-bootstrap` placeholder (`npm publish --workspace packages/runner --access public --tag bootstrap`) and add its trusted publisher. Otherwise `release.yml` publishes core and mcp and then fails on the runner; re-run it once the name is set up and it finishes the job.

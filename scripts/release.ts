@@ -1,8 +1,10 @@
-// Cuts a release (ADR 0002). Run on a clean, up-to-date main:
+// Cuts a release (ADR 0002) through a PR (docs/releasing.md):
 //
-//   npm run release                    work out the version from ## Unreleased, set every
-//                                      version, pin and ref, cut the changelog, commit, tag
+//   npm run release                    on a clean branch made from origin/main: work out the version from
+//                                      ## Unreleased, set every version, pin and ref, cut the changelog, commit
 //   npm run release -- --dry-run       print what it would do
+//   npm run release -- tag             on a clean, up-to-date main once the release PR is merged: tag the
+//                                      commit that brought the release onto main
 //   npm run release -- verify vX.Y.Z   (release.yml) every place agrees with the tag
 //
 // Breaking -> major, Added -> minor, otherwise patch. The first release (no vX.Y.Z
@@ -21,7 +23,8 @@ export function release(root: string, options: ReleaseOptions = {}): string {
   const log = options.log ?? console.log;
   if (git(root, "status", "--porcelain")) throw new Error("the working tree has uncommitted changes");
   const branch = git(root, "branch", "--show-current");
-  if (branch !== "main") throw new Error(`releases are cut on main, not ${branch || "a detached HEAD"}`);
+  if (!branch) throw new Error("releases are cut on a branch, not a detached HEAD");
+  if (branch === "main") throw new Error("releases go through a PR: cut it on a branch made from origin/main, not on main");
 
   const changelogPath = join(root, "CHANGELOG.md");
   const changelog = readFileSync(changelogPath, "utf8");
@@ -41,9 +44,29 @@ export function release(root: string, options: ReleaseOptions = {}): string {
   writeFileSync(changelogPath, cutRelease(changelog, version, date));
   git(root, "add", "CHANGELOG.md", ...files);
   git(root, "commit", "-m", `Release ${tag}`);
-  git(root, "tag", "-a", tag, "-m", tag);
-  log(`release: committed and tagged ${tag}. Push both at once: git push --atomic origin main ${tag}`);
+  log(`release: committed Release ${tag} on ${branch}. Open a PR; once it is merged, run npm run release -- tag on main.`);
   return version;
+}
+
+/** Tags the merged release in `root` (on main) and returns the tag. The tag goes on the commit that brought the release's changelog heading onto main. */
+export function tagRelease(root: string, options: Pick<ReleaseOptions, "log"> = {}): string {
+  const log = options.log ?? console.log;
+  if (git(root, "status", "--porcelain")) throw new Error("the working tree has uncommitted changes");
+  const branch = git(root, "branch", "--show-current");
+  if (branch !== "main") throw new Error(`releases are tagged on main, not ${branch || "a detached HEAD"}`);
+
+  const { version } = JSON.parse(readFileSync(join(root, "packages/core/package.json"), "utf8")) as { version: string };
+  const tag = `v${version}`;
+  if (git(root, "tag", "--list", tag)) throw new Error(`tag ${tag} already exists`);
+  const problems = verify(root, tag);
+  if (problems.length) throw new Error(`main does not agree with ${tag}: ${problems.join("; ")}`);
+
+  const heading = `^## \\[${version.replaceAll(".", "\\.")}\\]`;
+  const commit = git(root, "log", "-1", "--first-parent", "--diff-merges=first-parent", "--no-patch", "--format=%H", "-G", heading, "HEAD", "--", "CHANGELOG.md");
+  if (!commit) throw new Error(`no commit on main adds CHANGELOG.md's ## [${version}] heading`);
+  git(root, "tag", "-a", tag, "-m", tag, commit);
+  log(`release: tagged ${tag} at ${commit.slice(0, 7)}. Push it to publish: git push origin ${tag}`);
+  return tag;
 }
 
 /** Problems that stop `tag` from being published: every version place and the changelog must agree with it. */
@@ -70,6 +93,8 @@ if (import.meta.main) {
       for (const p of problems) console.error(`verify: ${p}`);
       if (problems.length) process.exitCode = 1;
       else console.log(`verify: every version, pin and ref agrees with ${tag}`);
+    } else if (positionals[0] === "tag") {
+      tagRelease(root);
     } else {
       release(root, { dryRun: values["dry-run"] ?? false, ...(values.date ? { date: values.date } : {}) });
     }

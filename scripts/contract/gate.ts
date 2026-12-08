@@ -8,6 +8,9 @@
 //                                    release.yml: refuse a bump smaller than the changes
 //                                    since the previous release tag need
 //
+// Without --release or --base, a version in the package files above the last release tag is a release
+// not tagged yet (a release PR, or main between merging it and tagging), judged as with --release.
+//
 // The npm script builds first: api-extractor reads the emitted .d.ts.
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
@@ -25,6 +28,12 @@ export function isLockfile(path: string): boolean {
 export function staleLockfiles(committed: Lockfiles, generated: Lockfiles): string[] {
   const paths = new Set([...committed.keys(), ...generated.keys()]);
   return [...paths].filter((p) => committed.get(p) !== generated.get(p)).sort();
+}
+
+/** `vX.Y.Z` when the package files are at a version `base` (the last release tag) is not: a release PR, or its merge not tagged yet. */
+export function pendingRelease(root: string, base: string): string | undefined {
+  const { version } = JSON.parse(readFileSync(join(root, "packages/core/package.json"), "utf8")) as { version: string };
+  return `v${version}` === base ? undefined : `v${version}`;
 }
 
 /** A PR passes unless something is breaking and `## Unreleased` has no `### Breaking`. */
@@ -127,8 +136,9 @@ async function main(): Promise<number> {
   console.log(`contract: compared with ${base}`);
   report(changes);
 
-  const verdict = values.release
-    ? judgeRelease(changes, base, values.release)
+  const release = values.release ?? (values.base ? undefined : pendingRelease(root, base));
+  const verdict = release
+    ? judgeRelease(changes, base, release)
     : judgePullRequest(changes, readFileSync(join(root, "CHANGELOG.md"), "utf8"));
   (verdict.ok ? console.log : console.error)(verdict.message);
   return verdict.ok ? 0 : 1;
