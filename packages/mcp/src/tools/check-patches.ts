@@ -21,7 +21,7 @@ export function registerCheckPatchesTool(server: McpServer, context: ToolContext
         "an if false in every run where the op is reached is an if finding never-runs, an if whose path (or the " +
         "path inside not(path)) matches more than one node in some run is ambiguous-if, and a guarded add (an add " +
         "whose if is not(path)) leaving other than one node at path in some run is guarded-add; each is unallowed " +
-        "in a judged layer unless an op entry with that outcome allows it. Returns a check report " +
+        "in a judged layer unless an if entry {layer, file, sel, problem} allows it. Returns a check report " +
         "(status pass, fail or not-checked with a reason); findings are paged.",
       inputSchema: z.object({
         ...checkInput,

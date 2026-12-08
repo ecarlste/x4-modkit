@@ -88,6 +88,7 @@ export {
   type AllowlistMatcher,
   type DefMatcher,
   type FileMatcher,
+  type IfMatcher,
   type LogMatcher,
   type AllowlistWhen,
   type OpMatcher,

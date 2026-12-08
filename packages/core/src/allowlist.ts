@@ -3,31 +3,31 @@ import { isNotFound } from "./catalog.ts";
 import { ModkitError } from "./errors.ts";
 import { toGamePath } from "./game-path.ts";
 import { stripLogPrefix } from "./log.ts";
-import type { FileProblem } from "./report.ts";
+import type { FileProblem, IfProblem } from "./report.ts";
 
 /** The allowlist file looked for at the mod repo's root. */
 export const ALLOWLIST_FILE = "x4-allowlist.json";
 
-/**
- * The op outcomes an allowlist entry may accept: merge outcomes, and the
- * strict `if` problems `never-runs`, `ambiguous-if` and `guarded-add`.
- * `text-replace`, `bad-pos` and `unread`
- * never can be.
- */
-export type AllowableOpOutcome = "no-match" | "multi-match" | "orphan" | "never-runs" | "ambiguous-if" | "guarded-add";
+/** The op outcomes an allowlist entry may accept. `text-replace`, `bad-pos` and `unread` never can be. */
+export type AllowableOpOutcome = "no-match" | "multi-match" | "orphan";
 
 /**
  * Accepts every op in one diff file with the same `sel` (compared after
  * trimming) and outcome. `layer` is a content id; `file` is the diff's game
  * path within that layer, including any `extensions/<folder>/` prefix. An
- * `orphan` matcher has no `sel`: it covers the whole file. `never-runs`,
- * `ambiguous-if` and `guarded-add` accept the strict `if` finding of that
- * name for the op.
+ * `orphan` matcher has no `sel`: it covers the whole file.
  */
 export type OpMatcher =
   | { layer: string; file: string; sel: string; outcome: "no-match" | "multi-match" }
-  | { layer: string; file: string; outcome: "orphan" }
-  | { layer: string; file: string; sel: string; outcome: "never-runs" | "ambiguous-if" | "guarded-add" };
+  | { layer: string; file: string; outcome: "orphan" };
+
+/**
+ * Accepts one strict `if` `problem` (`never-runs`, `ambiguous-if`,
+ * `guarded-add`) for every op in one diff file with the same `sel` (compared
+ * after trimming): an `if` finding. `layer` and `file` are as for an
+ * {@link OpMatcher}. Judged only with strict `if` on.
+ */
+export type IfMatcher = { layer: string; file: string; sel: string; problem: IfProblem };
 
 /**
  * Accepts a `shadowed` definition in `layer` that differs from the winner:
@@ -93,14 +93,20 @@ export type AllowlistEnvelope = {
 };
 
 /**
- * Exactly one matcher per entry: `op`, `log`, `def`, `ref` or `file`. More
- * matcher kinds join this union; each check reads only the kinds it judges.
+ * Exactly one matcher per entry: `op`, `if`, `log`, `def`, `ref` or `file`.
+ * More matcher kinds join this union; each check reads only the kinds it judges.
  */
-export type AllowlistMatcher = { op: OpMatcher } | { log: LogMatcher } | { def: DefMatcher } | { ref: RefMatcher } | { file: FileMatcher };
+export type AllowlistMatcher =
+  | { op: OpMatcher }
+  | { if: IfMatcher }
+  | { log: LogMatcher }
+  | { def: DefMatcher }
+  | { ref: RefMatcher }
+  | { file: FileMatcher };
 
 export type AllowlistEntry = AllowlistEnvelope & AllowlistMatcher;
 
-/** Whether an entry's matcher is of kind `key` (`op`, `log`, `def`, `ref`, `file`). Internal. */
+/** Whether an entry's matcher is of kind `key` (`op`, `if`, `log`, `def`, `ref`, `file`). Internal. */
 export function hasMatcher<K extends KeysOf<AllowlistMatcher>>(
   entry: AllowlistEntry,
   key: K,
@@ -129,6 +135,9 @@ type Check = (value: unknown, at: Path, problems: Problem[]) => boolean;
 /** The matcher kinds, by key. Add a kind here and to {@link AllowlistMatcher}. */
 const MATCHERS: Record<string, Check> = {
   op: object(validateOpMatcher),
+  if: object((matcher, at, problems) =>
+    fields(matcher, at, problems, { layer: nonEmpty, file: nonEmpty, sel: nonBlankSel, problem: nonEmpty }),
+  ),
   log: object(validateLogMatcher),
   def: object((def, at, problems) => fields(def, at, problems, { layer: nonEmpty, kind: nonEmpty, id: nonEmpty })),
   ref: object((ref, at, problems) => fields(ref, at, problems, { layer: nonEmpty, kind: nonEmpty, id: nonEmpty })),
@@ -182,22 +191,18 @@ function validateWhen(when: Json, at: Path, problems: Problem[]): void {
   });
 }
 
-/** The `op` outcomes whose matcher names a `sel`. */
-const SEL_OUTCOMES = new Set(["no-match", "multi-match", "never-runs", "ambiguous-if", "guarded-add"]);
-
 function validateOpMatcher(op: Json, at: Path, problems: Problem[]): void {
   if (op.outcome === "orphan") {
     fields(op, at, problems, { layer: nonEmpty, file: nonEmpty, outcome: string });
-  } else if (SEL_OUTCOMES.has(op.outcome as string)) {
-    fields(op, at, problems, {
-      layer: nonEmpty,
-      file: nonEmpty,
-      sel: (value, a, p) => nonEmpty(value, a, p) && notBlank(value as string, a, p, "sel"),
-      outcome: string,
-    });
+  } else if (op.outcome === "no-match" || op.outcome === "multi-match") {
+    fields(op, at, problems, { layer: nonEmpty, file: nonEmpty, sel: nonBlankSel, outcome: string });
   } else {
-    fail([...at, "outcome"], problems, 'outcome must be "no-match", "multi-match", "orphan", "never-runs", "ambiguous-if" or "guarded-add"');
+    fail([...at, "outcome"], problems, 'outcome must be "no-match", "multi-match" or "orphan"');
   }
+}
+
+function nonBlankSel(value: unknown, at: Path, problems: Problem[]): boolean {
+  return nonEmpty(value, at, problems) && notBlank(value as string, at, problems, "sel");
 }
 
 function validateLogMatcher(log: Json, at: Path, problems: Problem[]): void {
@@ -312,6 +317,16 @@ export function opMatches(
   if (matcher.layer !== outcome.at.layer || matcher.outcome !== outcome.kind) return false;
   if (toGamePath(matcher.file) !== toGamePath(outcome.at.gamePath)) return false;
   return matcher.outcome === "orphan" || matcher.sel.trim() === outcome.sel.trim();
+}
+
+/** Whether an if matcher accepts a strict `if` finding: same layer, file (as a game path), trimmed `sel` and problem. Internal. */
+export function ifMatches(matcher: IfMatcher, finding: { problem: string; sel: string; at: { layer: string; gamePath: string } }): boolean {
+  return (
+    matcher.layer === finding.at.layer &&
+    matcher.problem === finding.problem &&
+    toGamePath(matcher.file) === toGamePath(finding.at.gamePath) &&
+    matcher.sel.trim() === finding.sel.trim()
+  );
 }
 
 /** A log matcher as a regex. Internal. */

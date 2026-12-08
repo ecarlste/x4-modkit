@@ -35,7 +35,7 @@ A test drives only these: core's public exports (`x4-modkit`, `x4-modkit/testing
 - **Id kinds:** the table is `ID_KINDS` in `src/id-kinds.ts`.
 - **Checks:** `src/check-runs.ts` resolves what every check shares: config, stacks and top layer, load orders and their run ids, the allowlist. `src/report.ts` has `FindingSet`, `EntryUsage`, `buildReport` and `formatReport`.
   - To add a finding subject kind: a member of `FindingSubject` and a case in `describeSubject` (`src/report.ts`), and its schema plus a `SUBJECT_KINDS` entry in `packages/core/scripts/schemas.ts`.
-  - To add an allowlist matcher: `AllowlistMatcher` and `MATCHERS` in `src/allowlist.ts`, and `matchers` in `packages/core/scripts/schemas.ts`.
+  - To add an allowlist matcher: `AllowlistMatcher` and `MATCHERS` in `src/allowlist.ts`, and `matchers` in `packages/core/scripts/schemas.ts`. `AllowlistMatcher` is in `INPUT_TYPES` (`scripts/contract/classify.ts`), so the contract gate takes a new arm as additive.
 
 ## MCP tools
 

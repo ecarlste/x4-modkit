@@ -27,12 +27,12 @@ Everything lives under `contract/`:
    - For `runner/harness.json`, `log-grammar.json` and `game-lock.json`: other programs match these names and values, so a removed or renamed name (a cue, a log line form, a lock key) or a changed value is breaking, and a new one additive. `scripts/test/lockfiles.test.ts` also holds every line the shipped harness logs to the grammar.
    - For `runner/tests.xsd` (an input, line by line once comments and `xs:annotation` are gone): documentation changes are cosmetic, gaining only self-closed optional attributes or `minOccurs="0"` elements is additive, and anything else is breaking.
    - `runner/run-summary.schema.json` is an output, compared like core's report schemas.
-   - For api reports: a removed export is breaking. A changed declaration is breaking unless it only gains optional members, or it is an open type that only gains members. Open types are unions ending in `(string & {})`, `ModkitErrorDetailsMap` and `FindingSubject`.
+   - For api reports: a removed export is breaking. A changed declaration is breaking unless it only gains optional members, it is an open type that only gains members, or it is a listed input type that only gains union arms. Open types are unions ending in `(string & {})`, `ModkitErrorDetailsMap` and `FindingSubject` (`OPEN_TYPES`). Input types describe only what a caller passes in, so accepting more is additive; the one listed is `AllowlistMatcher` (`INPUT_TYPES` in `scripts/contract/classify.ts`), which gains an arm per new matcher kind.
 3. If anything is breaking, `## Unreleased` in `CHANGELOG.md` must have a `### Breaking` section.
 
 Keep data tables out of the public types. For example, `MERGE_RULES` and `ID_KINDS` are exported as `readonly MergeRule[]` and `readonly IdKind[]`, not as `as const` literals. Otherwise every evidence edit would change a declaration.
 
-The checker can't tell whether a TypeScript type is an input or an output, so it treats a changed declaration as breaking. If a change is really compatible, reshape it (for example, make the new member optional) or declare it as breaking.
+The checker can't tell on its own whether a TypeScript type is an input or an output, so it treats any other changed declaration as breaking. If a change is really compatible, reshape it (for example, make the new member optional), add a type that is only ever an input to `INPUT_TYPES`, or declare it as breaking.
 
 **Replay layer** (`npm run contract:replay`, run in CI): copies the last release tag's `contract/tests/` into `contract/.replay/` (gitignored) and runs it against the current code. These tests import only `x4-modkit`, `x4-modkit/testing`, `x4-modkit/zod`, `x4-mod-mcp`, `zod` and files inside their own folder, and run `x4-mod-runner` only by its package's `bin` (`runnerCli` in `helpers.ts`), so the old tests run against the new code. When you add a test, assert only on contract: shapes, codes, statuses and kinds. Never assert on wording.
 

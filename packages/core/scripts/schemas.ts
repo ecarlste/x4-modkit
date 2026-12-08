@@ -8,6 +8,7 @@ import {
   type AllowlistEnvelope,
   type DefMatcher,
   type FileMatcher,
+  type IfMatcher,
   type LogMatcher,
   type OpMatcher,
   type RefMatcher,
@@ -44,14 +45,19 @@ const opMatcher = z.discriminatedUnion("outcome", [
     outcome: z.enum(["no-match", "multi-match"]),
   }),
   z.strictObject({ layer: nonEmpty, file: nonEmpty, outcome: z.literal("orphan") }),
-  z.strictObject({
-    layer: nonEmpty,
-    file: nonEmpty,
-    sel: nonEmpty,
-    outcome: z.enum(["never-runs", "ambiguous-if", "guarded-add"]).describe("A strict if problem with the op's if, across runs."),
-  }),
 ]);
 const _opMatcher: SameType<z.infer<typeof opMatcher>, OpMatcher> = true;
+
+/** The strict `if` problems, an open enum. */
+const IF_PROBLEMS = ["never-runs", "ambiguous-if", "guarded-add"];
+
+const ifMatcher = z.strictObject({
+  layer: nonEmpty.describe("The content id of the layer shipping the diff."),
+  file: nonEmpty.describe("The diff's game path in that layer."),
+  sel: nonEmpty.describe("The op's sel, compared after trimming."),
+  problem: nonEmpty.meta({ "x-open-enum": IF_PROBLEMS }).describe("The strict if problem it accepts. Judged only with strict if on."),
+});
+const _ifMatcher: SameType<z.infer<typeof ifMatcher>, IfMatcher> = true;
 
 const logMatcher = z
   .strictObject({
@@ -109,7 +115,7 @@ const envelope = {
 const _envelope: SameType<z.infer<z.ZodObject<typeof envelope>>, AllowlistEnvelope> = true;
 
 /** The matcher kinds, by key. Add a kind here and to {@link AllowlistMatcher}. */
-const matchers = { op: opMatcher, log: logMatcher, def: defMatcher, ref: refMatcher, file: fileMatcher };
+const matchers = { op: opMatcher, if: ifMatcher, log: logMatcher, def: defMatcher, ref: refMatcher, file: fileMatcher };
 const MATCHER_KEYS = Object.keys(matchers);
 
 const entry = z
@@ -282,7 +288,7 @@ const subject = z.discriminatedUnion("kind", [
   }),
   z.object({
     kind: z.literal("if").meta({ "x-open-enum": SUBJECT_KINDS }),
-    problem: openEnum(["never-runs", "ambiguous-if", "guarded-add"]),
+    problem: openEnum(IF_PROBLEMS),
     op: z.enum(["add", "replace", "remove"]),
     sel: z.string(),
     if: z.string(),

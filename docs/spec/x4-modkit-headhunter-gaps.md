@@ -40,7 +40,7 @@ One minor release, **1.2.0**, that closes each gap additively under ADR 0002:
 10. As a mod author, I want the guarded-add count taken after the op whether it ran or was skipped, so that both branches of the guard are checked.
 11. As a mod author, I want each strict finding to name the op, its file, its `sel`, its `if`, and the runs where it happened, so that I can find and fix it.
 12. As a mod author, I want strict findings to be unallowed only in judged layers, so that SWI or DLC guards never fail my check.
-13. As a mod author, I want to accept a specific strict finding with an `op` allowlist entry and a reason, so that a deliberate pattern doesn't block CI.
+13. As a mod author, I want to accept a specific strict finding with an `if` allowlist entry and a reason, so that a deliberate pattern doesn't block CI.
 14. As a mod author, I want `if-false` outcomes to stay informational with strict mode off, so that nothing about today's reports changes for repos that don't opt in.
 15. As an agent using the MCP server, I want `check_patches` to take `strictIf`, so that I can run the same strict check a human runs.
 16. As an agent inspecting a merge, I want `get_merged_file` to show how many nodes an op's `if` matched and how many a guarded add left behind, so that I can explain a strict finding without rerunning the merge.
@@ -107,7 +107,7 @@ One minor release, **1.2.0**, that closes each gap additively under ADR 0002:
 ### Contract
 
 - Everything here is additive under ADR 0002: new options, a new check name, new subject kinds, new allowlist matchers and outcomes, a new top-level allowlist key, a new MCP tool, a new not-checked reason, and widened open enums. No `x4.env` key is added or changes meaning. It ships as one minor release, **1.2.0**.
-- The one behaviour change is ADR 0005's: repos with a test extension have it judged by default. It goes under `### Changed`.
+- The main behaviour change is ADR 0005's: repos with a test extension have it judged by default. It goes under `### Changed`, as do the other behaviour changes: `checkPatches` and `checkReferences` reporting a broken judged file instead of turning `not-checked`, with judged layers' files decoded as strict UTF-8, and the plugin's skills and agent text.
 - Each change to core's public types, MCP schemas or the allowlist format updates the contract lockfiles and published schemas.
 
 ### Strict `if`
@@ -120,7 +120,7 @@ One minor release, **1.2.0**, that closes each gap additively under ADR 0002:
 - Strict findings in a judged layer are `unallowed`; outside one they are `info` with why `not-judged-layer`.
 - Rejected: new `OpOutcome` kinds for these (they are judgements across runs, not merge outcomes), and lints (lints read one diff; these need the merge).
 - **Where it's turned on:** `strictIf?: boolean` on `checkPatches` and on `check_patches`, plus a top-level `"strictIf": true` in `x4-allowlist.json`. An explicit option overrides the file. With it off, `if-false` stays `info` with why `if-false`, as today.
-- **Allowlisting:** the `op` matcher gains outcomes `never-runs`, `ambiguous-if` and `guarded-add`, with `layer`, `file` and `sel`, plus the usual reason.
+- **Allowlisting:** a new matcher `if`: `{ layer, file, sel, problem }` with `problem` one of `never-runs`, `ambiguous-if` and `guarded-add`, plus the usual reason, mirroring the `if` finding subject and the `file` matcher. The `op` matcher keeps its 1.1.0 shape. `if` entries are judged only with strict `if` on.
 - Every new `sel` or `if` shape used in tests goes into the XPath corpus.
 
 ### Layer-files check

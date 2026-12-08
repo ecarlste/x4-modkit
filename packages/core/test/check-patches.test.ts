@@ -536,12 +536,12 @@ describe("checkPatches with strict if", () => {
     expect(ifFindings(overridden)).toEqual([]);
   });
 
-  test("an op entry with outcome never-runs allows it; one for an op that runs in some order is stale", async () => {
+  test("an if entry with problem never-runs allows it; one for an op that runs in some order is stale", async () => {
     await using fixture = await guards();
     const allowlist = {
       entries: [
-        { op: { layer: "hh", file: "md/a.xml", sel: "/r/a", outcome: "never-runs" as const }, reason: "kept for 9.00" },
-        { op: { layer: "hh", file: "md/a.xml", sel: "/r", outcome: "never-runs" as const }, reason: "wrong" },
+        { if: { layer: "hh", file: "md/a.xml", sel: "/r/a", problem: "never-runs" }, reason: "kept for 9.00" },
+        { if: { layer: "hh", file: "md/a.xml", sel: "/r", problem: "never-runs" }, reason: "wrong" },
       ],
     };
     const options = { cwd: fixture.path, env: { X4_PATH: fixture.path }, stack: { top: "hh", extraLayers: ["swi"] }, orders: "all" as const, allowlist };
@@ -617,9 +617,9 @@ describe("checkPatches with strict if", () => {
     validate(report);
   });
 
-  test("op entries with outcome ambiguous-if and guarded-add allow those findings", async () => {
+  test("if entries with problem ambiguous-if and guarded-add allow those findings", async () => {
     await using fixture = await convergence();
-    const entry = (sel: string, outcome: "ambiguous-if" | "guarded-add") => ({ op: { layer: "hh", file: "md/a.xml", sel, outcome }, reason: "known" });
+    const entry = (sel: string, problem: string) => ({ if: { layer: "hh", file: "md/a.xml", sel, problem }, reason: "known" });
     const allowlist = { entries: [entry("/r", "ambiguous-if"), entry("/r", "guarded-add"), entry("/r/a[1]", "ambiguous-if"), entry("/r/nowhere", "guarded-add")] };
 
     const report = await checkPatches({

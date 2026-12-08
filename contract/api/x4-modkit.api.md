@@ -5,7 +5,7 @@
 ```ts
 
 // @public
-export type AllowableOpOutcome = "no-match" | "multi-match" | "orphan" | "never-runs" | "ambiguous-if" | "guarded-add";
+export type AllowableOpOutcome = "no-match" | "multi-match" | "orphan";
 
 // @public
 export function allowedOrders(stack: Stack, cap?: number): {
@@ -38,6 +38,8 @@ export type AllowlistEnvelope = {
 // @public
 export type AllowlistMatcher = {
     op: OpMatcher;
+} | {
+    if: IfMatcher;
 } | {
     log: LogMatcher;
 } | {
@@ -446,6 +448,14 @@ export type IdKindMatch = {
 export type IdKindName = "macro" | "component" | "ware" | "faction" | "loadout" | "job" | "md-script" | "md-cue" | "aiscript" | "text" | (string & {});
 
 // @public
+export type IfMatcher = {
+    layer: string;
+    file: string;
+    sel: string;
+    problem: IfProblem;
+};
+
+// @public
 export type IfProblem = "never-runs" | "ambiguous-if" | "guarded-add" | (string & {});
 
 // @public
@@ -837,11 +847,6 @@ export type OpMatcher = {
     layer: string;
     file: string;
     outcome: "orphan";
-} | {
-    layer: string;
-    file: string;
-    sel: string;
-    outcome: "never-runs" | "ambiguous-if" | "guarded-add";
 };
 
 // @public (undocumented)

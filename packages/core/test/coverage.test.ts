@@ -232,7 +232,10 @@ const FILE_PROBLEM_CASES: Record<string, Case[]> = {
     c(LF, "unknown-element: an MD script element md.xsd and common.xsd don't declare, once per name at its first line"),
     c(LF, "unknown-element: an AI script's elements against aiscripts.xsd and common.xsd"),
   ],
-  "script-name": [c(LF, "script-name: <mdscript name> and <aiscript name> are the file name, ignoring case")],
+  "script-name": [
+    c(LF, "script-name: <mdscript name> and <aiscript name> are the file name, ignoring case"),
+    c(LF, "script-name: an MD or AI script whose root isn't its kind's script root has no script name"),
+  ],
   "duplicate-cue": [c(LF, "duplicate-cue: a cue name used again in one MD script, nested or not; AI scripts and other scripts don't count")],
   "elements-unchecked": [
     c(LF, "elements-unchecked: with no md.xsd or aiscripts.xsd, that element-name rule is skipped as an info finding per script; the other rules still run"),
@@ -240,10 +243,15 @@ const FILE_PROBLEM_CASES: Record<string, Case[]> = {
 };
 
 /** Every strict `if` problem, as published in the check report schema's open enum. */
+const CONVERGENCE = c("check-patches.test.ts", "an if matching several nodes is ambiguous, and a guarded add leaving zero or several is a guarded-add, in the runs where it happens");
+const CONVERGENCE_ALLOWED = c("check-patches.test.ts", "if entries with problem ambiguous-if and guarded-add allow those findings");
 const IF_PROBLEM_CASES: Record<string, Case[]> = {
-  "never-runs": [c("check-patches.test.ts", "an op whose if is false in every load order never runs; a guard true in one order is no finding")],
-  "ambiguous-if": [c("check-patches.test.ts", "an if matching several nodes is ambiguous, and a guarded add leaving zero or several is a guarded-add, in the runs where it happens")],
-  "guarded-add": [c("check-patches.test.ts", "an if matching several nodes is ambiguous, and a guarded add leaving zero or several is a guarded-add, in the runs where it happens")],
+  "never-runs": [
+    c("check-patches.test.ts", "an op whose if is false in every load order never runs; a guard true in one order is no finding"),
+    c("check-patches.test.ts", "an if entry with problem never-runs allows it; one for an op that runs in some order is stale"),
+  ],
+  "ambiguous-if": [CONVERGENCE, CONVERGENCE_ALLOWED],
+  "guarded-add": [CONVERGENCE, CONVERGENCE_ALLOWED],
 };
 
 /** Experiments whose case is another experiment's (named in the case title instead). */

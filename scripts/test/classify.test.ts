@@ -229,19 +229,17 @@ describe("api-extractor reports", () => {
     expect(worst(compareApiReports(report(closed("a")), report(closed("a", "b")), "a"))).toBe("breaking");
   });
 
-  test("a listed input type (the allowlist's) may gain union arms; changing or losing one is breaking", () => {
-    const matcher = (...arms: string[]) => ["// @public", `export type OpMatcher = ${arms.join(" | ")};`].join("\n");
-    const miss = '{\n    sel: string;\n    outcome: "no-match";\n}';
-    const orphan = '{\n    outcome: "orphan";\n}';
-    expect(compareApiReports(report(matcher(miss)), report(matcher(miss, orphan)), "a")).toEqual([
-      { kind: "additive", where: "a OpMatcher", message: "input type widened" },
+  test("a listed input type (the allowlist's matchers) may gain union arms; changing or losing one is breaking", () => {
+    const matcher = (...arms: string[]) => ["// @public", `export type AllowlistMatcher = ${arms.join(" | ")};`].join("\n");
+    const op = "{\n    op: OpMatcher;\n}";
+    const file = "{\n    file: FileMatcher;\n}";
+    expect(compareApiReports(report(matcher(op)), report(matcher(op, file)), "a")).toEqual([
+      { kind: "additive", where: "a AllowlistMatcher", message: "input type widened" },
     ]);
-    expect(worst(compareApiReports(report(matcher(miss, orphan)), report(matcher(miss)), "a"))).toBe("breaking");
-    expect(worst(compareApiReports(report(matcher(miss)), report(matcher(miss.replace("sel: string", "sel: number"))), "a"))).toBe(
-      "breaking",
-    );
+    expect(worst(compareApiReports(report(matcher(op, file)), report(matcher(op)), "a"))).toBe("breaking");
+    expect(worst(compareApiReports(report(matcher(op)), report(matcher(op.replace("OpMatcher", "LogMatcher"))), "a"))).toBe("breaking");
     const outcome = (...arms: string[]) => ["// @public", `export type AllowableOpOutcome = ${arms.map((a) => `"${a}"`).join(" | ")};`].join("\n");
-    expect(worst(compareApiReports(report(outcome("a")), report(outcome("a", "b")), "a"))).toBe("additive");
+    expect(worst(compareApiReports(report(outcome("a")), report(outcome("a", "b")), "a"))).toBe("breaking");
   });
 });
 

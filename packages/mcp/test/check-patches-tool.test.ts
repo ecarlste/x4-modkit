@@ -150,7 +150,7 @@ describe("check_patches tool", () => {
     expect(overridden.structuredContent).toMatchObject({ status: "pass", counts: { unallowed: 0 } });
   });
 
-  test("strictIf reports an ambiguous if and a guarded add that doesn't leave one node; op entries allow them", async () => {
+  test("strictIf reports an ambiguous if and a guarded add that doesn't leave one node; if entries allow them", async () => {
     await using fixture = await fakeInstall({
       vanilla: layer({ catalogs: [{ "md/a.xml": "<r><s/><s/></r>" }] }),
       extensions: {
@@ -162,7 +162,7 @@ describe("check_patches tool", () => {
     });
     await using dir = await mkdtempDisposable(join(tmpdir(), "x4-mcp-"));
     const path = join(dir.path, "al.json");
-    const entry = (outcome: string) => ({ op: { layer: "mod", file: "md/a.xml", sel: "/r", outcome }, reason: "two by design" });
+    const entry = (problem: string) => ({ if: { layer: "mod", file: "md/a.xml", sel: "/r", problem }, reason: "two by design" });
     await writeFile(path, JSON.stringify({ entries: [entry("ambiguous-if"), entry("guarded-add")] }));
     await using mcp = await connect({ cwd: dir.path, env: { X4_PATH: fixture.path } });
 

@@ -107,41 +107,45 @@
                   "outcome"
                 ],
                 "additionalProperties": false
-              },
-              {
-                "type": "object",
-                "properties": {
-                  "layer": {
-                    "type": "string",
-                    "minLength": 1
-                  },
-                  "file": {
-                    "type": "string",
-                    "minLength": 1
-                  },
-                  "sel": {
-                    "type": "string",
-                    "minLength": 1
-                  },
-                  "outcome": {
-                    "type": "string",
-                    "enum": [
-                      "never-runs",
-                      "ambiguous-if",
-                      "guarded-add"
-                    ],
-                    "description": "A strict if problem with the op's if, across runs."
-                  }
-                },
-                "required": [
-                  "layer",
-                  "file",
-                  "sel",
-                  "outcome"
-                ],
-                "additionalProperties": false
               }
             ]
+          },
+          "if": {
+            "type": "object",
+            "properties": {
+              "layer": {
+                "type": "string",
+                "minLength": 1,
+                "description": "The content id of the layer shipping the diff."
+              },
+              "file": {
+                "type": "string",
+                "minLength": 1,
+                "description": "The diff's game path in that layer."
+              },
+              "sel": {
+                "type": "string",
+                "minLength": 1,
+                "description": "The op's sel, compared after trimming."
+              },
+              "problem": {
+                "type": "string",
+                "minLength": 1,
+                "x-open-enum": [
+                  "never-runs",
+                  "ambiguous-if",
+                  "guarded-add"
+                ],
+                "description": "The strict if problem it accepts. Judged only with strict if on."
+              }
+            },
+            "required": [
+              "layer",
+              "file",
+              "sel",
+              "problem"
+            ],
+            "additionalProperties": false
           },
           "log": {
             "type": "object",
@@ -262,6 +266,11 @@
           {
             "required": [
               "op"
+            ]
+          },
+          {
+            "required": [
+              "if"
             ]
           },
           {

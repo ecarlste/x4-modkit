@@ -608,11 +608,12 @@ function pointer(root: Schema, ref: string): unknown {
 export const OPEN_TYPES = new Set(["ModkitErrorDetailsMap", "FindingSubject"]);
 
 /**
- * Types that only describe what a caller passes in (the allowlist file's
- * matchers), so accepting more is additive (ADR 0002): a union that keeps
- * every arm may gain arms. Any other change to them is breaking.
+ * Types that only describe what a caller passes in, so accepting more is
+ * additive (ADR 0002): a union that keeps every arm may gain arms. Any other
+ * change to them is breaking. `AllowlistMatcher` is the allowlist file's
+ * matchers, which gain a kind per new check or finding subject.
  */
-export const INPUT_TYPES = new Set(["AllowlistMatcher", "OpMatcher", "AllowableOpOutcome"]);
+export const INPUT_TYPES = new Set(["AllowlistMatcher"]);
 
 type Declaration = { name: string; body: string[]; comments: string[] };
 

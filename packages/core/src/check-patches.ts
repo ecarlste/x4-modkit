@@ -2,9 +2,9 @@ import { matchesGlob } from "node:path/posix";
 import {
   defMatches,
   hasMatcher,
+  ifMatches,
   opMatches,
   type Allowlist,
-  type AllowableOpOutcome,
   type AllowlistEntry,
 } from "./allowlist.ts";
 import { checkAllowlist, resolveCheckStacks, stackRuns, type CheckStackOptions, type StackResolver } from "./check-runs.ts";
@@ -52,8 +52,6 @@ export type JudgeOutcomesOptions = {
 
 /** Outcome kinds an `op` entry can allow, when unflagged. */
 const ALLOWABLE = new Set(["no-match", "multi-match", "orphan"]);
-/** The strict `if` problems an `op` entry can allow. */
-const IF_PROBLEMS = new Set<string>(["never-runs", "ambiguous-if", "guarded-add"] satisfies AllowableOpOutcome[]);
 
 /**
  * Judges op outcomes against an allowlist, purely. Per outcome:
@@ -80,23 +78,23 @@ const IF_PROBLEMS = new Set<string>(["never-runs", "ambiguous-if", "guarded-add"
  * across all runs: `never-runs` when its outcome is `if-false` in every run
  * where it is reached (has a file below it); `ambiguous-if` in each run where
  * its `if` matched more than one node (`ifMatched`); `guarded-add` in each run
- * where a guarded add left other than one node at its path (`guardAfter`). In a layer that isn't judged:
- * `info`, `not-judged-layer`; else `allowed` by the first `op` entry for that
- * problem matching it, else `unallowed`. Without it, `op` entries for these
- * problems aren't judged.
+ * where a guarded add left other than one node at its path (`guardAfter`).
+ * In a layer that isn't judged: `info`, `not-judged-layer`; else `allowed` by
+ * the first `if` entry matching it, else `unallowed`. Without it, `if` entries
+ * aren't judged.
  *
  * Only entries active in a run (their `when` holds for its stack and
  * `labels`) allow anything there. Findings are deduplicated across runs by
- * (subject identity, verdict). An `op` or `def` entry that allowed nothing in
- * every run where it was active is stale; one active in no run is inactive.
+ * (subject identity, verdict). An `op`, `def` or (judged) `if` entry that
+ * allowed nothing in every run where it was active is stale; one active in no
+ * run is inactive.
  */
 export function judgeOutcomes(runs: PatchRun[], allowlist: Allowlist, options: JudgeOutcomesOptions = {}): CheckReport {
   const stack = runs[0]?.stack;
   const judged = new Set(options.judge ?? (stack ? [stack.top] : []));
   const labels = options.labels ?? [];
   const strictIf = options.strictIf ?? allowlist.strictIf ?? false;
-  const judgedEntry = (entry: AllowlistEntry) =>
-    hasMatcher(entry, "op") ? strictIf || !IF_PROBLEMS.has(entry.op.outcome) : hasMatcher(entry, "def");
+  const judgedEntry = (entry: AllowlistEntry) => hasMatcher(entry, "op") || hasMatcher(entry, "def") || (strictIf && hasMatcher(entry, "if"));
   const usage = new EntryUsage(allowlist.entries.flatMap((entry, index) => (judgedEntry(entry) ? [{ entry, index }] : [])));
   const findings = new FindingSet();
   const activeByRun = new Map<string, { entry: AllowlistEntry; index: number }[]>();
@@ -128,7 +126,7 @@ export function judgeOutcomes(runs: PatchRun[], allowlist: Allowlist, options: J
           : allowedBy(
               activeByRun
                 .get(runId)!
-                .find((e) => hasMatcher(e.entry, "op") && opMatches(e.entry.op, { kind: subject.problem, sel: subject.sel, at: subject.at })),
+                .find((e) => hasMatcher(e.entry, "if") && ifMatches(e.entry.if, subject)),
             );
         findings.add(ifIdentity(subject), runId, { subject, ...judgement });
       }

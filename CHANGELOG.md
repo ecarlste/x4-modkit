@@ -46,14 +46,16 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
   `"strictIf": true` in `x4-allowlist.json` (an explicit option overrides the file). It judges each op's `if` across
   every run, in a new finding subject kind `if` (`problem`, the op's `op`, `sel`, `if`, `at`, `target` and
   `opIndex`, and the runs in the finding's `runs`). Its first problem is `never-runs`: an op whose `if` is false in
-  every run where it is reached. It is `unallowed` in a judged layer, unless an `op` allowlist entry with
-  `outcome: "never-runs"` (`layer`, `file`, `sel`) allows it, and `info` with why `not-judged-layer` elsewhere. Off,
-  nothing changes: `if-false` stays `info` with why `if-false`, and `never-runs` entries aren't judged.
+  every run where it is reached. It is `unallowed` in a judged layer, unless an `if` allowlist entry allows it, and
+  `info` with why `not-judged-layer` elsewhere. Off, nothing changes: `if-false` stays `info` with why `if-false`,
+  and `if` entries aren't judged.
+- A new allowlist matcher, `if`: `{ layer, file, sel, problem }` accepts one strict `if` problem for the ops in one
+  diff file with that `sel` (compared after trimming). Exported type `IfMatcher`. The `op` matcher is unchanged.
 - Op outcomes carry the op's `if`, when it has one, so `mergedFile` and `get_merged_file` show it.
 - Strict `if` gains two more problems, judged per run: `ambiguous-if`, an op whose `if` path (or the path inside
   `not(path)`) matches more than one node, and `guarded-add`, a **guarded add** (an `add` whose `if` is `not(path)`)
-  that leaves other than exactly one node at `path`, whether it ran or was skipped. The `op` allowlist matcher accepts
-  `outcome: "ambiguous-if"` and `"guarded-add"` (`layer`, `file`, `sel`).
+  that leaves other than exactly one node at `path`, whether it ran or was skipped. An `if` allowlist entry with that
+  `problem` accepts each.
 - Op outcomes gain `ifMatched`, how many nodes the `if` path (or the path inside `not(path)`) matched, and, for a
   guarded add, `guardAfter`, how many nodes are at `path` after the op. `mergedFile` and `get_merged_file` show both.
   The merge still evaluates `if` by truthiness.
