@@ -12,7 +12,7 @@ import type { ResolveConfigOptions } from "./config.ts";
 import { isModkitError } from "./errors.ts";
 import { DEFINITIONS } from "./id-kinds.ts";
 import { languageFileLanguage, mergeDocument, skipBrokenFile } from "./merge/merged-file.ts";
-import { mergeText } from "./merge/text.ts";
+import { mergedTextWithOptions } from "./merge/text.ts";
 import type { DiffLint, OpKind, OpOutcome } from "./merge/types.ts";
 import { listSourceFiles, readSourceFile } from "./sources.ts";
 import { summarizeStack, type Stack, type StackSummary } from "./stack.ts";
@@ -121,14 +121,7 @@ export function judgeOutcomes(runs: PatchRun[], allowlist: Allowlist, options: J
   if (strictIf) {
     for (const { subject, runs: runIds } of ifSubjects(runs)) {
       for (const runId of runIds) {
-        const judgement: Pick<Finding, "verdict" | "why" | "entry"> = !judged.has(subject.at.layer)
-          ? { verdict: "info", why: "not-judged-layer" }
-          : allowedBy(
-              activeByRun
-                .get(runId)!
-                .find((e) => hasMatcher(e.entry, "if") && ifMatches(e.entry.if, subject)),
-            );
-        findings.add(ifIdentity(subject), runId, { subject, ...judgement });
+        findings.add(ifIdentity(subject), runId, { subject, ...judgeIf(subject, runId) });
       }
     }
   }
@@ -155,6 +148,11 @@ export function judgeOutcomes(runs: PatchRun[], allowlist: Allowlist, options: J
     if (!ALLOWABLE.has(outcome.kind)) return { verdict: "unallowed" };
     if (outcome.silent) return { verdict: "info", why: "silent" };
     return allowedBy(active.find((e) => hasMatcher(e.entry, "op") && opMatches(e.entry.op, outcome)));
+  }
+
+  function judgeIf(subject: IfSubject, runId: string): Pick<Finding, "verdict" | "why" | "entry"> {
+    if (!judged.has(subject.at.layer)) return { verdict: "info", why: "not-judged-layer" };
+    return allowedBy(activeByRun.get(runId)!.find((e) => hasMatcher(e.entry, "if") && ifMatches(e.entry.if, subject)));
   }
 
   function allowedBy(match: { entry: AllowlistEntry; index: number } | undefined): Pick<Finding, "verdict" | "entry"> {
@@ -276,13 +274,13 @@ export async function checkPatches(options: CheckPatchesOptions): Promise<CheckR
     const runs: PatchRun[] = [];
     let ordersTruncated = false;
     let anyPaths = false;
-    for (const [s, checked] of stacks.entries()) {
-      const { paths, languages } = await judgedFiles(checked.stack, judge);
+    for (const [index, checkStack] of stacks.entries()) {
+      const { paths, languages } = await judgedFiles(checkStack.stack, judge);
       if (paths.length === 0 && languages.length === 0) continue;
       anyPaths = true;
-      const { runs: stackRunList, truncated } = await stackRuns(install, checked, s, stacks.length, options.orders, options.resolveStack);
+      const { runs: orderRuns, truncated } = await stackRuns(install, checkStack, index, stacks.length, options.orders, options.resolveStack);
       ordersTruncated ||= truncated;
-      for (const { id, stack: run } of stackRunList) {
+      for (const { id, stack: run } of orderRuns) {
         const outcomes: OpOutcome[] = [];
         const lints: DiffLint[] = [];
         const broken: BrokenFile[] = [];
@@ -361,7 +359,7 @@ const NEUTRAL_TEXT_FILE = "t/0001.xml";
  * text is how text is overridden, so the lower copy is no outcome.
  */
 async function shadowedText(stack: Stack, language: string, judge: string[], skipBroken: (error: unknown) => void): Promise<OpOutcome[]> {
-  const text = await mergeText(stack, language, { judged: judge, skipBroken });
+  const text = await mergedTextWithOptions(stack, language, { judged: judge, skipBroken });
   const winners = new Map(text.entries.map((e) => [`${e.page},${e.t}`, e]));
   const target = `t/0001-l${text.language}.xml`;
   return text.overwritten.flatMap((loser): OpOutcome[] => {

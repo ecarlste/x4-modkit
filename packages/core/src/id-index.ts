@@ -15,7 +15,7 @@ import {
   skipBrokenFile,
   unparsedFile,
 } from "./merge/merged-file.ts";
-import { mergeText, type MergedText } from "./merge/text.ts";
+import { mergedTextWithOptions, type MergedText } from "./merge/text.ts";
 import type { Location, UnparsedFile } from "./merge/types.ts";
 import { listSourceFiles } from "./sources.ts";
 import type { BrokenFile } from "./report.ts";
@@ -490,7 +490,7 @@ async function build(
     let found = texts.get(language);
     if (!found) {
       // A broken text file is skipped alone: the rest of its language still defines ids.
-      found = mergeText(stack, language, { judged, skipBroken: skip }).then((t) => textDefinitions(text!.kind, t));
+      found = mergedTextWithOptions(stack, language, { judged, skipBroken: skip }).then((t) => textDefinitions(text!.kind, t));
       texts.set(language, found);
     }
     return found;

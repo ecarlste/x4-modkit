@@ -1,6 +1,7 @@
 import { createHash } from "node:crypto";
 import { readdir, stat } from "node:fs/promises";
 import { join } from "node:path";
+import { CONTENT_XML } from "./content-xml.ts";
 import type { Source } from "./sources.ts";
 import { VANILLA_ID, type Stack } from "./stack.ts";
 
@@ -48,7 +49,7 @@ async function contentXmls(install: string): Promise<string[]> {
   const installed = await readdir(extensions, { withFileTypes: true }).catch(() => []);
   const folders = installed.filter((e) => e.isDirectory()).map((e) => e.name);
   folders.sort((a, b) => (a < b ? -1 : a > b ? 1 : 0));
-  return await Promise.all(folders.map((folder) => line(join(extensions, folder, "content.xml"))));
+  return await Promise.all(folders.map((folder) => line(join(extensions, folder, CONTENT_XML))));
 }
 
 /**

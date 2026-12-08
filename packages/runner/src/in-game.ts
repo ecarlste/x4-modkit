@@ -145,7 +145,7 @@ function tierKind(planned: TierPlan, budget: number): RunKind {
 async function inGameRun(settings: RunnerSettings, options: InGameRunOptions, choice: TierChoice | undefined): Promise<number> {
   const { log } = options;
   const stack = await modStack(settings);
-  const modFolder = stack.layers.find((l) => l.id === stack.top)!.folder;
+  const modFolder = topLayerFolder(stack);
   const what = choice === undefined ? "manual" : `run --tier ${choice.name}${choice.only ? " --only" : ""}`;
   const lock = await takeGameLock(settings.install, { what, settings: settings.lock, env: options.env, cwd: options.cwd, log });
   const heldAt = performance.now();
@@ -368,6 +368,11 @@ async function modStack(settings: RunnerSettings): Promise<Stack> {
   } catch (error) {
     throw asCouldNotRun(error);
   }
+}
+
+/** The folder of the stack's top layer: the mod's. A resolved stack always holds its top. */
+function topLayerFolder(stack: Stack): string {
+  return stack.layers.find((l) => l.id === stack.top)!.folder;
 }
 
 /** The mod folder's commit and branch, and whether its working tree differs from the commit. */

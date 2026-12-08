@@ -140,8 +140,8 @@ export function resolveConfig(cwd: string, options: ResolveConfigOptions = {}): 
   let modCandidates: string[] = [];
   let modSearched: string[] = [];
   if (!keys.X4_MOD_PATH && root) {
-    ({ found: modCandidates, searched: modSearched } = findModContentXml(root, "shallow"));
-    if (modCandidates.length === 0) ({ found: modCandidates, searched: modSearched } = findModContentXml(root, "deep"));
+    ({ found: modCandidates, searched: modSearched } = findModNearRoot(root));
+    if (modCandidates.length === 0) ({ found: modCandidates, searched: modSearched } = findModDeep(root));
     const [only] = modCandidates;
     if (only && modCandidates.length === 1) {
       keys.X4_MOD_PATH = { value: dirname(only), source: { kind: "content-xml", path: only } };
@@ -241,16 +241,20 @@ function visitFolders(root: string, depth: number, skip: (name: string) => boole
 /** Dot-folders and `node_modules`, which the deeper searches skip. */
 const skipHiddenAndPackages = (name: string) => name.startsWith(".") || name === "node_modules";
 
+/** The mod search near the root: the repo root and each folder directly under it but `.git`. */
+const findModNearRoot = (root: string) => findModContentXml(root, 1, (name) => name === ".git");
+
+/** The deeper mod search: down to four folders, skipping dot-folders and `node_modules`. */
+const findModDeep = (root: string) => findModContentXml(root, SEARCH_DEPTH, skipHiddenAndPackages);
+
 /**
- * The `content.xml` of each folder that isn't a test extension, in search
- * order, and every folder looked in. `shallow`: the repo root and each folder
- * directly under it but `.git`, as before the deeper search existed. `deep`:
- * down to four folders, skipping dot-folders and `node_modules`.
+ * The `content.xml` of each folder that isn't a test extension, down to
+ * `depth` folders, skipping folders `skip` names, in search order, and every
+ * folder looked in.
  */
-function findModContentXml(root: string, pass: "shallow" | "deep"): { found: string[]; searched: string[] } {
+function findModContentXml(root: string, depth: number, skip: (name: string) => boolean): { found: string[]; searched: string[] } {
   const found: string[] = [];
   const searched: string[] = [];
-  const [depth, skip] = pass === "shallow" ? [1, (name: string) => name === ".git"] : [SEARCH_DEPTH, skipHiddenAndPackages];
   visitFolders(root, depth, skip, (folder) => {
     searched.push(folder);
     const path = join(folder, CONTENT_XML);
