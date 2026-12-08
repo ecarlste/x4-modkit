@@ -64,6 +64,8 @@ export type OpOutcome = {
   /** The diff op; `"append"` for a rule-3 `shadowed` outcome, `"file"` for an `unread` one. */
   op: OpKind | "append" | "file";
   sel: string;
+  /** The op's `if`, when it has one. */
+  if?: string;
   /** The op's `silent` (`1`/`true`). */
   silent: boolean;
   /** How many nodes `sel` matched, when it was evaluated to a node-set. */

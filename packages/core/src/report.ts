@@ -5,7 +5,7 @@ import type { LogCheckReport } from "./check-log.ts";
 import type { FileRead, KnownLogMessage, LogHeader, LogLine } from "./log.ts";
 import { ID_KINDS, type IdKindName } from "./id-kinds.ts";
 import type { Reference } from "./id-index.ts";
-import type { DiffLint, Location, OpOutcome, OpOutcomeKind } from "./merge/types.ts";
+import type { DiffLint, Location, OpKind, OpOutcome, OpOutcomeKind } from "./merge/types.ts";
 import type { StackSummary } from "./stack.ts";
 
 /** Which check made a report. An open enum. */
@@ -50,6 +50,12 @@ export type BrokenFile = Omit<Extract<FindingSubject, { kind: "file" }>, "kind">
 /** What a game test reported: `PASS`, `FAIL` or `SKIP`. An open enum: a result the harness logs in another word counts as `FAIL`. */
 export type TestResult = "PASS" | "FAIL" | "SKIP" | (string & {});
 
+/**
+ * What strict `if` finds wrong with an op's `if`, judged across every run. An open enum.
+ * - `never-runs`: the `if` is false in every run where the op is reached, so the op never runs.
+ */
+export type IfProblem = "never-runs" | (string & {});
+
 /** An allowlist entry, by its index in the file. */
 export type EntryRef = { index: number; reason: string; issue?: string };
 
@@ -70,6 +76,9 @@ export type EntryRef = { index: number; reason: string; issue?: string };
  * - `file`: a `problem` with a judged layer's shipped file at `at` (its
  *   layer, source and game path; `line` where known), with the byte `offset`
  *   or a `detail` where known. A check skips such a file and judges the rest.
+ * - `if`: with strict `if`, a `problem` with a diff op's `if` across runs:
+ *   the op (`op`, `sel`, `if`, where it is and its index) and, in the
+ *   finding's `runs`, the runs where it happened.
  */
 export type FindingSubject =
   | { kind: "op"; outcome: OpOutcome }
@@ -78,7 +87,8 @@ export type FindingSubject =
   | { kind: "reference"; reference: Reference; idKind: IdKindName; languages?: string[] }
   | { kind: "test"; id: string; result?: TestResult; detail: string; line?: number }
   | { kind: "run"; problem?: RunProblem; detail: string; line?: number }
-  | { kind: "file"; problem: FileProblem; at: Location; offset?: number; detail?: string };
+  | { kind: "file"; problem: FileProblem; at: Location; offset?: number; detail?: string }
+  | { kind: "if"; problem: IfProblem; op: OpKind; sel: string; if: string; at: Location; target: string; opIndex: number };
 
 export type Finding = {
   verdict: Verdict;
@@ -357,6 +367,10 @@ function describeSubject(subject: FindingSubject): string {
   if (subject.kind === "run") {
     const line = subject.line === undefined ? "" : ` (line ${subject.line})`;
     return `run: ${subject.problem === undefined ? "" : `${subject.problem}: `}${subject.detail}${line}`;
+  }
+  if (subject.kind === "if") {
+    const where = `${subject.at.layer} ${subject.at.gamePath}${subject.at.line === undefined ? "" : `:${subject.at.line}`} (${subject.at.source})`;
+    return `if ${subject.problem}: ${where} op ${subject.opIndex} <${subject.op} sel="${subject.sel}" if="${subject.if}">`;
   }
   return JSON.stringify(subject);
 }

@@ -438,6 +438,136 @@ describe("checkPatches", () => {
   });
 });
 
+describe("checkPatches with strict if", () => {
+  /**
+   * Peers hh and swi, in either order. hh's guarded add of /r/s runs when hh
+   * loads first and is skipped when swi (which adds /r/s) does; hh's remove
+   * guarded by /r/never is skipped in both. swi has such an op too.
+   */
+  async function guards() {
+    return await fakeInstall({
+      vanilla: layer({ catalogs: [{ "md/a.xml": "<r><a/></r>" }] }),
+      extensions: {
+        hh: layer({
+          content: contentXml({ id: "hh" }),
+          loose: {
+            "md/a.xml": diff(
+              { op: "add", sel: "/r", if: "not(/r/s)", content: "<s/>" },
+              { op: "remove", sel: "/r/a", if: "/r/never" },
+            ),
+          },
+        }),
+        swi: layer({
+          content: contentXml({ id: "swi" }),
+          loose: { "md/a.xml": diff({ op: "add", sel: "/r", content: "<s/>" }, { op: "remove", sel: "/r/a", if: "/r/never" }) },
+        }),
+      },
+    });
+  }
+  const ifFindings = (report: CheckReport) =>
+    report.findings.flatMap((f) => (f.subject.kind === "if" ? [{ ...f.subject, verdict: f.verdict, why: f.why, runs: f.runs }] : []));
+
+  test("an op whose if is false in every load order never runs; a guard true in one order is no finding", async () => {
+    await using fixture = await guards();
+
+    const report = await checkPatches({
+      cwd: fixture.path,
+      env: { X4_PATH: fixture.path },
+      stack: { top: "hh", extraLayers: ["swi"] },
+      orders: "all",
+      strictIf: true,
+    });
+
+    expect(report.status).toBe("fail");
+    expect(ifFindings(report)).toEqual([
+      {
+        kind: "if",
+        problem: "never-runs",
+        op: "remove",
+        sel: "/r/a",
+        if: "/r/never",
+        at: { layer: "hh", source: "loose", gamePath: "md/a.xml", line: 4 },
+        target: "md/a.xml",
+        opIndex: 1,
+        verdict: "unallowed",
+        why: undefined,
+        runs: ["default", "order-2"],
+      },
+      expect.objectContaining({ problem: "never-runs", at: expect.objectContaining({ layer: "swi" }), verdict: "info", why: "not-judged-layer" }),
+    ]);
+    expect(report.counts.unallowed).toBe(1);
+    validate(report);
+  });
+
+  test("off by default: if-false stays info with why if-false, and nothing judges the if", async () => {
+    await using fixture = await guards();
+
+    const report = await checkPatches({
+      cwd: fixture.path,
+      env: { X4_PATH: fixture.path },
+      stack: { top: "hh", extraLayers: ["swi"] },
+      orders: "all",
+    });
+
+    expect(report.status).toBe("pass");
+    expect(ifFindings(report)).toEqual([]);
+    expect(kinds(report).filter(([layer]) => layer === "hh")).toEqual([
+      ["hh", "if-false", "info", "if-false"],
+      ["hh", "if-false", "info", "if-false"],
+    ]);
+  });
+
+  test("strictIf in x4-allowlist.json turns it on; an explicit strictIf overrides the file", async () => {
+    await using fixture = await guards();
+    await using repo = await mkdtempDisposable(join(tmpdir(), "x4-repo-"));
+    await mkdir(join(repo.path, ".git"));
+    await writeFile(join(repo.path, ALLOWLIST_FILE), JSON.stringify({ strictIf: true, entries: [] }));
+    const options = { cwd: repo.path, env: { X4_PATH: fixture.path }, stack: { top: "hh", extraLayers: ["swi"] } };
+
+    const fromFile = await checkPatches(options);
+    const overridden = await checkPatches({ ...options, strictIf: false });
+
+    expect(fromFile.status).toBe("fail");
+    expect(ifFindings(fromFile).map((f) => [f.at.layer, f.problem, f.verdict])).toEqual([
+      ["hh", "never-runs", "unallowed"],
+      ["swi", "never-runs", "info"],
+    ]);
+    expect(overridden.status).toBe("pass");
+    expect(ifFindings(overridden)).toEqual([]);
+  });
+
+  test("an op entry with outcome never-runs allows it; one for an op that runs in some order is stale", async () => {
+    await using fixture = await guards();
+    const allowlist = {
+      entries: [
+        { op: { layer: "hh", file: "md/a.xml", sel: "/r/a", outcome: "never-runs" as const }, reason: "kept for 9.00" },
+        { op: { layer: "hh", file: "md/a.xml", sel: "/r", outcome: "never-runs" as const }, reason: "wrong" },
+      ],
+    };
+    const options = { cwd: fixture.path, env: { X4_PATH: fixture.path }, stack: { top: "hh", extraLayers: ["swi"] }, orders: "all" as const, allowlist };
+
+    const strict = await checkPatches({ ...options, strictIf: true });
+    const lax = await checkPatches(options);
+
+    expect(ifFindings(strict).filter((f) => f.at.layer === "hh")).toEqual([
+      expect.objectContaining({ sel: "/r/a", verdict: "allowed", runs: ["default", "order-2"] }),
+    ]);
+    expect(strict.findings.find((f) => f.subject.kind === "if" && f.verdict === "allowed")?.entry).toEqual({ index: 0, reason: "kept for 9.00" });
+    expect(strict.entries.stale).toEqual([{ index: 1, reason: "wrong" }]);
+    expect(lax.status).toBe("pass");
+    expect(lax.entries).toEqual({ stale: [], unused: [], inactive: [] });
+    validate(strict);
+  });
+
+  test("formatReport names the if problem, the op and its if", async () => {
+    await using fixture = await guards();
+
+    const report = await checkPatches({ cwd: fixture.path, env: { X4_PATH: fixture.path }, stack: { top: "hh", extraLayers: ["swi"] }, strictIf: true });
+
+    expect(formatReport(report)).toContain('unallowed if never-runs: hh md/a.xml:4 (loose) op 1 <remove sel="/r/a" if="/r/never">');
+  });
+});
+
 describe("formatReport", () => {
   test("renders the status, counts and each finding as text", async () => {
     await using fixture = await install({ "md/a.xml": diff({ op: "remove", sel: "/r/nope" }) });
@@ -487,7 +617,7 @@ describe("CHECK_REPORT_SCHEMA", () => {
     const text = JSON.stringify(CHECK_REPORT_SCHEMA);
     expect(text).toContain('"x-open-enum":["applied","if-false","no-match"');
     expect(text).toContain('"x-open-enum":["not-judged-layer","if-false","silent","identical","lint","run-info","test-info"]');
-    expect(text).toContain('"x-open-enum":["op","lint","log","reference","test","run","file"]');
+    expect(text).toContain('"x-open-enum":["op","lint","log","reference","test","run","file","if"]');
     expect(text).toContain('"x-open-enum":["relative-if","xsd-unknown-element"');
   });
 });
