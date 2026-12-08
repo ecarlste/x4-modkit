@@ -8,6 +8,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Added
 
+- `checkLog`, `judgeLog` and the `read_log` tool take `judge`, the layer ids whose log lines are judged. A line
+  owned by a layer outside it is `info` with why `not-judged-layer`, so SWI, DLC or base-game errors no longer fail
+  your check; a line no layer owns is still judged, and a `log` allowlist entry can accept it. Without `judge`,
+  every line is judged, as before. `x4-mod-runner manual` and `run` judge only the mod and its test extension.
 - Strict `if`, opt-in: `strictIf` on `checkPatches`, `judgeOutcomes` and the `check_patches` tool, or a top-level
   `"strictIf": true` in `x4-allowlist.json` (an explicit option overrides the file). It judges each op's `if` across
   every run, in a new finding subject kind `if` (`problem`, the op's `op`, `sel`, `if`, `at`, `target` and

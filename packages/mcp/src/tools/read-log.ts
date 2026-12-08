@@ -29,7 +29,8 @@ export function registerReadLogTool(server: McpServer, context: ToolContext): vo
         "Reads one launch's X4 debug log (path, else X4_LOG; never guessed) and runs the log check: every line " +
         "at a judged level (default error; warnings come on the ERROR channel but are level warning) is " +
         "unallowed unless a log entry in the repo's x4-allowlist.json matches it. Each judged line is tagged " +
-        "with the layer it names (folder, content id, MD script or aiscript name from the stack). Returns the " +
+        "with the layer it names (folder, content id, MD script or aiscript name from the stack); with judge, a " +
+        "line another layer owns is info (not-judged-layer) and a line no layer owns is still judged. Returns the " +
         "check report with the log header (start time, game version) and, with trace, the file-read trace; " +
         "findings are paged.",
       inputSchema: z.object({
@@ -38,6 +39,13 @@ export function registerReadLogTool(server: McpServer, context: ToolContext): vo
         path: z.string().optional().describe("The debug log. Default X4_LOG."),
         scope: scopeInput,
         levels: z.array(z.string()).optional().describe('The levels judged: "error", "warning", "info". Default ["error"].'),
+        judge: z
+          .array(z.string())
+          .optional()
+          .describe(
+            "The layer ids whose lines are judged. Default every line. A line owned by another layer is info with why " +
+              "not-judged-layer; a line no layer owns is still judged.",
+          ),
         trace: z
           .boolean()
           .optional()
@@ -54,6 +62,7 @@ export function registerReadLogTool(server: McpServer, context: ToolContext): vo
           scope: args.scope,
           labels: args.labels,
           levels: args.levels,
+          judge: args.judge,
           trace: args.trace,
         });
         const { page, text } = pageReport(report, args.limit, args.cursor);
