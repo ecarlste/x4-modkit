@@ -10,6 +10,7 @@ import {
   requireConfigKey,
   resolveStack,
   summarizeStack,
+  type CheckStackOptions,
   type LogCheckReport,
   type PathHost,
   type Stack,
@@ -168,7 +169,7 @@ async function inGameRun(settings: RunnerSettings, options: InGameRunOptions, ch
       const profile = profileFolder(settings.profileRoot!, settings.profileId);
       const sources: DeploySource[] = [{ id: stack.top, folder: modFolder }];
       if (checked.testExtension) sources.push(testExtensionSource(checked.testExtension.folder, stack.top));
-      const judge = sources.map((s) => s.id);
+      const judged = [...sources];
       sources.push(...kind.extraSources);
       prepareTestProfile(profile, stack, sources.slice(1).map((s) => s.id));
       const repo = repoState(modFolder);
@@ -190,7 +191,7 @@ async function inGameRun(settings: RunnerSettings, options: InGameRunOptions, ch
           timings: times,
           ...(watch && { watch }),
         });
-        run = { ...launched, kind, judge, record: startRunRecord(settings.runArchive, stack.top, launched.runId, join(profile, DEBUG_LOG)) };
+        run = { ...launched, kind, judged, record: startRunRecord(settings.runArchive, stack.top, launched.runId, join(profile, DEBUG_LOG)) };
         if (repo) run.repo = repo;
         if (leftover) run.leftoverDeploy = leftover;
       } finally {
@@ -254,7 +255,7 @@ function ofTier({ plan, tier, selection }: Pick<TierPlan, "plan" | "tier" | "sel
 type Run = Launched & {
   kind: RunKind;
   /** The layers whose log lines the log check judges: the mod and its test extension. */
-  judge: string[];
+  judged: DeploySource[];
   record: { folder: string; runId: string };
   repo?: RepoState;
   leftoverDeploy?: CleanupReport;
@@ -264,8 +265,7 @@ type Run = Launched & {
 async function finishRecord(settings: RunnerSettings, stack: Stack, run: Run, hold: number, options: InGameRunOptions): Promise<number> {
   const { record, kind } = run;
   const source: LogSource = { cwd: options.cwd, env: options.env, pathHost: settings.host, path: join(record.folder, RUN_LOG_FILE) };
-  // The mod's own stack, as before the checks' default stacked the test extension: the harness it depends on is gone.
-  const logReport = await checkLog({ ...source, stack: { top: stack.layers.find((l) => l.id === stack.top)!.folder }, judge: run.judge });
+  const logReport = await checkLog({ ...source, stack: logStack(run.judged), judge: run.judged.map((s) => s.id) });
   const gameTests = await kind.checkGameTests(source);
   const summary: RunSummary = {
     schemaVersion: RUN_SUMMARY_VERSION,
@@ -342,6 +342,16 @@ function testExtensionSource(folder: string, modId: string): DeploySource {
   if (id === modId) throw new CouldNotRun(`The test extension ${folder} has the mod's own content id, ${id}: give it its own`);
   if (id === HARNESS_ID) throw new CouldNotRun(`The test extension ${folder} has the harness's content id, ${id}: give it its own`);
   return { id, folder, disable: true };
+}
+
+/**
+ * The stack the log check names lines' owners from: the test extension, if
+ * any, stacked on the mod from their own folders, so that both own their
+ * lines. The harness the test extension depends on is left out: the run
+ * deployed it and cleaned it up.
+ */
+function logStack([mod, testExtension]: DeploySource[]): CheckStackOptions {
+  return testExtension ? { top: testExtension.folder, extraLayers: [mod!.folder], disabled: [HARNESS_ID] } : { top: mod!.folder };
 }
 
 /** Undoes a dead run's deploy and says what it did. Hold the game lock, with no X4 running. */

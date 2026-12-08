@@ -247,7 +247,7 @@ describe("run --tier", () => {
     });
   });
 
-  test("the test extension's and unowned error lines are still judged", async () => {
+  test("the test extension's and unowned error lines are still judged, each with its owner", async () => {
     await using s = await runSetup();
     const game = await s.script({}, [
       ...fastRun("PASS: ok", "PASS: ok"),
@@ -258,10 +258,12 @@ describe("run --tier", () => {
     const result = runner(["run", "--tier", "fast"], { cwd: s.cwd.path, env: { ...s.env, X4_FAKE_GAME_SCRIPT: game.path } });
 
     expect(result.code).toBe(1);
-    expect(readSummary(join(s.archive, "mymod", "20261205-140322")).checks.log).toMatchObject({
-      status: "fail",
-      counts: { unallowed: 2 },
-    });
+    const log = readSummary(join(s.archive, "mymod", "20261205-140322")).checks.log;
+    expect(log).toMatchObject({ status: "fail", counts: { unallowed: 2 } });
+    expect(log.findings.map((f: any) => [f.verdict, f.subject.line.layer])).toEqual([
+      ["unallowed", "mymod_tests"],
+      ["unallowed", undefined],
+    ]);
   });
 
   test("a game that hangs past the kill limit is killed, ends timeout and exits 1", async () => {
