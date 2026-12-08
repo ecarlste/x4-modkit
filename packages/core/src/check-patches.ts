@@ -11,7 +11,7 @@ import { checkAllowlist, resolveCheckStacks, stackRuns, type CheckStackOptions, 
 import type { ResolveConfigOptions } from "./config.ts";
 import { isModkitError } from "./errors.ts";
 import { DEFINITIONS } from "./id-kinds.ts";
-import { brokenFile, languageFileLanguage, mergeDocument } from "./merge/merged-file.ts";
+import { languageFileLanguage, mergeDocument, skipBrokenFile } from "./merge/merged-file.ts";
 import { mergeText } from "./merge/text.ts";
 import type { DiffLint, OpKind, OpOutcome } from "./merge/types.ts";
 import { listSourceFiles, readSourceFile } from "./sources.ts";
@@ -287,11 +287,9 @@ export async function checkPatches(options: CheckPatchesOptions): Promise<CheckR
         const lints: DiffLint[] = [];
         const broken: BrokenFile[] = [];
         // A broken file can't be merged: the path is skipped, and reported when the file is a judged layer's.
-        const skip = (error: unknown) => {
-          const file = brokenFile(error);
-          if (!file) throw error;
+        const skip = skipBrokenFile((file) => {
           if (judge.includes(file.at.layer)) broken.push(file);
-        };
+        });
         for (const path of paths) {
           try {
             const merged = await mergeDocument(run, path, { judged: judge });

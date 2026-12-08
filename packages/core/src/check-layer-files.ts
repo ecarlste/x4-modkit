@@ -4,7 +4,7 @@ import { fileMatches, hasMatcher, type Allowlist, type AllowlistEntry } from "./
 import { isNotFound } from "./catalog.ts";
 import { checkAllowlist, resolveCheckStacks, stackRuns, type CheckRunsOptions, type CheckStackOptions, type StackResolver } from "./check-runs.ts";
 import { isModkitError } from "./errors.ts";
-import { brokenFile } from "./merge/merged-file.ts";
+import { skipBrokenFile } from "./merge/merged-file.ts";
 import { baseXsdSet } from "./schema.ts";
 import {
   addBrokenFiles,
@@ -275,14 +275,15 @@ type LayerFinding = { broken: BrokenFile } | { file: FileFinding };
 /** Every finding in one layer's shipped `.xml` files: its `content.xml` first, then each source's files, lowest source first. */
 async function layerFindings(layer: Layer, context: RuleContext): Promise<LayerFinding[]> {
   const found: LayerFinding[] = [];
+  const skip = skipBrokenFile((broken) => {
+    found.push({ broken });
+  });
   const check = (bytes: Uint8Array, at: FileProvenance) => {
     let doc: XDocument;
     try {
       doc = parseXml(bytes, at, { fatal: true });
     } catch (error) {
-      const broken = brokenFile(error);
-      if (!broken) throw error;
-      found.push({ broken });
+      skip(error);
       return;
     }
     for (const rule of RULES) for (const file of rule({ layer, at, doc }, context)) found.push({ file });

@@ -10,9 +10,9 @@ import {
 } from "./id-kinds.ts";
 import { gamePathOf } from "./merge/list-files.ts";
 import {
-  brokenFile,
   languageFileLanguage,
   mergeDocument,
+  skipBrokenFile,
   unparsedFile,
 } from "./merge/merged-file.ts";
 import { mergeText, type MergedText } from "./merge/text.ts";
@@ -459,15 +459,13 @@ async function build(
   // elsewhere in the stack must not stop the whole index.
   const unparsed: UnparsedFile[] = [];
   const broken: BrokenFile[] = [];
-  const skip = (error: unknown) => {
-    const file = brokenFile(error);
-    if (!file) throw error;
+  const skip = skipBrokenFile((file, error) => {
     const { at } = file;
     if (broken.some((b) => b.at.layer === at.layer && b.at.source === at.source && b.at.gamePath === at.gamePath)) return;
     broken.push(file);
     const notWellFormed = unparsedFile(error);
     if (notWellFormed) unparsed.push(notWellFormed);
-  };
+  });
   const merge = async (gamePath: string) => {
     try {
       return (await mergeDocument(stack, gamePath, { judged })).doc;

@@ -166,6 +166,19 @@ export function brokenFile(error: unknown): BrokenFile | undefined {
   return { problem: "not-well-formed", at: { layer, source, gamePath, line }, ...(reason === undefined ? {} : { detail: reason }) };
 }
 
+/**
+ * An error handler for a whole-stack operation: passes the broken file an
+ * error names to `onBroken` (with the error), and rethrows any other error.
+ * Internal.
+ */
+export function skipBrokenFile(onBroken: (file: BrokenFile, error: unknown) => void): (error: unknown) => void {
+  return (error) => {
+    const file = brokenFile(error);
+    if (!file) throw error;
+    onBroken(file, error);
+  };
+}
+
 const NEUTRAL_TEXT_FILE = "t/0001.xml";
 
 /** The language of a language file (`t/0001-l044.xml` → `"044"`), or `undefined` for any other game path. */
