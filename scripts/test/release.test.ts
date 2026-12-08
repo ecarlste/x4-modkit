@@ -27,7 +27,7 @@ async function fakeRepo(dir: string, changelog: string) {
   setVersions(dir, "1.0.0");
   await writeFile(join(dir, "CHANGELOG.md"), changelog);
   git(dir, "init", "-q", "-b", "main");
-  for (const [k, v] of [["user.name", "t"], ["user.email", "t@example.com"], ["commit.gpgsign", "false"], ["tag.gpgsign", "false"]]) {
+  for (const [k, v] of [["user.name", "t"], ["user.email", "t@example.com"], ["commit.gpgsign", "false"], ["tag.gpgsign", "false"], ["core.autocrlf", "false"]]) {
     git(dir, "config", k!, v!);
   }
   git(dir, "add", ".");
