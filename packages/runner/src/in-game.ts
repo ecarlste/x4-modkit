@@ -168,6 +168,7 @@ async function inGameRun(settings: RunnerSettings, options: InGameRunOptions, ch
       const profile = profileFolder(settings.profileRoot!, settings.profileId);
       const sources: DeploySource[] = [{ id: stack.top, folder: modFolder }];
       if (checked.testExtension) sources.push(testExtensionSource(checked.testExtension.folder, stack.top));
+      const judge = sources.map((s) => s.id);
       sources.push(...kind.extraSources);
       prepareTestProfile(profile, stack, sources.slice(1).map((s) => s.id));
       const repo = repoState(modFolder);
@@ -189,7 +190,7 @@ async function inGameRun(settings: RunnerSettings, options: InGameRunOptions, ch
           timings: times,
           ...(watch && { watch }),
         });
-        run = { ...launched, kind, record: startRunRecord(settings.runArchive, stack.top, launched.runId, join(profile, DEBUG_LOG)) };
+        run = { ...launched, kind, judge, record: startRunRecord(settings.runArchive, stack.top, launched.runId, join(profile, DEBUG_LOG)) };
         if (repo) run.repo = repo;
         if (leftover) run.leftoverDeploy = leftover;
       } finally {
@@ -252,6 +253,8 @@ function ofTier({ plan, tier, selection }: Pick<TierPlan, "plan" | "tier" | "sel
 /** A launch that ended, what kind of run it was, and the record it started. */
 type Run = Launched & {
   kind: RunKind;
+  /** The layers whose log lines the log check judges: the mod and its test extension. */
+  judge: string[];
   record: { folder: string; runId: string };
   repo?: RepoState;
   leftoverDeploy?: CleanupReport;
@@ -262,7 +265,7 @@ async function finishRecord(settings: RunnerSettings, stack: Stack, run: Run, ho
   const { record, kind } = run;
   const source: LogSource = { cwd: options.cwd, env: options.env, pathHost: settings.host, path: join(record.folder, RUN_LOG_FILE) };
   // The mod's own stack, as before the checks' default stacked the test extension: the harness it depends on is gone.
-  const logReport = await checkLog({ ...source, stack: { top: stack.layers.find((l) => l.id === stack.top)!.folder } });
+  const logReport = await checkLog({ ...source, stack: { top: stack.layers.find((l) => l.id === stack.top)!.folder }, judge: run.judge });
   const gameTests = await kind.checkGameTests(source);
   const summary: RunSummary = {
     schemaVersion: RUN_SUMMARY_VERSION,

@@ -508,7 +508,7 @@
     {
       "name": "read_log",
       "title": "Read log",
-      "description": "Reads one launch's X4 debug log (path, else X4_LOG; never guessed) and runs the log check: every line at a judged level (default error; warnings come on the ERROR channel but are level warning) is unallowed unless a log entry in the repo's x4-allowlist.json matches it. Each judged line is tagged with the layer it names (folder, content id, MD script or aiscript name from the stack). Returns the check report with the log header (start time, game version) and, with trace, the file-read trace; findings are paged.",
+      "description": "Reads one launch's X4 debug log (path, else X4_LOG; never guessed) and runs the log check: every line at a judged level (default error; warnings come on the ERROR channel but are level warning) is unallowed unless a log entry in the repo's x4-allowlist.json matches it. Each judged line is tagged with the layer it names (folder, content id, MD script or aiscript name from the stack); with judge, a line another layer owns is info (not-judged-layer) and a line no layer owns is still judged. Returns the check report with the log header (start time, game version) and, with trace, the file-read trace; findings are paged.",
       "annotations": {
         "readOnlyHint": true,
         "openWorldHint": false
@@ -616,6 +616,13 @@
           },
           "levels": {
             "description": "The levels judged: \"error\", \"warning\", \"info\". Default [\"error\"].",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "judge": {
+            "description": "The layer ids whose lines are judged. Default every line. A line owned by another layer is info with why not-judged-layer; a line no layer owns is still judged.",
             "type": "array",
             "items": {
               "type": "string"

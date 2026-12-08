@@ -81,6 +81,25 @@ describe("checkLog", () => {
     expect(report.stack?.top).toBe("x4mk");
   });
 
+  test("judge keeps other layers' lines as info and still judges unowned ones", async () => {
+    await using fixture = await install();
+    const path = await logIn(fixture.path, [
+      "[=ERROR=] 0.00 Error in MD cue md.X4MK_L.Start[0x1]: boom",
+      "[=ERROR=] 0.00 Error in MD cue md.SWI_Main.Start[0x1]: boom",
+      "[=ERROR=] 0.00 Error in AI script move.race on entity 0x1: x",
+      "[=ERROR=] 0.00 CheckGzipHeader() failed",
+    ]);
+
+    const report = await checkLog({ cwd: fixture.path, env: { X4_PATH: fixture.path }, path, stack: { top: "x4mk" }, judge: ["x4mk"] });
+
+    expect(report.findings.map((f) => [f.verdict, f.why ?? null])).toEqual([
+      ["unallowed", null],
+      ["info", "not-judged-layer"],
+      ["info", "not-judged-layer"],
+      ["unallowed", null],
+    ]);
+  });
+
   test("path, scope, levels and trace", async () => {
     await using fixture = await install();
     const path = await logIn(fixture.path, [

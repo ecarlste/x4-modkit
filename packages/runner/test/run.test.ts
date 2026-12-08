@@ -233,6 +233,37 @@ describe("run --tier", () => {
     expect(readSummary(join(s.archive, "mymod", "20261205-140322")).checks).toMatchObject({ log: { status: "fail" }, gameTests: { status: "pass" } });
   });
 
+  test("the log check judges only the mod and its test extension: another layer's error is info and passes", async () => {
+    await using s = await runSetup();
+    const dlcError = "[=ERROR=] 50.00 No matching node for path '/a' in patch file 'extensions\\ego_dlc_split\\md\\x.xml'. Skipping node.";
+    const game = await s.script({}, [...fastRun("PASS: ok", "PASS: ok"), dlcError]);
+
+    const result = runner(["run", "--tier", "fast"], { cwd: s.cwd.path, env: { ...s.env, X4_FAKE_GAME_SCRIPT: game.path } });
+
+    expect(result.code).toBe(0);
+    expect(readSummary(join(s.archive, "mymod", "20261205-140322")).checks.log).toMatchObject({
+      status: "pass",
+      findings: [{ verdict: "info", why: "not-judged-layer", subject: { kind: "log", line: { layer: "ego_dlc_split" } } }],
+    });
+  });
+
+  test("the test extension's and unowned error lines are still judged", async () => {
+    await using s = await runSetup();
+    const game = await s.script({}, [
+      ...fastRun("PASS: ok", "PASS: ok"),
+      "[=ERROR=] 50.00 Error in MD cue md.MyMod_Tests.Board: boom",
+      "[=ERROR=] 50.00 CheckGzipHeader() failed",
+    ]);
+
+    const result = runner(["run", "--tier", "fast"], { cwd: s.cwd.path, env: { ...s.env, X4_FAKE_GAME_SCRIPT: game.path } });
+
+    expect(result.code).toBe(1);
+    expect(readSummary(join(s.archive, "mymod", "20261205-140322")).checks.log).toMatchObject({
+      status: "fail",
+      counts: { unallowed: 2 },
+    });
+  });
+
   test("a game that hangs past the kill limit is killed, ends timeout and exits 1", async () => {
     await using s = await runSetup();
     const game = await s.script({ steps: [{ log: LOG_HEADER }, { log: harness(40, "run start: 2 tests") }, { log: harness(41, "test board filled: start") }, { hang: true }] });
