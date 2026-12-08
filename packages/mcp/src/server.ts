@@ -2,6 +2,7 @@ import { readFileSync } from "node:fs";
 import { McpServer } from "@modelcontextprotocol/server";
 import { currentPathHost, toNativePath, type ResolveConfigOptions } from "x4-modkit";
 import { StackCache, type CacheLimits } from "./cache.ts";
+import { registerCheckLayerFilesTool } from "./tools/check-layer-files.ts";
 import { registerCheckPatchesTool } from "./tools/check-patches.ts";
 import { registerCheckReferencesTool } from "./tools/check-references.ts";
 import { registerConfigTool } from "./tools/config.ts";
@@ -23,7 +24,7 @@ export const SERVER_INFO = { name: pkg.name, version: pkg.version } as const;
 /** Sent to clients on initialize: when to reach for these tools, and in what order. */
 const SERVER_INSTRUCTIONS = [
   "Use these tools for X4: Foundations game data instead of grepping game files or searching the web: they read the install's catalogs and merge each layer's diff ops as the game does.",
-  "Order: `config` (diagnose setup) → `stack` (the layer stack) → lookups (`get_merged_file`, `find_id`, `schema`, `list_files`) → checks (`check_patches`, `check_references`, `read_log`).",
+  "Order: `config` (diagnose setup) → `stack` (the layer stack) → lookups (`get_merged_file`, `find_id`, `schema`, `list_files`) → checks (`check_patches`, `check_references`, `check_layer_files`, `read_log`).",
 ].join("\n");
 
 export type CreateServerOptions = {
@@ -71,6 +72,7 @@ export function createServer(options: CreateServerOptions): McpServer {
   registerCheckPatchesTool(server, context);
   registerReadLogTool(server, context);
   registerCheckReferencesTool(server, context);
+  registerCheckLayerFilesTool(server, context);
   registerFindIdTool(server, context);
   return server;
 }

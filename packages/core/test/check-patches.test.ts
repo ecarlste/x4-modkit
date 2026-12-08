@@ -482,7 +482,7 @@ describe("CHECK_REPORT_SCHEMA", () => {
   test("marks the open enums x-open-enum and leaves verdict and status closed", () => {
     const props = (CHECK_REPORT_SCHEMA as { properties: Record<string, Record<string, unknown>> }).properties;
 
-    expect(props.check!["x-open-enum"]).toEqual(["patches", "log", "references", "game-tests"]);
+    expect(props.check!["x-open-enum"]).toEqual(["patches", "log", "references", "game-tests", "layer-files"]);
     expect(props.status!.enum).toEqual(["pass", "fail", "not-checked"]);
     const text = JSON.stringify(CHECK_REPORT_SCHEMA);
     expect(text).toContain('"x-open-enum":["applied","if-false","no-match"');

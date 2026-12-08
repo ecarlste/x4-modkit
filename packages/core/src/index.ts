@@ -15,6 +15,7 @@ export { currentPathHost, detectPathHost, toNativePath, type PathHost, type Path
 export { toGamePath } from "./game-path.ts";
 export { closeCatalogs, listSourceFiles, readSourceFile, type Source } from "./sources.ts";
 export { stackFingerprint } from "./fingerprint.ts";
+export { parseContentXml, type ContentInfo } from "./content-xml.ts";
 export {
   allowedOrders,
   resolveStack,
@@ -86,6 +87,7 @@ export {
   type AllowlistEnvelope,
   type AllowlistMatcher,
   type DefMatcher,
+  type FileMatcher,
   type LogMatcher,
   type AllowlistWhen,
   type OpMatcher,
@@ -119,6 +121,7 @@ export {
   type PatchRun,
 } from "./check-patches.ts";
 export type { CheckStackOptions, StackResolver } from "./check-runs.ts";
+export { checkLayerFiles, type CheckLayerFilesOptions } from "./check-layer-files.ts";
 export {
   checkReferences,
   judgeReferences,

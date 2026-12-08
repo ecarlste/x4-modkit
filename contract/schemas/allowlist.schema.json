@@ -177,6 +177,41 @@
               "id"
             ],
             "additionalProperties": false
+          },
+          "file": {
+            "type": "object",
+            "properties": {
+              "layer": {
+                "type": "string",
+                "minLength": 1,
+                "description": "The content id of the layer shipping the file."
+              },
+              "file": {
+                "type": "string",
+                "minLength": 1,
+                "description": "The file's game path in that layer; content.xml for the layer's own."
+              },
+              "problem": {
+                "type": "string",
+                "minLength": 1,
+                "x-open-enum": [
+                  "content-id"
+                ],
+                "not": {
+                  "enum": [
+                    "not-utf8",
+                    "not-well-formed"
+                  ]
+                },
+                "description": "The layer-files problem it accepts. not-utf8 and not-well-formed can never be allowlisted."
+              }
+            },
+            "required": [
+              "layer",
+              "file",
+              "problem"
+            ],
+            "additionalProperties": false
           }
         },
         "required": [
@@ -202,6 +237,11 @@
           {
             "required": [
               "ref"
+            ]
+          },
+          {
+            "required": [
+              "file"
             ]
           }
         ]

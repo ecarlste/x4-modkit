@@ -196,6 +196,7 @@ const EXPERIMENTS: Record<string, Case[]> = {
 
 /** Every finding subject kind, as published in the check report schema's open enum. */
 const GT = "judge-game-tests.test.ts";
+const LF = "check-layer-files.test.ts";
 const SUBJECT_KIND_CASES: Record<string, Case[]> = {
   op: [c("judge-outcomes.test.ts", "an unflagged miss in the top layer fails the check")],
   lint: [c("diff-lint.test.ts", "relative if and conformance lints on one op both appear")],
@@ -216,7 +217,16 @@ const SUBJECT_KIND_CASES: Record<string, Case[]> = {
     c("check-patches.test.ts", "a judged diff that isn't well-formed is one unallowed file finding; the rest is judged as usual"),
     c("check-patches.test.ts", "a judged file that isn't UTF-8 is one unallowed file finding with the offset of its first bad byte"),
     c("check-references.test.ts", "a judged file that isn't UTF-8 is skipped as one unallowed file finding; the rest is judged as usual"),
+    c(LF, "content-id: content.xml's id isn't its folder name"),
   ],
+};
+
+/** Every file problem, as published in the check report schema's open enum. */
+const LF_FORMS = c(LF, "not-utf8 and not-well-formed: every .xml in the judged layer's loose folder and catalogs, with offset or line and reason");
+const FILE_PROBLEM_CASES: Record<string, Case[]> = {
+  "not-utf8": [LF_FORMS],
+  "not-well-formed": [LF_FORMS],
+  "content-id": [c(LF, "content-id: content.xml's id isn't its folder name")],
 };
 
 /** Experiments whose case is another experiment's (named in the case title instead). */
@@ -287,6 +297,12 @@ describe("structural coverage", () => {
     const kinds = publishedOpenEnum("reference");
     expect(kinds).toContain("test");
     expectCovered(SUBJECT_KIND_CASES, kinds);
+  });
+
+  test("every file problem has a named fixture case", () => {
+    const problems = publishedOpenEnum("not-well-formed");
+    expect(problems).toContain("content-id");
+    expectCovered(FILE_PROBLEM_CASES, problems);
   });
 
   test("every id kind has a named fixture case", () => {

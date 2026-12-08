@@ -43,6 +43,8 @@ export type AllowlistMatcher = {
     def: DefMatcher;
 } | {
     ref: RefMatcher;
+} | {
+    file: FileMatcher;
 };
 
 // @public
@@ -80,6 +82,19 @@ export type CheckGameTestsOptions = ResolveConfigOptions & JudgeGameTestsOptions
 };
 
 // @public
+export function checkLayerFiles(options: CheckLayerFilesOptions): Promise<CheckReport>;
+
+// @public (undocumented)
+export type CheckLayerFilesOptions = CheckRunsOptions & {
+    cwd: string;
+    stack?: CheckStackOptions | CheckStackOptions[];
+    judge?: string[];
+    labels?: string[];
+    allowlist?: string | Allowlist;
+    resolveStack?: StackResolver;
+};
+
+// @public
 export function checkLog(options: CheckLogOptions): Promise<LogCheckReport>;
 
 // @public (undocumented)
@@ -94,7 +109,7 @@ export type CheckLogOptions = ResolveConfigOptions & Omit<JudgeLogOptions, "stac
 };
 
 // @public
-export type CheckName = "patches" | "log" | "references" | "game-tests" | (string & {});
+export type CheckName = "patches" | "log" | "references" | "game-tests" | "layer-files" | (string & {});
 
 // @public
 export function checkPatches(options: CheckPatchesOptions): Promise<CheckReport>;
@@ -202,6 +217,14 @@ export type ConfigSource = {
 };
 
 // @public
+export type ContentInfo = {
+    id: string | undefined;
+    version: string;
+    enabled: boolean;
+    dependencies: LayerDependency[];
+};
+
+// @public
 export function currentPathHost(): PathHost;
 
 // @public
@@ -281,7 +304,14 @@ export type FileList = {
 };
 
 // @public
-export type FileProblem = "not-utf8" | "not-well-formed" | (string & {});
+export type FileMatcher = {
+    layer: string;
+    file: string;
+    problem: FileProblem;
+};
+
+// @public
+export type FileProblem = "not-utf8" | "not-well-formed" | "content-id" | (string & {});
 
 // @public
 export type FileRead = {
@@ -806,6 +836,9 @@ export type OpOutcome = {
 
 // @public
 export type OpOutcomeKind = "applied" | "if-false" | "no-match" | "multi-match" | "orphan" | "text-replace" | "bad-pos" | "bad-sel" | "bad-if" | "shadowed" | "unread" | (string & {});
+
+// @public
+export function parseContentXml(bytes: Uint8Array, file?: Omit<Location, "line">): ContentInfo;
 
 // @public
 export function parseTextId(id: string): string | undefined;
