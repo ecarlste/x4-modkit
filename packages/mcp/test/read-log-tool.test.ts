@@ -74,6 +74,23 @@ describe("read_log tool", () => {
     expect(result.structuredContent).toMatchObject({ log: { path } });
   });
 
+  test("judge keeps lines of layers outside it as info and still judges unowned lines", async () => {
+    await using fixture = await install();
+    const path = await log(fixture.path, ["[=ERROR=] 0.00 Error in MD cue md.X4MK_L.Start[0x1]: boom", "[=ERROR=] 0.00 nobody's"]);
+    await using mcp = await connect({ cwd: fixture.path, env: { X4_PATH: fixture.path } });
+
+    const result = await mcp.call("read_log", { path, stack: { top: "x4mk" }, judge: ["vanilla"] });
+
+    expect(result.isError).toBeFalsy();
+    expect(result.structuredContent).toMatchObject({
+      status: "fail",
+      findings: [
+        { verdict: "info", why: "not-judged-layer", subject: { line: { layer: "x4mk" } } },
+        { verdict: "unallowed", subject: { line: { text: "nobody's" } } },
+      ],
+    });
+  });
+
   test("scope, levels and trace", async () => {
     await using fixture = await install();
     const path = await log(fixture.path, [

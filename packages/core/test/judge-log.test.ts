@@ -113,6 +113,41 @@ describe("judgeLog", () => {
     expect(lines[0]!.layer).toBeUndefined();
   });
 
+  test("with judge, a line another layer owns is info not-judged-layer; an unowned line is still judged", () => {
+    const allowlist: Allowlist = {
+      entries: [
+        { log: { match: "^CheckGzipHeader", example: "CheckGzipHeader() failed" }, reason: "engine noise" },
+        { log: { match: "seekenemies", example: "move.seekenemies" }, reason: "never needed under judge" },
+      ],
+    };
+    const lines = [
+      line("Error in MD cue md.X4MK_L.Run[0x1]: boom"),
+      line("Error in MD cue md.SWI_Main.Start[0x1]: swi's own"),
+      line("Error in AI script move.seekenemies on entity 0x1: x"),
+      line("CheckGzipHeader() failed"),
+      line("Something nobody owns went wrong"),
+    ];
+
+    const report = judgeLog(lines, allowlist, { stack, judge: ["mod"] });
+
+    expect(report.findings.map((f) => [f.verdict, f.why, f.subject.kind === "log" && f.subject.line.layer])).toEqual([
+      ["unallowed", undefined, "mod"],
+      ["info", "not-judged-layer", "SW Interworlds"],
+      ["info", "not-judged-layer", "vanilla"],
+      ["allowed", undefined, undefined],
+      ["unallowed", undefined, undefined],
+    ]);
+    expect(report.entries.unused).toEqual([{ index: 1, reason: "never needed under judge" }]);
+    expect(report.counts).toMatchObject({ unallowed: 2, allowed: 1, info: 2 });
+    validate(report);
+  });
+
+  test("without judge, every layer's lines are judged", () => {
+    const report = judgeLog([line("Error in MD cue md.SWI_Main.Start[0x1]: swi's own")], { entries: [] }, { stack });
+
+    expect(report.findings).toMatchObject([{ verdict: "unallowed", subject: { line: { layer: "SW Interworlds" } } }]);
+  });
+
   test("formatReport shows log findings with their line and layer", () => {
     const report = judgeLog([line("Error in MD cue md.X4MK_L.Run[0x1]: boom")], { entries: [] }, { stack });
 
