@@ -105,6 +105,7 @@ export {
   type FindingSubject,
   type FindingWhy,
   type FormatReportOptions,
+  type IfProblem,
   type RunProblem,
   type TestResult,
   type Verdict,

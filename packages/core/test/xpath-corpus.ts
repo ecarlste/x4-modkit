@@ -191,4 +191,7 @@ export const CORPUS_EXPRESSIONS: string[] = [
   "//cue[@name='PlayerOwnedShipAttacks']//do_if[@value='1']",
   "//do_elseif[@value=\"$section == 'x'\"]",
   "//cue[@name='Start' or @name='Second']",
+  // strict if (check-patches.test.ts, #180)
+  "not(/r/s)",
+  "/r/never",
 ];

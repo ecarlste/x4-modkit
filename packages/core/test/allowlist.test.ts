@@ -47,6 +47,17 @@ describe("loadAllowlist", () => {
     expect(loadAllowlist(dir.file)).toEqual({ entries });
   });
 
+  test("reads a top-level strictIf and never-runs op entries, which need a sel", async () => {
+    const entries = [{ op: { layer: "mod", file: "md/a.xml", sel: "/r/x", outcome: "never-runs" }, reason: "guard for 9.00" }];
+    await using dir = await allowlistFile({ strictIf: true, entries });
+
+    expect(loadAllowlist(dir.file)).toEqual({ strictIf: true, entries });
+    expect((await lintProblems({ strictIf: "yes" })).problems).toContainEqual({ at: ["strictIf"], message: "expected a boolean" });
+    expect(
+      (await lintProblems({ entries: [{ op: { layer: "mod", file: "md/a.xml", outcome: "never-runs" }, reason: "r" }] })).problems,
+    ).toContainEqual({ at: ["entries", 0, "op", "sel"], message: expect.any(String) });
+  });
+
   test("reads def entries; a def needs a layer, kind and id, and an entry holds one matcher", async () => {
     const entries = [{ def: { layer: "mod", kind: "macro", id: "ship_s_macro" }, reason: "deliberate copy" }];
     await using dir = await allowlistFile({ entries });
@@ -206,6 +217,8 @@ describe("ALLOWLIST_SCHEMA", () => {
     const text = JSON.stringify(ALLOWLIST_SCHEMA);
     expect(text).toContain('"no-match"');
     expect(text).toContain('"orphan"');
+    expect(text).toContain('"never-runs"');
+    expect(text).toContain('"strictIf"');
     expect(text).not.toContain('"text-replace"');
   });
 });

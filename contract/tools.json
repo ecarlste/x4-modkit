@@ -2,7 +2,7 @@
   {
     "name": "check_patches",
     "title": "Check patches",
-    "description": "Runs the patch check: merges every game path the judged layers (default: the top layer) patch with a diff, and judges every op outcome against the repo's x4-allowlist.json. Unflagged no-match, multi-match and orphan ops in a judged layer fail unless allowlisted; text-replace and bad-pos always fail; if-false, silent skips and misses in other layers are info. Diff lints are findings too: a relative if in a judged layer fails, diff.xsd conformance is info; neither is allowlistable. Allowlist entries outside their when are inactive; an entry that matched nothing where active is stale and fails. Returns a check report (status pass, fail or not-checked with a reason); findings are paged.",
+    "description": "Runs the patch check: merges every game path the judged layers (default: the top layer) patch with a diff, and judges every op outcome against the repo's x4-allowlist.json. Unflagged no-match, multi-match and orphan ops in a judged layer fail unless allowlisted; text-replace and bad-pos always fail; if-false, silent skips and misses in other layers are info. Diff lints are findings too: a relative if in a judged layer fails, diff.xsd conformance is info; neither is allowlistable. Allowlist entries outside their when are inactive; an entry that matched nothing where active is stale and fails. With strictIf (or a top-level strictIf: true in the allowlist; the argument overrides it), each op's if is also judged across all runs: an if false in every run where the op is reached is an if finding never-runs, unallowed in a judged layer unless an op entry with outcome never-runs allows it. Returns a check report (status pass, fail or not-checked with a reason); findings are paged.",
     "annotations": {
       "readOnlyHint": true,
       "openWorldHint": false
@@ -122,6 +122,10 @@
             "default",
             "all"
           ]
+        },
+        "strictIf": {
+          "description": "Strict if: also judge each op's if across all runs. Default: the allowlist's strictIf, else off.",
+          "type": "boolean"
         }
       },
       "$schema": "https://json-schema.org/draft/2020-12/schema"
@@ -342,7 +346,8 @@
                           "log",
                           "reference",
                           "test",
-                          "run"
+                          "run",
+                          "if"
                         ]
                       },
                       "outcome": {
@@ -375,6 +380,9 @@
                             ]
                           },
                           "sel": {
+                            "type": "string"
+                          },
+                          "if": {
                             "type": "string"
                           },
                           "silent": {
@@ -507,7 +515,8 @@
                           "log",
                           "reference",
                           "test",
-                          "run"
+                          "run",
+                          "if"
                         ]
                       },
                       "lint": {
@@ -610,7 +619,8 @@
                           "log",
                           "reference",
                           "test",
-                          "run"
+                          "run",
+                          "if"
                         ]
                       },
                       "line": {
@@ -719,7 +729,8 @@
                           "log",
                           "reference",
                           "test",
-                          "run"
+                          "run",
+                          "if"
                         ]
                       },
                       "reference": {
@@ -840,7 +851,8 @@
                           "log",
                           "reference",
                           "test",
-                          "run"
+                          "run",
+                          "if"
                         ]
                       },
                       "id": {
@@ -882,7 +894,8 @@
                           "log",
                           "reference",
                           "test",
-                          "run"
+                          "run",
+                          "if"
                         ]
                       },
                       "problem": {
@@ -905,6 +918,88 @@
                     "required": [
                       "kind",
                       "detail"
+                    ],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "kind": {
+                        "type": "string",
+                        "const": "if",
+                        "x-open-enum": [
+                          "op",
+                          "lint",
+                          "log",
+                          "reference",
+                          "test",
+                          "run",
+                          "if"
+                        ]
+                      },
+                      "problem": {
+                        "type": "string",
+                        "x-open-enum": [
+                          "never-runs"
+                        ]
+                      },
+                      "op": {
+                        "type": "string",
+                        "enum": [
+                          "add",
+                          "replace",
+                          "remove"
+                        ]
+                      },
+                      "sel": {
+                        "type": "string"
+                      },
+                      "if": {
+                        "type": "string"
+                      },
+                      "at": {
+                        "type": "object",
+                        "properties": {
+                          "layer": {
+                            "type": "string"
+                          },
+                          "source": {
+                            "type": "string"
+                          },
+                          "gamePath": {
+                            "type": "string"
+                          },
+                          "line": {
+                            "type": "integer",
+                            "minimum": -9007199254740991,
+                            "maximum": 9007199254740991
+                          }
+                        },
+                        "required": [
+                          "layer",
+                          "source",
+                          "gamePath"
+                        ],
+                        "additionalProperties": false
+                      },
+                      "target": {
+                        "type": "string"
+                      },
+                      "opIndex": {
+                        "type": "integer",
+                        "minimum": -9007199254740991,
+                        "maximum": 9007199254740991
+                      }
+                    },
+                    "required": [
+                      "kind",
+                      "problem",
+                      "op",
+                      "sel",
+                      "if",
+                      "at",
+                      "target",
+                      "opIndex"
                     ],
                     "additionalProperties": false
                   }
@@ -1454,7 +1549,8 @@
                           "log",
                           "reference",
                           "test",
-                          "run"
+                          "run",
+                          "if"
                         ]
                       },
                       "outcome": {
@@ -1487,6 +1583,9 @@
                             ]
                           },
                           "sel": {
+                            "type": "string"
+                          },
+                          "if": {
                             "type": "string"
                           },
                           "silent": {
@@ -1619,7 +1718,8 @@
                           "log",
                           "reference",
                           "test",
-                          "run"
+                          "run",
+                          "if"
                         ]
                       },
                       "lint": {
@@ -1722,7 +1822,8 @@
                           "log",
                           "reference",
                           "test",
-                          "run"
+                          "run",
+                          "if"
                         ]
                       },
                       "line": {
@@ -1831,7 +1932,8 @@
                           "log",
                           "reference",
                           "test",
-                          "run"
+                          "run",
+                          "if"
                         ]
                       },
                       "reference": {
@@ -1952,7 +2054,8 @@
                           "log",
                           "reference",
                           "test",
-                          "run"
+                          "run",
+                          "if"
                         ]
                       },
                       "id": {
@@ -1994,7 +2097,8 @@
                           "log",
                           "reference",
                           "test",
-                          "run"
+                          "run",
+                          "if"
                         ]
                       },
                       "problem": {
@@ -2017,6 +2121,88 @@
                     "required": [
                       "kind",
                       "detail"
+                    ],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "kind": {
+                        "type": "string",
+                        "const": "if",
+                        "x-open-enum": [
+                          "op",
+                          "lint",
+                          "log",
+                          "reference",
+                          "test",
+                          "run",
+                          "if"
+                        ]
+                      },
+                      "problem": {
+                        "type": "string",
+                        "x-open-enum": [
+                          "never-runs"
+                        ]
+                      },
+                      "op": {
+                        "type": "string",
+                        "enum": [
+                          "add",
+                          "replace",
+                          "remove"
+                        ]
+                      },
+                      "sel": {
+                        "type": "string"
+                      },
+                      "if": {
+                        "type": "string"
+                      },
+                      "at": {
+                        "type": "object",
+                        "properties": {
+                          "layer": {
+                            "type": "string"
+                          },
+                          "source": {
+                            "type": "string"
+                          },
+                          "gamePath": {
+                            "type": "string"
+                          },
+                          "line": {
+                            "type": "integer",
+                            "minimum": -9007199254740991,
+                            "maximum": 9007199254740991
+                          }
+                        },
+                        "required": [
+                          "layer",
+                          "source",
+                          "gamePath"
+                        ],
+                        "additionalProperties": false
+                      },
+                      "target": {
+                        "type": "string"
+                      },
+                      "opIndex": {
+                        "type": "integer",
+                        "minimum": -9007199254740991,
+                        "maximum": 9007199254740991
+                      }
+                    },
+                    "required": [
+                      "kind",
+                      "problem",
+                      "op",
+                      "sel",
+                      "if",
+                      "at",
+                      "target",
+                      "opIndex"
                     ],
                     "additionalProperties": false
                   }
@@ -5138,7 +5324,8 @@
                           "log",
                           "reference",
                           "test",
-                          "run"
+                          "run",
+                          "if"
                         ]
                       },
                       "outcome": {
@@ -5171,6 +5358,9 @@
                             ]
                           },
                           "sel": {
+                            "type": "string"
+                          },
+                          "if": {
                             "type": "string"
                           },
                           "silent": {
@@ -5303,7 +5493,8 @@
                           "log",
                           "reference",
                           "test",
-                          "run"
+                          "run",
+                          "if"
                         ]
                       },
                       "lint": {
@@ -5406,7 +5597,8 @@
                           "log",
                           "reference",
                           "test",
-                          "run"
+                          "run",
+                          "if"
                         ]
                       },
                       "line": {
@@ -5515,7 +5707,8 @@
                           "log",
                           "reference",
                           "test",
-                          "run"
+                          "run",
+                          "if"
                         ]
                       },
                       "reference": {
@@ -5636,7 +5829,8 @@
                           "log",
                           "reference",
                           "test",
-                          "run"
+                          "run",
+                          "if"
                         ]
                       },
                       "id": {
@@ -5678,7 +5872,8 @@
                           "log",
                           "reference",
                           "test",
-                          "run"
+                          "run",
+                          "if"
                         ]
                       },
                       "problem": {
@@ -5701,6 +5896,88 @@
                     "required": [
                       "kind",
                       "detail"
+                    ],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "kind": {
+                        "type": "string",
+                        "const": "if",
+                        "x-open-enum": [
+                          "op",
+                          "lint",
+                          "log",
+                          "reference",
+                          "test",
+                          "run",
+                          "if"
+                        ]
+                      },
+                      "problem": {
+                        "type": "string",
+                        "x-open-enum": [
+                          "never-runs"
+                        ]
+                      },
+                      "op": {
+                        "type": "string",
+                        "enum": [
+                          "add",
+                          "replace",
+                          "remove"
+                        ]
+                      },
+                      "sel": {
+                        "type": "string"
+                      },
+                      "if": {
+                        "type": "string"
+                      },
+                      "at": {
+                        "type": "object",
+                        "properties": {
+                          "layer": {
+                            "type": "string"
+                          },
+                          "source": {
+                            "type": "string"
+                          },
+                          "gamePath": {
+                            "type": "string"
+                          },
+                          "line": {
+                            "type": "integer",
+                            "minimum": -9007199254740991,
+                            "maximum": 9007199254740991
+                          }
+                        },
+                        "required": [
+                          "layer",
+                          "source",
+                          "gamePath"
+                        ],
+                        "additionalProperties": false
+                      },
+                      "target": {
+                        "type": "string"
+                      },
+                      "opIndex": {
+                        "type": "integer",
+                        "minimum": -9007199254740991,
+                        "maximum": 9007199254740991
+                      }
+                    },
+                    "required": [
+                      "kind",
+                      "problem",
+                      "op",
+                      "sel",
+                      "if",
+                      "at",
+                      "target",
+                      "opIndex"
                     ],
                     "additionalProperties": false
                   }

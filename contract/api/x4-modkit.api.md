@@ -5,7 +5,7 @@
 ```ts
 
 // @public
-export type AllowableOpOutcome = "no-match" | "multi-match" | "orphan";
+export type AllowableOpOutcome = "no-match" | "multi-match" | "orphan" | "never-runs";
 
 // @public
 export function allowedOrders(stack: Stack, cap?: number): {
@@ -16,6 +16,7 @@ export function allowedOrders(stack: Stack, cap?: number): {
 // @public
 export type Allowlist = {
     entries: AllowlistEntry[];
+    strictIf?: boolean;
 };
 
 // @public
@@ -339,6 +340,15 @@ export type FindingSubject = {
     problem?: RunProblem;
     detail: string;
     line?: number;
+} | {
+    kind: "if";
+    problem: IfProblem;
+    op: OpKind;
+    sel: string;
+    if: string;
+    at: Location;
+    target: string;
+    opIndex: number;
 };
 
 // @public
@@ -392,6 +402,9 @@ export type IdKindMatch = {
 export type IdKindName = "macro" | "component" | "ware" | "faction" | "loadout" | "job" | "md-script" | "md-cue" | "aiscript" | "text" | (string & {});
 
 // @public
+export type IfProblem = "never-runs" | (string & {});
+
+// @public
 export function inGameRunPassed(run: InGameRunReports): boolean;
 
 // @public
@@ -429,6 +442,7 @@ export function judgeOutcomes(runs: PatchRun[], allowlist: Allowlist, options?: 
 export type JudgeOutcomesOptions = {
     judge?: string[];
     labels?: string[];
+    strictIf?: boolean;
 };
 
 // @public
@@ -774,6 +788,11 @@ export type OpMatcher = {
     layer: string;
     file: string;
     outcome: "orphan";
+} | {
+    layer: string;
+    file: string;
+    sel: string;
+    outcome: "never-runs";
 };
 
 // @public (undocumented)
@@ -781,6 +800,7 @@ export type OpOutcome = {
     kind: OpOutcomeKind;
     op: OpKind | "append" | "file";
     sel: string;
+    if?: string;
     silent: boolean;
     matched?: number;
     at: Location;

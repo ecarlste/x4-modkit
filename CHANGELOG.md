@@ -6,6 +6,17 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## Unreleased
 
+### Added
+
+- Strict `if`, opt-in: `strictIf` on `checkPatches`, `judgeOutcomes` and the `check_patches` tool, or a top-level
+  `"strictIf": true` in `x4-allowlist.json` (an explicit option overrides the file). It judges each op's `if` across
+  every run, in a new finding subject kind `if` (`problem`, the op's `op`, `sel`, `if`, `at`, `target` and
+  `opIndex`, and the runs in the finding's `runs`). Its first problem is `never-runs`: an op whose `if` is false in
+  every run where it is reached. It is `unallowed` in a judged layer, unless an `op` allowlist entry with
+  `outcome: "never-runs"` (`layer`, `file`, `sel`) allows it, and `info` with why `not-judged-layer` elsewhere. Off,
+  nothing changes: `if-false` stays `info` with why `if-false`, and `never-runs` entries aren't judged.
+- Op outcomes carry the op's `if`, when it has one, so `mergedFile` and `get_merged_file` show it.
+
 ## [1.1.0] - 2026-12-07
 
 ### Added

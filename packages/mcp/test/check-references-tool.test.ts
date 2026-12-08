@@ -30,7 +30,7 @@ describe("check_references tool", () => {
     const tool = tools.find((t) => t.name === "check_references");
 
     expect(tool?.annotations?.readOnlyHint).toBe(true);
-    expect(JSON.stringify(tool?.outputSchema)).toContain('"x-open-enum":["op","lint","log","reference","test","run"]');
+    expect(JSON.stringify(tool?.outputSchema)).toContain('"x-open-enum":["op","lint","log","reference","test","run","if"]');
   });
 
   test("structuredContent is the report and the text is formatReport", async () => {

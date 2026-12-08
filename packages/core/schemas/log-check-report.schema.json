@@ -215,7 +215,8 @@
                       "log",
                       "reference",
                       "test",
-                      "run"
+                      "run",
+                      "if"
                     ]
                   },
                   "outcome": {
@@ -248,6 +249,9 @@
                         ]
                       },
                       "sel": {
+                        "type": "string"
+                      },
+                      "if": {
                         "type": "string"
                       },
                       "silent": {
@@ -380,7 +384,8 @@
                       "log",
                       "reference",
                       "test",
-                      "run"
+                      "run",
+                      "if"
                     ]
                   },
                   "lint": {
@@ -483,7 +488,8 @@
                       "log",
                       "reference",
                       "test",
-                      "run"
+                      "run",
+                      "if"
                     ]
                   },
                   "line": {
@@ -592,7 +598,8 @@
                       "log",
                       "reference",
                       "test",
-                      "run"
+                      "run",
+                      "if"
                     ]
                   },
                   "reference": {
@@ -713,7 +720,8 @@
                       "log",
                       "reference",
                       "test",
-                      "run"
+                      "run",
+                      "if"
                     ]
                   },
                   "id": {
@@ -755,7 +763,8 @@
                       "log",
                       "reference",
                       "test",
-                      "run"
+                      "run",
+                      "if"
                     ]
                   },
                   "problem": {
@@ -778,6 +787,88 @@
                 "required": [
                   "kind",
                   "detail"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "kind": {
+                    "type": "string",
+                    "const": "if",
+                    "x-open-enum": [
+                      "op",
+                      "lint",
+                      "log",
+                      "reference",
+                      "test",
+                      "run",
+                      "if"
+                    ]
+                  },
+                  "problem": {
+                    "type": "string",
+                    "x-open-enum": [
+                      "never-runs"
+                    ]
+                  },
+                  "op": {
+                    "type": "string",
+                    "enum": [
+                      "add",
+                      "replace",
+                      "remove"
+                    ]
+                  },
+                  "sel": {
+                    "type": "string"
+                  },
+                  "if": {
+                    "type": "string"
+                  },
+                  "at": {
+                    "type": "object",
+                    "properties": {
+                      "layer": {
+                        "type": "string"
+                      },
+                      "source": {
+                        "type": "string"
+                      },
+                      "gamePath": {
+                        "type": "string"
+                      },
+                      "line": {
+                        "type": "integer",
+                        "minimum": -9007199254740991,
+                        "maximum": 9007199254740991
+                      }
+                    },
+                    "required": [
+                      "layer",
+                      "source",
+                      "gamePath"
+                    ],
+                    "additionalProperties": false
+                  },
+                  "target": {
+                    "type": "string"
+                  },
+                  "opIndex": {
+                    "type": "integer",
+                    "minimum": -9007199254740991,
+                    "maximum": 9007199254740991
+                  }
+                },
+                "required": [
+                  "kind",
+                  "problem",
+                  "op",
+                  "sel",
+                  "if",
+                  "at",
+                  "target",
+                  "opIndex"
                 ],
                 "additionalProperties": false
               }
