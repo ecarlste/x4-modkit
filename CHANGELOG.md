@@ -13,8 +13,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
   dot-folders and `node_modules`. A repo that resolves today resolves the same way. A test extension (a folder with
   both `content.xml` and `tests.xml`) is never a mod candidate. No new `x4.env` key.
 - `resolveConfig` reports `testExtensions` (the repo's test extensions, found by the rule the runner used, which now
-  uses core's search) and `modSearched` (each folder looked in for the mod). The `config` tool shows the test
-  extensions.
+  uses core's search) and `modSearched` (each folder looked in for the mod). The `config` tool shows both, and
+  says when no mod was found and where it looked.
 - A check with no explicit top, no `X4_MOD_PATH` and no mod found is `not-checked` with the new reason
   `mod-not-found`, whose details list the config files read and the folders searched, instead of checking vanilla.
 - `checkLog`, `judgeLog` and the `read_log` tool take `judge`, the layer ids whose log lines are judged. A line

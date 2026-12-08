@@ -32,8 +32,11 @@ describe("config tool", () => {
       missing: ["X4_PATH", "X4_MOD_PATH", "X4_LOG"],
       searched: [join(tmp.path, "x4.env")],
       modCandidates: [],
+      modSearched: [tmp.path],
       testExtensions: [],
     });
+    const text = result.content.map((c) => ("text" in c ? c.text : "")).join("\n");
+    expect(text).toContain(`No mod found: no content.xml in the 1 folder searched under ${tmp.path}`);
   });
 
   test("shows each resolved key and where it came from", async () => {
@@ -73,6 +76,7 @@ describe("config tool finding the mod and its test extension", () => {
     expect(result.structuredContent).toMatchObject({
       keys: { X4_MOD_PATH: { value: mod, source: { kind: "content-xml", path: join(mod, "content.xml") } } },
       modCandidates: [join(mod, "content.xml")],
+      modSearched: expect.arrayContaining([tmp.path, join(tmp.path, "patch"), mod, tests]),
       testExtensions: [tests],
     });
     const text = result.content.map((c) => ("text" in c ? c.text : "")).join("\n");
