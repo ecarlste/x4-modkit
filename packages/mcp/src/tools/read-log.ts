@@ -2,7 +2,7 @@ import type { McpServer } from "@modelcontextprotocol/server";
 import { checkLog, LOG_CHECK_REPORT_SCHEMA, type LogCheckReport } from "x4-modkit";
 import { z } from "zod";
 import type { ToolContext } from "../server.ts";
-import { checkInput, checkOptions, pageReport, pagedReportSchema } from "./check-tool.ts";
+import { checkInput, checkOptions, judgedRunsInput, pageReport, pagedReportSchema } from "./check-tool.ts";
 import { withModkitErrors } from "./errors.ts";
 import { stackInput } from "./stack.ts";
 
@@ -39,13 +39,10 @@ export function registerReadLogTool(server: McpServer, context: ToolContext): vo
         path: z.string().optional().describe("The debug log. Default X4_LOG."),
         scope: scopeInput,
         levels: z.array(z.string()).optional().describe('The levels judged: "error", "warning", "info". Default ["error"].'),
-        judge: z
-          .array(z.string())
-          .optional()
-          .describe(
-            "The layer ids whose lines are judged. Default every line. A line owned by another layer is info with why " +
-              "not-judged-layer; a line no layer owns is still judged.",
-          ),
+        judge: judgedRunsInput.judge.describe(
+          "The layer ids whose lines are judged. Default every line. A line owned by another layer is info with why " +
+            "not-judged-layer; a line no layer owns is still judged.",
+        ),
         trace: z
           .boolean()
           .optional()
