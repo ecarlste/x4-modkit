@@ -9,22 +9,24 @@ export const ALLOWLIST_FILE = "x4-allowlist.json";
 
 /**
  * The op outcomes an allowlist entry may accept: merge outcomes, and the
- * strict `if` problem `never-runs`. `text-replace`, `bad-pos` and `unread`
+ * strict `if` problems `never-runs`, `ambiguous-if` and `guarded-add`.
+ * `text-replace`, `bad-pos` and `unread`
  * never can be.
  */
-export type AllowableOpOutcome = "no-match" | "multi-match" | "orphan" | "never-runs";
+export type AllowableOpOutcome = "no-match" | "multi-match" | "orphan" | "never-runs" | "ambiguous-if" | "guarded-add";
 
 /**
  * Accepts every op in one diff file with the same `sel` (compared after
  * trimming) and outcome. `layer` is a content id; `file` is the diff's game
  * path within that layer, including any `extensions/<folder>/` prefix. An
- * `orphan` matcher has no `sel`: it covers the whole file. `never-runs`
- * accepts the strict `if` finding of that name for the op.
+ * `orphan` matcher has no `sel`: it covers the whole file. `never-runs`,
+ * `ambiguous-if` and `guarded-add` accept the strict `if` finding of that
+ * name for the op.
  */
 export type OpMatcher =
   | { layer: string; file: string; sel: string; outcome: "no-match" | "multi-match" }
   | { layer: string; file: string; outcome: "orphan" }
-  | { layer: string; file: string; sel: string; outcome: "never-runs" };
+  | { layer: string; file: string; sel: string; outcome: "never-runs" | "ambiguous-if" | "guarded-add" };
 
 /**
  * Accepts a `shadowed` definition in `layer` that differs from the winner:
@@ -159,10 +161,13 @@ function validateWhen(when: Json, at: Path, problems: Problem[]): void {
   });
 }
 
+/** The `op` outcomes whose matcher names a `sel`. */
+const SEL_OUTCOMES = new Set(["no-match", "multi-match", "never-runs", "ambiguous-if", "guarded-add"]);
+
 function validateOpMatcher(op: Json, at: Path, problems: Problem[]): void {
   if (op.outcome === "orphan") {
     fields(op, at, problems, { layer: nonEmpty, file: nonEmpty, outcome: string });
-  } else if (op.outcome === "no-match" || op.outcome === "multi-match" || op.outcome === "never-runs") {
+  } else if (SEL_OUTCOMES.has(op.outcome as string)) {
     fields(op, at, problems, {
       layer: nonEmpty,
       file: nonEmpty,
@@ -170,7 +175,7 @@ function validateOpMatcher(op: Json, at: Path, problems: Problem[]): void {
       outcome: string,
     });
   } else {
-    fail([...at, "outcome"], problems, 'outcome must be "no-match", "multi-match", "orphan" or "never-runs"');
+    fail([...at, "outcome"], problems, 'outcome must be "no-match", "multi-match", "orphan", "never-runs", "ambiguous-if" or "guarded-add"');
   }
 }
 

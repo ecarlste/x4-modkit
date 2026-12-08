@@ -194,4 +194,23 @@ export const CORPUS_EXPRESSIONS: string[] = [
   // strict if (check-patches.test.ts, #180)
   "not(/r/s)",
   "/r/never",
+  // strict if: ambiguous if and guarded add (merged-file.test.ts, check-patches.test.ts, #181)
+  "/r/a",
+  "/r/a[1]",
+  "/r/t",
+  "not(/r/t)",
+  "/r/nowhere",
+  "not(//debug_text[@comment='m'])",
+  " not( //nothing ) ",
+  "//nothing",
+  "count(//debug_text[@comment='m']) = 2",
+  "not(//debug_text[@comment='m']) and not(//nothing)",
+  "//debug_text[@comment='g']",
+  "not(//debug_text[@comment='g'])",
+  "//debug_text[@comment='h']",
+  "not(//debug_text[@comment='h'])",
+  "not(//debug_text[@comment='i'])",
+  "//debug_text[@comment='i']",
+  "not(//cue)",
+  "//cue",
 ];

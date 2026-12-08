@@ -2,7 +2,7 @@
   {
     "name": "check_patches",
     "title": "Check patches",
-    "description": "Runs the patch check: merges every game path the judged layers (default: the top layer) patch with a diff, and judges every op outcome against the repo's x4-allowlist.json. Unflagged no-match, multi-match and orphan ops in a judged layer fail unless allowlisted; text-replace and bad-pos always fail; if-false, silent skips and misses in other layers are info. Diff lints are findings too: a relative if in a judged layer fails, diff.xsd conformance is info; neither is allowlistable. Allowlist entries outside their when are inactive; an entry that matched nothing where active is stale and fails. With strictIf (or a top-level strictIf: true in the allowlist; the argument overrides it), each op's if is also judged across all runs: an if false in every run where the op is reached is an if finding never-runs, unallowed in a judged layer unless an op entry with outcome never-runs allows it. Returns a check report (status pass, fail or not-checked with a reason); findings are paged.",
+    "description": "Runs the patch check: merges every game path the judged layers (default: the top layer) patch with a diff, and judges every op outcome against the repo's x4-allowlist.json. Unflagged no-match, multi-match and orphan ops in a judged layer fail unless allowlisted; text-replace and bad-pos always fail; if-false, silent skips and misses in other layers are info. Diff lints are findings too: a relative if in a judged layer fails, diff.xsd conformance is info; neither is allowlistable. Allowlist entries outside their when are inactive; an entry that matched nothing where active is stale and fails. With strictIf (or a top-level strictIf: true in the allowlist; the argument overrides it), each op's if is also judged across all runs: an if false in every run where the op is reached is an if finding never-runs, an if whose path (or the path inside not(path)) matches more than one node in some run is ambiguous-if, and a guarded add (an add whose if is not(path)) leaving other than one node at path in some run is guarded-add; each is unallowed in a judged layer unless an op entry with that outcome allows it. Returns a check report (status pass, fail or not-checked with a reason); findings are paged.",
     "annotations": {
       "readOnlyHint": true,
       "openWorldHint": false
@@ -385,6 +385,16 @@
                           },
                           "if": {
                             "type": "string"
+                          },
+                          "ifMatched": {
+                            "type": "integer",
+                            "minimum": -9007199254740991,
+                            "maximum": 9007199254740991
+                          },
+                          "guardAfter": {
+                            "type": "integer",
+                            "minimum": -9007199254740991,
+                            "maximum": 9007199254740991
                           },
                           "silent": {
                             "type": "boolean"
@@ -1012,7 +1022,9 @@
                       "problem": {
                         "type": "string",
                         "x-open-enum": [
-                          "never-runs"
+                          "never-runs",
+                          "ambiguous-if",
+                          "guarded-add"
                         ]
                       },
                       "op": {
@@ -1661,6 +1673,16 @@
                           "if": {
                             "type": "string"
                           },
+                          "ifMatched": {
+                            "type": "integer",
+                            "minimum": -9007199254740991,
+                            "maximum": 9007199254740991
+                          },
+                          "guardAfter": {
+                            "type": "integer",
+                            "minimum": -9007199254740991,
+                            "maximum": 9007199254740991
+                          },
                           "silent": {
                             "type": "boolean"
                           },
@@ -2287,7 +2309,9 @@
                       "problem": {
                         "type": "string",
                         "x-open-enum": [
-                          "never-runs"
+                          "never-runs",
+                          "ambiguous-if",
+                          "guarded-add"
                         ]
                       },
                       "op": {
@@ -4704,6 +4728,22 @@
               "sel": {
                 "type": "string"
               },
+              "if": {
+                "description": "The op's if, when it has one.",
+                "type": "string"
+              },
+              "ifMatched": {
+                "description": "How many nodes the if's path matched, or the path inside not(path); absent for any other if.",
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+              },
+              "guardAfter": {
+                "description": "For a guarded add (an add whose if is not(path)): how many nodes are at path after the op, whether it ran or was skipped.",
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+              },
               "silent": {
                 "type": "boolean"
               },
@@ -5515,6 +5555,16 @@
                           "if": {
                             "type": "string"
                           },
+                          "ifMatched": {
+                            "type": "integer",
+                            "minimum": -9007199254740991,
+                            "maximum": 9007199254740991
+                          },
+                          "guardAfter": {
+                            "type": "integer",
+                            "minimum": -9007199254740991,
+                            "maximum": 9007199254740991
+                          },
                           "silent": {
                             "type": "boolean"
                           },
@@ -6141,7 +6191,9 @@
                       "problem": {
                         "type": "string",
                         "x-open-enum": [
-                          "never-runs"
+                          "never-runs",
+                          "ambiguous-if",
+                          "guarded-add"
                         ]
                       },
                       "op": {
