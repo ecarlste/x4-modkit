@@ -16,7 +16,11 @@ async function install() {
   });
 }
 
-type Page = { findings: { subject: { problem: string; at: { layer: string } } }[]; counts: { unallowed: number }; nextCursor?: string };
+type Page = {
+  findings: { verdict: string; subject: { problem: string; at: { layer: string; gamePath: string } } }[];
+  counts: { unallowed: number };
+  nextCursor?: string;
+};
 
 describe("check_layer_files tool", () => {
   test("is listed as read-only with the check report as output schema", async () => {
@@ -27,7 +31,9 @@ describe("check_layer_files tool", () => {
     const tool = tools.find((t) => t.name === "check_layer_files");
 
     expect(tool?.annotations?.readOnlyHint).toBe(true);
-    expect(JSON.stringify(tool?.outputSchema)).toContain('"x-open-enum":["not-utf8","not-well-formed","content-id"]');
+    expect(JSON.stringify(tool?.outputSchema)).toContain(
+      '"x-open-enum":["not-utf8","not-well-formed","content-id","unknown-element","script-name","duplicate-cue","elements-unchecked"]',
+    );
   });
 
   test("structuredContent is the report and the text is formatReport", async () => {
@@ -67,6 +73,40 @@ describe("check_layer_files tool", () => {
       ["not-well-formed", "peer"],
     ]);
     expect(result).toMatchObject({ counts: { unallowed: 2, allowed: 1 } });
+  });
+
+  test("lints MD and AI scripts: element names against the base schemas, script names, duplicate cues", async () => {
+    const xsd = (root: string, children: string) =>
+      `<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema"><xs:include schemaLocation="common.xsd"/><xs:element name="${root}"><xs:complexType><xs:sequence>${children}</xs:sequence></xs:complexType></xs:element></xs:schema>`;
+    await using fixture = await fakeInstall({
+      vanilla: layer({
+        catalogs: [
+          {
+            "libraries/common.xsd": '<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema"><xs:element name="set_value"/></xs:schema>',
+            "libraries/md.xsd": xsd("mdscript", '<xs:element name="cues"/><xs:element name="cue"/>'),
+          },
+        ],
+      }),
+      extensions: {
+        mod: layer({
+          content: contentXml({ id: "mod" }),
+          loose: {
+            "md/mod.xml": '<mdscript name="Other"><cues><cue name="A"/><cue name="A"/><set_valu/></cues></mdscript>',
+            "aiscripts/mod.ai.xml": '<aiscript name="mod.ai"/>',
+          },
+        }),
+      },
+    });
+    await using mcp = await connect({ cwd: fixture.path, env: { X4_PATH: fixture.path } });
+
+    const result = (await mcp.call("check_layer_files", { stack: { top: "mod" } })).structuredContent as Page;
+
+    expect(result.findings.map((f) => [f.verdict, f.subject.problem, f.subject.at.gamePath])).toEqual([
+      ["info", "elements-unchecked", "aiscripts/mod.ai.xml"],
+      ["unallowed", "unknown-element", "md/mod.xml"],
+      ["unallowed", "script-name", "md/mod.xml"],
+      ["unallowed", "duplicate-cue", "md/mod.xml"],
+    ]);
   });
 
   test("findings page with limit and cursor", async () => {

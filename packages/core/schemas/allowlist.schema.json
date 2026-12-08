@@ -232,7 +232,10 @@
                 "type": "string",
                 "minLength": 1,
                 "x-open-enum": [
-                  "content-id"
+                  "content-id",
+                  "unknown-element",
+                  "script-name",
+                  "duplicate-cue"
                 ],
                 "not": {
                   "enum": [

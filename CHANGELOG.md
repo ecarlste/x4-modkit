@@ -31,6 +31,13 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
   path; `content.xml` for the layer's own). An entry naming `not-utf8` or `not-well-formed` is an allowlist error:
   a file the game can't read can't be waved through. Exported type `FileMatcher`; the `file` problem enum gains
   `content-id`.
+- The layer-files check lints MD and AI scripts in the judged layers (`md/*.xml` and `aiscripts/*.xml` that aren't
+  diffs; diffs stay `checkPatches`'): `unknown-element` for an element name the base layer's `md.xsd` (or
+  `aiscripts.xsd`) and `common.xsd` don't declare, once per name at its first line (names only, not content
+  models); `script-name` when `<mdscript name>` or `<aiscript name>` isn't the file name, ignoring case; and in MD
+  scripts `duplicate-cue` when two cues share a name. A `file` allowlist entry accepts each. When the base layer
+  lacks one of those schemas, each script of that kind gets an `info` `elements-unchecked` finding (new why
+  `no-schema`) instead, and the other rules still run.
 - `parseContentXml` is exported, and its result (`ContentInfo`, now exported) gains `enabled`: false when
   `content.xml`'s `enabled` is `0` or `false`, else true. Use it to enforce your repo's own `enabled` policy.
 - Strict `if`, opt-in: `strictIf` on `checkPatches`, `judgeOutcomes` and the `check_patches` tool, or a top-level

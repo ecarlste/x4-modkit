@@ -1072,7 +1072,11 @@
                             "x-open-enum": [
                               "not-utf8",
                               "not-well-formed",
-                              "content-id"
+                              "content-id",
+                              "unknown-element",
+                              "script-name",
+                              "duplicate-cue",
+                              "elements-unchecked"
                             ]
                           },
                           "at": {
@@ -1233,7 +1237,8 @@
                       "identical",
                       "lint",
                       "run-info",
-                      "test-info"
+                      "test-info",
+                      "no-schema"
                     ]
                   },
                   "runs": {
@@ -2282,7 +2287,11 @@
                             "x-open-enum": [
                               "not-utf8",
                               "not-well-formed",
-                              "content-id"
+                              "content-id",
+                              "unknown-element",
+                              "script-name",
+                              "duplicate-cue",
+                              "elements-unchecked"
                             ]
                           },
                           "at": {
@@ -2443,7 +2452,8 @@
                       "identical",
                       "lint",
                       "run-info",
-                      "test-info"
+                      "test-info",
+                      "no-schema"
                     ]
                   },
                   "runs": {

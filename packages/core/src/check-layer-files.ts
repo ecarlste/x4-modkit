@@ -5,6 +5,7 @@ import { isNotFound } from "./catalog.ts";
 import { checkAllowlist, resolveCheckStacks, stackRuns, type CheckRunsOptions, type CheckStackOptions, type StackResolver } from "./check-runs.ts";
 import { isModkitError } from "./errors.ts";
 import { brokenFile } from "./merge/merged-file.ts";
+import { baseXsdSet } from "./schema.ts";
 import {
   buildReport,
   entryRef,
@@ -14,23 +15,90 @@ import {
   type BrokenFile,
   type CheckReport,
   type Finding,
+  type FindingSubject,
+  type FindingWhy,
 } from "./report.ts";
 import { listSourceFiles, readSourceFile } from "./sources.ts";
-import { summarizeStack, VANILLA_ID, type Layer, type StackSummary } from "./stack.ts";
-import type { XDocument } from "./xml/dom.ts";
+import { summarizeStack, VANILLA_ID, type Layer, type Stack, type StackSummary } from "./stack.ts";
+import { XElement, type XDocument } from "./xml/dom.ts";
+import type { XsdNode, XsdSet } from "./xsd.ts";
 import { parseXml, type FileProvenance } from "./xml/parse.ts";
 
-/** A problem the layer-files check found in one shipped file: a `file` finding's subject, without its `kind`. */
-type FileFinding = BrokenFile;
+/**
+ * A problem the layer-files check found in one shipped file: a `file`
+ * finding's subject, without its `kind`. With `why`, it is reported as `info`
+ * and never judged: a rule that couldn't run on the file says so.
+ */
+type FileFinding = BrokenFile & { why?: FindingWhy };
 
 /** A judged layer's shipped `.xml` file, parsed. */
 type ShippedXml = { layer: Layer; at: FileProvenance; doc: XDocument };
 
 /**
+ * What the rules know beyond the file: for each script kind, the element names
+ * its base schemas declare, or the first schema the base layer lacks.
+ */
+type RuleContext = { schemas: ReadonlyMap<ScriptKind, { declared: ReadonlySet<string> } | { missing: string }> };
+
+/**
  * One rule over a parsed shipped file: the problems it finds there, if any.
  * Every rule sees every parsed file and picks the ones it applies to.
  */
-type FileRule = (file: ShippedXml) => FileFinding[];
+type FileRule = (file: ShippedXml, context: RuleContext) => FileFinding[];
+
+/** A script folder the check lints: `md/` (MD scripts) or `aiscripts/` (AI scripts). */
+type ScriptKind = "md" | "aiscripts";
+
+/** Each script kind's schema in the base layer, beside `libraries/common.xsd`. */
+const SCRIPT_XSD: Record<ScriptKind, string> = { md: "libraries/md.xsd", aiscripts: "libraries/aiscripts.xsd" };
+const COMMON_XSD = "libraries/common.xsd";
+
+/** The script kind of a file directly under `md/` or `aiscripts/` that isn't a diff, else undefined. */
+function scriptKind({ at, doc }: ShippedXml): ScriptKind | undefined {
+  if (at.gamePath === CONTENT_XML && at.source === CONTENT_SOURCE) return undefined;
+  const folder = /^(md|aiscripts)\/[^/]+\.xml$/.exec(at.gamePath)?.[1] as ScriptKind | undefined;
+  return folder !== undefined && doc.documentElement?.tagName !== "diff" ? folder : undefined;
+}
+
+/** Every element in a document, in document order. */
+function* elementsOf(doc: XDocument): Generator<XElement> {
+  const walk = function* (element: XElement): Generator<XElement> {
+    yield element;
+    for (let child = element.firstChild; child; child = child.nextSibling) if (child instanceof XElement) yield* walk(child);
+  };
+  if (doc.documentElement) yield* walk(doc.documentElement);
+}
+
+/**
+ * `unknown-element`: a script's element whose name its kind's schemas don't
+ * declare, once per name at its first line. Element names only, not content
+ * models. Without the schemas, `elements-unchecked` (info) instead.
+ */
+const unknownElement: FileRule = (file, { schemas }) => {
+  const kind = scriptKind(file);
+  const schema = kind && schemas.get(kind);
+  if (!kind || !schema) return [];
+  if ("missing" in schema) {
+    const root = file.doc.documentElement;
+    return [
+      {
+        problem: "elements-unchecked",
+        at: { ...file.at, ...(root ? lineOf(root) : {}) },
+        detail: `element names not checked: the base layer has no ${schema.missing}`,
+        why: "no-schema",
+      },
+    ];
+  }
+  const first = new Map<string, XElement>();
+  const { declared } = schema;
+  for (const element of elementsOf(file.doc)) if (!declared.has(element.tagName) && !first.has(element.tagName)) first.set(element.tagName, element);
+  const xsds = `${basename(SCRIPT_XSD[kind])} or ${basename(COMMON_XSD)}`;
+  return [...first.values()].map((element) => ({
+    problem: "unknown-element",
+    at: { ...file.at, ...lineOf(element) },
+    detail: `<${element.tagName}> is not declared in ${xsds}`,
+  }));
+};
 
 /** `content-id`: a layer's `content.xml` `id` is its folder name. */
 const contentId: FileRule = ({ layer, at, doc }) => {
@@ -40,11 +108,46 @@ const contentId: FileRule = ({ layer, at, doc }) => {
   const folder = basename(layer.folder);
   if (id === folder) return [];
   const detail = id === null ? `no id; the folder name is "${folder}"` : `id "${id}" is not the folder name "${folder}"`;
-  return [{ problem: "content-id", at: { ...at, ...(root ? { line: root.at.line } : {}) }, detail }];
+  return [{ problem: "content-id", at: { ...at, ...(root ? lineOf(root) : {}) }, detail }];
 };
 
+/** Each script kind's root element, whose `name` is the script's name. */
+const SCRIPT_ROOT: Record<ScriptKind, string> = { md: "mdscript", aiscripts: "aiscript" };
+
+/** `script-name`: a script's `<mdscript name>` or `<aiscript name>` is its file name, ignoring case. */
+const scriptName: FileRule = (file) => {
+  const kind = scriptKind(file);
+  const root = file.doc.documentElement;
+  if (!kind || root?.tagName !== SCRIPT_ROOT[kind]) return [];
+  const name = root.getAttribute("name");
+  const fileName = basename(file.at.gamePath, ".xml");
+  if (name?.toLowerCase() === fileName.toLowerCase()) return [];
+  const detail = name === null ? `no name; the file name is "${fileName}"` : `name "${name}" is not the file name "${fileName}"`;
+  return [{ problem: "script-name", at: { ...file.at, ...lineOf(root) }, detail }];
+};
+
+/** `duplicate-cue`: an MD script's cue whose name an earlier cue in the same script already has, at any depth. */
+const duplicateCue: FileRule = (file) => {
+  if (scriptKind(file) !== "md") return [];
+  const first = new Map<string, XElement>();
+  const found: FileFinding[] = [];
+  for (const cue of elementsOf(file.doc)) {
+    const name = cue.tagName === "cue" ? cue.getAttribute("name") : null;
+    if (name === null) continue;
+    const earlier = first.get(name);
+    if (!earlier) first.set(name, cue);
+    else found.push({ problem: "duplicate-cue", at: { ...file.at, ...lineOf(cue) }, detail: `cue "${name}" is also at line ${earlier.at.line ?? "?"}` });
+  }
+  return found;
+};
+
+/** An element's `line`, as a location's optional field. */
+function lineOf(element: XElement): { line?: number } {
+  return element.at.line !== undefined ? { line: element.at.line } : {};
+}
+
 /** The rules run on every parsed shipped file, in order. */
-const RULES: readonly FileRule[] = [contentId];
+const RULES: readonly FileRule[] = [contentId, unknownElement, scriptName, duplicateCue];
 
 const CONTENT_XML = "content.xml";
 /** The source a layer's `content.xml` is read from: its folder, as a loose file. */
@@ -81,7 +184,14 @@ export type CheckLayerFilesOptions = CheckRunsOptions & {
  * findings:
  * - `not-utf8` (with the byte offset) and `not-well-formed` (with the
  *   parser's line and reason) for every `.xml`: never allowlistable;
- * - `content-id` when `content.xml`'s `id` isn't the layer's folder name.
+ * - `content-id` when `content.xml`'s `id` isn't the layer's folder name;
+ * - for MD and AI scripts (`md/*.xml`, `aiscripts/*.xml` that aren't diffs:
+ *   diffs are `checkPatches`' to judge): `unknown-element` for an element name
+ *   the base layer's `md.xsd` (or `aiscripts.xsd`) and `common.xsd` don't
+ *   declare, `script-name` when `<mdscript name>` (or `<aiscript name>`) isn't
+ *   the file name, ignoring case, and in MD scripts `duplicate-cue` for a cue
+ *   name used twice. Without those schemas, each script gets an `info`
+ *   `elements-unchecked` (why `no-schema`) instead of the element-name rule.
  *
  * A finding other than an encoding or parse problem is `allowed` by the first
  * active `file` allowlist entry for its layer, file and problem, else
@@ -103,6 +213,8 @@ export async function checkLayerFiles(options: CheckLayerFilesOptions): Promise<
     const findings = new FindingSet();
     // A layer's files don't depend on the stack it is in: each folder is read once.
     const byFolder = new Map<string, Promise<FileFinding[]>>();
+    // The schemas are the base layer's, the same in every stack of one install.
+    const context = await ruleContext(stacks[0]!.stack);
 
     const runs: CheckReport["runs"] = [];
     let anyJudged = false;
@@ -115,15 +227,16 @@ export async function checkLayerFiles(options: CheckLayerFilesOptions): Promise<
         for (const layer of stack.layers.filter((l) => judged.has(l.id))) {
           anyJudged = true;
           let read = byFolder.get(layer.folder);
-          if (!read) byFolder.set(layer.folder, (read = layerFindings(layer)));
-          for (const file of await read) findings.add(identity(file), id, { subject: { kind: "file", ...file }, ...judgeOne(file, active) });
+          if (!read) byFolder.set(layer.folder, (read = layerFindings(layer, context)));
+          for (const file of await read) findings.add(identity(file), id, { subject: fileSubject(file), ...judgeOne(file, active) });
         }
       }
     }
     if (!anyJudged) return notCheckedReport("layer-files", { code: "nothing-to-check", details: { judge: [...judged] } }, summary);
     return buildReport({ check: "layer-files", stack: summary, runs, findings: findings.list(), entries: usage.lists({ stale: true }) });
 
-    function judgeOne(file: FileFinding, active: { entry: AllowlistEntry; index: number }[]): Pick<Finding, "verdict" | "entry"> {
+    function judgeOne(file: FileFinding, active: { entry: AllowlistEntry; index: number }[]): Pick<Finding, "verdict" | "entry" | "why"> {
+      if (file.why !== undefined) return { verdict: "info", why: file.why };
       if (UNALLOWABLE_FILE_PROBLEMS.includes(file.problem)) return { verdict: "unallowed" };
       const match = active.find((e) => hasMatcher(e.entry, "file") && fileMatches(e.entry.file, file));
       if (!match) return { verdict: "unallowed" };
@@ -136,13 +249,17 @@ export async function checkLayerFiles(options: CheckLayerFilesOptions): Promise<
   }
 }
 
+function fileSubject({ why: _why, ...file }: FileFinding): FindingSubject {
+  return { kind: "file", ...file };
+}
+
 function identity(file: FileFinding): string {
   const { at } = file;
   return JSON.stringify(["file", file.problem, at.layer, at.source, at.gamePath, at.line, file.detail]);
 }
 
 /** Every problem in one layer's shipped `.xml` files: its `content.xml` first, then each source's files, lowest source first. */
-async function layerFindings(layer: Layer): Promise<FileFinding[]> {
+async function layerFindings(layer: Layer, context: RuleContext): Promise<FileFinding[]> {
   const found: FileFinding[] = [];
   const check = (bytes: Uint8Array, at: FileProvenance) => {
     let doc: XDocument;
@@ -154,7 +271,7 @@ async function layerFindings(layer: Layer): Promise<FileFinding[]> {
       found.push(broken);
       return;
     }
-    for (const rule of RULES) found.push(...rule({ layer, at, doc }));
+    for (const rule of RULES) found.push(...rule({ layer, at, doc }, context));
   };
 
   if (layer.id !== VANILLA_ID) {
@@ -169,6 +286,33 @@ async function layerFindings(layer: Layer): Promise<FileFinding[]> {
     }
   }
   return found;
+}
+
+/** Each script kind's element names, from its schema and `common.xsd` in the stack's base layer, or the first one missing. */
+async function ruleContext(stack: Stack): Promise<RuleContext> {
+  const schemas = new Map<ScriptKind, { declared: ReadonlySet<string> } | { missing: string }>();
+  for (const kind of Object.keys(SCRIPT_XSD) as ScriptKind[]) {
+    const declared = new Set<string>();
+    try {
+      for (const xsd of [SCRIPT_XSD[kind], COMMON_XSD]) for (const name of declaredElementNames(await baseXsdSet(stack, xsd))) declared.add(name);
+      schemas.set(kind, { declared });
+    } catch (error) {
+      if (!isModkitError(error, "schema-missing-xsd")) throw error;
+      schemas.set(kind, { missing: error.details.xsd });
+    }
+  }
+  return { schemas };
+}
+
+/** Every element name an XSD set declares, globally or locally (inside a type, group or element). */
+function declaredElementNames(set: XsdSet): string[] {
+  const names: string[] = [];
+  const walk = (node: XsdNode) => {
+    if (node.name === "element" && node.attrs["name"] !== undefined) names.push(node.attrs["name"]);
+    node.children.forEach(walk);
+  };
+  for (const table of [set.elements, set.complexTypes, set.groups]) table.forEach(walk);
+  return names;
 }
 
 async function readContentXml(folder: string): Promise<Uint8Array | undefined> {

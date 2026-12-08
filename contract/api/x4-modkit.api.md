@@ -312,7 +312,7 @@ export type FileMatcher = {
 };
 
 // @public
-export type FileProblem = "not-utf8" | "not-well-formed" | "content-id" | (string & {});
+export type FileProblem = "not-utf8" | "not-well-formed" | "content-id" | "unknown-element" | "script-name" | "duplicate-cue" | "elements-unchecked" | (string & {});
 
 // @public
 export type FileRead = {
@@ -396,7 +396,7 @@ export type FindingSubject = {
 };
 
 // @public
-export type FindingWhy = "not-judged-layer" | "if-false" | "silent" | "identical" | "lint" | "run-info" | "test-info" | (string & {});
+export type FindingWhy = "not-judged-layer" | "if-false" | "silent" | "identical" | "lint" | "run-info" | "test-info" | "no-schema" | (string & {});
 
 // @public
 export function formatReport(report: CheckReport, options?: FormatReportOptions): string;

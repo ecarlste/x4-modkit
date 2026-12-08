@@ -8,10 +8,35 @@ import { fromJSONSchema } from "zod";
 
 const validate = (report: CheckReport) => fromJSONSchema(CHECK_REPORT_SCHEMA as Parameters<typeof fromJSONSchema>[0]).parse(report);
 
-/** The judged `mod` (in folder `mod`) on the peer `swi`; `vanilla` ships one library. */
-async function install(modFiles: Files, options: { modFolder?: string; swiFiles?: Files; modCatalogs?: Files[] } = {}) {
+/** Miniatures of the base install's script schemas: element names declared globally, locally and in a group. */
+const COMMON_XSD = `<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema">
+  <xs:group name="commonactions"><xs:choice><xs:element name="set_value"/><xs:element name="debug_text"/></xs:choice></xs:group>
+</xs:schema>`;
+const MD_XSD = `<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema">
+  <xs:include schemaLocation="common.xsd"/>
+  <xs:element name="mdscript"><xs:complexType><xs:sequence><xs:element name="cues"><xs:complexType><xs:sequence>
+    <xs:element ref="cue" maxOccurs="unbounded"/>
+  </xs:sequence></xs:complexType></xs:element></xs:sequence></xs:complexType></xs:element>
+  <xs:element name="cue"><xs:complexType><xs:sequence>
+    <xs:element name="conditions"><xs:complexType><xs:choice><xs:element name="event_cue_signalled"/></xs:choice></xs:complexType></xs:element>
+    <xs:element name="actions"><xs:complexType><xs:group ref="commonactions"/></xs:complexType></xs:element>
+    <xs:element name="cues"/>
+  </xs:sequence></xs:complexType></xs:element>
+</xs:schema>`;
+const AISCRIPTS_XSD = `<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema">
+  <xs:include schemaLocation="common.xsd"/>
+  <xs:element name="aiscript"><xs:complexType><xs:sequence>
+    <xs:element name="attention"><xs:complexType><xs:sequence><xs:element name="actions"><xs:complexType><xs:sequence>
+      <xs:group ref="commonactions"/><xs:element name="wait"/>
+    </xs:sequence></xs:complexType></xs:element></xs:sequence></xs:complexType></xs:element>
+  </xs:sequence></xs:complexType></xs:element>
+</xs:schema>`;
+const SCHEMAS: Files = { "libraries/common.xsd": COMMON_XSD, "libraries/md.xsd": MD_XSD, "libraries/aiscripts.xsd": AISCRIPTS_XSD };
+
+/** The judged `mod` (in folder `mod`) on the peer `swi`; `vanilla` ships one library and, unless given others, the script schemas. */
+async function install(modFiles: Files, options: { modFolder?: string; swiFiles?: Files; modCatalogs?: Files[]; schemas?: Files } = {}) {
   return await fakeInstall({
-    vanilla: layer({ catalogs: [{ "libraries/wares.xml": "<wares/>", "md/broken.xml": "<mdscript>" }] }),
+    vanilla: layer({ catalogs: [{ "libraries/wares.xml": "<wares/>", "md/broken.xml": "<mdscript>", ...(options.schemas ?? SCHEMAS) }] }),
     extensions: {
       swi: layer({ content: contentXml({ id: "swi" }), loose: options.swiFiles ?? {} }),
       [options.modFolder ?? "mod"]: layer({
@@ -137,6 +162,27 @@ describe("checkLayerFiles", () => {
     expect(report.status).toBe("fail");
   });
 
+  test("the file matcher allows unknown-element, script-name and duplicate-cue in one file each", async () => {
+    await using fixture = await install({
+      "md/mod.xml": '<mdscript name="Wrong"><cues><cue name="A"/><cue name="A"/><bogus/></cues></mdscript>',
+      "aiscripts/mod.ai.xml": '<aiscript name="mod.ai"><bogus/></aiscript>',
+    });
+    const entry = (file: string, problem: string) => ({ file: { layer: "mod", file, problem }, reason: problem });
+    const allowlist = {
+      entries: [entry("md/mod.xml", "unknown-element"), entry("md/Mod.xml", "script-name"), entry("md/mod.xml", "duplicate-cue")],
+    };
+
+    const report = await checkLayerFiles({ cwd: fixture.path, env: { X4_PATH: fixture.path }, stack: { top: "mod" }, allowlist });
+
+    expect(problems(report)).toEqual([
+      ["unknown-element", "mod", "aiscripts/mod.ai.xml", "unallowed"],
+      ["unknown-element", "mod", "md/mod.xml", "allowed"],
+      ["script-name", "mod", "md/mod.xml", "allowed"],
+      ["duplicate-cue", "mod", "md/mod.xml", "allowed"],
+    ]);
+    expect(report.entries.stale).toEqual([]);
+  });
+
   test("the allowlist file's file entries are read from the repo root", async () => {
     await using fixture = await install({}, { modFolder: "my_mod" });
     const entries = [{ file: { layer: "mod", file: "content.xml", problem: "content-id" }, reason: "renamed on release" }];
@@ -182,6 +228,154 @@ describe("checkLayerFiles", () => {
       ["not-well-formed", "hh", "md/hh.xml", "unallowed"],
       ["not-well-formed", "hh_checks", "md/checks.xml", "unallowed"],
     ]);
+  });
+
+  test("unknown-element: an MD script element md.xsd and common.xsd don't declare, once per name at its first line", async () => {
+    const script = `<mdscript name="Mod">
+  <cues>
+    <cue name="Start">
+      <conditions><event_cue_signalled/></conditions>
+      <actions><set_value/><debug_txt/><debug_txt/><set_valu/></actions>
+    </cue>
+  </cues>
+</mdscript>`;
+    await using fixture = await install({ "md/mod.xml": script });
+
+    const report = await checkLayerFiles({ cwd: fixture.path, env: { X4_PATH: fixture.path }, stack: { top: "mod" } });
+
+    expect(report.findings.map((f) => f.subject)).toEqual([
+      {
+        kind: "file",
+        problem: "unknown-element",
+        at: { layer: "mod", source: "loose", gamePath: "md/mod.xml", line: 5 },
+        detail: "<debug_txt> is not declared in md.xsd or common.xsd",
+      },
+      {
+        kind: "file",
+        problem: "unknown-element",
+        at: { layer: "mod", source: "loose", gamePath: "md/mod.xml", line: 5 },
+        detail: "<set_valu> is not declared in md.xsd or common.xsd",
+      },
+    ]);
+    expect(report.status).toBe("fail");
+    validate(report);
+  });
+
+  test("script-name: <mdscript name> and <aiscript name> are the file name, ignoring case", async () => {
+    await using fixture = await install({
+      "md/Mod_Main.xml": '<mdscript name="mod_main"/>',
+      "md/other.xml": '\n<mdscript name="Mod_Main"/>',
+      "md/nameless.xml": "<mdscript/>",
+      "aiscripts/order.mod.trade.xml": '<aiscript name="Order.Mod.Trade"/>',
+      "aiscripts/order.mod.mine.xml": '<aiscript name="order.mod.trade"/>',
+    });
+
+    const report = await checkLayerFiles({ cwd: fixture.path, env: { X4_PATH: fixture.path }, stack: { top: "mod" } });
+
+    expect(report.findings.map((f) => f.subject)).toEqual([
+      {
+        kind: "file",
+        problem: "script-name",
+        at: { layer: "mod", source: "loose", gamePath: "aiscripts/order.mod.mine.xml", line: 1 },
+        detail: 'name "order.mod.trade" is not the file name "order.mod.mine"',
+      },
+      {
+        kind: "file",
+        problem: "script-name",
+        at: { layer: "mod", source: "loose", gamePath: "md/nameless.xml", line: 1 },
+        detail: 'no name; the file name is "nameless"',
+      },
+      {
+        kind: "file",
+        problem: "script-name",
+        at: { layer: "mod", source: "loose", gamePath: "md/other.xml", line: 2 },
+        detail: 'name "Mod_Main" is not the file name "other"',
+      },
+    ]);
+    validate(report);
+  });
+
+  test("unknown-element: an AI script's elements against aiscripts.xsd and common.xsd", async () => {
+    const script = `<aiscript name="mod.trade">
+  <attention><actions><debug_text/><wait/><event_cue_signalled/></actions></attention>
+</aiscript>`;
+    await using fixture = await install({ "aiscripts/mod.trade.xml": script });
+
+    const report = await checkLayerFiles({ cwd: fixture.path, env: { X4_PATH: fixture.path }, stack: { top: "mod" } });
+
+    expect(report.findings.map((f) => [f.subject.kind === "file" && f.subject.problem, f.subject.kind === "file" && f.subject.detail])).toEqual([
+      ["unknown-element", "<event_cue_signalled> is not declared in aiscripts.xsd or common.xsd"],
+    ]);
+  });
+
+  test("duplicate-cue: a cue name used again in one MD script, nested or not; AI scripts and other scripts don't count", async () => {
+    const script = `<mdscript name="Mod">
+  <cues>
+    <cue name="Start"><cues><cue name="Tick"/></cues></cue>
+    <cue name="Tick"/>
+    <cue name="Start"/>
+  </cues>
+</mdscript>`;
+    await using fixture = await install({
+      "md/mod.xml": script,
+      "md/other.xml": '<mdscript name="Other"><cues><cue name="Start"/></cues></mdscript>',
+      "aiscripts/mod.ai.xml": '<aiscript name="mod.ai"><cue name="A"/><cue name="A"/></aiscript>',
+    });
+
+    const report = await checkLayerFiles({ cwd: fixture.path, env: { X4_PATH: fixture.path }, stack: { top: "mod" } });
+
+    const subjects = report.findings.map((f) => f.subject).filter((s) => s.kind === "file" && s.problem === "duplicate-cue");
+    expect(subjects).toEqual([
+      {
+        kind: "file",
+        problem: "duplicate-cue",
+        at: { layer: "mod", source: "loose", gamePath: "md/mod.xml", line: 4 },
+        detail: 'cue "Tick" is also at line 3',
+      },
+      {
+        kind: "file",
+        problem: "duplicate-cue",
+        at: { layer: "mod", source: "loose", gamePath: "md/mod.xml", line: 5 },
+        detail: 'cue "Start" is also at line 3',
+      },
+    ]);
+    validate(report);
+  });
+
+  test("diff files under md/ and aiscripts/ are left to checkPatches: no script rule reads them", async () => {
+    await using fixture = await install({
+      "md/swi_main.xml": '<diff><add sel="/mdscript/cues"><cue name="A"/><cue name="A"/><bogus/></add></diff>',
+      "aiscripts/order.trade.xml": '<diff><add sel="/aiscript/attention/actions"><bogus/></add></diff>',
+    });
+
+    const report = await checkLayerFiles({ cwd: fixture.path, env: { X4_PATH: fixture.path }, stack: { top: "mod" } });
+
+    expect(report).toMatchObject({ status: "pass", findings: [] });
+  });
+
+  test("elements-unchecked: with no md.xsd or aiscripts.xsd, that element-name rule is skipped as an info finding per script; the other rules still run", async () => {
+    await using fixture = await install(
+      {
+        "md/mod.xml": '<mdscript name="Wrong"><cues><bogus/></cues></mdscript>',
+        "md/two.xml": '<mdscript name="two"><bogus/></mdscript>',
+        "aiscripts/mod.ai.xml": '<aiscript name="mod.ai"><bogus/></aiscript>',
+      },
+      { schemas: { "libraries/common.xsd": COMMON_XSD, "libraries/aiscripts.xsd": AISCRIPTS_XSD } },
+    );
+
+    const report = await checkLayerFiles({ cwd: fixture.path, env: { X4_PATH: fixture.path }, stack: { top: "mod" } });
+
+    expect(report.findings.map((f) => [f.verdict, f.why, f.subject.kind === "file" && f.subject.problem, f.subject.kind === "file" && f.subject.at.gamePath])).toEqual([
+      ["unallowed", undefined, "unknown-element", "aiscripts/mod.ai.xml"],
+      ["info", "no-schema", "elements-unchecked", "md/mod.xml"],
+      ["unallowed", undefined, "script-name", "md/mod.xml"],
+      ["info", "no-schema", "elements-unchecked", "md/two.xml"],
+    ]);
+    expect(report.findings[1]).toMatchObject({
+      subject: { at: { layer: "mod", source: "loose", line: 1 }, detail: "element names not checked: the base layer has no libraries/md.xsd" },
+    });
+    expect(report.status).toBe("fail");
+    validate(report);
   });
 
   test("a missing config key is not-checked", async () => {

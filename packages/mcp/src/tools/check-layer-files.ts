@@ -15,8 +15,13 @@ export function registerCheckLayerFilesTool(server: McpServer, context: ToolCont
         "content.xml and every .xml in its loose folder and catalogs, as the layer ships it, before any merge. Other " +
         "layers' files are never read. Every .xml must be valid UTF-8 (not-utf8, with the byte offset of the first bad " +
         "byte) and well-formed (not-well-formed, with the parser's line and reason): neither can be allowlisted. " +
-        "content.xml's id must equal its folder name (content-id), unless an x4-allowlist.json file entry " +
-        "{layer, file, problem} allows it; an entry that matched nothing where active is stale and fails. Returns a " +
+        "content.xml's id must equal its folder name (content-id). MD and AI scripts (md/*.xml, aiscripts/*.xml " +
+        "that aren't diffs; diffs are check_patches') are linted: every element name must be declared in the base " +
+        "game's md.xsd (or aiscripts.xsd) or common.xsd (unknown-element; element names only, not content models), " +
+        "<mdscript name> or <aiscript name> must equal the file name ignoring case (script-name), and no two cues in " +
+        "one MD script may share a name (duplicate-cue). Without those schemas, each script gets an info " +
+        "elements-unchecked finding instead. Any of these problems is accepted by an x4-allowlist.json file entry " +
+        "{layer, file, problem}; an entry that matched nothing where active is stale and fails. Returns a " +
         "check report (status pass, fail or not-checked with a reason) of file findings; findings are paged.",
       inputSchema: z.object({ ...checkInput, stack: judgedRunsInput.stack, judge: judgedRunsInput.judge }),
       outputSchema: pagedReportSchema<CheckReport>(CHECK_REPORT_SCHEMA),

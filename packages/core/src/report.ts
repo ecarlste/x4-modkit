@@ -23,8 +23,9 @@ export type Verdict = "unallowed" | "allowed" | "info";
 /**
  * Why a finding is `info`. An open enum. `lint`: a lint that never fails the check (`diff.xsd` conformance).
  * `run-info`, `test-info`: a harness `run info` or `test <id>: info` line, reported and never judged.
+ * `no-schema`: a layer-files rule skipped a file because the base layer lacks the schema it needs.
  */
-export type FindingWhy = "not-judged-layer" | "if-false" | "silent" | "identical" | "lint" | "run-info" | "test-info" | (string & {});
+export type FindingWhy = "not-judged-layer" | "if-false" | "silent" | "identical" | "lint" | "run-info" | "test-info" | "no-schema" | (string & {});
 
 /**
  * What is wrong with an in-game run as a whole, by the harness log grammar. An open enum.
@@ -38,9 +39,23 @@ export type RunProblem = "no-run-start" | "no-run-end" | "missing-results" | (st
  * What is wrong with a judged layer's shipped file. An open enum.
  * - `not-utf8`: it isn't valid UTF-8; `offset` is the byte offset of the first bad byte;
  * - `not-well-formed`: it isn't well-formed XML; `line` is where the parser stopped, `detail` its reason;
- * - `content-id`: a layer's `content.xml` `id` isn't its folder name (layer-files check).
+ * - `content-id`: a layer's `content.xml` `id` isn't its folder name (layer-files check);
+ * - `unknown-element`: an MD or AI script's element whose name the base layer's
+ *   `md.xsd` (or `aiscripts.xsd`) and `common.xsd` don't declare; once per name, at its first line (layer-files check);
+ * - `script-name`: an MD or AI script's `<mdscript name>` or `<aiscript name>` isn't its file name, ignoring case (layer-files check);
+ * - `duplicate-cue`: an MD script's cue has the name of an earlier cue in the same script (layer-files check);
+ * - `elements-unchecked`: `info` with why `no-schema`: the base layer lacks a
+ *   schema `unknown-element` needs, so the script's element names weren't checked (layer-files check).
  */
-export type FileProblem = "not-utf8" | "not-well-formed" | "content-id" | (string & {});
+export type FileProblem =
+  | "not-utf8"
+  | "not-well-formed"
+  | "content-id"
+  | "unknown-element"
+  | "script-name"
+  | "duplicate-cue"
+  | "elements-unchecked"
+  | (string & {});
 
 /**
  * A judged layer's shipped file that a check couldn't read, which it skipped:
