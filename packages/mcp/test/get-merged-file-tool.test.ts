@@ -199,6 +199,30 @@ describe("get_merged_file tool", () => {
     expect(second.structuredContent).not.toHaveProperty("nextCursor");
   });
 
+  test("outcomes show an op's if, how many nodes it matched and how many a guarded add left", async () => {
+    await using fixture = await fakeInstall({
+      vanilla: layer({ catalogs: [{ [PATH]: "<r><a/><a/></r>" }] }),
+      extensions: {
+        mod: layer({
+          content: contentXml({ id: "mod" }),
+          loose: { [PATH]: diff({ op: "add", sel: "/r", if: "not(/r/s)", content: "<s/>" }, { op: "remove", sel: "/r/a[1]", if: "/r/a" }) },
+        }),
+      },
+    });
+    await using mcp = await connect({ cwd: fixture.path, env: { X4_PATH: fixture.path } });
+
+    const result = await mcp.call("get_merged_file", { gamePath: PATH, outcomes: true, stack: { top: "mod" } });
+
+    expect(result.isError).toBeFalsy();
+    expect(result.structuredContent).toMatchObject({
+      outcomes: [
+        { kind: "applied", op: "add", if: "not(/r/s)", ifMatched: 0, guardAfter: 1 },
+        { kind: "applied", op: "remove", if: "/r/a", ifMatched: 2 },
+      ],
+    });
+    expect((result.structuredContent as { outcomes: object[] }).outcomes[1]).not.toHaveProperty("guardAfter");
+  });
+
   test("without outcomes: true there is no outcome list", async () => {
     await using fixture = await install();
     await using mcp = await connect({ cwd: fixture.path, env: { X4_PATH: fixture.path } });

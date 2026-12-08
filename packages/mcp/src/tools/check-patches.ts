@@ -18,8 +18,10 @@ export function registerCheckPatchesTool(server: McpServer, context: ToolContext
         "layer fails, diff.xsd conformance is info; neither is allowlistable. Allowlist entries outside their when " +
         "are inactive; an entry that matched nothing where active is stale and fails. With strictIf (or a top-level " +
         "strictIf: true in the allowlist; the argument overrides it), each op's if is also judged across all runs: " +
-        "an if false in every run where the op is reached is an if finding never-runs, unallowed in a judged layer " +
-        "unless an op entry with outcome never-runs allows it. Returns a check report " +
+        "an if false in every run where the op is reached is an if finding never-runs, an if whose path (or the " +
+        "path inside not(path)) matches more than one node in some run is ambiguous-if, and a guarded add (an add " +
+        "whose if is not(path)) leaving other than one node at path in some run is guarded-add; each is unallowed " +
+        "in a judged layer unless an op entry with that outcome allows it. Returns a check report " +
         "(status pass, fail or not-checked with a reason); findings are paged.",
       inputSchema: z.object({
         ...checkInput,

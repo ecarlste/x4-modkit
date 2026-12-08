@@ -242,6 +242,8 @@ const FILE_PROBLEM_CASES: Record<string, Case[]> = {
 /** Every strict `if` problem, as published in the check report schema's open enum. */
 const IF_PROBLEM_CASES: Record<string, Case[]> = {
   "never-runs": [c("check-patches.test.ts", "an op whose if is false in every load order never runs; a guard true in one order is no finding")],
+  "ambiguous-if": [c("check-patches.test.ts", "an if matching several nodes is ambiguous, and a guarded add leaving zero or several is a guarded-add, in the runs where it happens")],
+  "guarded-add": [c("check-patches.test.ts", "an if matching several nodes is ambiguous, and a guarded add leaving zero or several is a guarded-add, in the runs where it happens")],
 };
 
 /** Experiments whose case is another experiment's (named in the case title instead). */

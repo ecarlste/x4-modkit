@@ -48,7 +48,7 @@ const opMatcher = z.discriminatedUnion("outcome", [
     layer: nonEmpty,
     file: nonEmpty,
     sel: nonEmpty,
-    outcome: z.enum(["never-runs"]).describe("A strict if problem with the op's if, across runs."),
+    outcome: z.enum(["never-runs", "ambiguous-if", "guarded-add"]).describe("A strict if problem with the op's if, across runs."),
   }),
 ]);
 const _opMatcher: SameType<z.infer<typeof opMatcher>, OpMatcher> = true;
@@ -147,6 +147,8 @@ const opOutcome = z.object({
   op: z.enum(["add", "replace", "remove", "append", "file"]),
   sel: z.string(),
   if: z.string().optional(),
+  ifMatched: int.optional(),
+  guardAfter: int.optional(),
   silent: z.boolean(),
   matched: int.optional(),
   at: location,
@@ -280,7 +282,7 @@ const subject = z.discriminatedUnion("kind", [
   }),
   z.object({
     kind: z.literal("if").meta({ "x-open-enum": SUBJECT_KINDS }),
-    problem: openEnum(["never-runs"]),
+    problem: openEnum(["never-runs", "ambiguous-if", "guarded-add"]),
     op: z.enum(["add", "replace", "remove"]),
     sel: z.string(),
     if: z.string(),

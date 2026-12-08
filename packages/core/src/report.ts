@@ -69,8 +69,10 @@ export type TestResult = "PASS" | "FAIL" | "SKIP" | (string & {});
 /**
  * What strict `if` finds wrong with an op's `if`, judged across every run. An open enum.
  * - `never-runs`: the `if` is false in every run where the op is reached, so the op never runs.
+ * - `ambiguous-if`: the `if`'s path (or the path inside `not(path)`) matches more than one node.
+ * - `guarded-add`: a guarded add leaves other than exactly one node at its path.
  */
-export type IfProblem = "never-runs" | (string & {});
+export type IfProblem = "never-runs" | "ambiguous-if" | "guarded-add" | (string & {});
 
 /** An allowlist entry, by its index in the file. */
 export type EntryRef = { index: number; reason: string; issue?: string };

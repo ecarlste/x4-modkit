@@ -5,7 +5,7 @@
 ```ts
 
 // @public
-export type AllowableOpOutcome = "no-match" | "multi-match" | "orphan" | "never-runs";
+export type AllowableOpOutcome = "no-match" | "multi-match" | "orphan" | "never-runs" | "ambiguous-if" | "guarded-add";
 
 // @public
 export function allowedOrders(stack: Stack, cap?: number): {
@@ -446,7 +446,7 @@ export type IdKindMatch = {
 export type IdKindName = "macro" | "component" | "ware" | "faction" | "loadout" | "job" | "md-script" | "md-cue" | "aiscript" | "text" | (string & {});
 
 // @public
-export type IfProblem = "never-runs" | (string & {});
+export type IfProblem = "never-runs" | "ambiguous-if" | "guarded-add" | (string & {});
 
 // @public
 export function inGameRunPassed(run: InGameRunReports): boolean;
@@ -841,7 +841,7 @@ export type OpMatcher = {
     layer: string;
     file: string;
     sel: string;
-    outcome: "never-runs";
+    outcome: "never-runs" | "ambiguous-if" | "guarded-add";
 };
 
 // @public (undocumented)
@@ -850,6 +850,8 @@ export type OpOutcome = {
     op: OpKind | "append" | "file";
     sel: string;
     if?: string;
+    ifMatched?: number;
+    guardAfter?: number;
     silent: boolean;
     matched?: number;
     at: Location;
