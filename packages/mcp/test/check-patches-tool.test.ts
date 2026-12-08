@@ -150,6 +150,36 @@ describe("check_patches tool", () => {
     expect(overridden.structuredContent).toMatchObject({ status: "pass", counts: { unallowed: 0 } });
   });
 
+  test("strictIf reports an ambiguous if and a guarded add that doesn't leave one node; op entries allow them", async () => {
+    await using fixture = await fakeInstall({
+      vanilla: layer({ catalogs: [{ "md/a.xml": "<r><s/><s/></r>" }] }),
+      extensions: {
+        mod: layer({
+          content: contentXml({ id: "mod" }),
+          loose: { "md/a.xml": diff({ op: "add", sel: "/r", if: "not(/r/s)", content: "<s/>" }) },
+        }),
+      },
+    });
+    await using dir = await mkdtempDisposable(join(tmpdir(), "x4-mcp-"));
+    const path = join(dir.path, "al.json");
+    const entry = (outcome: string) => ({ op: { layer: "mod", file: "md/a.xml", sel: "/r", outcome }, reason: "two by design" });
+    await writeFile(path, JSON.stringify({ entries: [entry("ambiguous-if"), entry("guarded-add")] }));
+    await using mcp = await connect({ cwd: dir.path, env: { X4_PATH: fixture.path } });
+
+    const strict = await mcp.call("check_patches", { stack: { top: "mod" }, strictIf: true });
+    const allowed = await mcp.call("check_patches", { stack: { top: "mod" }, strictIf: true, allowlist: path });
+
+    const report = strict.structuredContent as { status: string; findings: { subject: { kind: string } }[] };
+    expect(strict.isError).toBeFalsy();
+    expect(report.status).toBe("fail");
+    expect(report.findings.filter((f) => f.subject.kind === "if")).toMatchObject([
+      { verdict: "unallowed", subject: { problem: "never-runs" } },
+      { verdict: "unallowed", subject: { problem: "ambiguous-if", op: "add", sel: "/r", if: "not(/r/s)" }, runs: ["default"] },
+      { verdict: "unallowed", subject: { problem: "guarded-add", op: "add", sel: "/r", if: "not(/r/s)" }, runs: ["default"] },
+    ]);
+    expect(allowed.structuredContent).toMatchObject({ status: "fail", counts: { allowed: 2, unallowed: 1 } });
+  });
+
   describe("several stacks judged together", () => {
     /** mod optionally depends on swi; swi adds /r/s, which mod removes: a miss only when swi is disabled. */
     async function optionalSwi() {

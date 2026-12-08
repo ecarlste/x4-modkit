@@ -4,6 +4,7 @@ import {
   hasMatcher,
   opMatches,
   type Allowlist,
+  type AllowableOpOutcome,
   type AllowlistEntry,
 } from "./allowlist.ts";
 import { checkAllowlist, resolveCheckStacks, stackRuns, type CheckStackOptions, type StackResolver } from "./check-runs.ts";
@@ -27,6 +28,7 @@ import {
   type Finding,
   type FindingSubject,
   type FindingWhy,
+  type IfProblem,
 } from "./report.ts";
 
 /**
@@ -51,7 +53,7 @@ export type JudgeOutcomesOptions = {
 /** Outcome kinds an `op` entry can allow, when unflagged. */
 const ALLOWABLE = new Set(["no-match", "multi-match", "orphan"]);
 /** The strict `if` problems an `op` entry can allow. */
-const IF_PROBLEMS = new Set<string>(["never-runs"]);
+const IF_PROBLEMS = new Set<string>(["never-runs", "ambiguous-if", "guarded-add"] satisfies AllowableOpOutcome[]);
 
 /**
  * Judges op outcomes against an allowlist, purely. Per outcome:
@@ -76,7 +78,9 @@ const IF_PROBLEMS = new Set<string>(["never-runs"]);
  *
  * With strict `if` (`strictIf`, else the allowlist's), per op with an `if`
  * across all runs: `never-runs` when its outcome is `if-false` in every run
- * where it is reached (has a file below it). In a layer that isn't judged:
+ * where it is reached (has a file below it); `ambiguous-if` in each run where
+ * its `if` matched more than one node (`ifMatched`); `guarded-add` in each run
+ * where a guarded add left other than one node at its path (`guardAfter`). In a layer that isn't judged:
  * `info`, `not-judged-layer`; else `allowed` by the first `op` entry for that
  * problem matching it, else `unallowed`. Without it, `op` entries for these
  * problems aren't judged.
@@ -172,26 +176,43 @@ type IfSubject = Extract<FindingSubject, { kind: "if" }>;
 /**
  * The strict `if` problems across runs, each with the runs it happened in:
  * `never-runs` for an op with an `if` whose outcome is `if-false` in every
- * run where it is reached (not an `orphan`).
+ * run where it is reached (not an `orphan`); `ambiguous-if` in the runs where
+ * its `ifMatched` is over one; `guarded-add` in the runs where its
+ * `guardAfter` isn't one.
  */
 function ifProblems(runs: PatchRun[]): { subject: IfSubject; runs: string[] }[] {
-  const ops = new Map<string, { outcome: OpOutcome & { if: string }; reached: string[]; ran: boolean }>();
+  type Op = { outcome: OpOutcome & { if: string }; reached: string[]; ran: boolean; ambiguous: string[]; unguarded: string[] };
+  const ops = new Map<string, Op>();
+  const add = (list: string[], runId: string) => list.includes(runId) || list.push(runId);
   for (const run of runs) {
     for (const outcome of run.outcomes) {
       if (outcome.if === undefined || outcome.kind === "orphan") continue;
       const key = JSON.stringify([outcome.at.layer, outcome.at.source, outcome.at.gamePath, outcome.opIndex]);
-      const op = ops.get(key) ?? { outcome: { ...outcome, if: outcome.if }, reached: [], ran: false };
+      const op = ops.get(key) ?? { outcome: { ...outcome, if: outcome.if }, reached: [], ran: false, ambiguous: [], unguarded: [] };
       ops.set(key, op);
-      if (!op.reached.includes(run.id)) op.reached.push(run.id);
+      add(op.reached, run.id);
       if (outcome.kind !== "if-false") op.ran = true;
+      if (outcome.ifMatched !== undefined && outcome.ifMatched > 1) add(op.ambiguous, run.id);
+      if (outcome.guardAfter !== undefined && outcome.guardAfter !== 1) add(op.unguarded, run.id);
     }
   }
-  return [...ops.values()]
-    .filter((op) => !op.ran)
-    .map(({ outcome: o, reached }) => ({
-      subject: { kind: "if", problem: "never-runs", op: o.op as OpKind, sel: o.sel, if: o.if, at: { ...o.at }, target: o.target, opIndex: o.opIndex },
-      runs: reached,
-    }));
+  return [...ops.values()].flatMap(({ outcome: o, reached, ran, ambiguous, unguarded }) => {
+    const subject = (problem: IfProblem): IfSubject => ({
+      kind: "if",
+      problem,
+      op: o.op as OpKind,
+      sel: o.sel,
+      if: o.if,
+      at: { ...o.at },
+      target: o.target,
+      opIndex: o.opIndex,
+    });
+    return [
+      ...(ran ? [] : [{ subject: subject("never-runs"), runs: reached }]),
+      ...(ambiguous.length > 0 ? [{ subject: subject("ambiguous-if"), runs: ambiguous }] : []),
+      ...(unguarded.length > 0 ? [{ subject: subject("guarded-add"), runs: unguarded }] : []),
+    ];
+  });
 }
 
 function ifIdentity(s: IfSubject): string {

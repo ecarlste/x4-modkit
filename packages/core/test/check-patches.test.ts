@@ -566,6 +566,79 @@ describe("checkPatches with strict if", () => {
 
     expect(formatReport(report)).toContain('unallowed if never-runs: hh md/a.xml:4 (loose) op 1 <remove sel="/r/a" if="/r/never">');
   });
+
+  /**
+   * Peers hh and swi over vanilla's two `a`, in either order. swi adds two
+   * `s`. hh's guarded add of /r/s leaves one when hh loads first, and is
+   * skipped over swi's two when swi does; hh's remove guarded by /r/a matches
+   * both `a`; hh's guarded add of /r/t has nowhere to go, so leaves none.
+   */
+  async function convergence() {
+    return await fakeInstall({
+      vanilla: layer({ catalogs: [{ "md/a.xml": "<r><a/><a/></r>" }] }),
+      extensions: {
+        hh: layer({
+          content: contentXml({ id: "hh" }),
+          loose: {
+            "md/a.xml": diff(
+              { op: "add", sel: "/r", if: "not(/r/s)", content: "<s/>" },
+              { op: "remove", sel: "/r/a[1]", if: "/r/a" },
+              { op: "add", sel: "/r/nowhere", if: "not(/r/t)", content: "<t/>" },
+            ),
+          },
+        }),
+        swi: layer({ content: contentXml({ id: "swi" }), loose: { "md/a.xml": diff({ op: "add", sel: "/r", content: "<s/><s/>" }) } }),
+      },
+    });
+  }
+
+  test("an if matching several nodes is ambiguous, and a guarded add leaving zero or several is a guarded-add, in the runs where it happens", async () => {
+    await using fixture = await convergence();
+
+    const report = await checkPatches({
+      cwd: fixture.path,
+      env: { X4_PATH: fixture.path },
+      stack: { top: "hh", extraLayers: ["swi"] },
+      orders: "all",
+      strictIf: true,
+    });
+
+    expect(report.runs.map((r) => [r.id, r.order.slice(1)])).toEqual([
+      ["default", ["hh", "swi"]],
+      ["order-2", ["swi", "hh"]],
+    ]);
+    expect(ifFindings(report).map((f) => [f.problem, f.opIndex, f.sel, f.if, f.verdict, f.runs])).toEqual([
+      ["ambiguous-if", 0, "/r", "not(/r/s)", "unallowed", ["order-2"]],
+      ["guarded-add", 0, "/r", "not(/r/s)", "unallowed", ["order-2"]],
+      ["ambiguous-if", 1, "/r/a[1]", "/r/a", "unallowed", ["default", "order-2"]],
+      ["guarded-add", 2, "/r/nowhere", "not(/r/t)", "unallowed", ["default", "order-2"]],
+    ]);
+    expect(formatReport(report)).toContain('unallowed if guarded-add: hh md/a.xml:3 (loose) op 0 <add sel="/r" if="not(/r/s)">');
+    validate(report);
+  });
+
+  test("op entries with outcome ambiguous-if and guarded-add allow those findings", async () => {
+    await using fixture = await convergence();
+    const entry = (sel: string, outcome: "ambiguous-if" | "guarded-add") => ({ op: { layer: "hh", file: "md/a.xml", sel, outcome }, reason: "known" });
+    const allowlist = { entries: [entry("/r", "ambiguous-if"), entry("/r", "guarded-add"), entry("/r/a[1]", "ambiguous-if"), entry("/r/nowhere", "guarded-add")] };
+
+    const report = await checkPatches({
+      cwd: fixture.path,
+      env: { X4_PATH: fixture.path },
+      stack: { top: "hh", extraLayers: ["swi"] },
+      orders: "all",
+      strictIf: true,
+      allowlist,
+    });
+
+    expect(ifFindings(report).map((f) => [f.problem, f.opIndex, f.verdict])).toEqual([
+      ["ambiguous-if", 0, "allowed"],
+      ["guarded-add", 0, "allowed"],
+      ["ambiguous-if", 1, "allowed"],
+      ["guarded-add", 2, "allowed"],
+    ]);
+    expect(report.entries.stale).toEqual([]);
+  });
 });
 
 describe("checkPatches default stack (finding the mod and its test extension)", () => {

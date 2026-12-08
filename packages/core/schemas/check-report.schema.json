@@ -257,6 +257,16 @@
                       "if": {
                         "type": "string"
                       },
+                      "ifMatched": {
+                        "type": "integer",
+                        "minimum": -9007199254740991,
+                        "maximum": 9007199254740991
+                      },
+                      "guardAfter": {
+                        "type": "integer",
+                        "minimum": -9007199254740991,
+                        "maximum": 9007199254740991
+                      },
                       "silent": {
                         "type": "boolean"
                       },
@@ -884,7 +894,9 @@
                   "problem": {
                     "type": "string",
                     "x-open-enum": [
-                      "never-runs"
+                      "never-runs",
+                      "ambiguous-if",
+                      "guarded-add"
                     ]
                   },
                   "op": {
