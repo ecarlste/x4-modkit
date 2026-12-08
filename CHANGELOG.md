@@ -21,6 +21,18 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
   owned by a layer outside it is `info` with why `not-judged-layer`, so SWI, DLC or base-game errors no longer fail
   your check; a line no layer owns is still judged, and a `log` allowlist entry can accept it. Without `judge`,
   every line is judged, as before. `x4-mod-runner manual` and `run` judge only the mod and its test extension.
+- A new offline check over the judged layers' shipped files: `checkLayerFiles` in core (report `check:
+  "layer-files"`) and the `check_layer_files` tool. It takes a stack (or several), `judge`, `labels` and the
+  allowlist like the other offline checks, judges the same layers by default, and reads only the judged layers'
+  files: their `content.xml` and every `.xml` in their loose folder and catalogs, as shipped, before any merge.
+  Its `file` findings: `not-utf8` and `not-well-formed` for every `.xml`, and `content-id` when `content.xml`'s
+  `id` isn't the layer's folder name.
+- A new allowlist matcher, `file`: `{ layer, file, problem }` accepts one layer-files problem in one file (a game
+  path; `content.xml` for the layer's own). An entry naming `not-utf8` or `not-well-formed` is an allowlist error:
+  a file the game can't read can't be waved through. Exported type `FileMatcher`; the `file` problem enum gains
+  `content-id`.
+- `parseContentXml` is exported, and its result (`ContentInfo`, now exported) gains `enabled`: false when
+  `content.xml`'s `enabled` is `0` or `false`, else true. Use it to enforce your repo's own `enabled` policy.
 - Strict `if`, opt-in: `strictIf` on `checkPatches`, `judgeOutcomes` and the `check_patches` tool, or a top-level
   `"strictIf": true` in `x4-allowlist.json` (an explicit option overrides the file). It judges each op's `if` across
   every run, in a new finding subject kind `if` (`problem`, the op's `op`, `sel`, `if`, `at`, `target` and

@@ -9,7 +9,7 @@ import type { DiffLint, Location, OpKind, OpOutcome, OpOutcomeKind } from "./mer
 import type { StackSummary } from "./stack.ts";
 
 /** Which check made a report. An open enum. */
-export type CheckName = "patches" | "log" | "references" | "game-tests" | (string & {});
+export type CheckName = "patches" | "log" | "references" | "game-tests" | "layer-files" | (string & {});
 
 /** `fail` when any run has an unallowed finding or any op/ref/def entry is stale. Closed. */
 export type CheckStatus = "pass" | "fail" | "not-checked";
@@ -37,9 +37,10 @@ export type RunProblem = "no-run-start" | "no-run-end" | "missing-results" | (st
 /**
  * What is wrong with a judged layer's shipped file. An open enum.
  * - `not-utf8`: it isn't valid UTF-8; `offset` is the byte offset of the first bad byte;
- * - `not-well-formed`: it isn't well-formed XML; `line` is where the parser stopped, `detail` its reason.
+ * - `not-well-formed`: it isn't well-formed XML; `line` is where the parser stopped, `detail` its reason;
+ * - `content-id`: a layer's `content.xml` `id` isn't its folder name (layer-files check).
  */
-export type FileProblem = "not-utf8" | "not-well-formed" | (string & {});
+export type FileProblem = "not-utf8" | "not-well-formed" | "content-id" | (string & {});
 
 /**
  * A judged layer's shipped file that a check couldn't read, which it skipped:

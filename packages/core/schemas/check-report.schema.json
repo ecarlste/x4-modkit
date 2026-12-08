@@ -8,7 +8,8 @@
         "patches",
         "log",
         "references",
-        "game-tests"
+        "game-tests",
+        "layer-files"
       ]
     },
     "status": {
@@ -818,7 +819,8 @@
                     "type": "string",
                     "x-open-enum": [
                       "not-utf8",
-                      "not-well-formed"
+                      "not-well-formed",
+                      "content-id"
                     ]
                   },
                   "at": {

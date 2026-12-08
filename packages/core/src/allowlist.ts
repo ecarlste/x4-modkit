@@ -3,6 +3,7 @@ import { isNotFound } from "./catalog.ts";
 import { ModkitError } from "./errors.ts";
 import { toGamePath } from "./game-path.ts";
 import { stripLogPrefix } from "./log.ts";
+import type { FileProblem } from "./report.ts";
 
 /** The allowlist file looked for at the mod repo's root. */
 export const ALLOWLIST_FILE = "x4-allowlist.json";
@@ -50,6 +51,17 @@ export type RefMatcher = { layer: string; kind: string; id: string };
 export type LogMatcher = { match: string; example: string };
 
 /**
+ * Accepts one `problem` the layer-files check finds in `layer`'s shipped
+ * file at `file` (a game path; `content.xml` for the layer's own). An encoding
+ * or parse problem (`not-utf8`, `not-well-formed`) can never be allowed: an
+ * entry naming one is an allowlist error.
+ */
+export type FileMatcher = { layer: string; file: string; problem: FileProblem };
+
+/** The file problems no allowlist entry may name: a file the game can't read. */
+export const UNALLOWABLE_FILE_PROBLEMS: readonly FileProblem[] = ["not-utf8", "not-well-formed"];
+
+/**
  * Where an entry applies. Every given condition must hold in a run for the
  * entry to be active there; outside its `when` an entry is inactive: it
  * allows nothing and can't go stale.
@@ -79,14 +91,14 @@ export type AllowlistEnvelope = {
 };
 
 /**
- * Exactly one matcher per entry: `op`, `log`, `def` or `ref`. More matcher kinds
- * join this union; each check reads only the kinds it judges.
+ * Exactly one matcher per entry: `op`, `log`, `def`, `ref` or `file`. More
+ * matcher kinds join this union; each check reads only the kinds it judges.
  */
-export type AllowlistMatcher = { op: OpMatcher } | { log: LogMatcher } | { def: DefMatcher } | { ref: RefMatcher };
+export type AllowlistMatcher = { op: OpMatcher } | { log: LogMatcher } | { def: DefMatcher } | { ref: RefMatcher } | { file: FileMatcher };
 
 export type AllowlistEntry = AllowlistEnvelope & AllowlistMatcher;
 
-/** Whether an entry's matcher is of kind `key` (`op`, `log`, `def`, `ref`). Internal. */
+/** Whether an entry's matcher is of kind `key` (`op`, `log`, `def`, `ref`, `file`). Internal. */
 export function hasMatcher<K extends KeysOf<AllowlistMatcher>>(
   entry: AllowlistEntry,
   key: K,
@@ -118,6 +130,15 @@ const MATCHERS: Record<string, Check> = {
   log: object(validateLogMatcher),
   def: object((def, at, problems) => fields(def, at, problems, { layer: nonEmpty, kind: nonEmpty, id: nonEmpty })),
   ref: object((ref, at, problems) => fields(ref, at, problems, { layer: nonEmpty, kind: nonEmpty, id: nonEmpty })),
+  file: object((file, at, problems) =>
+    fields(file, at, problems, {
+      layer: nonEmpty,
+      file: nonEmpty,
+      problem: (value, a, p) =>
+        nonEmpty(value, a, p) &&
+        (!UNALLOWABLE_FILE_PROBLEMS.includes(value as string) || fail(a, p, `${value as string} can't be allowlisted: fix the file`)),
+    }),
+  ),
 };
 const MATCHER_KEYS = Object.keys(MATCHERS);
 
@@ -368,6 +389,11 @@ export function defMatches(
 /** Whether a ref matcher accepts a reference: same layer (by provenance), kind and id. Internal. */
 export function refMatches(matcher: RefMatcher, reference: { kind: string; id: string; at: { layer: string } }): boolean {
   return matcher.layer === reference.at.layer && matcher.kind === reference.kind && sameId(reference.kind, matcher.id, reference.id);
+}
+
+/** Whether a file matcher accepts a layer-files problem: same layer, file (as a game path) and problem. Internal. */
+export function fileMatches(matcher: FileMatcher, file: { problem: string; at: { layer: string; gamePath: string } }): boolean {
+  return matcher.layer === file.at.layer && matcher.problem === file.problem && toGamePath(matcher.file) === toGamePath(file.at.gamePath);
 }
 
 /** Ids compare exactly, except that spaces in a text id `{page,t}` are ignored. */

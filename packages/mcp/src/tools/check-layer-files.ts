@@ -1,0 +1,32 @@
+import type { McpServer } from "@modelcontextprotocol/server";
+import { CHECK_REPORT_SCHEMA, checkLayerFiles, type CheckReport } from "x4-modkit";
+import { z } from "zod";
+import type { ToolContext } from "../server.ts";
+import { checkInput, checkOptions, judgedRunsInput, pageReport, pagedReportSchema } from "./check-tool.ts";
+import { withModkitErrors } from "./errors.ts";
+
+export function registerCheckLayerFilesTool(server: McpServer, context: ToolContext): void {
+  server.registerTool(
+    "check_layer_files",
+    {
+      title: "Check layer files",
+      description:
+        "Runs the layer-files check: reads every shipped file of each judged layer (default: the top layer), its " +
+        "content.xml and every .xml in its loose folder and catalogs, as the layer ships it, before any merge. Other " +
+        "layers' files are never read. Every .xml must be valid UTF-8 (not-utf8, with the byte offset of the first bad " +
+        "byte) and well-formed (not-well-formed, with the parser's line and reason): neither can be allowlisted. " +
+        "content.xml's id must equal its folder name (content-id), unless an x4-allowlist.json file entry " +
+        "{layer, file, problem} allows it; an entry that matched nothing where active is stale and fails. Returns a " +
+        "check report (status pass, fail or not-checked with a reason) of file findings; findings are paged.",
+      inputSchema: z.object({ ...checkInput, stack: judgedRunsInput.stack, judge: judgedRunsInput.judge }),
+      outputSchema: pagedReportSchema<CheckReport>(CHECK_REPORT_SCHEMA),
+      annotations: { readOnlyHint: true, openWorldHint: false },
+    },
+    (args) =>
+      withModkitErrors(async () => {
+        const report = await checkLayerFiles({ ...checkOptions(context, args), judge: args.judge, labels: args.labels });
+        const { page, text } = pageReport(report, args.limit, args.cursor);
+        return { content: [{ type: "text", text }], structuredContent: page };
+      }),
+  );
+}

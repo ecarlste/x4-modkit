@@ -2,7 +2,7 @@
 
 An MCP server for building and checking X4: Foundations mods against the real game, its DLC and total conversions such as SWI. Everything is read straight from the install's catalogs, with no unpacking.
 
-It offers the features of the [`x4-modkit`](https://www.npmjs.com/package/x4-modkit) library as read-only tools for agents: `config`, `stack`, `list_files`, `get_merged_file`, `check_patches`, `check_references`, `find_id`, `schema` and `read_log`.
+It offers the features of the [`x4-modkit`](https://www.npmjs.com/package/x4-modkit) library as read-only tools for agents: `config`, `stack`, `list_files`, `get_merged_file`, `check_patches`, `check_references`, `check_layer_files`, `find_id`, `schema` and `read_log`.
 
 Needs **Node 26 or later**.
 

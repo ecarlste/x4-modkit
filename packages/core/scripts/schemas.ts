@@ -7,9 +7,11 @@ import {
   ALLOWLIST_FILE,
   type AllowlistEnvelope,
   type DefMatcher,
+  type FileMatcher,
   type LogMatcher,
   type OpMatcher,
   type RefMatcher,
+  UNALLOWABLE_FILE_PROBLEMS,
 } from "../src/allowlist.ts";
 import type { LogCheckReport } from "../src/check-log.ts";
 import { CONFIG_FILE, CONFIG_KEYS, RUNNER_CONFIG_KEYS, type ConfigSource } from "../src/config.ts";
@@ -72,6 +74,18 @@ const refMatcher = z.strictObject({
 });
 const _refMatcher: SameType<z.infer<typeof refMatcher>, RefMatcher> = true;
 
+/** The file problems a check reports, an open enum. */
+const FILE_PROBLEMS = ["not-utf8", "not-well-formed", "content-id"];
+
+const fileMatcher = z.strictObject({
+  layer: nonEmpty.describe("The content id of the layer shipping the file."),
+  file: nonEmpty.describe("The file's game path in that layer; content.xml for the layer's own."),
+  problem: nonEmpty
+    .meta({ "x-open-enum": FILE_PROBLEMS.filter((p) => !UNALLOWABLE_FILE_PROBLEMS.includes(p)), not: { enum: [...UNALLOWABLE_FILE_PROBLEMS] } })
+    .describe("The layer-files problem it accepts. not-utf8 and not-well-formed can never be allowlisted."),
+});
+const _fileMatcher: SameType<z.infer<typeof fileMatcher>, FileMatcher> = true;
+
 const envelope = {
   reason: nonEmpty.describe("Why this exception is accepted."),
   issue: z
@@ -93,7 +107,7 @@ const envelope = {
 const _envelope: SameType<z.infer<z.ZodObject<typeof envelope>>, AllowlistEnvelope> = true;
 
 /** The matcher kinds, by key. Add a kind here and to {@link AllowlistMatcher}. */
-const matchers = { op: opMatcher, log: logMatcher, def: defMatcher, ref: refMatcher };
+const matchers = { op: opMatcher, log: logMatcher, def: defMatcher, ref: refMatcher, file: fileMatcher };
 const MATCHER_KEYS = Object.keys(matchers);
 
 const entry = z
@@ -257,7 +271,7 @@ const subject = z.discriminatedUnion("kind", [
   }),
   z.object({
     kind: z.literal("file").meta({ "x-open-enum": SUBJECT_KINDS }),
-    problem: openEnum(["not-utf8", "not-well-formed"]),
+    problem: openEnum(FILE_PROBLEMS),
     at: location,
     offset: int.nonnegative().optional(),
     detail: z.string().optional(),
@@ -285,7 +299,7 @@ const _finding: SameType<z.infer<typeof finding>, Finding> = true;
 
 const count = int.nonnegative();
 const checkReport = z.object({
-  check: openEnum(["patches", "log", "references", "game-tests"]),
+  check: openEnum(["patches", "log", "references", "game-tests", "layer-files"]),
   status: z.enum(["pass", "fail", "not-checked"]),
   reason: z.object({ code: openEnum([...MODKIT_ERROR_CODES, "nothing-to-check"]), details: z.record(z.string(), z.unknown()) }).optional(),
   modkit: z.object({ version: z.string() }),
