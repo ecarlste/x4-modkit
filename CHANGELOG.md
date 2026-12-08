@@ -6,6 +6,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## Unreleased
 
+## [1.2.0] - 2026-12-08
+
 ### Added
 
 - Core finds a mod nested deeper in the repo (ADR 0005): when no `x4.env` source sets `X4_MOD_PATH` and neither the
