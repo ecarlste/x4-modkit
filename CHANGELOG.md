@@ -55,18 +55,15 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
   `not-utf8` (`offset` is the byte offset of the first bad byte) and `not-well-formed` (`at.line` is where the
   parser stopped, `detail` its reason). It is never allowlistable. Exported types `FileProblem` and `BrokenFile`;
   `PatchRun` and `ReferenceRun` gain `broken`, which `judgeOutcomes` and `judgeReferences` judge.
+- Repos with a test extension (pirates, bounty-hunter, headhunter) now have it judged by default: with exactly one
+  test extension and no explicit stack, `checkPatches`, `checkReferences` (and their MCP tools) stack it on the mod
+  and judge both, and `checkLog`'s default stack has it on top. A check that passed before can now fail on the test
+  extension's own patches; pass `stack: { top: <mod> }` or `judge` to check the mod alone.
 
 ### Fixed
 
 - The id index (`buildIdIndex`, `findId`, `checkReferences`) skips a language whose text has a file that isn't
   well-formed, listing it in `unparsed`, instead of throwing `install-xml-parse`.
-
-### Changed
-
-- Repos with a test extension (pirates, bounty-hunter, headhunter) now have it judged by default: with exactly one
-  test extension and no explicit stack, `checkPatches`, `checkReferences` (and their MCP tools) stack it on the mod
-  and judge both, and `checkLog`'s default stack has it on top. A check that passed before can now fail on the test
-  extension's own patches; pass `stack: { top: <mod> }` or `judge` to check the mod alone.
 
 ## [1.1.0] - 2026-12-07
 
