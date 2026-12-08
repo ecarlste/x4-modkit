@@ -10,17 +10,19 @@ import { checkAllowlist, resolveCheckStacks, stackRuns, type CheckStackOptions, 
 import type { ResolveConfigOptions } from "./config.ts";
 import { isModkitError } from "./errors.ts";
 import { DEFINITIONS } from "./id-kinds.ts";
-import { languageFileLanguage, mergeDocument } from "./merge/merged-file.ts";
-import { mergedText } from "./merge/text.ts";
+import { brokenFile, languageFileLanguage, mergeDocument } from "./merge/merged-file.ts";
+import { mergeText } from "./merge/text.ts";
 import type { DiffLint, OpOutcome } from "./merge/types.ts";
 import { listSourceFiles, readSourceFile } from "./sources.ts";
 import { summarizeStack, type Stack, type StackSummary } from "./stack.ts";
 import {
+  addBrokenFiles,
   buildReport,
   entryRef,
   EntryUsage,
   FindingSet,
   notCheckedReport,
+  type BrokenFile,
   type CheckReport,
   type Finding,
   type FindingWhy,
@@ -28,9 +30,10 @@ import {
 
 /**
  * One merge of a stack the patch check judges: its id, the stack (and load
- * order) it used, every op outcome and every diff lint.
+ * order) it used, every op outcome, every diff lint, and every broken file
+ * it skipped.
  */
-export type PatchRun = { id: string; stack: StackSummary; outcomes: OpOutcome[]; lints?: DiffLint[] };
+export type PatchRun = { id: string; stack: StackSummary; outcomes: OpOutcome[]; lints?: DiffLint[]; broken?: BrokenFile[] };
 
 export type JudgeOutcomesOptions = {
   /** The judged layers, by content id. Default: the first run's top layer. */
@@ -56,6 +59,9 @@ const ALLOWABLE = new Set(["no-match", "multi-match", "orphan"]);
  * - anything else (`text-replace`, `bad-pos`, `bad-sel`, `unread`…):
  *   `unallowed`, never allowlistable.
  *
+ * Per broken file, never allowlistable: in a layer that isn't judged,
+ * `info`, `not-judged-layer`; else `unallowed`.
+ *
  * Per lint, never allowlistable: in a layer that isn't judged, `info`,
  * `not-judged-layer`; a `relative-if`, `unallowed`; any other (`xsd-*`),
  * `info`, `why: "lint"`.
@@ -74,6 +80,7 @@ export function judgeOutcomes(runs: PatchRun[], allowlist: Allowlist, options: J
 
   for (const run of runs) {
     const active = usage.activeIn({ gameVersion: run.stack.gameVersion, layers: run.stack.order, labels });
+    addBrokenFiles(findings, run.id, run.broken ?? [], judged);
     for (const outcome of run.outcomes) {
       const judgement = judgeOne(outcome, active);
       if (!judgement) continue;
@@ -161,7 +168,10 @@ export type CheckPatchesOptions = ResolveConfigOptions &
  * judged layer ships a diff, a first-wins definition file or an unread file
  * for in every run (one per stack and order), finds the text writes in a
  * judged layer that a later write replaced, and judges every op outcome
- * (dead content included) and diff lint there ({@link judgeOutcomes}). Run
+ * (dead content included) and diff lint there ({@link judgeOutcomes}). A
+ * judged layer's file that isn't UTF-8 or well-formed is skipped (with the
+ * path it is merged into) and is one `file` finding; another layer's is
+ * skipped silently. Run
  * ids: `default`, `order-2`, `order-3`… for one stack; `stack-1`,
  * `stack-1.order-2`, `stack-2`… for several. Never throws an expected
  * failure: a `ModkitError` (missing config, broken install, invalid
@@ -188,13 +198,30 @@ export async function checkPatches(options: CheckPatchesOptions): Promise<CheckR
       for (const { id, stack: run } of stackRunList) {
         const outcomes: OpOutcome[] = [];
         const lints: DiffLint[] = [];
+        const broken: BrokenFile[] = [];
+        // A broken file can't be merged: the path is skipped, and reported when the file is a judged layer's.
+        const skip = (error: unknown) => {
+          const file = brokenFile(error);
+          if (!file) throw error;
+          if (judge.includes(file.at.layer)) broken.push(file);
+        };
         for (const path of paths) {
-          const merged = await mergeDocument(run, path);
-          outcomes.push(...merged.outcomes);
-          lints.push(...merged.lints);
+          try {
+            const merged = await mergeDocument(run, path, { judged: judge });
+            outcomes.push(...merged.outcomes);
+            lints.push(...merged.lints);
+          } catch (error) {
+            skip(error);
+          }
         }
-        for (const language of languages) outcomes.push(...(await shadowedText(run, language, judge)));
-        runs.push({ id, stack: summarizeStack(run), outcomes, lints });
+        for (const language of languages) {
+          try {
+            outcomes.push(...(await shadowedText(run, language, judge)));
+          } catch (error) {
+            skip(error);
+          }
+        }
+        runs.push({ id, stack: summarizeStack(run), outcomes, lints, ...(broken.length > 0 ? { broken } : {}) });
       }
     }
     if (!anyPaths) return notCheckedReport("patches", { code: "nothing-to-check", details: { judge } }, summary);
@@ -254,7 +281,7 @@ const NEUTRAL_TEXT_FILE = "t/0001.xml";
  * text is how text is overridden, so the lower copy is no outcome.
  */
 async function shadowedText(stack: Stack, language: string, judge: string[]): Promise<OpOutcome[]> {
-  const text = await mergedText(stack, language);
+  const text = await mergeText(stack, language, { judged: judge });
   const winners = new Map(text.entries.map((e) => [`${e.page},${e.t}`, e]));
   const target = `t/0001-l${text.language}.xml`;
   return text.overwritten.flatMap((loser): OpOutcome[] => {

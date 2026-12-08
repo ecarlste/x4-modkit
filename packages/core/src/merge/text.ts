@@ -1,7 +1,7 @@
 import { ModkitError } from "../errors.ts";
 import type { Stack } from "../stack.ts";
 import { XElement } from "../xml/dom.ts";
-import { mergeDocument } from "./merged-file.ts";
+import { mergeDocument, type MergeOptions } from "./merged-file.ts";
 import { unverifiedRules, type MergeRule } from "./rules.ts";
 import type { Location, OpOutcome } from "./types.ts";
 
@@ -35,11 +35,16 @@ export type MergedText = {
  * are left out. Throws `text-invalid-language` and the merge's install errors.
  */
 export async function mergedText(stack: Stack, language: string): Promise<MergedText> {
+  return await mergeText(stack, language);
+}
+
+/** {@link mergedText} with the merge's options. Internal. */
+export async function mergeText(stack: Stack, language: string, options: MergeOptions = {}): Promise<MergedText> {
   if (!/^\d{1,3}$/.test(language)) {
     throw new ModkitError("text-invalid-language", { language }, `${language}: a language is a number of up to 3 digits, like "044"`);
   }
   const lang = language.padStart(3, "0");
-  const merged = await mergeDocument(stack, `t/0001-l${lang}.xml`);
+  const merged = await mergeDocument(stack, `t/0001-l${lang}.xml`, options);
   const written = new Map<string, TextEntry>();
   const overwritten: TextEntry[] = [];
   for (const page of childElements(merged.doc?.documentElement, "page")) {

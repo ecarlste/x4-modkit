@@ -46,6 +46,31 @@ describe("check_patches tool", () => {
     expect(result.content).toContainEqual({ type: "text", text: expect.stringMatching(/^patches check: FAIL/) });
   });
 
+  test("a judged file that isn't well-formed is a file finding, and the rest is judged", async () => {
+    await using fixture = await fakeInstall({
+      vanilla: layer({ catalogs: [{ "md/a.xml": "<r/>", "md/b.xml": "<r/>" }] }),
+      extensions: {
+        mod: layer({
+          content: contentXml({ id: "mod" }),
+          loose: { "md/a.xml": "<diff><remove sel='/r/x'></diff>", "md/b.xml": diff({ op: "remove", sel: "/r/x0" }) },
+        }),
+      },
+    });
+    await using mcp = await connect({ cwd: fixture.path, env: { X4_PATH: fixture.path } });
+
+    const result = await mcp.call("check_patches", { stack: { top: "mod" } });
+
+    expect(result.isError).toBeFalsy();
+    expect(result.structuredContent).toMatchObject({
+      status: "fail",
+      findings: [
+        { verdict: "unallowed", subject: { kind: "file", problem: "not-well-formed", at: { layer: "mod", gamePath: "md/a.xml" } } },
+        { verdict: "unallowed", subject: { kind: "op", outcome: { sel: "/r/x0" } } },
+      ],
+    });
+    expect(result.content).toContainEqual({ type: "text", text: expect.stringContaining("not-well-formed: mod md/a.xml:1 (loose)") });
+  });
+
   test("a missing config key is not-checked, not a tool error", async () => {
     await using tmp = await mkdtempDisposable(join(tmpdir(), "x4-mcp-"));
     await using mcp = await connect({ cwd: tmp.path, env: {} });

@@ -220,7 +220,7 @@ const reference = z.object({
 const _reference: SameType<z.infer<typeof reference>, Reference> = true;
 
 // The discriminator literals are marked by hand: openEnum is a z.string(), which would stop the union discriminating.
-const SUBJECT_KINDS = ["op", "lint", "log", "reference", "test", "run"];
+const SUBJECT_KINDS = ["op", "lint", "log", "reference", "test", "run", "file"];
 const subject = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("op").meta({ "x-open-enum": SUBJECT_KINDS }), outcome: opOutcome }),
   z.object({ kind: z.literal("lint").meta({ "x-open-enum": SUBJECT_KINDS }), lint: diffLint }),
@@ -243,6 +243,13 @@ const subject = z.discriminatedUnion("kind", [
     problem: openEnum(["no-run-start", "no-run-end", "missing-results"]).optional(),
     detail: z.string(),
     line: int.optional(),
+  }),
+  z.object({
+    kind: z.literal("file").meta({ "x-open-enum": SUBJECT_KINDS }),
+    problem: openEnum(["not-utf8", "not-well-formed"]),
+    at: location,
+    offset: int.nonnegative().optional(),
+    detail: z.string().optional(),
   }),
 ]);
 

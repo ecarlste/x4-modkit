@@ -212,6 +212,11 @@ const SUBJECT_KIND_CASES: Record<string, Case[]> = {
     c(GT, "a log with no harness lines has no run start and no run end, and fails"),
     c(GT, "run info and test info lines are reported as info and never judged, a late report included"),
   ],
+  file: [
+    c("check-patches.test.ts", "a judged diff that isn't well-formed is one unallowed file finding; the rest is judged as usual"),
+    c("check-patches.test.ts", "a judged file that isn't UTF-8 is one unallowed file finding with the offset of its first bad byte"),
+    c("check-references.test.ts", "a judged file that isn't UTF-8 is skipped as one unallowed file finding; the rest is judged as usual"),
+  ],
 };
 
 /** Experiments whose case is another experiment's (named in the case title instead). */

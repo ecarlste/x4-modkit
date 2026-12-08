@@ -30,7 +30,7 @@ describe("check_references tool", () => {
     const tool = tools.find((t) => t.name === "check_references");
 
     expect(tool?.annotations?.readOnlyHint).toBe(true);
-    expect(JSON.stringify(tool?.outputSchema)).toContain('"x-open-enum":["op","lint","log","reference","test","run"]');
+    expect(JSON.stringify(tool?.outputSchema)).toContain('"x-open-enum":["op","lint","log","reference","test","run","file"]');
   });
 
   test("structuredContent is the report and the text is formatReport", async () => {
@@ -46,6 +46,24 @@ describe("check_references tool", () => {
       findings: [{ verdict: "unallowed", subject: { kind: "reference", idKind: "ware", reference: { id: "nosuch0", at: { layer: "mod" } } } }],
     });
     expect(result.content).toContainEqual({ type: "text", text: expect.stringMatching(/^references check: FAIL/) });
+  });
+
+  test("a judged file that isn't UTF-8 is a file finding, and the rest is judged", async () => {
+    await using fixture = await install();
+    await writeFile(join(fixture.extension("mod"), "md", "latin.xml"), Buffer.from([0x3c, 0x72, 0x3e, 0xe9, 0x3c, 0x2f, 0x72, 0x3e]));
+    await using mcp = await connect({ cwd: fixture.path, env: { X4_PATH: fixture.path } });
+
+    const result = await mcp.call("check_references", { stack: { top: "mod" } });
+
+    expect(result.isError).toBeFalsy();
+    expect(result.structuredContent).toMatchObject({
+      status: "fail",
+      findings: [
+        { verdict: "unallowed", subject: { kind: "file", problem: "not-utf8", at: { layer: "mod", gamePath: "md/latin.xml" }, offset: 3 } },
+        { verdict: "unallowed", subject: { kind: "reference", reference: { id: "nosuch0" } } },
+      ],
+    });
+    expect(result.content).toContainEqual({ type: "text", text: expect.stringContaining("not-utf8: mod md/latin.xml (loose) at byte 3") });
   });
 
   test("a missing config key is not-checked, not a tool error", async () => {

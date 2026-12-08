@@ -6,9 +6,10 @@ import { DEFINITIONS, type DefinitionRow } from "../id-kinds.ts";
 import { hasSourceFile, readSourceFile, type Source } from "../sources.ts";
 import { VANILLA_ID, type Layer, type Stack } from "../stack.ts";
 import { CDATA, TEXT, XAttr, XCharData, XElement, XProcessingInstruction, type XDocument, type XNode } from "../xml/dom.ts";
+import type { BrokenFile } from "../report.ts";
 import type { Evaluator } from "../xml/evaluate.ts";
 import { createFastEvaluator } from "../xml/fast-path.ts";
-import { parseXml } from "../xml/parse.ts";
+import { NotUtf8Error, parseXml } from "../xml/parse.ts";
 import type { XsdSet } from "../xsd.ts";
 import { applyDiff } from "./apply.ts";
 import { canonicallyEqual } from "./canonical.ts";
@@ -19,6 +20,12 @@ import type { DiffLint, FileContribution, MergedFile, MergedNode, OpOutcome, Unp
 export type MergeOptions = {
   /** Internal seam: how `sel` and `if` are evaluated. Default: the fast path over npm `xpath`. */
   evaluator?: Evaluator;
+  /**
+   * The judged layers, by content id: their files are decoded with a fatal
+   * UTF-8 decoder, so one that isn't UTF-8 throws `NotUtf8Error` rather than
+   * being repaired. Other layers' files are decoded leniently. Default: none.
+   */
+  judged?: readonly string[];
 };
 
 /** The merge as the own DOM, before it is turned into plain JSON. Internal. */
@@ -54,7 +61,7 @@ export type MergedDocument = {
  */
 export async function mergeDocument(stack: Stack, gamePathArg: string, options: MergeOptions = {}): Promise<MergedDocument> {
   const gamePath = toGamePath(gamePathArg);
-  const merge = new Merge(stack, gamePath, options.evaluator ?? createFastEvaluator());
+  const merge = new Merge(stack, gamePath, options.evaluator ?? createFastEvaluator(), options.judged ?? []);
   const doc = await merge.run();
   return {
     gamePath,
@@ -136,6 +143,23 @@ export function unparsedFile(error: unknown): UnparsedFile | undefined {
   return { layer, source, gamePath, line, column };
 }
 
+/**
+ * The broken file a merge error names: `not-well-formed` for
+ * `install-xml-parse` (with the parser's line and reason), `not-utf8` for a
+ * fatal decode (with the byte offset). `undefined` for any other error.
+ * Internal: the checks report such a file of a judged layer as a finding.
+ */
+export function brokenFile(error: unknown): BrokenFile | undefined {
+  if (error instanceof NotUtf8Error) {
+    const { layer, source, gamePath } = error.file;
+    return { problem: "not-utf8", at: { layer, source, gamePath }, offset: error.offset };
+  }
+  if (!isModkitError(error, "install-xml-parse")) return undefined;
+  const { layer = "", source, gamePath, line } = error.details;
+  const reason = error.cause instanceof Error ? error.cause.message.replace(/^\d+:\d+: /, "") : undefined;
+  return { problem: "not-well-formed", at: { layer, source, gamePath, line }, ...(reason === undefined ? {} : { detail: reason }) };
+}
+
 const NEUTRAL_TEXT_FILE = "t/0001.xml";
 
 /** The language of a language file (`t/0001-l044.xml` → `"044"`), or `undefined` for any other game path. */
@@ -187,11 +211,13 @@ class Merge {
   private readonly stack: Stack;
   private readonly gamePath: string;
   private readonly evaluator: Evaluator;
+  private readonly judged: readonly string[];
 
-  constructor(stack: Stack, gamePath: string, evaluator: Evaluator) {
+  constructor(stack: Stack, gamePath: string, evaluator: Evaluator, judged: readonly string[]) {
     this.stack = stack;
     this.gamePath = gamePath;
     this.evaluator = evaluator;
+    this.judged = judged;
   }
 
   async run(): Promise<XDocument | undefined> {
@@ -358,7 +384,7 @@ class Merge {
     }
     const contribution: FileContribution = { at, rule: "2" };
     this.contributions.push(contribution);
-    return { doc: parseXml(bytes, at), contribution };
+    return { doc: parseXml(bytes, at, { fatal: this.judged.includes(layer.id) }), contribution };
   }
 
   /** Applies one file to `doc` by rule 1 (diff), 2 (new file) or 3 (append); returns the result. */

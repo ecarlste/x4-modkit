@@ -3,11 +3,11 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, test } from "vitest";
 import { ALLOWLIST_FILE, CHECK_REPORT_SCHEMA, checkPatches, formatReport, type CheckReport } from "x4-modkit";
-import { contentXml, diff, fakeInstall, layer } from "x4-modkit/testing";
+import { contentXml, diff, fakeInstall, layer, type Files } from "x4-modkit/testing";
 import { fromJSONSchema } from "zod";
 
 /** Vanilla ships md/a.xml; `swi` patches it (one miss); `mod` on top of swi patches it too. */
-async function install(modFiles: Record<string, string>) {
+async function install(modFiles: Files) {
   return await fakeInstall({
     vanilla: layer({ catalogs: [{ "md/a.xml": "<r><a/></r>", "md/b.xml": "<r/>" }] }),
     extensions: {
@@ -208,12 +208,50 @@ describe("checkPatches", () => {
     validate(report);
   });
 
-  test("a diff that isn't well-formed is not-checked with install-xml-parse", async () => {
-    await using fixture = await install({ "md/a.xml": "<diff><remove sel='/r/a'></diff>" });
+  test("a judged diff that isn't well-formed is one unallowed file finding; the rest is judged as usual", async () => {
+    await using fixture = await install({
+      "md/a.xml": "<diff>\n<remove sel='/r/a'></diff>",
+      "md/b.xml": diff({ op: "remove", sel: "/r/nope" }),
+    });
 
     const report = await checkPatches({ cwd: fixture.path, env: { X4_PATH: fixture.path }, stack: { top: "mod" } });
 
-    expect(report).toMatchObject({ status: "not-checked", reason: { code: "install-xml-parse", details: { gamePath: "md/a.xml" } } });
+    expect(report.status).toBe("fail");
+    expect(report.findings.map((f) => [f.subject.kind, f.verdict])).toEqual([
+      ["file", "unallowed"],
+      ["op", "info"],
+      ["op", "unallowed"],
+    ]);
+    expect(report.findings[0]!.subject).toEqual({
+      kind: "file",
+      problem: "not-well-formed",
+      at: { layer: "mod", source: "loose", gamePath: "md/a.xml", line: 2 },
+      detail: "unexpected close tag.",
+    });
+    expect(report.findings[2]!.subject).toMatchObject({ outcome: { at: { layer: "mod", gamePath: "md/b.xml" }, sel: "/r/nope" } });
+    expect(formatReport(report)).toContain("not-well-formed: mod md/a.xml:2 (loose): unexpected close tag.");
+    validate(report);
+  });
+
+  test("a judged file that isn't UTF-8 is one unallowed file finding with the offset of its first bad byte", async () => {
+    const bytes = Buffer.concat([Buffer.from("<diff><add sel='/r'><b name='caf"), Buffer.from([0xe9]), Buffer.from("'/></add></diff>")]);
+    await using fixture = await install({ "md/a.xml": bytes, "md/b.xml": diff({ op: "remove", sel: "/r/nope" }) });
+
+    const report = await checkPatches({ cwd: fixture.path, env: { X4_PATH: fixture.path }, stack: { top: "mod" } });
+
+    expect(report.findings.map((f) => [f.subject.kind, f.verdict])).toEqual([
+      ["file", "unallowed"],
+      ["op", "info"],
+      ["op", "unallowed"],
+    ]);
+    expect(report.findings[0]!.subject).toEqual({
+      kind: "file",
+      problem: "not-utf8",
+      at: { layer: "mod", source: "loose", gamePath: "md/a.xml" },
+      offset: 32,
+    });
+    expect(formatReport(report)).toContain("not-utf8: mod md/a.xml (loose) at byte 32");
+    validate(report);
   });
 
   test("an invalid allowlist is not-checked with allowlist-invalid", async () => {
@@ -449,7 +487,7 @@ describe("CHECK_REPORT_SCHEMA", () => {
     const text = JSON.stringify(CHECK_REPORT_SCHEMA);
     expect(text).toContain('"x-open-enum":["applied","if-false","no-match"');
     expect(text).toContain('"x-open-enum":["not-judged-layer","if-false","silent","identical","lint","run-info","test-info"]');
-    expect(text).toContain('"x-open-enum":["op","lint","log","reference","test","run"]');
+    expect(text).toContain('"x-open-enum":["op","lint","log","reference","test","run","file"]');
     expect(text).toContain('"x-open-enum":["relative-if","xsd-unknown-element"');
   });
 });
