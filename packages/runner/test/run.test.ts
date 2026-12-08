@@ -1,5 +1,5 @@
 import { existsSync, readdirSync, readFileSync } from "node:fs";
-import { mkdir, writeFile } from "node:fs/promises";
+import { mkdir, rename, writeFile } from "node:fs/promises";
 import { join, relative } from "node:path";
 import { parse as parseJUnit, type TestCase, type TestSuites } from "junit2json";
 import { SaxesParser } from "saxes";
@@ -202,6 +202,25 @@ describe("run --tier", () => {
       checks: { log: { status: "pass" }, gameTests: { status: "fail", counts: { unallowed: 1 } } },
     });
     expect(result.stdout).toContain("the ship got away");
+  });
+
+  test("finds a nested mod and its nested test extension with core's search, with no X4_MOD_PATH", async () => {
+    await using s = await runSetup();
+    const mod = join(s.cwd.path, "patch", "mymod");
+    const tests = join(s.cwd.path, "checks", "mymod_tests");
+    await mkdir(join(s.cwd.path, "patch"));
+    await mkdir(join(s.cwd.path, "checks"));
+    await rename(s.mod, mod);
+    await rename(s.tests, tests);
+    const { X4_MOD_PATH: _, ...env } = s.env;
+    const game = await s.script({}, fastRun("PASS: ok", "PASS: ok"));
+
+    const result = runner(["run", "--tier", "fast"], { cwd: s.cwd.path, env: { ...env, X4_FAKE_GAME_SCRIPT: game.path } });
+
+    expect(result.stderr).not.toContain("x4-mod-runner:");
+    expect(result.code).toBe(0);
+    expect(result.stderr).toContain(`${mod} to ${s.deployed}`);
+    expect(result.stderr).toContain(`${tests} to ${join(s.install.path, "extensions", "mymod_tests")}`);
   });
 
   test("a log failure fails a run whose tests passed", async () => {

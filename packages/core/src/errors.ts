@@ -10,6 +10,12 @@ export interface ModkitErrorDetailsMap {
   "config-missing-key": { key: ConfigKey; searched: string[] };
   /** `X4_MOD_PATH` is unset and these `content.xml` files were all found. */
   "config-ambiguous-mod-path": { candidates: string[] };
+  /**
+   * A check names no top layer, `X4_MOD_PATH` is unset and no `content.xml`
+   * was found: `searched` lists the config files read, `folders` each folder
+   * whose `content.xml` was looked for.
+   */
+  "mod-not-found": { searched: string[]; folders: string[] };
   /** A file the install needs is missing: a catalog's `.dat`, vanilla's `01.cat`, or `version.dat`. */
   "install-missing-catalog": { path: string };
   /** A catalog entry's bytes in the `.dat` don't match the MD5 on its `.cat` line. */
@@ -71,6 +77,7 @@ export type ModkitErrorCode = keyof ModkitErrorDetailsMap;
 export const MODKIT_ERROR_CODES: readonly ModkitErrorCode[] = Object.keys({
   "config-missing-key": true,
   "config-ambiguous-mod-path": true,
+  "mod-not-found": true,
   "install-missing-catalog": true,
   "install-md5-mismatch": true,
   "install-unsupported-catalog": true,

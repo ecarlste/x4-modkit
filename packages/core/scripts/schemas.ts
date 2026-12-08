@@ -318,7 +318,8 @@ const CONFIG_KEY_DESCRIPTIONS: Record<(typeof ALL_CONFIG_KEYS)[number], string> 
   X4_PATH: "The game folder: the base game's catalogs plus extensions/.",
   X4_MOD_PATH:
     "The mod under development (a folder holding content.xml). Optional when the repo has a single content.xml " +
-    "at its root or one folder down (source content-xml).",
+    "at its root or one folder down, else down to four folders (source content-xml). A test extension (a folder " +
+    "with content.xml and tests.xml) is never the mod.",
   X4_LOG: "The debug log of one launch.",
   X4_EXE:
     "x4-mod-runner: the game executable to launch. Unset, the runner uses X4_nonsteam.exe under X4_PATH if it " +

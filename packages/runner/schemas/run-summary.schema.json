@@ -269,6 +269,7 @@
                   "x-open-enum": [
                     "config-missing-key",
                     "config-ambiguous-mod-path",
+                    "mod-not-found",
                     "install-missing-catalog",
                     "install-md5-mismatch",
                     "install-unsupported-catalog",
@@ -1301,6 +1302,7 @@
                   "x-open-enum": [
                     "config-missing-key",
                     "config-ambiguous-mod-path",
+                    "mod-not-found",
                     "install-missing-catalog",
                     "install-md5-mismatch",
                     "install-unsupported-catalog",

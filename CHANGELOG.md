@@ -6,6 +6,25 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## Unreleased
 
+### Added
+
+- Core finds a mod nested deeper in the repo (ADR 0005): when no `x4.env` source sets `X4_MOD_PATH` and neither the
+  repo root nor a folder directly under it holds a `content.xml`, it searches down to four folders, skipping
+  dot-folders and `node_modules`. A repo that resolves today resolves the same way. A test extension (a folder with
+  both `content.xml` and `tests.xml`) is never a mod candidate. No new `x4.env` key.
+- `resolveConfig` reports `testExtensions` (the repo's test extensions, found by the rule the runner used, which now
+  uses core's search) and `modSearched` (each folder looked in for the mod). The `config` tool shows the test
+  extensions.
+- A check with no explicit top, no `X4_MOD_PATH` and no mod found is `not-checked` with the new reason
+  `mod-not-found`, whose details list the config files read and the folders searched, instead of checking vanilla.
+
+### Changed
+
+- Repos with a test extension (pirates, bounty-hunter, headhunter) now have it judged by default: with exactly one
+  test extension and no explicit stack, `checkPatches`, `checkReferences` (and their MCP tools) stack it on the mod
+  and judge both, and `checkLog`'s default stack has it on top. A check that passed before can now fail on the test
+  extension's own patches; pass `stack: { top: <mod> }` or `judge` to check the mod alone.
+
 ## [1.1.0] - 2026-12-07
 
 ### Added

@@ -68,7 +68,7 @@ describe("read_log tool", () => {
     const path = await log(join(dir.path, "c"), []);
     await using mcp = await connect({ cwd: dir.path, env: { X4_PATH: fixture.path }, pathHost: side.pathHost });
 
-    const result = await mcp.call("read_log", { path: side.foreign(path) });
+    const result = await mcp.call("read_log", { path: side.foreign(path), stack: { top: "vanilla" } });
 
     expect(result.isError).toBeFalsy();
     expect(result.structuredContent).toMatchObject({ log: { path } });
@@ -102,9 +102,9 @@ describe("read_log tool", () => {
     const path = await log(fixture.path, ["[=ERROR=] 0.00 a", "[=ERROR=] 0.00 b", "[=ERROR=] 0.00 c"]);
     await using mcp = await connect({ cwd: fixture.path, env: { X4_PATH: fixture.path, X4_LOG: path } });
 
-    const first = (await mcp.call("read_log", { limit: 2 })).structuredContent as { findings: unknown[]; nextCursor?: string };
-    const second = (await mcp.call("read_log", { limit: 2, cursor: first.nextCursor })).structuredContent as typeof first;
-    const bad = await mcp.call("read_log", { cursor: "nope" });
+    const first = (await mcp.call("read_log", { limit: 2, stack: { top: "vanilla" } })).structuredContent as { findings: unknown[]; nextCursor?: string };
+    const second = (await mcp.call("read_log", { limit: 2, cursor: first.nextCursor, stack: { top: "vanilla" } })).structuredContent as typeof first;
+    const bad = await mcp.call("read_log", { cursor: "nope", stack: { top: "vanilla" } });
 
     expect(first.findings).toHaveLength(2);
     expect(second.findings).toHaveLength(1);
@@ -121,8 +121,8 @@ describe("read_log tool", () => {
     await using mcp = await connect({ cwd: fixture.path, env: { X4_PATH: fixture.path, X4_LOG: path } });
     type Page = { findings: unknown[]; log: { trace: { path: string }[] }; nextCursor?: string };
 
-    const first = (await mcp.call("read_log", { trace: true, limit: 2 })).structuredContent as Page;
-    const second = (await mcp.call("read_log", { trace: true, limit: 2, cursor: first.nextCursor })).structuredContent as Page;
+    const first = (await mcp.call("read_log", { trace: true, limit: 2, stack: { top: "vanilla" } })).structuredContent as Page;
+    const second = (await mcp.call("read_log", { trace: true, limit: 2, cursor: first.nextCursor, stack: { top: "vanilla" } })).structuredContent as Page;
 
     expect(first.findings).toHaveLength(1);
     expect(first.log.trace.map((t) => t.path)).toEqual(["extensions/x4mk_mod/md/one.xml", "extensions/x4mk_mod/md/two.xml"]);

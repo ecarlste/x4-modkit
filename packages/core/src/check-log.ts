@@ -78,7 +78,11 @@ export type CheckLogOptions = ResolveConfigOptions &
   Omit<JudgeLogOptions, "stack"> & {
     /** The folder config (and the default allowlist) is resolved from. */
     cwd: string;
-    /** The stack whose names tag lines with layers. `top` defaults to `X4_MOD_PATH`, else vanilla. */
+    /**
+     * The stack whose names tag lines with layers. With no `top`: the repo's
+     * one test extension with `X4_MOD_PATH` as an extra layer, else
+     * `X4_MOD_PATH`, else `not-checked` with `mod-not-found`.
+     */
     stack?: CheckStackOptions;
     /**
      * The allowlist: a loaded one, or a file path. Default `x4-allowlist.json`

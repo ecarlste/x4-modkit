@@ -714,6 +714,10 @@ export interface ModkitErrorDetailsMap {
     "merge-bad-sel": {
         sel: string;
     };
+    "mod-not-found": {
+        searched: string[];
+        folders: string[];
+    };
     "schema-ambiguous-sel": {
         file: string;
         sel: string;
@@ -883,6 +887,8 @@ export type ResolvedConfig = {
     runnerKeys?: Partial<Record<RunnerConfigKey, ResolvedKey>>;
     searched: string[];
     modCandidates: string[];
+    modSearched?: string[];
+    testExtensions?: string[];
 };
 
 // @public (undocumented)
