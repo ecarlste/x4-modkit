@@ -119,8 +119,8 @@ export function judgeOutcomes(runs: PatchRun[], allowlist: Allowlist, options: J
   }
 
   if (strictIf) {
-    for (const { subject, runs: hit } of ifProblems(runs)) {
-      for (const runId of hit) {
+    for (const { subject, runs: runIds } of ifSubjects(runs)) {
+      for (const runId of runIds) {
         const judgement: Pick<Finding, "verdict" | "why" | "entry"> = !judged.has(subject.at.layer)
           ? { verdict: "info", why: "not-judged-layer" }
           : allowedBy(
@@ -172,13 +172,13 @@ function opIdentity(o: OpOutcome): string {
 type IfSubject = Extract<FindingSubject, { kind: "if" }>;
 
 /**
- * The strict `if` problems across runs, each with the runs it happened in:
+ * The strict `if` finding subjects across runs, each with the runs it happened in:
  * `never-runs` for an op with an `if` whose outcome is `if-false` in every
  * run where it is reached (not an `orphan`); `ambiguous-if` in the runs where
  * its `ifMatched` is over one; `guarded-add` in the runs where its
  * `guardAfter` isn't one.
  */
-function ifProblems(runs: PatchRun[]): { subject: IfSubject; runs: string[] }[] {
+function ifSubjects(runs: PatchRun[]): { subject: IfSubject; runs: string[] }[] {
   type Op = { outcome: OpOutcome & { if: string }; reached: string[]; ran: boolean; ambiguous: string[]; unguarded: string[] };
   const ops = new Map<string, Op>();
   const add = (list: string[], runId: string) => list.includes(runId) || list.push(runId);

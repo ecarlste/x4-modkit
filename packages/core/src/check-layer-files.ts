@@ -27,8 +27,8 @@ import type { XsdNode, XsdSet } from "./xsd.ts";
 import { parseXml, type FileProvenance } from "./xml/parse.ts";
 
 /**
- * A problem the layer-files check found in one shipped file: a `file`
- * finding's subject, without its `kind`. With `why`, it is reported as `info`
+ * What a layer-files rule found in one shipped file: a `file` finding's
+ * subject, without its `kind`. With `why`, it is reported as `info`
  * and never judged: a rule that couldn't run on the file says so.
  */
 type FileFinding = BrokenFile & { why?: FindingWhy };
@@ -36,11 +36,11 @@ type FileFinding = BrokenFile & { why?: FindingWhy };
 /** A judged layer's shipped `.xml` file, parsed. */
 type ShippedXml = { layer: Layer; at: FileProvenance; doc: XDocument };
 
-/**
- * What the rules know beyond the file: for each script kind, the element names
- * its base schemas declare, or the first schema the base layer lacks.
- */
-type RuleContext = { schemas: ReadonlyMap<ScriptKind, { declared: ReadonlySet<string> } | { missing: string }> };
+/** A script kind's schemas in the base layer: the element names they declare, or the first schema the base layer lacks. */
+type ScriptSchemas = { declared: ReadonlySet<string> } | { missing: string };
+
+/** What the rules know beyond the file: each script kind's schemas. */
+type RuleContext = { schemas: ReadonlyMap<ScriptKind, ScriptSchemas> };
 
 /**
  * One rule over a parsed shipped file: the problems it finds there, if any.
@@ -85,7 +85,7 @@ const unknownElement: FileRule = (file, { schemas }) => {
     return [
       {
         problem: "elements-unchecked",
-        at: { ...file.at, ...(root ? lineOf(root) : {}) },
+        at: { ...file.at, ...lineOf(root) },
         detail: `element names not checked: the base layer has no ${schema.missing}`,
         why: "no-schema",
       },
@@ -110,7 +110,7 @@ const contentId: FileRule = ({ layer, at, doc }) => {
   const folder = basename(layer.folder);
   if (id === folder) return [];
   const detail = id === null ? `no id; the folder name is "${folder}"` : `id "${id}" is not the folder name "${folder}"`;
-  return [{ problem: "content-id", at: { ...at, ...(root ? lineOf(root) : {}) }, detail }];
+  return [{ problem: "content-id", at: { ...at, ...lineOf(root) }, detail }];
 };
 
 /** Each script kind's root element, whose `name` is the script's name. */
@@ -151,9 +151,9 @@ const duplicateCue: FileRule = (file) => {
   return found;
 };
 
-/** An element's `line`, as a location's optional field. */
-function lineOf(element: XElement): { line?: number } {
-  return element.at.line !== undefined ? { line: element.at.line } : {};
+/** An element's `line`, as a location's optional field: none for no element (a document without a root). */
+function lineOf(element: XElement | null): { line?: number } {
+  return element?.at.line !== undefined ? { line: element.at.line } : {};
 }
 
 /** The rules run on every parsed shipped file, in order. */
@@ -227,9 +227,8 @@ export async function checkLayerFiles(options: CheckLayerFilesOptions): Promise<
 
     const runs: CheckReport["runs"] = [];
     let anyJudged = false;
-    for (const [s, checked] of stacks.entries()) {
-      const { runs: stackRunList } = await stackRuns(install, checked, s, stacks.length, "default", options.resolveStack);
-      for (const { id, stack } of stackRunList) {
+    for (const [index, checkStack] of stacks.entries()) {
+      for (const { id, stack } of (await stackRuns(install, checkStack, index, stacks.length, "default", options.resolveStack)).runs) {
         const run = summarizeStack(stack);
         runs.push({ id, order: run.order });
         const active = usage.activeIn({ gameVersion: run.gameVersion, layers: run.order, labels });
@@ -305,7 +304,7 @@ async function layerFindings(layer: Layer, context: RuleContext): Promise<LayerF
 
 /** Each script kind's element names, from its schema and `common.xsd` in the stack's base layer, or the first one missing. */
 async function ruleContext(stack: Stack): Promise<RuleContext> {
-  const schemas = new Map<ScriptKind, { declared: ReadonlySet<string> } | { missing: string }>();
+  const schemas = new Map<ScriptKind, ScriptSchemas>();
   for (const kind of Object.keys(SCRIPT_XSD) as ScriptKind[]) {
     const declared = new Set<string>();
     try {
