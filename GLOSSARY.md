@@ -32,6 +32,10 @@ _Avoid_: Catalog path, file path
 What a layer stack makes of one game path: the file the game actually loads there.
 _Avoid_: Patched file, final file
 
+**Shipped file**:
+A file as its layer ships it, before any merge: what the game reads from that layer, not what it makes of it.
+_Avoid_: Source file (a source is a catalog or loose folder inside a layer), own file, raw file
+
 **Provenance**:
 The layer, and the source within it, that last created or changed an element of a merged file.
 _Avoid_: Origin, blame, source (a source is a catalog or loose folder inside a layer)
@@ -39,6 +43,10 @@ _Avoid_: Origin, blame, source (a source is a catalog or loose folder inside a l
 **Op outcome**:
 What happened to one diff op during a merge: applied, or skipped and why.
 _Avoid_: Patch result, failure (when the game merely skips the op)
+
+**Guarded add**:
+An `add` op whose `if` is `not(path)`, meant to leave exactly one node at `path` whatever the load order: it adds the entry only where no lower layer already has.
+_Avoid_: Conditional add, idempotent add
 
 **Allowlist**:
 A mod's list of op outcomes and debug-log lines that it accepts and that don't count against it, each with a reason.
@@ -49,7 +57,7 @@ One item on an allowlist: what it matches, why it is accepted, and optionally th
 _Avoid_: Known issue, exception
 
 **Judged layer**:
-A layer whose unflagged op outcomes count against a check. Outcomes in other layers are reported but never fail it.
+A layer whose unflagged findings count against a check. Findings in other layers are reported but never fail it.
 _Avoid_: Target layer, checked layer
 
 **File-read trace**:
