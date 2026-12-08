@@ -252,3 +252,40 @@ describe("check_patches tool", () => {
     expect(result.structuredContent).toMatchObject({ error: { code: "invalid-cursor", details: { cursor: "nope" } } });
   });
 });
+
+describe("check_patches tool default stack", () => {
+  test("stacks the repo's test extension on its nested mod and judges both", async () => {
+    await using fixture = await fakeInstall({ vanilla: layer({ catalogs: [{ "md/a.xml": "<r/>" }] }) });
+    await using repo = await mkdtempDisposable(join(tmpdir(), "x4-repo-"));
+    await mkdir(join(repo.path, ".git"));
+    await writeLayer(join(repo.path, "patch", "hh_swi_patch"), layer({ content: contentXml({ id: "hh" }), loose: { "md/a.xml": diff({ op: "remove", sel: "/r/mod" }) } }));
+    await writeLayer(
+      join(repo.path, "checks", "hh_swi_checks"),
+      layer({ content: contentXml({ id: "hh_checks", dependencies: ["hh"] }), loose: { "tests.xml": "<tests/>", "md/a.xml": diff({ op: "remove", sel: "/r/tests" }) } }),
+    );
+    await using mcp = await connect({ cwd: repo.path, env: { X4_PATH: fixture.path } });
+
+    const result = await mcp.call("check_patches", {});
+
+    expect(result.structuredContent).toMatchObject({
+      status: "fail",
+      stack: { top: "hh_checks", order: ["vanilla", "hh", "hh_checks"] },
+      findings: [
+        { verdict: "unallowed", subject: { outcome: { sel: "/r/mod", at: { layer: "hh" } } } },
+        { verdict: "unallowed", subject: { outcome: { sel: "/r/tests", at: { layer: "hh_checks" } } } },
+      ],
+    });
+  });
+
+  test("with no mod in the repo it is not-checked with mod-not-found", async () => {
+    await using fixture = await fakeInstall({ vanilla: layer({ catalogs: [{ "md/a.xml": "<r/>" }] }) });
+    await using repo = await mkdtempDisposable(join(tmpdir(), "x4-repo-"));
+    await mkdir(join(repo.path, ".git"));
+    await using mcp = await connect({ cwd: repo.path, env: { X4_PATH: fixture.path } });
+
+    const result = await mcp.call("check_patches", {});
+
+    expect(result.isError).toBeFalsy();
+    expect(result.structuredContent).toMatchObject({ status: "not-checked", reason: { code: "mod-not-found", details: { folders: [repo.path] } } });
+  });
+});

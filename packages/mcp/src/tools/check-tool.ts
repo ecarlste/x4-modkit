@@ -36,7 +36,9 @@ export const judgedRunsInput = {
       "The stack, or several judged together (e.g. one with an optional dependency disabled and one without): " +
         "an entry is stale only if it matched nothing in any of them. The report's stack is the first.",
     ),
-  judge: z.array(z.string()).optional().describe("The judged layers' content ids. Default: the top layer."),
+  judge: z.array(z.string()).optional().describe(
+      "The judged layers' content ids. Default: the top layer; with the default stack and a test extension, the mod and the test extension.",
+    ),
   orders: z
     .enum(["default", "all"])
     .optional()
