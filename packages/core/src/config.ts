@@ -1,6 +1,7 @@
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { basename, dirname, join, resolve } from "node:path";
 import { parseEnv } from "node:util";
+import { CONTENT_XML } from "./content-xml.ts";
 import { ModkitError } from "./errors.ts";
 import { currentPathHost, toNativePath, type PathHost } from "./paths.ts";
 
@@ -28,7 +29,6 @@ export type RunnerConfigKey = (typeof RUNNER_CONFIG_KEYS)[number];
 /** The config file name looked for in the repo. */
 export const CONFIG_FILE = "x4.env";
 
-const CONTENT_XML = "content.xml";
 const TESTS_XML = "tests.xml";
 
 /** How many folders below the repo root the deeper mod search and the test-extension search go. */

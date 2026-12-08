@@ -3,6 +3,9 @@ import { XElement, type XNode } from "./xml/dom.ts";
 import type { Location } from "./merge/types.ts";
 import { parseXml } from "./xml/parse.ts";
 
+/** A layer's `content.xml`: its file name in the layer's folder, and its game path. Internal. */
+export const CONTENT_XML = "content.xml";
+
 /**
  * What core reads from a layer's `content.xml`: its content id, version,
  * whether it is enabled by default (`enabled`, true unless the attribute is
@@ -19,7 +22,7 @@ export type ContentInfo = { id: string | undefined; version: string; enabled: bo
  */
 export function parseContentXml(
   bytes: Uint8Array,
-  file: Omit<Location, "line"> = { layer: "", source: "loose", gamePath: "content.xml" },
+  file: Omit<Location, "line"> = { layer: "", source: "loose", gamePath: CONTENT_XML },
 ): ContentInfo {
   const root = parseXml(bytes, file).documentElement;
   const dependencies: LayerDependency[] = [];

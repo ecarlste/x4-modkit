@@ -2,6 +2,7 @@ import { readFile } from "node:fs/promises";
 import { basename, join } from "node:path";
 import { fileMatches, hasMatcher, type Allowlist, type AllowlistEntry } from "./allowlist.ts";
 import { isNotFound } from "./catalog.ts";
+import { CONTENT_XML } from "./content-xml.ts";
 import { checkAllowlist, resolveCheckStacks, stackRuns, type CheckRunsOptions, type CheckStackOptions, type StackResolver } from "./check-runs.ts";
 import { isModkitError } from "./errors.ts";
 import { skipBrokenFile } from "./merge/merged-file.ts";
@@ -158,7 +159,6 @@ function lineOf(element: XElement): { line?: number } {
 /** The rules run on every parsed shipped file, in order. */
 const RULES: readonly FileRule[] = [contentId, unknownElement, scriptName, duplicateCue];
 
-const CONTENT_XML = "content.xml";
 /** The source a layer's `content.xml` is read from: its folder, as a loose file. */
 const CONTENT_SOURCE = "loose";
 
