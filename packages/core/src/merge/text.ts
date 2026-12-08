@@ -35,11 +35,11 @@ export type MergedText = {
  * are left out. Throws `text-invalid-language` and the merge's install errors.
  */
 export async function mergedText(stack: Stack, language: string): Promise<MergedText> {
-  return await mergeText(stack, language);
+  return await mergedTextWithOptions(stack, language);
 }
 
-/** {@link mergedText} with the merge's options. Internal. */
-export async function mergeText(stack: Stack, language: string, options: MergeOptions = {}): Promise<MergedText> {
+/** {@link mergedText} taking the merge's options (judged layers, broken-file handling), which the public one leaves at their defaults. Internal. */
+export async function mergedTextWithOptions(stack: Stack, language: string, options: MergeOptions = {}): Promise<MergedText> {
   if (!/^\d{1,3}$/.test(language)) {
     throw new ModkitError("text-invalid-language", { language }, `${language}: a language is a number of up to 3 digits, like "044"`);
   }

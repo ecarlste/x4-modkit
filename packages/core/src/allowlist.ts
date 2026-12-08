@@ -22,9 +22,8 @@ export type OpMatcher =
   | { layer: string; file: string; outcome: "orphan" };
 
 /**
- * Accepts one strict `if` `problem` (`never-runs`, `ambiguous-if`,
- * `guarded-add`) for every op in one diff file with the same `sel` (compared
- * after trimming): an `if` finding. `layer` and `file` are as for an
+ * Accepts one strict `if` `problem` ({@link IfProblem}) for every op in one
+ * diff file with the same `sel` (compared after trimming): an `if` finding. `layer` and `file` are as for an
  * {@link OpMatcher}. Judged only with strict `if` on.
  */
 export type IfMatcher = { layer: string; file: string; sel: string; problem: IfProblem };

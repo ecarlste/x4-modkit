@@ -21,7 +21,7 @@ import type { Reference } from "../src/id-index.ts";
 import { ID_KINDS } from "../src/id-kinds.ts";
 import type { FileRead, KnownLogMessage, LogHeader, LogLine } from "../src/log.ts";
 import type { DiffLint, Location, OpOutcome } from "../src/merge/types.ts";
-import { OP_OUTCOME_KINDS, type CheckReport, type EntryRef, type Finding } from "../src/report.ts";
+import { IF_PROBLEMS, OP_OUTCOME_KINDS, type CheckReport, type EntryRef, type Finding } from "../src/report.ts";
 import type { StackSummary } from "../src/stack.ts";
 import { openEnum } from "../src/zod.ts";
 
@@ -48,14 +48,11 @@ const opMatcher = z.discriminatedUnion("outcome", [
 ]);
 const _opMatcher: SameType<z.infer<typeof opMatcher>, OpMatcher> = true;
 
-/** The strict `if` problems, an open enum. */
-const IF_PROBLEMS = ["never-runs", "ambiguous-if", "guarded-add"];
-
 const ifMatcher = z.strictObject({
   layer: nonEmpty.describe("The content id of the layer shipping the diff."),
   file: nonEmpty.describe("The diff's game path in that layer."),
   sel: nonEmpty.describe("The op's sel, compared after trimming."),
-  problem: nonEmpty.meta({ "x-open-enum": IF_PROBLEMS }).describe("The strict if problem it accepts. Judged only with strict if on."),
+  problem: nonEmpty.meta({ "x-open-enum": [...IF_PROBLEMS] }).describe("The strict if problem it accepts. Judged only with strict if on."),
 });
 const _ifMatcher: SameType<z.infer<typeof ifMatcher>, IfMatcher> = true;
 

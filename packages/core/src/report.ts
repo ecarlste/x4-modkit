@@ -74,6 +74,17 @@ export type TestResult = "PASS" | "FAIL" | "SKIP" | (string & {});
  */
 export type IfProblem = "never-runs" | "ambiguous-if" | "guarded-add" | (string & {});
 
+/** An open enum's known members: its string literals, without the `string & {}` that keeps it open. */
+type KnownMembers<T> = T extends string ? (string extends T ? never : T) : never;
+
+/**
+ * The strict `if` problems this version finds: {@link IfProblem}'s known
+ * members, which the allowlist schema and the report schema list. Checked
+ * against the type both ways, so a new problem is added to the type and here.
+ */
+export const IF_PROBLEMS = ["never-runs", "ambiguous-if", "guarded-add"] as const satisfies readonly KnownMembers<IfProblem>[];
+const _allIfProblems: KnownMembers<IfProblem> extends (typeof IF_PROBLEMS)[number] ? true : false = true;
+
 /** An allowlist entry, by its index in the file. */
 export type EntryRef = { index: number; reason: string; issue?: string };
 

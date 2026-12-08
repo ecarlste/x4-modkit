@@ -152,18 +152,18 @@ export async function checkReferences(options: CheckReferencesOptions): Promise<
     const runs: ReferenceRun[] = [];
     let ordersTruncated = false;
     let anyJudged = false;
-    for (const [s, checked] of stacks.entries()) {
-      const { runs: stackRunList, truncated } = await stackRuns(install, checked, s, stacks.length, options.orders, options.resolveStack);
+    for (const [index, checkStack] of stacks.entries()) {
+      const { runs: orderRuns, truncated } = await stackRuns(install, checkStack, index, stacks.length, options.orders, options.resolveStack);
       ordersTruncated ||= truncated;
-      for (const { id, stack: run } of stackRunList) {
-        const index = await idIndex(run, { languages, judged: judge, ...(options.scope === undefined ? {} : { scope: options.scope }) });
+      for (const { id, stack: run } of orderRuns) {
+        const ids = await idIndex(run, { languages, judged: judge, ...(options.scope === undefined ? {} : { scope: options.scope }) });
         const references: ResolvedReference[] = [];
-        for (const reference of index.references) {
+        for (const reference of ids.references) {
           if (judge.includes(reference.at.layer)) anyJudged = true;
-          references.push({ reference, defined: await resolve(index, reference, languages) });
+          references.push({ reference, defined: await resolve(ids, reference, languages) });
         }
         // A judged layer's broken file is a finding; other layers' are skipped silently.
-        const broken = index.broken.filter((b) => judge.includes(b.at.layer));
+        const broken = ids.broken.filter((b) => judge.includes(b.at.layer));
         runs.push({ id, stack: summarizeStack(run), references, ...(broken.length > 0 ? { broken } : {}) });
       }
     }

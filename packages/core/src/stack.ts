@@ -1,7 +1,7 @@
 import { readdir, readFile } from "node:fs/promises";
 import { basename, join, resolve } from "node:path";
 import { isNotFound } from "./catalog.ts";
-import { parseContentXml } from "./content-xml.ts";
+import { CONTENT_XML, parseContentXml } from "./content-xml.ts";
 import { isModkitError, ModkitError } from "./errors.ts";
 import { discoverSources, listSourceFiles, type Source } from "./sources.ts";
 
@@ -174,13 +174,13 @@ async function installedLayers(installPath: string): Promise<Map<string, Candida
 async function readLayer(folder: string): Promise<Candidate | undefined> {
   let bytes;
   try {
-    bytes = await readFile(join(folder, "content.xml"));
+    bytes = await readFile(join(folder, CONTENT_XML));
   } catch (error) {
     if (isNotFound(error) || (error as NodeJS.ErrnoException).code === "ENOTDIR") return undefined;
     throw error;
   }
   try {
-    const info = parseContentXml(bytes, { layer: basename(folder), source: "loose", gamePath: "content.xml" });
+    const info = parseContentXml(bytes, { layer: basename(folder), source: "loose", gamePath: CONTENT_XML });
     return { id: info.id ?? basename(folder), version: info.version, dependencies: info.dependencies, folder };
   } catch (error) {
     if (!isModkitError(error, "install-xml-parse")) throw error;
