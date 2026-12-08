@@ -2,7 +2,7 @@
 
 An MCP server for building and checking X4: Foundations mods against the real game, its DLC and total conversions such as SWI. Everything is read straight from the install's catalogs, with no unpacking.
 
-It offers the features of the [`x4-modkit`](https://www.npmjs.com/package/x4-modkit) library as read-only tools for agents: `config`, `stack`, `list_files`, `get_merged_file`, `check_patches`, `check_references`, `find_id`, `schema` and `read_log`.
+It offers the features of the [`x4-modkit`](https://www.npmjs.com/package/x4-modkit) library as read-only tools for agents: `config`, `stack`, `list_files`, `get_merged_file`, `check_patches`, `check_references`, `check_layer_files`, `find_id`, `schema` and `read_log`.
 
 Needs **Node 26 or later**.
 
@@ -40,7 +40,7 @@ Copy [`x4.env.example`](https://github.com/ecarlste/x4-modkit/blob/main/x4.env.e
 | Key | What |
 |---|---|
 | `X4_PATH` | The game folder: the base game's catalogs plus `extensions/`. |
-| `X4_MOD_PATH` | The mod under development, a folder holding `content.xml`. Optional when the repo has a single `content.xml` at its root or one folder down. |
+| `X4_MOD_PATH` | The mod under development, a folder holding `content.xml`. Optional when the repo has a single `content.xml` at its root or one folder down, else down to four folders. A test extension (a folder with `content.xml` and `tests.xml`) is never the mod; with one, the offline checks stack it on the mod and judge both. |
 | `X4_LOG` | The debug log of one launch, for `read_log`. |
 
 Precedence, highest first:

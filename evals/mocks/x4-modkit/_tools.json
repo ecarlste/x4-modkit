@@ -39,7 +39,7 @@
                 "type": "object",
                 "properties": {
                   "top": {
-                    "description": "The top layer: a layer folder or content id. Default X4_MOD_PATH, else \"vanilla\".",
+                    "description": "The top layer: a layer folder or content id. Default X4_MOD_PATH, else \"vanilla\". For a check: the repo's one test extension (content.xml and tests.xml) with X4_MOD_PATH as an extra layer, else X4_MOD_PATH, else not-checked with mod-not-found.",
                     "type": "string"
                   },
                   "extraLayers": {
@@ -76,7 +76,7 @@
                   "type": "object",
                   "properties": {
                     "top": {
-                      "description": "The top layer: a layer folder or content id. Default X4_MOD_PATH, else \"vanilla\".",
+                      "description": "The top layer: a layer folder or content id. Default X4_MOD_PATH, else \"vanilla\". For a check: the repo's one test extension (content.xml and tests.xml) with X4_MOD_PATH as an extra layer, else X4_MOD_PATH, else not-checked with mod-not-found.",
                       "type": "string"
                     },
                     "extraLayers": {
@@ -110,7 +110,7 @@
             ]
           },
           "judge": {
-            "description": "The judged layers' content ids. Default: the top layer.",
+            "description": "The judged layers' content ids. Default: the top layer; with the default stack and a test extension, the mod and the test extension.",
             "type": "array",
             "items": {
               "type": "string"
@@ -123,7 +123,7 @@
     {
       "name": "check_patches",
       "title": "Check patches",
-      "description": "Runs the patch check: merges every game path the judged layers (default: the top layer) patch with a diff, and judges every op outcome against the repo's x4-allowlist.json. Unflagged no-match, multi-match and orphan ops in a judged layer fail unless allowlisted; text-replace and bad-pos always fail; if-false, silent skips and misses in other layers are info. Diff lints are findings too: a relative if in a judged layer fails, diff.xsd conformance is info; neither is allowlistable. Allowlist entries outside their when are inactive; an entry that matched nothing where active is stale and fails. Returns a check report (status pass, fail or not-checked with a reason); findings are paged.",
+      "description": "Runs the patch check: merges every game path the judged layers (default: the top layer) patch with a diff, and judges every op outcome against the repo's x4-allowlist.json. Unflagged no-match, multi-match and orphan ops in a judged layer fail unless allowlisted; text-replace and bad-pos always fail; if-false, silent skips and misses in other layers are info. Diff lints are findings too: a relative if in a judged layer fails, diff.xsd conformance is info; neither is allowlistable. Allowlist entries outside their when are inactive; an entry that matched nothing where active is stale and fails. With strictIf (or a top-level strictIf: true in the allowlist; the argument overrides it), each op's if is also judged across all runs: an if false in every run where the op is reached is an if finding never-runs, unallowed in a judged layer unless an op entry with outcome never-runs allows it. Returns a check report (status pass, fail or not-checked with a reason); findings are paged.",
       "annotations": {
         "readOnlyHint": true,
         "openWorldHint": false
@@ -159,7 +159,7 @@
                 "type": "object",
                 "properties": {
                   "top": {
-                    "description": "The top layer: a layer folder or content id. Default X4_MOD_PATH, else \"vanilla\".",
+                    "description": "The top layer: a layer folder or content id. Default X4_MOD_PATH, else \"vanilla\". For a check: the repo's one test extension (content.xml and tests.xml) with X4_MOD_PATH as an extra layer, else X4_MOD_PATH, else not-checked with mod-not-found.",
                     "type": "string"
                   },
                   "extraLayers": {
@@ -196,7 +196,7 @@
                   "type": "object",
                   "properties": {
                     "top": {
-                      "description": "The top layer: a layer folder or content id. Default X4_MOD_PATH, else \"vanilla\".",
+                      "description": "The top layer: a layer folder or content id. Default X4_MOD_PATH, else \"vanilla\". For a check: the repo's one test extension (content.xml and tests.xml) with X4_MOD_PATH as an extra layer, else X4_MOD_PATH, else not-checked with mod-not-found.",
                       "type": "string"
                     },
                     "extraLayers": {
@@ -230,7 +230,7 @@
             ]
           },
           "judge": {
-            "description": "The judged layers' content ids. Default: the top layer.",
+            "description": "The judged layers' content ids. Default: the top layer; with the default stack and a test extension, the mod and the test extension.",
             "type": "array",
             "items": {
               "type": "string"
@@ -243,6 +243,10 @@
               "default",
               "all"
             ]
+          },
+          "strictIf": {
+            "description": "Strict if: also judge each op's if across all runs. Default: the allowlist's strictIf, else off.",
+            "type": "boolean"
           }
         },
         "$schema": "https://json-schema.org/draft/2020-12/schema"
@@ -287,7 +291,7 @@
                 "type": "object",
                 "properties": {
                   "top": {
-                    "description": "The top layer: a layer folder or content id. Default X4_MOD_PATH, else \"vanilla\".",
+                    "description": "The top layer: a layer folder or content id. Default X4_MOD_PATH, else \"vanilla\". For a check: the repo's one test extension (content.xml and tests.xml) with X4_MOD_PATH as an extra layer, else X4_MOD_PATH, else not-checked with mod-not-found.",
                     "type": "string"
                   },
                   "extraLayers": {
@@ -324,7 +328,7 @@
                   "type": "object",
                   "properties": {
                     "top": {
-                      "description": "The top layer: a layer folder or content id. Default X4_MOD_PATH, else \"vanilla\".",
+                      "description": "The top layer: a layer folder or content id. Default X4_MOD_PATH, else \"vanilla\". For a check: the repo's one test extension (content.xml and tests.xml) with X4_MOD_PATH as an extra layer, else X4_MOD_PATH, else not-checked with mod-not-found.",
                       "type": "string"
                     },
                     "extraLayers": {
@@ -358,7 +362,7 @@
             ]
           },
           "judge": {
-            "description": "The judged layers' content ids. Default: the top layer.",
+            "description": "The judged layers' content ids. Default: the top layer; with the default stack and a test extension, the mod and the test extension.",
             "type": "array",
             "items": {
               "type": "string"
@@ -386,7 +390,7 @@
     {
       "name": "config",
       "title": "Config",
-      "description": "Shows each x4.env key (X4_PATH, X4_MOD_PATH, X4_LOG) as resolved for the server's working folder, where each came from (argument, environment, an x4.env file, the per-user file, or the mod's content.xml), which are missing, the config files searched, any content.xml files found when looking for the mod folder, and the server version. Also shows x4-mod-runner's keys (X4_EXE, X4_PROFILE_ROOT, X4_TEST_PROFILE_ID, X4_RUN_ARCHIVE, X4_GAME_LOCK_*) that are set; an unset one takes the runner's default and is never missing. Use it to diagnose setup.",
+      "description": "Shows each x4.env key (X4_PATH, X4_MOD_PATH, X4_LOG) as resolved for the server's working folder, where each came from (argument, environment, an x4.env file, the per-user file, or the mod's content.xml), which are missing, the config files searched, any content.xml files found when looking for the mod folder (at the repo root or one folder down, else down to four folders), the repo's test extensions (folders with content.xml and tests.xml: never the mod; the checks stack a single one on the mod and judge both), and the server version. Also shows x4-mod-runner's keys (X4_EXE, X4_PROFILE_ROOT, X4_TEST_PROFILE_ID, X4_RUN_ARCHIVE, X4_GAME_LOCK_*) that are set; an unset one takes the runner's default and is never missing. Use it to diagnose setup.",
       "annotations": {
         "readOnlyHint": true,
         "openWorldHint": false
@@ -443,7 +447,7 @@
             "type": "object",
             "properties": {
               "top": {
-                "description": "The top layer: a layer folder or content id. Default X4_MOD_PATH, else \"vanilla\".",
+                "description": "The top layer: a layer folder or content id. Default X4_MOD_PATH, else \"vanilla\". For a check: the repo's one test extension (content.xml and tests.xml) with X4_MOD_PATH as an extra layer, else X4_MOD_PATH, else not-checked with mod-not-found.",
                 "type": "string"
               },
               "extraLayers": {
@@ -521,7 +525,7 @@
             "type": "object",
             "properties": {
               "top": {
-                "description": "The top layer: a layer folder or content id. Default X4_MOD_PATH, else \"vanilla\".",
+                "description": "The top layer: a layer folder or content id. Default X4_MOD_PATH, else \"vanilla\". For a check: the repo's one test extension (content.xml and tests.xml) with X4_MOD_PATH as an extra layer, else X4_MOD_PATH, else not-checked with mod-not-found.",
                 "type": "string"
               },
               "extraLayers": {
@@ -588,7 +592,7 @@
             "type": "object",
             "properties": {
               "top": {
-                "description": "The top layer: a layer folder or content id. Default X4_MOD_PATH, else \"vanilla\".",
+                "description": "The top layer: a layer folder or content id. Default X4_MOD_PATH, else \"vanilla\". For a check: the repo's one test extension (content.xml and tests.xml) with X4_MOD_PATH as an extra layer, else X4_MOD_PATH, else not-checked with mod-not-found.",
                 "type": "string"
               },
               "extraLayers": {
@@ -661,7 +665,7 @@
             "type": "object",
             "properties": {
               "top": {
-                "description": "The top layer: a layer folder or content id. Default X4_MOD_PATH, else \"vanilla\".",
+                "description": "The top layer: a layer folder or content id. Default X4_MOD_PATH, else \"vanilla\". For a check: the repo's one test extension (content.xml and tests.xml) with X4_MOD_PATH as an extra layer, else X4_MOD_PATH, else not-checked with mod-not-found.",
                 "type": "string"
               },
               "extraLayers": {
@@ -801,7 +805,7 @@
             "type": "object",
             "properties": {
               "top": {
-                "description": "The top layer: a layer folder or content id. Default X4_MOD_PATH, else \"vanilla\".",
+                "description": "The top layer: a layer folder or content id. Default X4_MOD_PATH, else \"vanilla\". For a check: the repo's one test extension (content.xml and tests.xml) with X4_MOD_PATH as an extra layer, else X4_MOD_PATH, else not-checked with mod-not-found.",
                 "type": "string"
               },
               "extraLayers": {

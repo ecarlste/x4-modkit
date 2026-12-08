@@ -228,6 +228,21 @@ describe("api-extractor reports", () => {
     const closed = (...arms: string[]) => ["// @public", `export type Verdict = ${arms.map((a) => `"${a}"`).join(" | ")};`].join("\n");
     expect(worst(compareApiReports(report(closed("a")), report(closed("a", "b")), "a"))).toBe("breaking");
   });
+
+  test("a listed input type (the allowlist's) may gain union arms; changing or losing one is breaking", () => {
+    const matcher = (...arms: string[]) => ["// @public", `export type OpMatcher = ${arms.join(" | ")};`].join("\n");
+    const miss = '{\n    sel: string;\n    outcome: "no-match";\n}';
+    const orphan = '{\n    outcome: "orphan";\n}';
+    expect(compareApiReports(report(matcher(miss)), report(matcher(miss, orphan)), "a")).toEqual([
+      { kind: "additive", where: "a OpMatcher", message: "input type widened" },
+    ]);
+    expect(worst(compareApiReports(report(matcher(miss, orphan)), report(matcher(miss)), "a"))).toBe("breaking");
+    expect(worst(compareApiReports(report(matcher(miss)), report(matcher(miss.replace("sel: string", "sel: number"))), "a"))).toBe(
+      "breaking",
+    );
+    const outcome = (...arms: string[]) => ["// @public", `export type AllowableOpOutcome = ${arms.map((a) => `"${a}"`).join(" | ")};`].join("\n");
+    expect(worst(compareApiReports(report(outcome("a")), report(outcome("a", "b")), "a"))).toBe("additive");
+  });
 });
 
 describe("lockfile sets", () => {

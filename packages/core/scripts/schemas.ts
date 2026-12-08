@@ -44,6 +44,12 @@ const opMatcher = z.discriminatedUnion("outcome", [
     outcome: z.enum(["no-match", "multi-match"]),
   }),
   z.strictObject({ layer: nonEmpty, file: nonEmpty, outcome: z.literal("orphan") }),
+  z.strictObject({
+    layer: nonEmpty,
+    file: nonEmpty,
+    sel: nonEmpty,
+    outcome: z.enum(["never-runs"]).describe("A strict if problem with the op's if, across runs."),
+  }),
 ]);
 const _opMatcher: SameType<z.infer<typeof opMatcher>, OpMatcher> = true;
 
@@ -111,6 +117,10 @@ const entry = z
 const allowlistFile = z
   .strictObject({
     $schema: z.string().optional(),
+    strictIf: z
+      .boolean()
+      .optional()
+      .describe("Strict if for the patch check: judge every op's if across all runs. An explicit strictIf option overrides it."),
     entries: z.array(entry).default([]),
   })
   .meta({ title: "x4-modkit allowlist", description: `The ${ALLOWLIST_FILE} at a mod repo's root.` });
@@ -134,6 +144,7 @@ const opOutcome = z.object({
   kind: openEnum(OP_OUTCOME_KINDS),
   op: z.enum(["add", "replace", "remove", "append", "file"]),
   sel: z.string(),
+  if: z.string().optional(),
   silent: z.boolean(),
   matched: int.optional(),
   at: location,
@@ -234,7 +245,7 @@ const reference = z.object({
 const _reference: SameType<z.infer<typeof reference>, Reference> = true;
 
 // The discriminator literals are marked by hand: openEnum is a z.string(), which would stop the union discriminating.
-const SUBJECT_KINDS = ["op", "lint", "log", "reference", "test", "run", "file"];
+const SUBJECT_KINDS = ["op", "lint", "log", "reference", "test", "run", "file", "if"];
 const subject = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("op").meta({ "x-open-enum": SUBJECT_KINDS }), outcome: opOutcome }),
   z.object({ kind: z.literal("lint").meta({ "x-open-enum": SUBJECT_KINDS }), lint: diffLint }),
@@ -264,6 +275,16 @@ const subject = z.discriminatedUnion("kind", [
     at: location,
     offset: int.nonnegative().optional(),
     detail: z.string().optional(),
+  }),
+  z.object({
+    kind: z.literal("if").meta({ "x-open-enum": SUBJECT_KINDS }),
+    problem: openEnum(["never-runs"]),
+    op: z.enum(["add", "replace", "remove"]),
+    sel: z.string(),
+    if: z.string(),
+    at: location,
+    target: z.string(),
+    opIndex: int,
   }),
 ]);
 
@@ -339,7 +360,8 @@ const CONFIG_KEY_DESCRIPTIONS: Record<(typeof ALL_CONFIG_KEYS)[number], string> 
   X4_PATH: "The game folder: the base game's catalogs plus extensions/.",
   X4_MOD_PATH:
     "The mod under development (a folder holding content.xml). Optional when the repo has a single content.xml " +
-    "at its root or one folder down (source content-xml).",
+    "at its root or one folder down, else down to four folders (source content-xml). A test extension (a folder " +
+    "with content.xml and tests.xml) is never the mod.",
   X4_LOG: "The debug log of one launch.",
   X4_EXE:
     "x4-mod-runner: the game executable to launch. Unset, the runner uses X4_nonsteam.exe under X4_PATH if it " +

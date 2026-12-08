@@ -109,6 +109,7 @@ export {
   type FindingWhy,
   type FileProblem,
   type FormatReportOptions,
+  type IfProblem,
   type RunProblem,
   type TestResult,
   type Verdict,

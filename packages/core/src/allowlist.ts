@@ -8,18 +8,24 @@ import type { FileProblem } from "./report.ts";
 /** The allowlist file looked for at the mod repo's root. */
 export const ALLOWLIST_FILE = "x4-allowlist.json";
 
-/** The op outcomes an allowlist entry may accept. `text-replace`, `bad-pos` and `unread` never can be. */
-export type AllowableOpOutcome = "no-match" | "multi-match" | "orphan";
+/**
+ * The op outcomes an allowlist entry may accept: merge outcomes, and the
+ * strict `if` problem `never-runs`. `text-replace`, `bad-pos` and `unread`
+ * never can be.
+ */
+export type AllowableOpOutcome = "no-match" | "multi-match" | "orphan" | "never-runs";
 
 /**
  * Accepts every op in one diff file with the same `sel` (compared after
  * trimming) and outcome. `layer` is a content id; `file` is the diff's game
  * path within that layer, including any `extensions/<folder>/` prefix. An
- * `orphan` matcher has no `sel`: it covers the whole file.
+ * `orphan` matcher has no `sel`: it covers the whole file. `never-runs`
+ * accepts the strict `if` finding of that name for the op.
  */
 export type OpMatcher =
   | { layer: string; file: string; sel: string; outcome: "no-match" | "multi-match" }
-  | { layer: string; file: string; outcome: "orphan" };
+  | { layer: string; file: string; outcome: "orphan" }
+  | { layer: string; file: string; sel: string; outcome: "never-runs" };
 
 /**
  * Accepts a `shadowed` definition in `layer` that differs from the winner:
@@ -102,8 +108,12 @@ export function hasMatcher<K extends KeysOf<AllowlistMatcher>>(
 
 type KeysOf<U> = U extends unknown ? keyof U : never;
 
-/** A loaded allowlist. Entries keep their file order; an entry's index is its identity in reports. */
-export type Allowlist = { entries: AllowlistEntry[] };
+/**
+ * A loaded allowlist. Entries keep their file order; an entry's index is its
+ * identity in reports. `strictIf` turns on strict `if` for the patch check
+ * unless a call says otherwise.
+ */
+export type Allowlist = { entries: AllowlistEntry[]; strictIf?: boolean };
 
 // --- Validation: hand-written, as core has no schema library at runtime (scripts/schemas.ts generates the JSON Schema) ---
 
@@ -132,11 +142,16 @@ const MATCHERS: Record<string, Check> = {
 };
 const MATCHER_KEYS = Object.keys(MATCHERS);
 
-/** Checks a parsed allowlist file, pushing every problem; returns its entries (meaningful only without problems). */
-function validateAllowlist(json: unknown, problems: Problem[]): AllowlistEntry[] {
-  if (!isObject(json)) return (fail([], problems, "expected an object"), []);
-  fields(json, [], problems, { $schema: optional(string), entries: optional(arrayOf(object(validateEntry))) });
-  return (Array.isArray(json.entries) ? json.entries : []) as AllowlistEntry[];
+/** Checks a parsed allowlist file, pushing every problem; returns the allowlist (meaningful only without problems). */
+function validateAllowlist(json: unknown, problems: Problem[]): Allowlist {
+  if (!isObject(json)) return (fail([], problems, "expected an object"), { entries: [] });
+  fields(json, [], problems, {
+    $schema: optional(string),
+    strictIf: optional(boolean),
+    entries: optional(arrayOf(object(validateEntry))),
+  });
+  const entries = (Array.isArray(json.entries) ? json.entries : []) as AllowlistEntry[];
+  return typeof json.strictIf === "boolean" ? { entries, strictIf: json.strictIf } : { entries };
 }
 
 function validateEntry(entry: Json, at: Path, problems: Problem[]): void {
@@ -168,7 +183,7 @@ function validateWhen(when: Json, at: Path, problems: Problem[]): void {
 function validateOpMatcher(op: Json, at: Path, problems: Problem[]): void {
   if (op.outcome === "orphan") {
     fields(op, at, problems, { layer: nonEmpty, file: nonEmpty, outcome: string });
-  } else if (op.outcome === "no-match" || op.outcome === "multi-match") {
+  } else if (op.outcome === "no-match" || op.outcome === "multi-match" || op.outcome === "never-runs") {
     fields(op, at, problems, {
       layer: nonEmpty,
       file: nonEmpty,
@@ -176,7 +191,7 @@ function validateOpMatcher(op: Json, at: Path, problems: Problem[]): void {
       outcome: string,
     });
   } else {
-    fail([...at, "outcome"], problems, 'outcome must be "no-match", "multi-match" or "orphan"');
+    fail([...at, "outcome"], problems, 'outcome must be "no-match", "multi-match", "orphan" or "never-runs"');
   }
 }
 
@@ -225,6 +240,10 @@ function string(value: unknown, at: Path, problems: Problem[]): boolean {
   return typeof value === "string" || fail(at, problems, value === undefined ? "required" : "expected a string");
 }
 
+function boolean(value: unknown, at: Path, problems: Problem[]): boolean {
+  return typeof value === "boolean" || fail(at, problems, "expected a boolean");
+}
+
 function nonEmpty(value: unknown, at: Path, problems: Problem[]): boolean {
   return string(value, at, problems) && (value !== "" || fail(at, problems, "must not be empty"));
 }
@@ -267,9 +286,9 @@ export function loadAllowlist(path: string): Allowlist {
     throw invalid(path, [{ at: [], message: `not valid JSON: ${(error as Error).message}` }]);
   }
   const problems: Problem[] = [];
-  const entries = validateAllowlist(json, problems);
+  const allowlist = validateAllowlist(json, problems);
   if (problems.length > 0) throw invalid(path, problems);
-  return { entries };
+  return allowlist;
 }
 
 function invalid(path: string, problems: ModkitError<"allowlist-invalid">["details"]["problems"]) {

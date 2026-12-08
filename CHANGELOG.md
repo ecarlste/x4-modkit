@@ -8,13 +8,22 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Added
 
+- Core finds a mod nested deeper in the repo (ADR 0005): when no `x4.env` source sets `X4_MOD_PATH` and neither the
+  repo root nor a folder directly under it holds a `content.xml`, it searches down to four folders, skipping
+  dot-folders and `node_modules`. A repo that resolves today resolves the same way. A test extension (a folder with
+  both `content.xml` and `tests.xml`) is never a mod candidate. No new `x4.env` key.
+- `resolveConfig` reports `testExtensions` (the repo's test extensions, found by the rule the runner used, which now
+  uses core's search) and `modSearched` (each folder looked in for the mod). The `config` tool shows the test
+  extensions.
+- A check with no explicit top, no `X4_MOD_PATH` and no mod found is `not-checked` with the new reason
+  `mod-not-found`, whose details list the config files read and the folders searched, instead of checking vanilla.
 - `checkLog`, `judgeLog` and the `read_log` tool take `judge`, the layer ids whose log lines are judged. A line
   owned by a layer outside it is `info` with why `not-judged-layer`, so SWI, DLC or base-game errors no longer fail
   your check; a line no layer owns is still judged, and a `log` allowlist entry can accept it. Without `judge`,
   every line is judged, as before. `x4-mod-runner manual` and `run` judge only the mod and its test extension.
 - A new offline check over the judged layers' shipped files: `checkLayerFiles` in core (report `check:
   "layer-files"`) and the `check_layer_files` tool. It takes a stack (or several), `judge`, `labels` and the
-  allowlist like the other offline checks, judges the top layer by default, and reads only the judged layers'
+  allowlist like the other offline checks, judges the same layers by default, and reads only the judged layers'
   files: their `content.xml` and every `.xml` in their loose folder and catalogs, as shipped, before any merge.
   Its `file` findings: `not-utf8` and `not-well-formed` for every `.xml`, and `content-id` when `content.xml`'s
   `id` isn't the layer's folder name.
@@ -24,6 +33,14 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
   `content-id`.
 - `parseContentXml` is exported, and its result (`ContentInfo`, now exported) gains `enabled`: false when
   `content.xml`'s `enabled` is `0` or `false`, else true. Use it to enforce your repo's own `enabled` policy.
+- Strict `if`, opt-in: `strictIf` on `checkPatches`, `judgeOutcomes` and the `check_patches` tool, or a top-level
+  `"strictIf": true` in `x4-allowlist.json` (an explicit option overrides the file). It judges each op's `if` across
+  every run, in a new finding subject kind `if` (`problem`, the op's `op`, `sel`, `if`, `at`, `target` and
+  `opIndex`, and the runs in the finding's `runs`). Its first problem is `never-runs`: an op whose `if` is false in
+  every run where it is reached. It is `unallowed` in a judged layer, unless an `op` allowlist entry with
+  `outcome: "never-runs"` (`layer`, `file`, `sel`) allows it, and `info` with why `not-judged-layer` elsewhere. Off,
+  nothing changes: `if-false` stays `info` with why `if-false`, and `never-runs` entries aren't judged.
+- Op outcomes carry the op's `if`, when it has one, so `mergedFile` and `get_merged_file` show it.
 
 ### Changed
 
@@ -43,6 +60,13 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 - The id index (`buildIdIndex`, `findId`, `checkReferences`) skips a language whose text has a file that isn't
   well-formed, listing it in `unparsed`, instead of throwing `install-xml-parse`.
+
+### Changed
+
+- Repos with a test extension (pirates, bounty-hunter, headhunter) now have it judged by default: with exactly one
+  test extension and no explicit stack, `checkPatches`, `checkReferences` (and their MCP tools) stack it on the mod
+  and judge both, and `checkLog`'s default stack has it on top. A check that passed before can now fail on the test
+  extension's own patches; pass `stack: { top: <mod> }` or `judge` to check the mod alone.
 
 ## [1.1.0] - 2026-12-07
 

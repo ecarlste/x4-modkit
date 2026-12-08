@@ -208,6 +208,7 @@ const SUBJECT_KIND_CASES: Record<string, Case[]> = {
     c(GT, "a partial run's SKIP: not selected results are judged like any SKIP"),
     c("check-game-tests.test.ts", "test results are not allowlistable: an allowlist entry matching a FAIL line allows nothing"),
   ],
+  if: [c("check-patches.test.ts", "an op whose if is false in every load order never runs; a guard true in one order is no finding")],
   run: [
     c(GT, "a test that started and never reported is unallowed, as are a missing run end and fewer results than announced"),
     c(GT, "a log with no harness lines has no run start and no run end, and fails"),
@@ -227,6 +228,11 @@ const FILE_PROBLEM_CASES: Record<string, Case[]> = {
   "not-utf8": [LF_FORMS],
   "not-well-formed": [LF_FORMS],
   "content-id": [c(LF, "content-id: content.xml's id isn't its folder name")],
+};
+
+/** Every strict `if` problem, as published in the check report schema's open enum. */
+const IF_PROBLEM_CASES: Record<string, Case[]> = {
+  "never-runs": [c("check-patches.test.ts", "an op whose if is false in every load order never runs; a guard true in one order is no finding")],
 };
 
 /** Experiments whose case is another experiment's (named in the case title instead). */
@@ -303,6 +309,10 @@ describe("structural coverage", () => {
     const problems = publishedOpenEnum("not-well-formed");
     expect(problems).toContain("content-id");
     expectCovered(FILE_PROBLEM_CASES, problems);
+  });
+
+  test("every strict if problem has a named fixture case", () => {
+    expectCovered(IF_PROBLEM_CASES, publishedOpenEnum("never-runs"));
   });
 
   test("every id kind has a named fixture case", () => {

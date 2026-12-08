@@ -1,9 +1,9 @@
-import { mkdtempDisposable, writeFile } from "node:fs/promises";
+import { mkdir, mkdtempDisposable, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, test } from "vitest";
 import { ALLOWLIST_FILE, CHECK_REPORT_SCHEMA, checkLayerFiles, formatReport, isModkitError, loadAllowlist, parseContentXml, type CheckReport } from "x4-modkit";
-import { contentXml, fakeInstall, layer, type Files } from "x4-modkit/testing";
+import { contentXml, fakeInstall, layer, writeLayer, type Files } from "x4-modkit/testing";
 import { fromJSONSchema } from "zod";
 
 const validate = (report: CheckReport) => fromJSONSchema(CHECK_REPORT_SCHEMA as Parameters<typeof fromJSONSchema>[0]).parse(report);
@@ -163,6 +163,24 @@ describe("checkLayerFiles", () => {
     expect(isModkitError(error, "allowlist-invalid") && error.details.problems.map((p) => p.at)).toEqual([
       ["entries", 0, "file", "problem"],
       ["entries", 1, "file", "problem"],
+    ]);
+  });
+
+  test("with no stack, judges the mod and its test extension, as the other checks do", async () => {
+    await using fixture = await fakeInstall({ vanilla: layer({ catalogs: [{ "libraries/wares.xml": "<wares/>" }] }) });
+    await using repo = await mkdtempDisposable(join(tmpdir(), "x4-repo-"));
+    await mkdir(join(repo.path, ".git"));
+    await writeLayer(join(repo.path, "patch", "hh"), layer({ content: contentXml({ id: "hh" }), loose: { "md/hh.xml": "<mdscript>" } }));
+    await writeLayer(
+      join(repo.path, "checks", "hh_checks"),
+      layer({ content: contentXml({ id: "hh_checks", dependencies: ["hh"] }), loose: { "tests.xml": "<tests/>", "md/checks.xml": "<mdscript>" } }),
+    );
+
+    const report = await checkLayerFiles({ cwd: repo.path, env: { X4_PATH: fixture.path } });
+
+    expect(problems(report)).toEqual([
+      ["not-well-formed", "hh", "md/hh.xml", "unallowed"],
+      ["not-well-formed", "hh_checks", "md/checks.xml", "unallowed"],
     ]);
   });
 

@@ -32,9 +32,11 @@ export function applyDiff(doc: XDocument | undefined, diff: XElement, ctx: Apply
     if (!OPS.has(node.tagName)) continue;
     const op = node;
     const sel = op.getAttribute("sel") ?? "";
+    const condition = op.getAttribute("if");
     const base = {
       op: op.tagName as OpKind,
       sel,
+      ...(condition === null ? {} : { if: condition }),
       silent: /^(1|true)$/i.test(op.getAttribute("silent") ?? ""),
       at: { ...ctx.at, line: op.at.line },
       target: ctx.target,
@@ -47,7 +49,6 @@ export function applyDiff(doc: XDocument | undefined, diff: XElement, ctx: Apply
       record("orphan");
       continue;
     }
-    const condition = op.getAttribute("if");
     if (condition !== null) {
       let holds;
       try {

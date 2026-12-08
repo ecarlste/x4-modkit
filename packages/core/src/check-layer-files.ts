@@ -54,11 +54,17 @@ export type CheckLayerFilesOptions = CheckRunsOptions & {
   /** The folder config (and the default allowlist) is resolved from. */
   cwd: string;
   /**
-   * The stack whose layers are checked, or several. `top` defaults to
-   * `X4_MOD_PATH`, else vanilla. The report's `stack` is the first.
+   * The stack whose layers are checked, or several. With no `top`: the
+   * repo's one test extension with `X4_MOD_PATH` as an extra layer, else
+   * `X4_MOD_PATH`, else `not-checked` with `mod-not-found`. The report's
+   * `stack` is the first.
    */
   stack?: CheckStackOptions | CheckStackOptions[];
-  /** The judged layers, by content id: only their files are read. Default: the first stack's top layer. */
+  /**
+   * The judged layers, by content id: only their files are read. Default: as
+   * for the other checks, the first stack's top, or with the test extension,
+   * the mod and the test extension.
+   */
   judge?: string[];
   /** Opaque caller labels; an entry with `when.labels` is active only when they are all among these. */
   labels?: string[];
@@ -88,10 +94,10 @@ export type CheckLayerFilesOptions = CheckRunsOptions & {
 export async function checkLayerFiles(options: CheckLayerFilesOptions): Promise<CheckReport> {
   let summary: StackSummary | undefined;
   try {
-    const { install, stacks } = await resolveCheckStacks(options);
+    const { install, stacks, judge: defaultJudge } = await resolveCheckStacks(options);
     summary = summarizeStack(stacks[0]!.stack);
     const allowlist = checkAllowlist(options);
-    const judged = new Set(options.judge ?? [summary.top]);
+    const judged = new Set(options.judge ?? defaultJudge);
     const labels = options.labels ?? [];
     const usage = new EntryUsage(allowlist.entries.flatMap((entry, index) => ("file" in entry ? [{ entry, index }] : [])));
     const findings = new FindingSet();

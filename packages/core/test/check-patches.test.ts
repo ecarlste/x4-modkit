@@ -3,7 +3,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, test } from "vitest";
 import { ALLOWLIST_FILE, CHECK_REPORT_SCHEMA, checkPatches, formatReport, type CheckReport } from "x4-modkit";
-import { contentXml, diff, fakeInstall, layer, type Files } from "x4-modkit/testing";
+import { contentXml, diff, fakeInstall, layer, writeLayer, type Files } from "x4-modkit/testing";
 import { fromJSONSchema } from "zod";
 
 /** Vanilla ships md/a.xml; `swi` patches it (one miss); `mod` on top of swi patches it too. */
@@ -438,6 +438,224 @@ describe("checkPatches", () => {
   });
 });
 
+describe("checkPatches with strict if", () => {
+  /**
+   * Peers hh and swi, in either order. hh's guarded add of /r/s runs when hh
+   * loads first and is skipped when swi (which adds /r/s) does; hh's remove
+   * guarded by /r/never is skipped in both. swi has such an op too.
+   */
+  async function guards() {
+    return await fakeInstall({
+      vanilla: layer({ catalogs: [{ "md/a.xml": "<r><a/></r>" }] }),
+      extensions: {
+        hh: layer({
+          content: contentXml({ id: "hh" }),
+          loose: {
+            "md/a.xml": diff(
+              { op: "add", sel: "/r", if: "not(/r/s)", content: "<s/>" },
+              { op: "remove", sel: "/r/a", if: "/r/never" },
+            ),
+          },
+        }),
+        swi: layer({
+          content: contentXml({ id: "swi" }),
+          loose: { "md/a.xml": diff({ op: "add", sel: "/r", content: "<s/>" }, { op: "remove", sel: "/r/a", if: "/r/never" }) },
+        }),
+      },
+    });
+  }
+  const ifFindings = (report: CheckReport) =>
+    report.findings.flatMap((f) => (f.subject.kind === "if" ? [{ ...f.subject, verdict: f.verdict, why: f.why, runs: f.runs }] : []));
+
+  test("an op whose if is false in every load order never runs; a guard true in one order is no finding", async () => {
+    await using fixture = await guards();
+
+    const report = await checkPatches({
+      cwd: fixture.path,
+      env: { X4_PATH: fixture.path },
+      stack: { top: "hh", extraLayers: ["swi"] },
+      orders: "all",
+      strictIf: true,
+    });
+
+    expect(report.status).toBe("fail");
+    expect(ifFindings(report)).toEqual([
+      {
+        kind: "if",
+        problem: "never-runs",
+        op: "remove",
+        sel: "/r/a",
+        if: "/r/never",
+        at: { layer: "hh", source: "loose", gamePath: "md/a.xml", line: 4 },
+        target: "md/a.xml",
+        opIndex: 1,
+        verdict: "unallowed",
+        why: undefined,
+        runs: ["default", "order-2"],
+      },
+      expect.objectContaining({ problem: "never-runs", at: expect.objectContaining({ layer: "swi" }), verdict: "info", why: "not-judged-layer" }),
+    ]);
+    expect(report.counts.unallowed).toBe(1);
+    validate(report);
+  });
+
+  test("off by default: if-false stays info with why if-false, and nothing judges the if", async () => {
+    await using fixture = await guards();
+
+    const report = await checkPatches({
+      cwd: fixture.path,
+      env: { X4_PATH: fixture.path },
+      stack: { top: "hh", extraLayers: ["swi"] },
+      orders: "all",
+    });
+
+    expect(report.status).toBe("pass");
+    expect(ifFindings(report)).toEqual([]);
+    expect(kinds(report).filter(([layer]) => layer === "hh")).toEqual([
+      ["hh", "if-false", "info", "if-false"],
+      ["hh", "if-false", "info", "if-false"],
+    ]);
+  });
+
+  test("strictIf in x4-allowlist.json turns it on; an explicit strictIf overrides the file", async () => {
+    await using fixture = await guards();
+    await using repo = await mkdtempDisposable(join(tmpdir(), "x4-repo-"));
+    await mkdir(join(repo.path, ".git"));
+    await writeFile(join(repo.path, ALLOWLIST_FILE), JSON.stringify({ strictIf: true, entries: [] }));
+    const options = { cwd: repo.path, env: { X4_PATH: fixture.path }, stack: { top: "hh", extraLayers: ["swi"] } };
+
+    const fromFile = await checkPatches(options);
+    const overridden = await checkPatches({ ...options, strictIf: false });
+
+    expect(fromFile.status).toBe("fail");
+    expect(ifFindings(fromFile).map((f) => [f.at.layer, f.problem, f.verdict])).toEqual([
+      ["hh", "never-runs", "unallowed"],
+      ["swi", "never-runs", "info"],
+    ]);
+    expect(overridden.status).toBe("pass");
+    expect(ifFindings(overridden)).toEqual([]);
+  });
+
+  test("an op entry with outcome never-runs allows it; one for an op that runs in some order is stale", async () => {
+    await using fixture = await guards();
+    const allowlist = {
+      entries: [
+        { op: { layer: "hh", file: "md/a.xml", sel: "/r/a", outcome: "never-runs" as const }, reason: "kept for 9.00" },
+        { op: { layer: "hh", file: "md/a.xml", sel: "/r", outcome: "never-runs" as const }, reason: "wrong" },
+      ],
+    };
+    const options = { cwd: fixture.path, env: { X4_PATH: fixture.path }, stack: { top: "hh", extraLayers: ["swi"] }, orders: "all" as const, allowlist };
+
+    const strict = await checkPatches({ ...options, strictIf: true });
+    const lax = await checkPatches(options);
+
+    expect(ifFindings(strict).filter((f) => f.at.layer === "hh")).toEqual([
+      expect.objectContaining({ sel: "/r/a", verdict: "allowed", runs: ["default", "order-2"] }),
+    ]);
+    expect(strict.findings.find((f) => f.subject.kind === "if" && f.verdict === "allowed")?.entry).toEqual({ index: 0, reason: "kept for 9.00" });
+    expect(strict.entries.stale).toEqual([{ index: 1, reason: "wrong" }]);
+    expect(lax.status).toBe("pass");
+    expect(lax.entries).toEqual({ stale: [], unused: [], inactive: [] });
+    validate(strict);
+  });
+
+  test("formatReport names the if problem, the op and its if", async () => {
+    await using fixture = await guards();
+
+    const report = await checkPatches({ cwd: fixture.path, env: { X4_PATH: fixture.path }, stack: { top: "hh", extraLayers: ["swi"] }, strictIf: true });
+
+    expect(formatReport(report)).toContain('unallowed if never-runs: hh md/a.xml:4 (loose) op 1 <remove sel="/r/a" if="/r/never">');
+  });
+});
+
+describe("checkPatches default stack (finding the mod and its test extension)", () => {
+  /** An install whose vanilla ships md/a.xml, and a repo (with `.git`) holding the layers given by folder. */
+  async function repoWith(layers: Record<string, Parameters<typeof layer>[0]>) {
+    const fixture = await fakeInstall({ vanilla: layer({ catalogs: [{ "md/a.xml": "<r><a/></r>" }] }) });
+    const repo = await mkdtempDisposable(join(tmpdir(), "x4-repo-"));
+    await mkdir(join(repo.path, ".git"));
+    for (const [folder, spec] of Object.entries(layers)) await writeLayer(join(repo.path, folder), layer(spec));
+    return {
+      install: fixture.path,
+      repo: repo.path,
+      async [Symbol.asyncDispose]() {
+        await repo[Symbol.asyncDispose]();
+        await fixture[Symbol.asyncDispose]();
+      },
+    };
+  }
+
+  const MOD = { content: contentXml({ id: "hh" }), loose: { "md/a.xml": diff({ op: "remove", sel: "/r/mod_miss" }) } };
+  const TESTS = {
+    content: contentXml({ id: "hh_checks", dependencies: ["hh"] }),
+    loose: { "tests.xml": "<tests/>", "md/a.xml": diff({ op: "remove", sel: "/r/tests_miss" }) },
+  };
+  const missedSels = (report: CheckReport) =>
+    report.findings.map((f) => f.subject.kind === "op" && [f.subject.outcome.at.layer, f.subject.outcome.op === "remove" && f.subject.outcome.sel, f.verdict]);
+
+  test("a nested mod is found with no x4.env and is the top layer", async () => {
+    await using fixture = await repoWith({ "patch/hh_swi_patch": MOD });
+
+    const report = await checkPatches({ cwd: fixture.repo, env: { X4_PATH: fixture.install } });
+
+    expect(report.stack?.order).toEqual(["vanilla", "hh"]);
+    expect(missedSels(report)).toEqual([["hh", "/r/mod_miss", "unallowed"]]);
+  });
+
+  test("one test extension is stacked on the mod, and both are judged", async () => {
+    await using fixture = await repoWith({ "patch/hh_swi_patch": MOD, "checks/hh_swi_checks": TESTS });
+
+    const report = await checkPatches({ cwd: fixture.repo, env: { X4_PATH: fixture.install } });
+
+    expect(report.stack?.top).toBe("hh_checks");
+    expect(report.stack?.order).toEqual(["vanilla", "hh", "hh_checks"]);
+    expect(missedSels(report)).toEqual([
+      ["hh", "/r/mod_miss", "unallowed"],
+      ["hh_checks", "/r/tests_miss", "unallowed"],
+    ]);
+    validate(report);
+  });
+
+  test("an explicit top is checked as given, with only it judged", async () => {
+    await using fixture = await repoWith({ "patch/hh_swi_patch": MOD, "checks/hh_swi_checks": TESTS });
+
+    const report = await checkPatches({ cwd: fixture.repo, env: { X4_PATH: fixture.install }, stack: { top: join(fixture.repo, "patch", "hh_swi_patch") } });
+
+    expect(report.stack?.order).toEqual(["vanilla", "hh"]);
+    expect(missedSels(report)).toEqual([["hh", "/r/mod_miss", "unallowed"]]);
+  });
+
+  test("two test extensions stack neither", async () => {
+    await using fixture = await repoWith({
+      "patch/hh_swi_patch": MOD,
+      "checks/a": TESTS,
+      "checks/b": { ...TESTS, content: contentXml({ id: "hh_checks_b", dependencies: ["hh"] }) },
+    });
+
+    const report = await checkPatches({ cwd: fixture.repo, env: { X4_PATH: fixture.install } });
+
+    expect(report.stack?.order).toEqual(["vanilla", "hh"]);
+  });
+
+  test("no mod is not-checked with mod-not-found and where core looked, never a check of vanilla", async () => {
+    await using fixture = await repoWith({ "checks/hh_swi_checks": TESTS });
+
+    const report = await checkPatches({ cwd: fixture.repo, env: { X4_PATH: fixture.install } });
+
+    expect(report).toMatchObject({ status: "not-checked", reason: { code: "mod-not-found" } });
+    expect(report.reason?.details).toEqual({
+      searched: [join(fixture.repo, "x4.env")],
+      folders: [
+        fixture.repo,
+        join(fixture.repo, "checks"),
+        join(fixture.repo, "checks", "hh_swi_checks"),
+        join(fixture.repo, "checks", "hh_swi_checks", "md"),
+      ],
+    });
+    validate(report);
+  });
+});
+
 describe("formatReport", () => {
   test("renders the status, counts and each finding as text", async () => {
     await using fixture = await install({ "md/a.xml": diff({ op: "remove", sel: "/r/nope" }) });
@@ -487,7 +705,7 @@ describe("CHECK_REPORT_SCHEMA", () => {
     const text = JSON.stringify(CHECK_REPORT_SCHEMA);
     expect(text).toContain('"x-open-enum":["applied","if-false","no-match"');
     expect(text).toContain('"x-open-enum":["not-judged-layer","if-false","silent","identical","lint","run-info","test-info"]');
-    expect(text).toContain('"x-open-enum":["op","lint","log","reference","test","run","file"]');
+    expect(text).toContain('"x-open-enum":["op","lint","log","reference","test","run","file","if"]');
     expect(text).toContain('"x-open-enum":["relative-if","xsd-unknown-element"');
   });
 });

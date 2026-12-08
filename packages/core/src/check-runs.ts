@@ -1,9 +1,14 @@
-import { join } from "node:path";
+import { join, resolve as resolvePath } from "node:path";
 import { ALLOWLIST_FILE, loadAllowlist, type Allowlist } from "./allowlist.ts";
 import { findRepoRoot, requireConfigKey, resolveConfig, type ResolveConfigOptions, type ResolvedConfig } from "./config.ts";
-import { allowedOrders, resolveStack, VANILLA_ID, type ResolveStackOptions, type Stack } from "./stack.ts";
+import { ModkitError } from "./errors.ts";
+import { allowedOrders, resolveStack, type ResolveStackOptions, type Stack } from "./stack.ts";
 
-/** One stack a check resolves: `top` (default `X4_MOD_PATH`, else vanilla) and how to build it. */
+/**
+ * One stack a check resolves: `top` and how to build it. With no `top`: the
+ * repo's one test extension on top of `X4_MOD_PATH` (the mod as an extra
+ * layer), else `X4_MOD_PATH`; with neither, `mod-not-found`.
+ */
 export type CheckStackOptions = ResolveStackOptions & { top?: string };
 
 /**
@@ -25,24 +30,58 @@ export type CheckRunsOptions = ResolveConfigOptions & {
 export type CheckStack = { top: string; options: CheckStackOptions; stack: Stack };
 
 /**
- * Resolves config and every stack a check asks for: `top` defaults to
- * `X4_MOD_PATH`, else vanilla. Throws the config and stack errors. Internal.
+ * Resolves config and every stack a check asks for. A stack naming no `top`
+ * gets the default stack ({@link CheckStackOptions}). Also returns the judged
+ * layers a check defaults to, by content id: the first stack's top, or for a
+ * default stack with a test extension, the mod and the test extension.
+ * Throws the config and stack errors, and `mod-not-found`. Internal.
  */
 export async function resolveCheckStacks(
   options: CheckRunsOptions,
   config: ResolvedConfig = resolveConfig(options.cwd, options),
-): Promise<{ install: string; stacks: CheckStack[] }> {
+): Promise<{ install: string; stacks: CheckStack[]; judge: string[] }> {
   const resolve = options.resolveStack ?? resolveStack;
   const install = requireConfigKey(config, "X4_PATH");
-  const defaultTop = () =>
-    config.keys.X4_MOD_PATH || config.modCandidates.length > 1 ? requireConfigKey(config, "X4_MOD_PATH") : VANILLA_ID;
   const stacks: CheckStack[] = [];
+  let judge: string[] | undefined;
   for (const opts of Array.isArray(options.stack) ? options.stack : [options.stack ?? {}]) {
-    const top = opts.top ?? defaultTop();
-    stacks.push({ top, options: opts, stack: await resolve(install, top, opts) });
+    if (opts.top !== undefined) {
+      stacks.push({ top: opts.top, options: opts, stack: await resolve(install, opts.top, opts) });
+      judge ??= [stacks.at(-1)!.stack.top];
+      continue;
+    }
+    const mod = defaultMod(config);
+    const [testExtension, ...more] = config.testExtensions ?? [];
+    if (testExtension === undefined || more.length > 0 || samePath(testExtension, mod)) {
+      stacks.push({ top: mod, options: opts, stack: await resolve(install, mod, opts) });
+      judge ??= [stacks.at(-1)!.stack.top];
+      continue;
+    }
+    const stackOptions = { ...opts, extraLayers: [mod, ...(opts.extraLayers ?? [])] };
+    const stack = await resolve(install, testExtension, stackOptions);
+    stacks.push({ top: testExtension, options: stackOptions, stack });
+    const modId = stack.layers.find((l) => samePath(l.folder, mod))?.id;
+    judge ??= modId === undefined ? [stack.top] : [modId, stack.top];
   }
   if (stacks.length === 0) throw new Error("a check needs at least one stack");
-  return { install, stacks };
+  return { install, stacks, judge: judge! };
+}
+
+/** `X4_MOD_PATH`, or `mod-not-found` when nothing sets it and no candidate was found. */
+function defaultMod(config: ResolvedConfig): string {
+  if (config.keys.X4_MOD_PATH || config.modCandidates.length > 1) return requireConfigKey(config, "X4_MOD_PATH");
+  const folders = config.modSearched ?? [];
+  throw new ModkitError(
+    "mod-not-found",
+    { searched: [...config.searched], folders: [...folders] },
+    `No mod to check: no top layer was given, X4_MOD_PATH is not set (searched: ${config.searched.join(", ")}) ` +
+      `and no content.xml was found${folders.length ? ` (looked in ${folders.length} folders under ${folders[0]})` : " (no repo)"}. ` +
+      `Set X4_MOD_PATH to the mod folder, or pass the stack's top.`,
+  );
+}
+
+function samePath(a: string, b: string): boolean {
+  return resolvePath(a) === resolvePath(b);
 }
 
 /** The check's allowlist: the one given, or the file (default `x4-allowlist.json` at the repo root). Internal. */
