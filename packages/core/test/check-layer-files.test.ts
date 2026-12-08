@@ -145,6 +145,19 @@ describe("checkLayerFiles", () => {
     expect(report.findings).toMatchObject([{ subject: { problem: "content-id" }, runs: ["stack-1", "stack-2"] }]);
   });
 
+  test("a broken file is one finding per layer, source and game path, as in the other checks: its line doesn't split it", async () => {
+    await using fixture = await install({ "md/a.xml": "<mdscript>" });
+    await using copy = await mkdtempDisposable(join(tmpdir(), "x4-lf-"));
+    const folder = join(copy.path, "mod");
+    await writeLayer(folder, layer({ content: contentXml({ id: "mod", dependencies: ["swi"] }), loose: { "md/a.xml": "\n\n<mdscript>" } }));
+
+    const report = await checkLayerFiles({ cwd: fixture.path, env: { X4_PATH: fixture.path }, stack: [{ top: "mod" }, { top: folder }] });
+
+    expect(report.findings.filter((f) => f.subject.kind === "file" && f.subject.problem === "not-well-formed")).toMatchObject([
+      { verdict: "unallowed", subject: { at: { layer: "mod", source: "loose", gamePath: "md/a.xml" } }, runs: ["stack-1", "stack-2"] },
+    ]);
+  });
+
   test("the file matcher allows a content-id problem in one file; an entry that allowed nothing is stale", async () => {
     await using fixture = await install({}, { modFolder: "my_mod" });
     const allowlist = {

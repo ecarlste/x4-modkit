@@ -1,12 +1,13 @@
 import { readFile } from "node:fs/promises";
 import { basename, join } from "node:path";
-import { fileMatches, hasMatcher, UNALLOWABLE_FILE_PROBLEMS, type Allowlist, type AllowlistEntry } from "./allowlist.ts";
+import { fileMatches, hasMatcher, type Allowlist, type AllowlistEntry } from "./allowlist.ts";
 import { isNotFound } from "./catalog.ts";
 import { checkAllowlist, resolveCheckStacks, stackRuns, type CheckRunsOptions, type CheckStackOptions, type StackResolver } from "./check-runs.ts";
 import { isModkitError } from "./errors.ts";
 import { brokenFile } from "./merge/merged-file.ts";
 import { baseXsdSet } from "./schema.ts";
 import {
+  addBrokenFiles,
   buildReport,
   entryRef,
   EntryUsage,
@@ -220,7 +221,7 @@ export async function checkLayerFiles(options: CheckLayerFilesOptions): Promise<
     const usage = new EntryUsage(allowlist.entries.flatMap((entry, index) => ("file" in entry ? [{ entry, index }] : [])));
     const findings = new FindingSet();
     // A layer's files don't depend on the stack it is in: each folder is read once.
-    const byFolder = new Map<string, Promise<FileFinding[]>>();
+    const byFolder = new Map<string, Promise<LayerFinding[]>>();
     // The schemas are the base layer's, the same in every stack of one install.
     const context = await ruleContext(stacks[0]!.stack);
 
@@ -236,7 +237,10 @@ export async function checkLayerFiles(options: CheckLayerFilesOptions): Promise<
           anyJudged = true;
           let read = byFolder.get(layer.folder);
           if (!read) byFolder.set(layer.folder, (read = layerFindings(layer, context)));
-          for (const file of await read) findings.add(identity(file), id, { subject: fileSubject(file), ...judgeOne(file, active) });
+          for (const finding of await read) {
+            if ("broken" in finding) addBrokenFiles(findings, id, [finding.broken], judged);
+            else findings.add(identity(finding.file), id, { subject: fileSubject(finding.file), ...judgeOne(finding.file, active) });
+          }
         }
       }
     }
@@ -245,7 +249,6 @@ export async function checkLayerFiles(options: CheckLayerFilesOptions): Promise<
 
     function judgeOne(file: FileFinding, active: { entry: AllowlistEntry; index: number }[]): Pick<Finding, "verdict" | "entry" | "why"> {
       if (file.why !== undefined) return { verdict: "info", why: file.why };
-      if (UNALLOWABLE_FILE_PROBLEMS.includes(file.problem)) return { verdict: "unallowed" };
       const match = active.find((e) => hasMatcher(e.entry, "file") && fileMatches(e.entry.file, file));
       if (!match) return { verdict: "unallowed" };
       usage.use(match.index);
@@ -266,9 +269,12 @@ function identity(file: FileFinding): string {
   return JSON.stringify(["file", file.problem, at.layer, at.source, at.gamePath, at.line, file.detail]);
 }
 
-/** Every problem in one layer's shipped `.xml` files: its `content.xml` first, then each source's files, lowest source first. */
-async function layerFindings(layer: Layer, context: RuleContext): Promise<FileFinding[]> {
-  const found: FileFinding[] = [];
+/** What the check found in one shipped `.xml` file: the file is broken, or a rule found something in it. */
+type LayerFinding = { broken: BrokenFile } | { file: FileFinding };
+
+/** Every finding in one layer's shipped `.xml` files: its `content.xml` first, then each source's files, lowest source first. */
+async function layerFindings(layer: Layer, context: RuleContext): Promise<LayerFinding[]> {
+  const found: LayerFinding[] = [];
   const check = (bytes: Uint8Array, at: FileProvenance) => {
     let doc: XDocument;
     try {
@@ -276,10 +282,10 @@ async function layerFindings(layer: Layer, context: RuleContext): Promise<FileFi
     } catch (error) {
       const broken = brokenFile(error);
       if (!broken) throw error;
-      found.push(broken);
+      found.push({ broken });
       return;
     }
-    for (const rule of RULES) found.push(...rule({ layer, at, doc }, context));
+    for (const rule of RULES) for (const file of rule({ layer, at, doc }, context)) found.push({ file });
   };
 
   if (layer.id !== VANILLA_ID) {
