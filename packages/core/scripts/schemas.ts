@@ -78,7 +78,7 @@ const refMatcher = z.strictObject({
 const _refMatcher: SameType<z.infer<typeof refMatcher>, RefMatcher> = true;
 
 /** The file problems a check reports, an open enum. */
-const FILE_PROBLEMS = ["not-utf8", "not-well-formed", "content-id", "unknown-element", "script-name", "duplicate-cue", "elements-unchecked"];
+const FILE_PROBLEMS = ["not-utf8", "not-well-formed", "content-id", "unknown-element", "script-name", "duplicate-cue", "text-paren", "unit-lookup", "nonevent-cue", "elements-unchecked"];
 /** The file problems only ever reported as `info`, which no allowlist entry needs. */
 const INFO_FILE_PROBLEMS = ["elements-unchecked"];
 

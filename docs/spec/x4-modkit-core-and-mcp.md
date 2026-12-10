@@ -273,7 +273,7 @@ From [find_id index](https://github.com/ecarlste/x4-modkit/issues/10), [Referenc
   - MD script and cue (cues keyed by script and cue name);
   - aiscript (by name);
   - text (`{page,t}`, per language).
-- **Macro definitions come from the merged `index/macros.xml`** (*inferred*). An exact entry wins over a glob. The catch-all `*` counts only if its file defines the macro. A macro defined in a file but absent from the index is not a definition. An index entry whose file is missing, or doesn't define that name, is a broken definition.
+- **Macro definitions come from the files the merged `index/macros.xml` opens** (*inferred*). A lookup picks an entry: an exact entry wins over a glob, and the catch-all `*` counts only if its file defines the macro. A file is opened when the entry picked for some macro reference or definition in the stack names it, and every macro in an opened file is defined, whether or not an entry names it ([#106](https://github.com/ecarlste/x4-modkit/issues/106)). A macro defined only in files nothing opens is not a definition. An index entry whose file is missing, or doesn't define that name, is a broken definition unless an opened file defines it.
 - **Text definitions resolve per language** by merge rule 4, and `findId` groups them by language.
 - Definitions and references are both read from merged files, so removed ids don't exist, ids added by diffs do, and references a failed op never added don't exist. The layer comes from provenance.
 - Default scope: `md`, `aiscripts`, `libraries`, `index`, `t`. `maps/` is opt-in.

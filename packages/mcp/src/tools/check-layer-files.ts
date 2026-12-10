@@ -20,7 +20,11 @@ export function registerCheckLayerFilesTool(server: McpServer, context: ToolCont
         "game's md.xsd (or aiscripts.xsd) or common.xsd (unknown-element; element names only, not content models), " +
         "the root must be <mdscript name> (or <aiscript name>) with the file name as its name, ignoring case " +
         "(script-name), and no two cues in one MD script may share a name (duplicate-cue). Without those schemas, each script gets an info " +
-        "elements-unchecked finding instead. Any of these problems is accepted by an x4-allowlist.json file entry " +
+        "elements-unchecked finding instead. Three load-error lints also read diffs: a <t>'s text in t/*.xml, written whole " +
+        "or set by a replace of its text(), with a parenthesis not escaped as \\( or \\) (text-paren; X4 drops (...) in " +
+        "text as a comment); an attribute value in md/ or aiscripts/ (also under extensions/<folder>/) with a property lookup straight on a unit value, like ($x)Cr.formatted, which must be " +
+        "(($x)Cr).formatted (unit-lookup); and an MD cue whose conditions are all non-event ones, with no checkinterval, " +
+        "checktime or onfail (nonevent-cue; only cues written whole in the file). Any of these problems is accepted by an x4-allowlist.json file entry " +
         "{layer, file, problem}; an entry that matched nothing where active is stale and fails. Returns a " +
         "check report (status pass, fail or not-checked with a reason) of file findings; findings are paged.",
       inputSchema: z.object({ ...checkInput, stack: judgedRunsInput.stack, judge: judgedRunsInput.judge }),

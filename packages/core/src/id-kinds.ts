@@ -31,8 +31,13 @@ export type DefinitionSpec = {
   key: string;
   depth: "root" | "child" | "any";
   /**
-   * The merged index that decides which file defines an id
-   * (`index/macros.xml`): an id is defined only through an entry there.
+   * The merged index that decides which files define ids
+   * (`index/macros.xml`). A file is opened when an entry names it and a
+   * lookup picks that entry (exact, then glob, then catch-all) for some
+   * reference the index reads (its scope) or definition in a file an entry
+   * names; an id is defined when an opened file defines it. Opening a file registers every id in it (verified, #106);
+   * that every lookup in the stack runs is inferred, as the game opens files
+   * in lookup order.
    */
   index?: string;
   /** The id is qualified by the enclosing `<mdscript>`'s name: `Script.Cue`. */
@@ -126,7 +131,10 @@ const ID_KIND_ROWS = [
     ignoreCase: true,
     status: "inferred",
     evidence:
-      "#32 (macro index scale: exact, glob and catch-all entries); not verified in game that macros resolve only through the index; " +
+      "#32 (macro index scale: exact, glob and catch-all entries); " +
+      "#106 run 2 (in game, 8.00: opening a file registers every macro in it, those no entry names included, and a file " +
+      "is opened only by a lookup whose entry names it; static reading assumes every lookup in the stack runs, inferred " +
+      "as the game opens files in lookup order); " +
       "#105 (without case: 8.00 + DLC ship 689 macro references that differ from their definition only in case, e.g. md/ cluster_23_macro for Cluster_23_macro)",
   },
   {
@@ -150,7 +158,7 @@ const ID_KIND_ROWS = [
     shadowing: true,
     notReferences: [],
     status: "inferred",
-    evidence: "#10 (component: index/components.xml); resolved like macros",
+    evidence: "#10 (component: index/components.xml); resolved like macros, opened files included (#106 verified them for macros only)",
   },
   {
     kind: "ware",

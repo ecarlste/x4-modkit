@@ -239,7 +239,10 @@
                   "content-id",
                   "unknown-element",
                   "script-name",
-                  "duplicate-cue"
+                  "duplicate-cue",
+                  "text-paren",
+                  "unit-lookup",
+                  "nonevent-cue"
                 ],
                 "not": {
                   "enum": [
