@@ -237,6 +237,18 @@ const FILE_PROBLEM_CASES: Record<string, Case[]> = {
     c(LF, "script-name: an MD or AI script whose root isn't its kind's script root has no script name"),
   ],
   "duplicate-cue": [c(LF, "duplicate-cue: a cue name used again in one MD script, nested or not; AI scripts and other scripts don't count")],
+  "text-paren": [
+    c(LF, "text-paren: a <t> with an unescaped parenthesis in a text file, own or diff; escaped ones and other folders don't count"),
+    c(LF, "the file matcher allows text-paren, unit-lookup and nonevent-cue in one file each"),
+  ],
+  "unit-lookup": [
+    c(LF, "unit-lookup: a property lookup straight on a unit value in an MD or AI script, own or diff; parenthesised and quoted ones don't count"),
+    c(LF, "the file matcher allows text-paren, unit-lookup and nonevent-cue in one file each"),
+  ],
+  "nonevent-cue": [
+    c(LF, "nonevent-cue: an MD cue, own or added by a diff, whose conditions are all non-event ones with no checkinterval, checktime or onfail"),
+    c(LF, "the file matcher allows text-paren, unit-lookup and nonevent-cue in one file each"),
+  ],
   "elements-unchecked": [
     c(LF, "elements-unchecked: with no md.xsd or aiscripts.xsd, that element-name rule is skipped as an info finding per script; the other rules still run"),
   ],

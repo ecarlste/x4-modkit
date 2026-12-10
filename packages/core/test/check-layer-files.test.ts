@@ -196,6 +196,29 @@ describe("checkLayerFiles", () => {
     expect(report.entries.stale).toEqual([]);
   });
 
+  test("the file matcher allows text-paren, unit-lookup and nonevent-cue in one file each", async () => {
+    await using fixture = await install({
+      "t/0001-l044.xml": '<language id="44"><page id="1"><t id="1">(dropped)</t></page></language>',
+      "md/mod.xml": '<mdscript name="Mod"><cues><cue name="A"><conditions><set_value name="$a" exact="100Cr.formatted"/></conditions></cue></cues></mdscript>',
+      "md/two.xml": '<mdscript name="Two"><cues><cue name="B"><conditions><set_value name="$a" exact="100Cr.formatted"/></conditions></cue></cues></mdscript>',
+    });
+    const entry = (file: string, problem: string) => ({ file: { layer: "mod", file, problem }, reason: problem });
+    const allowlist = {
+      entries: [entry("t/0001-l044.xml", "text-paren"), entry("md/mod.xml", "unit-lookup"), entry("md/mod.xml", "nonevent-cue")],
+    };
+
+    const report = await checkLayerFiles({ cwd: fixture.path, env: { X4_PATH: fixture.path }, stack: { top: "mod" }, allowlist });
+
+    expect(problems(report)).toEqual([
+      ["unit-lookup", "mod", "md/mod.xml", "allowed"],
+      ["nonevent-cue", "mod", "md/mod.xml", "allowed"],
+      ["unit-lookup", "mod", "md/two.xml", "unallowed"],
+      ["nonevent-cue", "mod", "md/two.xml", "unallowed"],
+      ["text-paren", "mod", "t/0001-l044.xml", "allowed"],
+    ]);
+    expect(report.entries.stale).toEqual([]);
+  });
+
   test("the allowlist file's file entries are read from the repo root", async () => {
     await using fixture = await install({}, { modFolder: "my_mod" });
     const entries = [{ file: { layer: "mod", file: "content.xml", problem: "content-id" }, reason: "renamed on release" }];
@@ -376,6 +399,113 @@ describe("checkLayerFiles", () => {
         at: { layer: "mod", source: "loose", gamePath: "md/mod.xml", line: 5 },
         detail: 'cue "Start" is also at line 3',
       },
+    ]);
+    validate(report);
+  });
+
+  test("text-paren: a <t> with an unescaped parenthesis in a text file, own or diff; escaped ones and other folders don't count", async () => {
+    const own = `<language id="44">
+  <page id="1001">
+    <t id="1">Fine \\(escaped\\)</t>
+    <t id="2">Dropped (as a comment)</t>
+  </page>
+</language>`;
+    const diff = `<diff>
+  <add sel="/language/page[@id='1001']"><t id="3">Half) open</t></add>
+</diff>`;
+    await using fixture = await install({
+      "t/0001-l044.xml": own,
+      "t/0001-l049.xml": diff,
+      "libraries/mod.xml": '<texts><t id="1">Not (a text file)</t></texts>',
+    });
+
+    const report = await checkLayerFiles({ cwd: fixture.path, env: { X4_PATH: fixture.path }, stack: { top: "mod" } });
+
+    expect(report.findings.map((f) => f.subject)).toEqual([
+      {
+        kind: "file",
+        problem: "text-paren",
+        at: { layer: "mod", source: "loose", gamePath: "t/0001-l044.xml", line: 4 },
+        detail: 't 2 has an unescaped parenthesis (X4 drops "(...)" as a comment; write \\( and \\)): Dropped (as a comment)',
+      },
+      {
+        kind: "file",
+        problem: "text-paren",
+        at: { layer: "mod", source: "loose", gamePath: "t/0001-l049.xml", line: 2 },
+        detail: 't 3 has an unescaped parenthesis (X4 drops "(...)" as a comment; write \\( and \\)): Half) open',
+      },
+    ]);
+    expect(report.status).toBe("fail");
+    validate(report);
+  });
+
+  test("unit-lookup: a property lookup straight on a unit value in an MD or AI script, own or diff; parenthesised and quoted ones don't count", async () => {
+    const md = `<mdscript name="Mod">
+  <cues><cue name="Start"><actions>
+    <set_value name="$a" exact="($price)Cr.formatted"/>
+    <set_value name="$b" exact="((($price)Cr).formatted)"/>
+    <debug_text text="'100Cr.formatted' + 1.5km.formatted"/>
+  </actions></cue></cues>
+</mdscript>`;
+    const diff = `<diff>
+  <add sel="//cue[@name='Start']/actions"><set_value name="$c" exact="100Cr.formatted"/></add>
+  <replace sel="//set_value[@name='$d']/@exact">($t)s.formatted</replace>
+  <replace sel="//set_value[@name='$e']/@exact">(($t)s).formatted</replace>
+</diff>`;
+    await using fixture = await install({
+      "md/mod.xml": md,
+      "aiscripts/mod.ai.xml": '<aiscript name="mod.ai"><attention><actions><wait exact="(2)min.ceil"/></actions></attention></aiscript>',
+      "md/swi_main.xml": diff,
+      "libraries/mod.xml": '<things><thing value="100Cr.formatted"/></things>',
+    });
+
+    const report = await checkLayerFiles({ cwd: fixture.path, env: { X4_PATH: fixture.path }, stack: { top: "mod" } });
+
+    const found = report.findings.map((f) => f.subject).filter((s) => s.kind === "file" && s.problem === "unit-lookup");
+    const at = (gamePath: string, line: number) => ({ layer: "mod", source: "loose", gamePath, line });
+    const needs = "a property lookup on a numeric unit expression needs parentheses";
+    expect(found).toEqual([
+      { kind: "file", problem: "unit-lookup", at: at("aiscripts/mod.ai.xml", 1), detail: `exact="(2)min.ceil": ${needs}` },
+      { kind: "file", problem: "unit-lookup", at: at("md/mod.xml", 3), detail: `exact="($price)Cr.formatted": ${needs}` },
+      { kind: "file", problem: "unit-lookup", at: at("md/mod.xml", 5), detail: `text="'100Cr.formatted' + 1.5km.formatted": ${needs}` },
+      { kind: "file", problem: "unit-lookup", at: at("md/swi_main.xml", 2), detail: `exact="100Cr.formatted": ${needs}` },
+      { kind: "file", problem: "unit-lookup", at: at("md/swi_main.xml", 3), detail: `@exact="($t)s.formatted": ${needs}` },
+    ]);
+    validate(report);
+  });
+
+  test("nonevent-cue: an MD cue, own or added by a diff, whose conditions are all non-event ones with no checkinterval, checktime or onfail", async () => {
+    const md = `<mdscript name="Mod">
+  <cues>
+    <cue name="Polls"><conditions><check_value value="$x"/></conditions><cues>
+      <cue name="Nested"><conditions><check_any><check_value value="$y"/></check_any></conditions></cue>
+    </cues></cue>
+    <cue name="Event"><conditions><event_cue_signalled/><check_value value="$x"/></conditions></cue>
+    <cue name="Timed" checkinterval="1s"><conditions><check_value value="$x"/></conditions></cue>
+    <cue name="At" checktime="player.age + 1s"><conditions><check_value value="$x"/></conditions></cue>
+    <cue name="Once" onfail="cancel"><conditions><check_value value="$x"/></conditions></cue>
+    <cue name="Empty"><conditions/></cue>
+    <cue name="None"/>
+  </cues>
+</mdscript>`;
+    const diff = `<diff>
+  <add sel="/mdscript/cues"><cue name="Added"><conditions><check_value value="$z"/></conditions></cue></add>
+</diff>`;
+    await using fixture = await install({
+      "md/mod.xml": md,
+      "md/swi_main.xml": diff,
+      "aiscripts/mod.ai.xml": '<aiscript name="mod.ai"><cue name="A"><conditions><check_value value="$x"/></conditions></cue></aiscript>',
+    });
+
+    const report = await checkLayerFiles({ cwd: fixture.path, env: { X4_PATH: fixture.path }, stack: { top: "mod" } });
+
+    const found = report.findings.map((f) => f.subject).filter((s) => s.kind === "file" && s.problem === "nonevent-cue");
+    const at = (gamePath: string, line: number) => ({ layer: "mod", source: "loose", gamePath, line });
+    const detail = (cue: string) => `cue "${cue}" has only non-event conditions: give it checkinterval, checktime or onfail (X4: event condition required)`;
+    expect(found).toEqual([
+      { kind: "file", problem: "nonevent-cue", at: at("md/mod.xml", 3), detail: detail("Polls") },
+      { kind: "file", problem: "nonevent-cue", at: at("md/mod.xml", 4), detail: detail("Nested") },
+      { kind: "file", problem: "nonevent-cue", at: at("md/swi_main.xml", 2), detail: detail("Added") },
     ]);
     validate(report);
   });

@@ -44,6 +44,9 @@ export type RunProblem = "no-run-start" | "no-run-end" | "missing-results" | (st
  *   `md.xsd` (or `aiscripts.xsd`) and `common.xsd` don't declare; once per name, at its first line (layer-files check);
  * - `script-name`: an MD or AI script's `<mdscript name>` or `<aiscript name>` isn't its file name, ignoring case, or its root is another element (layer-files check);
  * - `duplicate-cue`: an MD script's cue has the name of an earlier cue in the same script (layer-files check);
+ * - `text-paren`: a `<t>` in a text file (`t/*.xml`, own or diff) has a parenthesis not escaped as `\(` or `\)` (layer-files check);
+ * - `unit-lookup`: an attribute value in an MD or AI script, or a diff of one, has a property lookup straight on a unit value, as in `($x)Cr.formatted` (layer-files check);
+ * - `nonevent-cue`: a cue written in an MD script or a diff of one has only non-event conditions and no `checkinterval`, `checktime` or `onfail` (layer-files check);
  * - `elements-unchecked`: `info` with why `no-schema`: the base layer lacks a
  *   schema `unknown-element` needs, so the script's element names weren't checked (layer-files check).
  */
@@ -54,6 +57,9 @@ export type FileProblem =
   | "unknown-element"
   | "script-name"
   | "duplicate-cue"
+  | "text-paren"
+  | "unit-lookup"
+  | "nonevent-cue"
   | "elements-unchecked"
   | (string & {});
 

@@ -314,7 +314,7 @@ export type FileMatcher = {
 };
 
 // @public
-export type FileProblem = "not-utf8" | "not-well-formed" | "content-id" | "unknown-element" | "script-name" | "duplicate-cue" | "elements-unchecked" | (string & {});
+export type FileProblem = "not-utf8" | "not-well-formed" | "content-id" | "unknown-element" | "script-name" | "duplicate-cue" | "text-paren" | "unit-lookup" | "nonevent-cue" | "elements-unchecked" | (string & {});
 
 // @public
 export type FileRead = {

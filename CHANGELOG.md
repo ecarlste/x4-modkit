@@ -6,6 +6,22 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## Unreleased
 
+### Added
+
+- The layer-files check finds three load errors X4 refuses or silently mangles, each accepted by a `file` allowlist
+  entry. Unlike the script rules, they read the judged layers' diffs too:
+  - `text-paren`: a `<t>` in a text file (`t/*.xml`, own or diff) with a parenthesis not escaped as `\(` or `\)`.
+    X4 reads `(...)` in text as a comment and drops it.
+  - `unit-lookup`: an attribute value in an MD or AI script, or a diff of one, with a property lookup straight on a
+    unit value: `($x)Cr.formatted` or `100Cr.formatted`, which X4 refuses at load; write `(($x)Cr).formatted`.
+    Quoted strings and a diff op's own XPath attributes are left out; the text of an op that sets an attribute is
+    read.
+  - `nonevent-cue`: a cue in an MD script or diff whose conditions are all non-event ones, with no `checkinterval`,
+    `checktime` or `onfail`, which X4 refuses at load. Only cues written whole in the file are judged: a diff that
+    adds conditions to, or removes `checkinterval` from, a cue elsewhere isn't seen.
+
+  The `file` problem enum gains all three.
+
 ## [1.2.0] - 2026-12-08
 
 ### Added
