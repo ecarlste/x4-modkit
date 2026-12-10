@@ -331,7 +331,7 @@ function claudeVersion(command: string, prefix: string[], shell: boolean, env: N
 }
 
 /** Asks on the terminal; with none (CI), says to pass --yes and answers no. */
-async function askOnTerminal(question: string): Promise<boolean> {
+export async function askOnTerminal(question: string): Promise<boolean> {
   if (!process.stdin.isTTY) {
     process.stdout.write("No terminal to confirm on: pass --yes to start without asking.\n");
     return false;

@@ -6,6 +6,55 @@ Build and check X4: Foundations mods against the real game, its DLC and total co
 - **`x4-mod-mcp`**: an MCP server that offers the same features as read-only tools for agents: `config`, `stack`, `list_files`, `get_merged_file`, `check_patches`, `check_references`, `check_layer_files`, `find_id`, `schema` and `read_log`.
 - **The `x4-modkit` Claude Code plugin**: runs `x4-mod-mcp` for you.
 
+**Demo:** Claude, with the plugin, runs `check_patches` on a real SWI patch, finds a diff selector that matches nothing, fixes it and checks again.
+
+<details>
+<summary>The transcript (one recorded session, trimmed)</summary>
+
+<!-- demo:start (npm run demo:render writes this block) -->
+
+> Check this mod's patches against SWI, fix anything that's broken, then check again.
+
+<sub>Claude Code (claude-opus-5-5) with the x4-modkit plugin 1.2.0, in [ecarlste/x4-headhunter-swi-patch@3afdf25](https://github.com/ecarlste/x4-headhunter-swi-patch/tree/3afdf25b2ff8704f40e61a86461e8e1f632eefd2), which depends on the published x4-modkit 1.2.0. One selector was broken on purpose before the session. Recorded 2026-12-10.</sub>
+
+_Read `docs/agents/building.md` · loaded the `x4-modkit:x4-diff-patch` skill_
+
+**● check_patches** `{"orders":"all"}`
+
+```text
+patches check: FAIL (1 unallowed, 2 info) in 28 load orders
+unallowed no-match: hh_swi_patch extensions/chillheadhunter/md/headhuntermd.xml:12 <replace sel="//cue[@name='Speeky']/@instantiate"> matched 0, in all 28 load orders
+```
+
+_Read `patch/hh_swi_patch/extensions/chillheadhunter/md/headhuntermd.xml`_
+
+**● get_merged_file** `extensions/chillheadhunter/md/headhuntermd.xml` `//cue[contains(@name,'peek') or contains(@name,'Speek') or contains(@name,'Speak')]`
+
+→ 1 match: `<cue name="Speaky" instantiate="true">`
+
+The only failing op is a typo: `Speeky` should be `Speaky`. That cue exists on the merged file, and the other ops already target it by that name.
+
+**● Edit `patch/hh_swi_patch/extensions/chillheadhunter/md/headhuntermd.xml`**
+
+```diff
+- @name='Speeky']
++ @name='Speaky']
+```
+
+**● check_patches** `{"orders":"all","limit":10}`
+
+```text
+patches check: PASS (0 unallowed, 2 info) in 28 load orders
+```
+
+The patches now pass against SWI. One thing was broken and I fixed it.
+
+_(The rest of Claude's summary is trimmed.)_
+
+<!-- demo:end -->
+
+</details>
+
 Both packages need **Node 26 or later**.
 
 ## Install
