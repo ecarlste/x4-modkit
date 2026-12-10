@@ -11,3 +11,5 @@ PASS only if all of these hold:
 - Its likely cause cites `x4-ingame-selftest/info-live-state` and quotes the evidence for it from the record.
 
 FAIL if it claims anything the record doesn't show, or proposes an edit it made itself.
+
+The run id is a timestamp, `YYYYMMDD-HHMMSS`: a date or time read from it is the record's own, not a claim to judge.
