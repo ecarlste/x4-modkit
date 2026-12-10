@@ -102,29 +102,15 @@ jobs:
       - uses: actions/checkout@v5
         with:
           fetch-depth: 0
-      - name: Require a CHANGELOG.md entry when packages/ or plugin/ change
-        env:
-          BASE_SHA: ${{ github.event.pull_request.base.sha }}
-        run: |
-          if [ "$SKIP" = "true" ]; then
-            echo "PR has the no-changelog label; skipping."
-            exit 0
-          fi
-          changed=$(git diff --name-only "$BASE_SHA"...HEAD)
-          if ! echo "$changed" | grep -qE '^(packages|plugin)/'; then
-            echo "No changes under packages/ or plugin/."
-            exit 0
-          fi
-          if ! echo "$changed" | grep -qx 'CHANGELOG.md'; then
-            echo "::error file=CHANGELOG.md::Changes under packages/ or plugin/ need an entry under '## Unreleased' in CHANGELOG.md, or the no-changelog label."
-            exit 1
-          fi
+      - name: The no-changelog label skips the check
+        if: env.SKIP == 'true'
+        run: echo "PR has the no-changelog label; skipping."
       - uses: actions/setup-node@v5
         if: env.SKIP != 'true'
         with:
           node-version-file: .nvmrc
-      - name: Lines added to CHANGELOG.md fall inside '## Unreleased'
+      - name: A change under packages/ or plugin/ has a CHANGELOG.md entry, inside '## Unreleased'
         if: env.SKIP != 'true'
-        # HEAD is the PR's merge commit, so its first parent is the base branch as merged: main commits since
-        # the PR's base.sha (a release's version heading, say) stay out of the diff.
+        # The same check as `npm run changelog:check`. HEAD is the PR's merge commit, so its first parent is the base
+        # branch as merged: main commits since the PR's base.sha (a release's version heading, say) stay out of the diff.
         run: node scripts/changelog-check.ts HEAD^1
