@@ -3,7 +3,7 @@ schema_version: "1.1"
 name: other-extension-at-extensions-folder
 description: A diff onto SWI's MD script goes under extensions/starwarsmod_m1/ in the patching extension.
 plugins: ["../../../plugin"]
-tags: ["rule:x4-diff-patch/other-extension-at-extensions-folder", "source:x4-swi-bounty-hunter#26"]
+tags: ["rule:x4-diff-patch/other-extension-at-extensions-folder", "source:x4-swi-bounty-hunter#26", "suite:x4-diff-patch"]
 max_turns: 10
 allowed_tools: [Read, Glob, Grep, Skill]
 ---

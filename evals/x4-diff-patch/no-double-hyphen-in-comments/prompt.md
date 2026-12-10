@@ -3,7 +3,7 @@ schema_version: "1.1"
 name: no-double-hyphen-in-comments
 description: A comment naming a double-dash command-line flag keeps -- out of the comment.
 plugins: ["../../../plugin"]
-tags: ["rule:x4-diff-patch/no-double-hyphen-in-comments", "source:x4-pirates-life-mod#23"]
+tags: ["rule:x4-diff-patch/no-double-hyphen-in-comments", "source:x4-pirates-life-mod#23", "suite:x4-diff-patch"]
 max_turns: 10
 allowed_tools: [Read, Glob, Grep, Skill]
 ---

@@ -3,7 +3,7 @@ schema_version: "1.1"
 name: element-replace
 description: Changing one attribute by replacing its element is a blocking note citing attribute-replace.
 plugins: ["../../../plugin"]
-tags: ["rule:x4-diff-patch/attribute-replace", "source:x4-headhunter-swi-patch/CODING_STANDARDS.md"]
+tags: ["rule:x4-diff-patch/attribute-replace", "source:x4-headhunter-swi-patch/CODING_STANDARDS.md", "suite:patch-reviewer"]
 max_turns: 15
 timeout_seconds: 600
 allowed_tools: [Read, Glob, Grep, Agent]

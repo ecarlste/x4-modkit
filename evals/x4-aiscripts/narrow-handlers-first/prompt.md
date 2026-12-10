@@ -3,7 +3,7 @@ schema_version: "1.1"
 name: narrow-handlers-first
 description: Adding an interrupt handler that overlaps a broad one puts it first, or folds both into one handler.
 plugins: ["../../../plugin"]
-tags: ["rule:x4-aiscripts/narrow-handlers-first", "source:x4-pirates-life-mod#205"]
+tags: ["rule:x4-aiscripts/narrow-handlers-first", "source:x4-pirates-life-mod#205", "suite:x4-aiscripts"]
 max_turns: 10
 allowed_tools: [Read, Glob, Grep, Skill]
 ---

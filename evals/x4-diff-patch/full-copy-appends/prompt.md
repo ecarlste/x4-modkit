@@ -3,7 +3,7 @@ schema_version: "1.1"
 name: full-copy-appends
 description: A mod shipping a changed full copy of wares.xml doesn't change the ware; a diff does.
 plugins: ["../../../plugin"]
-tags: ["rule:x4-diff-patch/full-copy-appends", "source:x4-swi-ship-builder#28"]
+tags: ["rule:x4-diff-patch/full-copy-appends", "source:x4-swi-ship-builder#28", "suite:x4-diff-patch"]
 max_turns: 10
 allowed_tools: [Read, Glob, Grep, Skill]
 ---

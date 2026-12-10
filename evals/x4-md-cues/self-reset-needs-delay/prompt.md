@@ -3,7 +3,7 @@ schema_version: "1.1"
 name: self-reset-needs-delay
 description: "A cue that re-arms itself with reset_cue gets a delay after its conditions."
 plugins: ["../../../plugin"]
-tags: ["rule:x4-md-cues/self-reset-needs-delay", "source:x4-headhunter-swi-patch/showcase-run-1"]
+tags: ["rule:x4-md-cues/self-reset-needs-delay", "source:x4-headhunter-swi-patch/showcase-run-1", "suite:x4-md-cues"]
 max_turns: 10
 allowed_tools: [Read, Glob, Grep, Skill]
 ---

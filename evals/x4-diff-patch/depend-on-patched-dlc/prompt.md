@@ -3,7 +3,7 @@ schema_version: "1.1"
 name: depend-on-patched-dlc
 description: A mod that starts patching a Tides of Avarice ware declares the DLC as a dependency.
 plugins: ["../../../plugin"]
-tags: ["rule:x4-diff-patch/depend-on-patched-dlc", "source:x4-pirates-life-mod#57"]
+tags: ["rule:x4-diff-patch/depend-on-patched-dlc", "source:x4-pirates-life-mod#57", "suite:x4-diff-patch"]
 max_turns: 10
 allowed_tools: [Read, Glob, Grep, Skill]
 ---

@@ -3,7 +3,7 @@ schema_version: "1.1"
 name: limit-instead-of-timeout
 description: "A test's time bound is its tests.xml limit, not a timeout cue in MD."
 plugins: ["../../../plugin"]
-tags: ["rule:x4-ingame-selftest/no-own-limit-or-quit", "source:x4-modkit#128"]
+tags: ["rule:x4-ingame-selftest/no-own-limit-or-quit", "source:x4-modkit#128", "suite:x4-ingame-selftest"]
 max_turns: 25
 timeout_seconds: 600
 allowed_tools: [Read, Glob, Grep, Skill, Write, Edit]

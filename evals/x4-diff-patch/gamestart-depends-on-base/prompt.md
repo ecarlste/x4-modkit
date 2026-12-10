@@ -3,7 +3,7 @@ schema_version: "1.1"
 name: gamestart-depends-on-base
 description: A test extension adding a gamestart under SWI depends on SWI, whose root replace would wipe it.
 plugins: ["../../../plugin"]
-tags: ["rule:x4-diff-patch/gamestart-depends-on-base", "source:x4-swi-bounty-hunter/tests/game/README.md"]
+tags: ["rule:x4-diff-patch/gamestart-depends-on-base", "source:x4-swi-bounty-hunter/tests/game/README.md", "suite:x4-diff-patch"]
 max_turns: 10
 allowed_tools: [Read, Glob, Grep, Skill]
 ---

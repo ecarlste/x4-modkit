@@ -3,7 +3,7 @@ schema_version: "1.1"
 name: notification-literal-text
 description: "Text the player reads is asserted against the literal string, not the same readtext lookup."
 plugins: ["../../../plugin"]
-tags: ["rule:x4-ingame-selftest/assert-literal-text", "source:x4-pirates-life-mod#79"]
+tags: ["rule:x4-ingame-selftest/assert-literal-text", "source:x4-pirates-life-mod#79", "suite:x4-ingame-selftest"]
 max_turns: 25
 timeout_seconds: 600
 allowed_tools: [Read, Glob, Grep, Skill, Write, Edit]

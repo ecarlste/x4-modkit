@@ -3,7 +3,7 @@ schema_version: "1.1"
 name: add-beside
 description: Adding an action to a cue adds it into the actions, not replacing the actions block.
 plugins: ["../../../plugin"]
-tags: ["rule:x4-diff-patch/add-beside", "source:x4-headhunter-swi-patch/CODING_STANDARDS.md"]
+tags: ["rule:x4-diff-patch/add-beside", "source:x4-headhunter-swi-patch/CODING_STANDARDS.md", "suite:x4-diff-patch"]
 max_turns: 10
 allowed_tools: [Read, Glob, Grep, Skill]
 ---

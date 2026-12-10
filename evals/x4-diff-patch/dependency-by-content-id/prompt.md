@@ -3,7 +3,7 @@ schema_version: "1.1"
 name: dependency-by-content-id
 description: Loading after SWI and Head Hunter names their content ids in dependencies, not their folders.
 plugins: ["../../../plugin"]
-tags: ["rule:x4-diff-patch/dependency-by-content-id", "source:x4-headhunter-swi-patch#14"]
+tags: ["rule:x4-diff-patch/dependency-by-content-id", "source:x4-headhunter-swi-patch#14", "suite:x4-diff-patch"]
 max_turns: 10
 allowed_tools: [Read, Glob, Grep, Skill]
 ---

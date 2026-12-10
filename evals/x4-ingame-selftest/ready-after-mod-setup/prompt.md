@@ -3,7 +3,7 @@ schema_version: "1.1"
 name: ready-after-mod-setup
 description: "The test extension signals Ready once the mod's state exists."
 plugins: ["../../../plugin"]
-tags: ["rule:x4-ingame-selftest/signal-ready", "source:x4-modkit#128"]
+tags: ["rule:x4-ingame-selftest/signal-ready", "source:x4-modkit#128", "suite:x4-ingame-selftest"]
 max_turns: 25
 timeout_seconds: 600
 allowed_tools: [Read, Glob, Grep, Skill, Write, Edit]

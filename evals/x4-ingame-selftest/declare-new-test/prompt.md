@@ -3,7 +3,7 @@ schema_version: "1.1"
 name: declare-new-test
 description: "A test cue written but never run gets a tests.xml entry with both tiers' limits and its param."
 plugins: ["../../../plugin"]
-tags: ["rule:x4-ingame-selftest/declare-in-tests-xml", "source:x4-modkit#128"]
+tags: ["rule:x4-ingame-selftest/declare-in-tests-xml", "source:x4-modkit#128", "suite:x4-ingame-selftest"]
 max_turns: 25
 timeout_seconds: 600
 allowed_tools: [Read, Glob, Grep, Skill, Write, Edit]

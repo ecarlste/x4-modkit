@@ -3,7 +3,7 @@ schema_version: "1.1"
 name: two-entries-share-a-cue
 description: "Two tests that differ only in a value share one instantiated cue, as two tests.xml entries."
 plugins: ["../../../plugin"]
-tags: ["rule:x4-ingame-selftest/instantiate-test-cue", "source:x4-modkit#128"]
+tags: ["rule:x4-ingame-selftest/instantiate-test-cue", "source:x4-modkit#128", "suite:x4-ingame-selftest"]
 max_turns: 25
 timeout_seconds: 600
 allowed_tools: [Read, Glob, Grep, Skill, Write, Edit]

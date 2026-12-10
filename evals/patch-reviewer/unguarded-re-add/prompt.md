@@ -3,7 +3,7 @@ schema_version: "1.1"
 name: unguarded-re-add
 description: Re-adding a peer's entry wiped by SWI's root replace, without an if guard, is a blocking note citing guard-re-add-after-root-replace.
 plugins: ["../../../plugin"]
-tags: ["rule:x4-diff-patch/guard-re-add-after-root-replace", "source:x4-headhunter-swi-patch#5"]
+tags: ["rule:x4-diff-patch/guard-re-add-after-root-replace", "source:x4-headhunter-swi-patch#5", "suite:patch-reviewer"]
 max_turns: 15
 timeout_seconds: 600
 allowed_tools: [Read, Glob, Grep, Agent]

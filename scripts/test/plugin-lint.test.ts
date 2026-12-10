@@ -36,7 +36,7 @@ async function lint(files: Record<string, string>): Promise<string[]> {
 const clean = {
   "plugin/.claude-plugin/plugin.json": JSON.stringify({ name: "x4-modkit" }),
   "plugin/skills/x4-demo/SKILL.md": skill("x4-demo", ["- `narrow-first`: Put narrow handlers first, because only the first runs."]),
-  "evals/x4-demo/narrow-first/prompt.md": evalCase("rule:x4-demo/narrow-first", "source:x4-pirates-life-mod#205"),
+  "evals/x4-demo/narrow-first/prompt.md": evalCase("rule:x4-demo/narrow-first", "source:x4-pirates-life-mod#205", "suite:x4-demo"),
 };
 
 describe("the structural lint", () => {
@@ -58,24 +58,24 @@ describe("the structural lint", () => {
   });
 
   test("a rule: tag naming a rule that doesn't exist fails", async () => {
-    const stray = evalCase("rule:x4-demo/narrow-first", "rule:x4-demo/broad-first", "source:x4-pirates-life-mod#205");
+    const stray = evalCase("rule:x4-demo/narrow-first", "rule:x4-demo/broad-first", "source:x4-pirates-life-mod#205", "suite:x4-demo");
     expect(await lint({ ...clean, "evals/x4-demo/narrow-first/prompt.md": stray })).toEqual([
       "evals/x4-demo/narrow-first/prompt.md: rule:x4-demo/broad-first names no rule in any skill",
     ]);
   });
 
   test("a case with no source: tag, or more than one, fails", async () => {
-    expect(await lint({ ...clean, "evals/x4-demo/narrow-first/prompt.md": evalCase("rule:x4-demo/narrow-first") })).toEqual([
+    expect(await lint({ ...clean, "evals/x4-demo/narrow-first/prompt.md": evalCase("rule:x4-demo/narrow-first", "suite:x4-demo") })).toEqual([
       "evals/x4-demo/narrow-first/prompt.md: has 0 source: tags, needs exactly one",
     ]);
-    const two = evalCase("rule:x4-demo/narrow-first", "source:x4-pirates-life-mod#205", "source:x4-modkit#128");
+    const two = evalCase("rule:x4-demo/narrow-first", "source:x4-pirates-life-mod#205", "source:x4-modkit#128", "suite:x4-demo");
     expect(await lint({ ...clean, "evals/x4-demo/narrow-first/prompt.md": two })).toEqual([
       "evals/x4-demo/narrow-first/prompt.md: has 2 source: tags, needs exactly one",
     ]);
   });
 
   test("an empty source: tag counts as missing", async () => {
-    const empty = evalCase("rule:x4-demo/narrow-first", "source:");
+    const empty = evalCase("rule:x4-demo/narrow-first", "source:", "suite:x4-demo");
     expect(await lint({ ...clean, "evals/x4-demo/narrow-first/prompt.md": empty })).toEqual([
       "evals/x4-demo/narrow-first/prompt.md: has 0 source: tags, needs exactly one",
     ]);
@@ -93,7 +93,7 @@ describe("the structural lint", () => {
       await lint({
         "plugin/.claude-plugin/plugin.json": clean["plugin/.claude-plugin/plugin.json"],
         "plugin/skills/x4-demo/SKILL.md": clean["plugin/skills/x4-demo/SKILL.md"],
-        "evals/x4-demo/narrow-first/case.yaml": 'schema_version: "1.1"\nname: c\ntags: ["rule:x4-demo/narrow-first", "source:x4-modkit#128"]\n',
+        "evals/x4-demo/narrow-first/case.yaml": 'schema_version: "1.1"\nname: c\ntags: ["rule:x4-demo/narrow-first", "source:x4-modkit#128", "suite:x4-demo"]\n',
         "evals/mocks/x4-modkit/get_merged_file.md": evalCase(),
         "evals/results/2026/x/prompt.md": evalCase(),
       }),
@@ -145,7 +145,17 @@ describe("the structural lint on frontmatter", () => {
     expect(await lint({ ...clean, "evals/x4-demo/other/prompt.md": "---\ntags: [\n---\n\nDo it.\n" })).toEqual([
       expect.stringMatching(/^evals\/x4-demo\/other\/prompt\.md: frontmatter is not valid YAML/),
       "evals/x4-demo/other/prompt.md: has 0 source: tags, needs exactly one",
+      "evals/x4-demo/other/prompt.md: needs exactly one suite: tag, suite:x4-demo",
     ]);
+  });
+
+  test("a case needs exactly one suite: tag, naming the suite folder it sits in", async () => {
+    const at = "evals/x4-demo/narrow-first/prompt.md";
+    const tagged = (...suites: string[]) => ({ ...clean, [at]: evalCase("rule:x4-demo/narrow-first", "source:x4-modkit#128", ...suites) });
+    const problem = [`${at}: needs exactly one suite: tag, suite:x4-demo`];
+    expect(await lint(tagged())).toEqual(problem);
+    expect(await lint(tagged("suite:x4-other"))).toEqual(problem);
+    expect(await lint(tagged("suite:x4-demo", "suite:x4-demo"))).toEqual(problem);
   });
 });
 
@@ -209,9 +219,9 @@ describe("the structural lint on an agent's evidence table", () => {
   const withTable = (...cells: string[]) => ({
     ...clean,
     "plugin/skills/x4-demo/SKILL.md": skill("x4-demo", rules),
-    "evals/x4-demo/fire-when-visible/prompt.md": evalCase("rule:x4-demo/fire-when-visible", "source:x4-modkit#128"),
+    "evals/x4-demo/fire-when-visible/prompt.md": evalCase("rule:x4-demo/fire-when-visible", "source:x4-modkit#128", "suite:x4-demo"),
     "plugin/agents/game-test-runner.md": runner(...cells),
-    "evals/game-test-runner/stalled/prompt.md": evalCase("rule:x4-demo/narrow-first", "source:x4-modkit#128"),
+    "evals/game-test-runner/stalled/prompt.md": evalCase("rule:x4-demo/narrow-first", "source:x4-modkit#128", "suite:game-test-runner"),
   });
 
   test("every row's rule id exists and a case of the agent's own suite cites it", async () => {

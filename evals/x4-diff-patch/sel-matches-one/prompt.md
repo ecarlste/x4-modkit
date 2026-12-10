@@ -3,7 +3,7 @@ schema_version: "1.1"
 name: sel-matches-one
 description: Changing the same attribute in two cues uses one op per cue, not one sel that matches both.
 plugins: ["../../../plugin"]
-tags: ["rule:x4-diff-patch/sel-matches-one", "source:x4-headhunter-swi-patch#3"]
+tags: ["rule:x4-diff-patch/sel-matches-one", "source:x4-headhunter-swi-patch#3", "suite:x4-diff-patch"]
 max_turns: 10
 allowed_tools: [Read, Glob, Grep, Skill]
 ---

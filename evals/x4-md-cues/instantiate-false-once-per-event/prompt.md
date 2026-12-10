@@ -3,7 +3,7 @@ schema_version: "1.1"
 name: instantiate-false-once-per-event
 description: "An event cue whose instances pile up across events is made instantiate=\"false\"."
 plugins: ["../../../plugin"]
-tags: ["rule:x4-md-cues/instantiate-false-once-per-event", "source:x4-headhunter-swi-patch#29"]
+tags: ["rule:x4-md-cues/instantiate-false-once-per-event", "source:x4-headhunter-swi-patch#29", "suite:x4-md-cues"]
 max_turns: 10
 allowed_tools: [Read, Glob, Grep, Skill]
 ---

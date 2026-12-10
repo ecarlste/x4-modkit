@@ -99,6 +99,9 @@ export function lintPlugin({ plugin, evals, summarySchema = RUN_SUMMARY_SCHEMA }
     }
     const sources = c.tags.filter((t) => /^source:\S/.test(t)).length;
     if (sources !== 1) report(`has ${sources} source: tags, needs exactly one`);
+    // `npm run evals -- <suite>` selects a suite by this tag: the CLI filters only by case name or tag.
+    const suiteTags = c.tags.filter((t) => t.startsWith("suite:"));
+    if (suiteTags.length !== 1 || suiteTags[0] !== `suite:${suite}`) report(`needs exactly one suite: tag, suite:${suite}`);
   }
 
   for (const skill of skills) {

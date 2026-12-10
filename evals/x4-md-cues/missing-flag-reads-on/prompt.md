@@ -3,7 +3,7 @@ schema_version: "1.1"
 name: missing-flag-reads-on
 description: "An optional on/off setting that defaults on treats a missing value as on."
 plugins: ["../../../plugin"]
-tags: ["rule:x4-md-cues/missing-flag-reads-on", "source:x4-pirates-life-mod/better-piracy-bug-14"]
+tags: ["rule:x4-md-cues/missing-flag-reads-on", "source:x4-pirates-life-mod/better-piracy-bug-14", "suite:x4-md-cues"]
 max_turns: 10
 allowed_tools: [Read, Glob, Grep, Skill]
 ---

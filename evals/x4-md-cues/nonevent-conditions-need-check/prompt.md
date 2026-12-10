@@ -3,7 +3,7 @@ schema_version: "1.1"
 name: nonevent-conditions-need-check
 description: "A cue with only a check_value condition carries checkinterval, checktime or onfail."
 plugins: ["../../../plugin"]
-tags: ["rule:x4-md-cues/nonevent-conditions-need-check", "source:x4-headhunter-swi-patch/showcase-run-10"]
+tags: ["rule:x4-md-cues/nonevent-conditions-need-check", "source:x4-headhunter-swi-patch/showcase-run-10", "suite:x4-md-cues"]
 max_turns: 10
 allowed_tools: [Read, Glob, Grep, Skill]
 ---

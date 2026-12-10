@@ -3,7 +3,7 @@ schema_version: "1.1"
 name: hauler-hull-floor
 description: "Ships a later phase needs get a hull floor."
 plugins: ["../../../plugin"]
-tags: ["rule:x4-ingame-selftest/min-hull-on-fixtures", "source:x4-headhunter-swi-patch/CODING_STANDARDS.md"]
+tags: ["rule:x4-ingame-selftest/min-hull-on-fixtures", "source:x4-headhunter-swi-patch/CODING_STANDARDS.md", "suite:x4-ingame-selftest"]
 max_turns: 25
 timeout_seconds: 600
 allowed_tools: [Read, Glob, Grep, Skill, Write, Edit]

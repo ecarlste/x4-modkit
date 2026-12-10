@@ -3,7 +3,7 @@ schema_version: "1.1"
 name: neutral-text-diff
 description: A text diff meant for every language goes in the neutral t/0001.xml.
 plugins: ["../../../plugin"]
-tags: ["rule:x4-diff-patch/neutral-text-diff", "source:x4-swi-ship-builder#48"]
+tags: ["rule:x4-diff-patch/neutral-text-diff", "source:x4-swi-ship-builder#48", "suite:x4-diff-patch"]
 max_turns: 10
 allowed_tools: [Read, Glob, Grep, Skill]
 ---

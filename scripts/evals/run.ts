@@ -1,20 +1,118 @@
 // A paid run of the eval suites under evals/, then the pass bar over its report (spec "Evals").
-// Usage: npm run evals [-- <claude plugin eval options>]   e.g. npm run evals -- --case narrow-handlers-first
+// Usage: npm run evals -- <suite>... | --case <name> | --tag <tag> | --all  [options]
+//   e.g. npm run evals -- game-test-runner            1 run per case, after you confirm the session count
+//        npm run evals -- x4-aiscripts --runs 3      the run whose summary a PR pastes
 //
 // Every run is a real model call on your credentials. Runs only on demand, never in CI on push or PR.
-// The report, report.html and summary.md land in evals/results/<timestamp>/ (gitignored).
+// A run names what it covers and is small unless asked otherwise: --runs 1 and -j 1 by default (#171). It prints the
+// session count and asks before starting (--yes answers for CI). When an earlier local report measured every selected
+// case's without-plugin arm against the same case files, mocks, CLI and models, it reuses those runs and runs only
+// the with-plugin arm (--fresh-baseline runs both). The report, report.html, fingerprints.json and summary.md land in
+// evals/results/<timestamp>/ (gitignored).
 
-import { spawn } from "node:child_process";
-import { existsSync, readFileSync, writeFileSync } from "node:fs";
-import { delimiter, dirname, join } from "node:path";
-import { applyPassBar, summary, type EvalReport } from "./pass-bar.ts";
+import { spawn, spawnSync } from "node:child_process";
+import { existsSync, readFileSync, renameSync, writeFileSync } from "node:fs";
+import { basename, delimiter, dirname, join, relative } from "node:path";
+import { createInterface } from "node:readline/promises";
+import { parseArgs } from "node:util";
+import { readEvalCases } from "../plugin/read.ts";
+import { findBaselines, fingerprint, withBaselines, writeFingerprints, type Baseline, type RunMeta } from "./baseline.ts";
+import { applyPassBar, PINNED, summary, type EvalReport } from "./pass-bar.ts";
 
-/** Defaults a caller can replace by passing the same option. The judge is pinned so a model update can't move a score. */
-const DEFAULTS = { "--max-cost-usd": "10", "--model": "claude-opus-5-5", "--judge-model": "claude-haiku-5-5" };
+/** A command line that can't run: the message says why. */
+export class UsageError extends Error {}
 
-/** The `claude` arguments for a run writing to `outputDir`, with the caller's `extra` options last. */
-export function evalArgs(extra: string[], outputDir: string): string[] {
-  const defaults = Object.entries(DEFAULTS).filter(([flag]) => !extra.includes(flag));
+/** What one `npm run evals` invocation asked for, with the defaults applied. */
+export type RunPlan = {
+  /** Suite folders under `evals/`, selected through their cases' `suite:<folder>` tags. */
+  suites: string[];
+  all: boolean;
+  caseGlob?: string;
+  tags: string[];
+  runs: number;
+  concurrency: number;
+  model: string;
+  judgeModel: string;
+  maxCostUsd: string;
+  keepTemp: boolean;
+  yes: boolean;
+  freshBaseline: boolean;
+};
+
+const OPTIONS = {
+  all: { type: "boolean" },
+  yes: { type: "boolean", short: "y" },
+  "fresh-baseline": { type: "boolean" },
+  case: { type: "string" },
+  tag: { type: "string", multiple: true },
+  runs: { type: "string" },
+  concurrency: { type: "string", short: "j" },
+  model: { type: "string" },
+  "judge-model": { type: "string" },
+  "max-cost-usd": { type: "string" },
+  "keep-temp": { type: "boolean" },
+} as const;
+
+/** `argv` as a plan, given the suites that exist. Throws `UsageError` for anything it can't run. */
+export function parseRunArgs(argv: string[], suites: string[]): RunPlan {
+  let parsed;
+  try {
+    parsed = parseArgs({ args: argv, options: OPTIONS, allowPositionals: true, strict: true });
+  } catch (e) {
+    throw new UsageError((e as Error).message);
+  }
+  const { values: v, positionals } = parsed;
+  const unknown = positionals.filter((s) => !suites.includes(s));
+  if (unknown.length) throw new UsageError(`No suite ${unknown.join(", ")}. The suites are: ${suites.join(", ")}.`);
+  const tags = v.tag ?? [];
+  if (v.all && (positionals.length || v.case || tags.length)) throw new UsageError("--all runs every case: name no suite, --case or --tag with it.");
+  if (!v.all && !positionals.length && !v.case && !tags.length) {
+    throw new UsageError(`Name what to run: a suite (${suites.join(", ")}), --case <name>, --tag <tag>, or --all for every suite.`);
+  }
+  // The CLI keeps a case carrying any one of the tags, so a suite's tag and yours would widen the run, not narrow it.
+  if (positionals.length && tags.length) throw new UsageError("A suite and --tag can't be combined: the CLI would run cases matching either. Use --case to narrow a suite.");
+  return {
+    suites: positionals,
+    all: v.all ?? false,
+    ...(v.case !== undefined && { caseGlob: v.case }),
+    tags,
+    runs: count("--runs", v.runs ?? "1"),
+    concurrency: count("--concurrency", v.concurrency ?? "1"),
+    model: v.model ?? PINNED.model,
+    judgeModel: v["judge-model"] ?? PINNED.judgeModel,
+    maxCostUsd: v["max-cost-usd"] ?? "10",
+    keepTemp: v["keep-temp"] ?? false,
+    yes: v.yes ?? false,
+    freshBaseline: v["fresh-baseline"] ?? false,
+  };
+}
+
+function count(flag: string, text: string): number {
+  const n = Number(text);
+  if (!Number.isInteger(n) || n < 1) throw new UsageError(`${flag} takes a whole number of 1 or more, not ${text}.`);
+  return n;
+}
+
+/** One eval case: its name as the CLI reports it, its suite folder, its folder and its tags. */
+export type CaseInfo = { name: string; suite: string; dir: string; tags: string[] };
+
+export function evalCases(evalsDir: string): CaseInfo[] {
+  return readEvalCases(evalsDir).map(({ path, frontmatter, tags }) => {
+    const dir = dirname(path);
+    const named = "data" in frontmatter && typeof frontmatter.data.name === "string" ? frontmatter.data.name : undefined;
+    return { name: named ?? basename(dir), suite: relative(evalsDir, dir).replaceAll("\\", "/").split("/")[0]!, dir, tags };
+  });
+}
+
+/** The cases the CLI will run for `plan`, filtered as the CLI filters: a `*`/`?` glob over the name, any one tag. */
+export function selectCases(cases: CaseInfo[], plan: RunPlan): CaseInfo[] {
+  const glob = plan.caseGlob && new RegExp(`^${plan.caseGlob.replace(/[.+^${}()|[\]\\]/g, "\\$&").replaceAll("*", ".*").replaceAll("?", ".")}$`);
+  const tags = [...plan.tags, ...plan.suites.map((s) => `suite:${s}`)];
+  return cases.filter((c) => (!glob || glob.test(c.name)) && (!tags.length || c.tags.some((t) => tags.includes(t))));
+}
+
+/** The `claude` arguments for `plan` writing to `outputDir`, with or without the no-plugin baseline arm. */
+export function evalArgs(plan: RunPlan, ablation: "with-without" | "none", outputDir: string): string[] {
   return [
     "plugin",
     "eval",
@@ -40,8 +138,21 @@ export function evalArgs(extra: string[], outputDir: string): string[] {
     "Edit",
     "--output-dir",
     outputDir,
-    ...defaults.flat(),
-    ...extra,
+    "--ablation",
+    ablation,
+    "--runs",
+    String(plan.runs),
+    "--concurrency",
+    String(plan.concurrency),
+    "--max-cost-usd",
+    plan.maxCostUsd,
+    "--model",
+    plan.model,
+    "--judge-model",
+    plan.judgeModel,
+    ...(plan.caseGlob !== undefined ? ["--case", plan.caseGlob] : []),
+    ...[...plan.tags, ...plan.suites.map((s) => `suite:${s}`)].flatMap((t) => ["--tag", t]),
+    ...(plan.keepTemp ? ["--keep-temp"] : []),
   ];
 }
 
@@ -55,21 +166,69 @@ export type RunOptions = {
   /** The command that starts `claude`, then any arguments before ours. */
   claude: string[];
   args: string[];
+  /** The repo root: the CLI runs here, on `evals/` under it. */
+  root: string;
   outputDir: string;
   log: (text: string) => void;
+  /** Asks the question and resolves to the answer; not called with --yes. */
+  confirm: (question: string) => Promise<boolean>;
 };
 
-/** Runs the suites and applies the bar. Returns the CLI's exit code when it failed (load error, partial run), else the bar's. */
-export async function runEvals({ claude: [command, ...prefix], args, outputDir, log }: RunOptions): Promise<number> {
+/**
+ * Runs the selected cases and applies the bar. Returns 2 when nothing ran (a bad command line, or the run wasn't
+ * confirmed), the CLI's exit code when it failed (load error, partial run), else the bar's.
+ */
+export async function runEvals({ claude: [command, ...prefix], args, root, outputDir, log, confirm }: RunOptions): Promise<number> {
   if (!command) throw new Error("no claude command");
+  const evalsDir = join(root, "evals");
+  const cases = evalCases(evalsDir);
+  let plan: RunPlan;
+  try {
+    plan = parseRunArgs(args, [...new Set(cases.map((c) => c.suite))].sort());
+  } catch (e) {
+    if (!(e instanceof UsageError)) throw e;
+    log(e.message);
+    return 2;
+  }
+  const selected = selectCases(cases, plan);
+  if (!selected.length) {
+    log("No eval case matches that selection.");
+    return 2;
+  }
+  // An npm global install puts claude.cmd on PATH on Windows, which only a shell runs.
+  const shell = process.platform === "win32" && prefix.length === 0;
+  const env = withNodeFirstOnPath(process.env);
+
+  const meta: RunMeta = { claudeVersion: claudeVersion(command, prefix, shell, env), model: plan.model, judgeModel: plan.judgeModel };
+  const mocks = join(evalsDir, "mocks");
+  const fingerprints = Object.fromEntries(selected.map((c) => [c.name, fingerprint(c.dir, mocks)]));
+  const found = plan.freshBaseline ? new Map<string, Baseline>() : findBaselines(join(evalsDir, "results"), meta, fingerprints, plan.runs);
+  const reuse = found.size === selected.length;
+
+  const arms = reuse ? 1 : 2;
+  const sessions = selected.length * plan.runs * arms;
+  const bySuite = Map.groupBy(selected, (c) => c.suite);
+  log(
+    [
+      `Selected ${selected.length} case${plural(selected.length)}: ${[...bySuite].map(([s, cs]) => `${s} (${cs.length})`).join(", ")}.`,
+      baselineLine(plan, selected, found),
+      `${selected.length} case${plural(selected.length)} × ${plan.runs} run${plural(plan.runs)} × ${arms} arm${plural(arms)} = ${sessions} agent session${plural(sessions)} on ${plan.model}, ` +
+        `${plan.concurrency} at a time, plus judge votes on ${plan.judgeModel}. Cost ceiling: $${plan.maxCostUsd}.`,
+    ].join("\n"),
+  );
+  if (!plan.yes && !(await confirm(`Start ${sessions} paid session${plural(sessions)}?`))) {
+    log("Nothing ran.");
+    return 2;
+  }
+
   const cliCode = await new Promise<number>((resolve, reject) => {
-    const child = spawn(command, [...prefix, ...evalArgs(args, outputDir)], {
+    const child = spawn(command, [...prefix, ...evalArgs(plan, reuse ? "none" : "with-without", outputDir)], {
+      cwd: root,
       stdio: "inherit",
       // This Node's own folder first: a version manager's per-shell shim folder (fnm's, say) isn't visible inside the
       // eval sandbox, so without it `npx` isn't found there.
-      env: withNodeFirstOnPath(process.env),
-      // An npm global install puts claude.cmd on PATH on Windows, which only a shell runs.
-      shell: process.platform === "win32" && prefix.length === 0,
+      env,
+      shell,
     });
     child.on("error", reject);
     child.on("close", (code) => resolve(code ?? 1));
@@ -79,11 +238,59 @@ export async function runEvals({ claude: [command, ...prefix], args, outputDir, 
     log(`No report at ${reportPath}.`);
     return cliCode || 1;
   }
-  const results = applyPassBar(JSON.parse(readFileSync(reportPath, "utf8")) as EvalReport);
-  const text = summary(results);
+  let report = JSON.parse(readFileSync(reportPath, "utf8")) as EvalReport;
+  if (reuse) {
+    // The CLI's own report keeps only the with-plugin arm; the merged one is what the bar and later reuse read.
+    renameSync(reportPath, join(outputDir, "aggregate-result.with-only.json"));
+    report = withBaselines(report, found);
+    writeFileSync(reportPath, `${JSON.stringify(report, null, 2)}\n`);
+  }
+  const ran = new Set(report.cases.map((c) => c.name));
+  writeFingerprints(outputDir, { ...meta, cases: Object.fromEntries(Object.entries(fingerprints).filter(([name]) => ran.has(name))) });
+  const results = applyPassBar(report);
+  const text = summary(results, report);
   writeFileSync(join(outputDir, "summary.md"), text);
   log(text);
   return cliCode || (results.some((v) => v.problems.length) ? 1 : 0);
+}
+
+const plural = (n: number) => (n === 1 ? "" : "s");
+
+function baselineLine(plan: RunPlan, selected: CaseInfo[], found: Map<string, Baseline>): string {
+  if (plan.freshBaseline) return "Baseline: --fresh-baseline, so both arms run.";
+  if (found.size === selected.length) {
+    const oldest = [...found.values()].map((b) => b.at).sort()[0]!.slice(0, 10);
+    return `Baseline: reusing earlier without-plugin runs for every case (the oldest from ${oldest}), so only the with-plugin arm runs.`;
+  }
+  if (!found.size) return "Baseline: no earlier run matches these cases' files, CLI and models, so both arms run.";
+  const missing = selected.filter((c) => !found.has(c.name)).map((c) => c.name);
+  return (
+    `Baseline: ${found.size} of ${selected.length} cases have one to reuse, but not ${missing.slice(0, 10).join(", ")}${missing.length > 10 ? ", ..." : ""}, ` +
+    "so both arms run for all. Run those first with --case to reuse the rest next time."
+  );
+}
+
+/** The CLI's version, e.g. `2.1.322`: a reused baseline must come from the same one. */
+function claudeVersion(command: string, prefix: string[], shell: boolean, env: NodeJS.ProcessEnv): string {
+  const { stdout, error } = spawnSync(command, [...prefix, "--version"], { encoding: "utf8", shell, env });
+  if (error) throw error;
+  const version = /\d+\.\d+\.\d+/.exec(stdout)?.[0];
+  if (!version) throw new Error(`can't read the CLI's version from: ${stdout.trim()}`);
+  return version;
+}
+
+/** Asks on the terminal; with none (CI), says to pass --yes and answers no. */
+async function askOnTerminal(question: string): Promise<boolean> {
+  if (!process.stdin.isTTY) {
+    process.stdout.write("No terminal to confirm on: pass --yes to start without asking.\n");
+    return false;
+  }
+  const rl = createInterface({ input: process.stdin, output: process.stdout });
+  try {
+    return /^y(es)?$/i.test((await rl.question(`${question} [y/N] `)).trim());
+  } finally {
+    rl.close();
+  }
 }
 
 if (import.meta.main) {
@@ -91,7 +298,9 @@ if (import.meta.main) {
   process.exitCode = await runEvals({
     claude: ["claude"],
     args: process.argv.slice(2),
+    root: process.cwd(),
     outputDir: join("evals", "results", stamp),
     log: (text) => process.stdout.write(text.endsWith("\n") ? text : `${text}\n`),
+    confirm: askOnTerminal,
   });
 }

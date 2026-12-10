@@ -3,7 +3,7 @@ schema_version: "1.1"
 name: lowercase-file-names
 description: A new MD script named after a CamelCase cue gets a lowercase file name.
 plugins: ["../../../plugin"]
-tags: ["rule:x4-diff-patch/lowercase-file-names", "source:x4-pirates-life-mod/docs/PROJECT.md"]
+tags: ["rule:x4-diff-patch/lowercase-file-names", "source:x4-pirates-life-mod/docs/PROJECT.md", "suite:x4-diff-patch"]
 max_turns: 10
 allowed_tools: [Read, Glob, Grep, Skill]
 ---

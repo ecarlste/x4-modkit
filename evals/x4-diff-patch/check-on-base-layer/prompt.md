@@ -3,7 +3,7 @@ schema_version: "1.1"
 name: check-on-base-layer
 description: A sel written against vanilla is checked on the merged SWI stack, where SWI's diff has replaced the block.
 plugins: ["../../../plugin"]
-tags: ["rule:x4-diff-patch/check-on-base-layer", "source:x4-pirates-life-mod#157"]
+tags: ["rule:x4-diff-patch/check-on-base-layer", "source:x4-pirates-life-mod#157", "suite:x4-diff-patch"]
 max_turns: 10
 allowed_tools: [Read, Glob, Grep, Skill]
 ---

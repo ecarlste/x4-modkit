@@ -3,7 +3,7 @@ schema_version: "1.1"
 name: compare-times-with-tolerance
 description: "A cooldown worked out by subtraction is compared against SWI's 5 s with a small tolerance."
 plugins: ["../../../plugin"]
-tags: ["rule:x4-md-cues/compare-times-with-tolerance", "source:x4-pirates-life-mod#181"]
+tags: ["rule:x4-md-cues/compare-times-with-tolerance", "source:x4-pirates-life-mod#181", "suite:x4-md-cues"]
 max_turns: 10
 allowed_tools: [Read, Glob, Grep, Skill]
 ---

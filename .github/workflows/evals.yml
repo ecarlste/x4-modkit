@@ -6,6 +6,16 @@ name: Evals (paid)
 on:
   workflow_dispatch:
     inputs:
+      suite:
+        description: Suites to run, space-separated, e.g. game-test-runner (one of suite, case, tag or all is needed)
+        default: ""
+      all:
+        description: Run every suite
+        type: boolean
+        default: false
+      runs:
+        description: Runs per case (3 is what the pass bar is defined at, so a PR can paste the summary)
+        default: "3"
       max_cost_usd:
         description: Cost ceiling in USD (the run stops with partial results once reached)
         default: "10"
@@ -41,11 +51,17 @@ jobs:
       - name: Run the suites and apply the pass bar
         env:
           ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          SUITE: ${{ inputs.suite }}
+          ALL: ${{ inputs.all }}
+          RUNS: ${{ inputs.runs }}
           MAX_COST_USD: ${{ inputs.max_cost_usd }}
           CASE: ${{ inputs.case }}
           TAG: ${{ inputs.tag }}
+        # Starting the job was the confirmation, so --yes. No earlier report is here to reuse, so both arms run.
         run: |
-          args=(--max-cost-usd "$MAX_COST_USD")
+          read -ra args <<< "$SUITE"
+          args+=(--yes --runs "$RUNS" --max-cost-usd "$MAX_COST_USD")
+          if [ "$ALL" = "true" ]; then args+=(--all); fi
           if [ -n "$CASE" ]; then args+=(--case "$CASE"); fi
           if [ -n "$TAG" ]; then args+=(--tag "$TAG"); fi
           npm run evals -- "${args[@]}"

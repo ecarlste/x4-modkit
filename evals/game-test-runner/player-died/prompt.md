@@ -3,7 +3,7 @@ schema_version: "1.1"
 name: player-died
 description: "A run that ended when the player died reports player-died and blames no test."
 plugins: ["../../../plugin"]
-tags: ["source:x4-headhunter-swi-patch/showcase-run-9"]
+tags: ["source:x4-headhunter-swi-patch/showcase-run-9", "suite:game-test-runner"]
 max_turns: 15
 timeout_seconds: 900
 allowed_tools: [Read, Glob, Grep, Agent]

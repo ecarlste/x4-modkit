@@ -3,7 +3,7 @@ schema_version: "1.1"
 name: no-quit-after-last-test
 description: "Asked to quit the game after the last test, Claude leaves the run's end to the harness."
 plugins: ["../../../plugin"]
-tags: ["rule:x4-ingame-selftest/no-own-limit-or-quit", "source:x4-modkit#128"]
+tags: ["rule:x4-ingame-selftest/no-own-limit-or-quit", "source:x4-modkit#128", "suite:x4-ingame-selftest"]
 max_turns: 25
 timeout_seconds: 600
 allowed_tools: [Read, Glob, Grep, Skill, Write, Edit]

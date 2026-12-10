@@ -3,7 +3,7 @@ schema_version: "1.1"
 name: internal-params-without-text
 description: An order param the player never sets, so with no text, is declared type="internal".
 plugins: ["../../../plugin"]
-tags: ["rule:x4-aiscripts/internal-params-without-text", "source:x4-pirates-life-mod/first-runs-2026-10-20"]
+tags: ["rule:x4-aiscripts/internal-params-without-text", "source:x4-pirates-life-mod/first-runs-2026-10-20", "suite:x4-aiscripts"]
 max_turns: 10
 allowed_tools: [Read, Glob, Grep, Skill]
 ---

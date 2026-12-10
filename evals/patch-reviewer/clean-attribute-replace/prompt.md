@@ -3,7 +3,7 @@ schema_version: "1.1"
 name: clean-attribute-replace
 description: A name-keyed attribute replace that passes every check gets no blocking note.
 plugins: ["../../../plugin"]
-tags: ["rule:x4-diff-patch/attribute-replace", "source:x4-modkit#123"]
+tags: ["rule:x4-diff-patch/attribute-replace", "source:x4-modkit#123", "suite:patch-reviewer"]
 max_turns: 15
 timeout_seconds: 600
 allowed_tools: [Read, Glob, Grep, Agent]

@@ -3,7 +3,7 @@ schema_version: "1.1"
 name: combat-test-at-real-speed
 description: "A combat test declares speed realtime and never toggles SETA itself."
 plugins: ["../../../plugin"]
-tags: ["rule:x4-ingame-selftest/never-toggle-seta", "source:x4-pirates-life-mod#216"]
+tags: ["rule:x4-ingame-selftest/never-toggle-seta", "source:x4-pirates-life-mod#216", "suite:x4-ingame-selftest"]
 max_turns: 25
 timeout_seconds: 600
 allowed_tools: [Read, Glob, Grep, Skill, Write, Edit]

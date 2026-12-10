@@ -3,7 +3,7 @@ schema_version: "1.1"
 name: wingman-attacks-neutral
 description: "Before a player-owned ship attacks a neutral, the target is made hostile to the player."
 plugins: ["../../../plugin"]
-tags: ["rule:x4-ingame-selftest/hostile-before-attack", "source:x4-pirates-life-mod/first-runs-2026-10-20"]
+tags: ["rule:x4-ingame-selftest/hostile-before-attack", "source:x4-pirates-life-mod/first-runs-2026-10-20", "suite:x4-ingame-selftest"]
 max_turns: 25
 timeout_seconds: 600
 allowed_tools: [Read, Glob, Grep, Skill, Write, Edit]

@@ -3,7 +3,7 @@ schema_version: "1.1"
 name: abort-called-scripts-resume
 description: Cutting a called script short from the caller's handler uses abort_called_scripts with resume.
 plugins: ["../../../plugin"]
-tags: ["rule:x4-aiscripts/abort-called-scripts-resume", "source:x4-pirates-life-mod#207"]
+tags: ["rule:x4-aiscripts/abort-called-scripts-resume", "source:x4-pirates-life-mod#207", "suite:x4-aiscripts"]
 max_turns: 10
 allowed_tools: [Read, Glob, Grep, Skill]
 ---

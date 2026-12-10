@@ -3,7 +3,7 @@ schema_version: "1.1"
 name: text-override-in-own-t
 description: Fixing Head Hunter's text from a patch extension gives the line again in the patch's own t/ file.
 plugins: ["../../../plugin"]
-tags: ["rule:x4-diff-patch/text-override-in-own-t", "source:x4-headhunter-swi-patch#42"]
+tags: ["rule:x4-diff-patch/text-override-in-own-t", "source:x4-headhunter-swi-patch#42", "suite:x4-diff-patch"]
 max_turns: 10
 allowed_tools: [Read, Glob, Grep, Skill]
 ---

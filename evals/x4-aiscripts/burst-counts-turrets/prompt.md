@@ -2,7 +2,7 @@
 schema_version: "1.1"
 name: burst-counts-turrets
 description: Working out a wing's burst damage counts turrets as well as lasers.
-tags: ["rule:x4-aiscripts/burst-counts-turrets", "source:x4-pirates-life-mod#201"]
+tags: ["rule:x4-aiscripts/burst-counts-turrets", "source:x4-pirates-life-mod#201", "suite:x4-aiscripts"]
 max_turns: 10
 plugins: ["../../../plugin"]
 allowed_tools: [Read, Glob, Grep, Skill]
