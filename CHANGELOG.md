@@ -24,6 +24,14 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
   The `file` problem enum gains all three.
 
+### Fixed
+
+- A macro resolves when any file the macro index opens defines it, as the game registers every macro in a file it
+  opens (#106). A file is opened when the index entry picked for some macro reference or definition names it. On
+  8.00 the sector macros of clusters 34 and up (`cluster_34_sector001_macro`, the timelines DLC's
+  `cluster_710_sector001_macro`, ...), which no index entry names, no longer show as dangling references: base
+  `md/` has none left. Components resolve the same way.
+
 ## [1.2.0] - 2026-12-08
 
 ### Added

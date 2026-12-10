@@ -524,49 +524,68 @@ async function build(
     return found;
   };
 
-  const indexedDefinitions = async (
-    row: IdKind,
-    id: string,
-  ): Promise<Definition[]> => {
+  // The entry a lookup of `id` picks: an exact entry; else the first glob whose file defines it,
+  // the catch-all `*` last; else the first glob, for a broken definition. A catch-all whose file
+  // lacks the id is never picked.
+  const pickEntry = async (row: IdKind, id: string): Promise<IndexEntry | undefined> => {
     const list = entries.get(row.kind) ?? [];
-    const withEntry = (defs: Definition[], e: IndexEntry) =>
-      defs.map((d) => ({ ...d, entry: e.entry }));
-    const brokenAt = (
-      e: IndexEntry,
-      broken: Definition["broken"],
-    ): Definition[] => [
-      {
-        kind: row.kind,
-        id,
-        at: e.entry.at,
-        path: e.entry.path,
-        entry: e.entry,
-        broken,
-      },
-    ];
     const key = idKey(row, id);
     const exact = list.find((e) => !e.pattern && idKey(row, e.name) === key);
-    if (exact) {
-      const defs = await fileDefinitions(row, exact.file);
-      if (!defs) return brokenAt(exact, "missing-file");
-      if (defs === "unparsed") return brokenAt(exact, "unparsed-file");
-      return defs.has(key)
-        ? withEntry(defs.get(key)!, exact)
-        : brokenAt(exact, "not-in-file");
-    }
-    // An exact entry wins over a glob; the catch-all `*` counts only if its file defines the id.
+    if (exact) return exact;
     const globs = list.filter((e) => e.pattern?.test(id));
-    for (const e of [
-      ...globs.filter((g) => g.name !== "*"),
-      ...globs.filter((g) => g.name === "*"),
-    ]) {
+    for (const e of [...globs.filter((g) => g.name !== "*"), ...globs.filter((g) => g.name === "*")]) {
       const defs = await fileDefinitions(row, e.file);
-      if (defs instanceof Map && defs.has(key)) return withEntry(defs.get(key)!, e);
+      if (defs instanceof Map && defs.has(key)) return e;
     }
-    const glob = globs.find((g) => g.name !== "*");
-    if (!glob) return [];
-    const defs = await fileDefinitions(row, glob.file);
-    return brokenAt(glob, defs === "unparsed" ? "unparsed-file" : defs ? "not-in-file" : "missing-file");
+    return globs.find((g) => g.name !== "*");
+  };
+
+  // The opened files (#106), in entry order, each with the first entry that opened it: a file is
+  // opened when the entry a lookup picks names it, for a reference the index read or a definition
+  // in a file some entry names. The game registers every id in a file it opens.
+  type OpenedFile = { entry: IndexEntry; defs: Map<string, Definition[]> };
+  const openedByKind = new Map<string, Promise<OpenedFile[]>>();
+  const openedFiles = (row: IdKind) => {
+    let found = openedByKind.get(row.kind);
+    if (!found) {
+      found = (async () => {
+        const list = entries.get(row.kind) ?? [];
+        const ids = new Set(references.filter((r) => r.kind === row.kind).map((r) => r.id));
+        for (const file of new Set(list.map((e) => e.file))) {
+          const defs = await fileDefinitions(row, file);
+          for (const [first] of defs instanceof Map ? defs.values() : []) ids.add(first!.id);
+        }
+        const picked = new Set<IndexEntry>();
+        for (const id of ids) {
+          const e = await pickEntry(row, id);
+          if (e) picked.add(e);
+        }
+        const files: OpenedFile[] = [];
+        for (const e of list) {
+          if (!picked.has(e) || files.some((f) => f.entry.file === e.file)) continue;
+          const defs = await fileDefinitions(row, e.file);
+          if (defs instanceof Map) files.push({ entry: e, defs });
+        }
+        return files;
+      })();
+      openedByKind.set(row.kind, found);
+    }
+    return found;
+  };
+
+  // An index kind's definitions of `id`: from the file its picked entry names, else from the first
+  // opened file that defines it, else the picked entry's broken definition.
+  const indexedDefinitions = async (row: IdKind, id: string): Promise<Definition[]> => {
+    const key = idKey(row, id);
+    const picked = await pickEntry(row, id);
+    const defs = picked && (await fileDefinitions(row, picked.file));
+    if (picked && defs instanceof Map && defs.has(key))
+      return defs.get(key)!.map((d) => ({ ...d, entry: picked.entry }));
+    const opened = (await openedFiles(row)).find((f) => f.defs.has(key));
+    if (opened) return opened.defs.get(key)!.map((d) => ({ ...d, entry: opened.entry.entry }));
+    if (!picked) return [];
+    const broken = defs === "unparsed" ? "unparsed-file" : defs ? "not-in-file" : "missing-file";
+    return [{ kind: row.kind, id, at: picked.entry.at, path: picked.entry.path, entry: picked.entry, broken }];
   };
 
   const idLists = new Map<string, Promise<string[]>>();
@@ -627,6 +646,9 @@ async function build(
                 if (e.pattern.test(first!.id)) ids.set(idKey(row, first!.id), first!.id);
             }
           }
+          // Every macro an opened file defines, those no entry matches included.
+          for (const { defs } of await openedFiles(row))
+            for (const [key, [first]] of defs) if (!ids.has(key)) ids.set(key, first!.id);
           return [...ids.values()].sort();
         })();
         idLists.set(cacheKey, list);
