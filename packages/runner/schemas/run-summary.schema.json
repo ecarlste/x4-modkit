@@ -1235,6 +1235,7 @@
                     "type": "string",
                     "x-open-enum": [
                       "not-judged-layer",
+                      "unowned",
                       "if-false",
                       "silent",
                       "identical",
@@ -2453,6 +2454,7 @@
                     "type": "string",
                     "x-open-enum": [
                       "not-judged-layer",
+                      "unowned",
                       "if-false",
                       "silent",
                       "identical",

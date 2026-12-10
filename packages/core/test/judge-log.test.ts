@@ -142,6 +142,48 @@ describe("judgeLog", () => {
     validate(report);
   });
 
+  test("with unowned info, an unowned line is info unowned and no log entry is used for it", () => {
+    const allowlist: Allowlist = {
+      entries: [{ log: { match: "^CheckGzipHeader", example: "CheckGzipHeader() failed" }, reason: "engine noise" }],
+    };
+    const lines = [
+      line("Error in MD cue md.X4MK_L.Run[0x1]: boom"),
+      line("Error in MD cue md.SWI_Main.Start[0x1]: swi's own"),
+      line("CheckGzipHeader() failed"),
+      line("Something nobody owns went wrong"),
+    ];
+
+    const report = judgeLog(lines, allowlist, { stack, judge: ["mod"], unowned: "info" });
+
+    expect(report.findings.map((f) => [f.verdict, f.why])).toEqual([
+      ["unallowed", undefined],
+      ["info", "not-judged-layer"],
+      ["info", "unowned"],
+      ["info", "unowned"],
+    ]);
+    expect(report.entries.unused).toEqual([{ index: 0, reason: "engine noise" }]);
+    expect(report.counts).toMatchObject({ unallowed: 1, allowed: 0, info: 3 });
+    validate(report);
+  });
+
+  test("with unowned info and no judge, every owned line is judged and an unowned one is info", () => {
+    const lines = [line("Error in MD cue md.SWI_Main.Start[0x1]: swi's own"), line("Something nobody owns went wrong")];
+
+    const report = judgeLog(lines, { entries: [] }, { stack, unowned: "info" });
+
+    expect(report.findings.map((f) => [f.verdict, f.why])).toEqual([
+      ["unallowed", undefined],
+      ["info", "unowned"],
+    ]);
+  });
+
+  test("unowned judge, the default, judges an unowned line", () => {
+    const lines = [line("Something nobody owns went wrong")];
+
+    expect(judgeLog(lines, { entries: [] }, { stack, judge: ["mod"], unowned: "judge" }).findings).toMatchObject([{ verdict: "unallowed" }]);
+    expect(judgeLog(lines, { entries: [] }, { stack, judge: ["mod"] }).findings).toMatchObject([{ verdict: "unallowed" }]);
+  });
+
   test("without judge, every layer's lines are judged", () => {
     const report = judgeLog([line("Error in MD cue md.SWI_Main.Start[0x1]: swi's own")], { entries: [] }, { stack });
 

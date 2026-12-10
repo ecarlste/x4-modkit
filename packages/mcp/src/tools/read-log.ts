@@ -30,7 +30,8 @@ export function registerReadLogTool(server: McpServer, context: ToolContext): vo
         "at a judged level (default error; warnings come on the ERROR channel but are level warning) is " +
         "unallowed unless a log entry in the repo's x4-allowlist.json matches it. Each judged line is tagged " +
         "with the layer it names (folder, content id, MD script or aiscript name from the stack); with judge, a " +
-        "line another layer owns is info (not-judged-layer) and a line no layer owns is still judged. Returns the " +
+        "line another layer owns is info (not-judged-layer); a line no layer owns is judged unless unowned is " +
+        '"info", which makes it info (unowned). Returns the ' +
         "check report with the log header (start time, game version) and, with trace, the file-read trace; " +
         "findings are paged.",
       inputSchema: z.object({
@@ -41,8 +42,16 @@ export function registerReadLogTool(server: McpServer, context: ToolContext): vo
         levels: z.array(z.string()).optional().describe('The levels judged: "error", "warning", "info". Default ["error"].'),
         judge: judgedRunsInput.judge.describe(
           "The layer ids whose lines are judged. Default every line. A line owned by another layer is info with why " +
-            "not-judged-layer; a line no layer owns is still judged.",
+            "not-judged-layer; a line no layer owns is judged unless unowned is \"info\".",
         ),
+        unowned: z
+          .enum(["judge", "info"])
+          .optional()
+          .describe(
+            'What happens to a line no layer owns. "judge" (default) judges it; "info" makes it info with why unowned, ' +
+              "never matched against the allowlist. Beware: a judged layer's own error that names none of its names " +
+              'is unowned too, so "info" stops it failing the check.',
+          ),
         trace: z
           .boolean()
           .optional()
@@ -60,6 +69,7 @@ export function registerReadLogTool(server: McpServer, context: ToolContext): vo
           labels: args.labels,
           levels: args.levels,
           judge: args.judge,
+          unowned: args.unowned,
           trace: args.trace,
         });
         const { page, text } = pageReport(report, args.limit, args.cursor);

@@ -299,7 +299,7 @@ const finding = z.object({
   verdict: z.enum(["unallowed", "allowed", "info"]),
   subject,
   entry: entryRefSchema.optional(),
-  why: openEnum(["not-judged-layer", "if-false", "silent", "identical", "lint", "run-info", "test-info", "no-schema"]).optional(),
+  why: openEnum(["not-judged-layer", "unowned", "if-false", "silent", "identical", "lint", "run-info", "test-info", "no-schema"]).optional(),
   runs: z.array(z.string()),
 });
 const _finding: SameType<z.infer<typeof finding>, Finding> = true;

@@ -28,9 +28,17 @@ export type JudgeLogOptions = {
   /**
    * The layer ids whose lines are judged. Default every line. Given, a line
    * owned by a layer outside it is `info` with why `not-judged-layer`; a line
-   * no layer owns is still judged.
+   * no layer owns is judged unless `unowned` is `"info"`.
    */
   judge?: string[];
+  /**
+   * What happens to a line no layer owns (an unowned line). `"judge"`, the
+   * default, judges it like any other. `"info"` makes it `info` with why
+   * `unowned`, never matched against the allowlist. Beware: a judged layer's
+   * own error that names none of its names is unowned too, so `"info"` stops
+   * it failing the check. With no `stack`, every line is unowned.
+   */
+  unowned?: "judge" | "info";
 };
 
 /**
@@ -38,7 +46,8 @@ export type JudgeLogOptions = {
  * level is `allowed` by the first `log` entry whose `match` finds a match in
  * its text, else `unallowed`. A `log` entry that allowed nothing is unused,
  * never stale. One finding per line, in log order. With `judge`, a line
- * owned by a layer outside it is `info` (`not-judged-layer`) instead.
+ * owned by a layer outside it is `info` (`not-judged-layer`) instead. With
+ * `unowned: "info"`, a line no layer owns is `info` (`unowned`) instead.
  */
 export function judgeLog(lines: LogLine[], allowlist: Allowlist, options: JudgeLogOptions = {}): CheckReport {
   const levels = new Set(options.levels ?? ["error"]);
@@ -56,8 +65,10 @@ export function judgeLog(lines: LogLine[], allowlist: Allowlist, options: JudgeL
     const layer = owner?.(line.text);
     if (layer !== undefined) line.layer = layer;
     const key = `log\u0000${line.line}`;
-    if (judged && layer !== undefined && !judged.has(layer)) {
-      findings.add(key, "default", { subject: { kind: "log", line }, verdict: "info", why: "not-judged-layer" });
+    const infoWhy =
+      layer === undefined ? (options.unowned === "info" ? "unowned" : undefined) : judged && !judged.has(layer) ? "not-judged-layer" : undefined;
+    if (infoWhy) {
+      findings.add(key, "default", { subject: { kind: "log", line }, verdict: "info", why: infoWhy });
       continue;
     }
     const match = active.find((e) => e.regex.test(line.text));
@@ -138,7 +149,7 @@ export async function checkLog(options: CheckLogOptions): Promise<LogCheckReport
     if (lines.length === 0) {
       return withLog(notCheckedReport("log", { code: "nothing-to-check", details: { scope: options.scope ?? {} } }, summary));
     }
-    return withLog(judgeLog(lines, allowlist, { stack: owners, labels: options.labels, levels: options.levels, judge: options.judge }));
+    return withLog(judgeLog(lines, allowlist, { stack: owners, labels: options.labels, levels: options.levels, judge: options.judge, unowned: options.unowned }));
   } catch (error) {
     if (isModkitError(error)) return withLog(notCheckedReport("log", error, summary));
     throw error;

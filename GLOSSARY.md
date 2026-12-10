@@ -64,6 +64,10 @@ _Avoid_: Known issue, exception
 A layer whose unflagged findings count against a check. Findings in other layers are reported but never fail it.
 _Avoid_: Target layer, checked layer
 
+**Owning layer**:
+The layer a log line names. A line that names no layer has none: it is an unowned line.
+_Avoid_: Source layer
+
 **File-read trace**:
 The ordered record, in one launch's debug log, of the files the game read, which shows the load order and the active extensions.
 _Avoid_: Signature lines, load trace

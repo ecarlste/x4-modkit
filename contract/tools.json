@@ -1112,6 +1112,7 @@
                 "type": "string",
                 "x-open-enum": [
                   "not-judged-layer",
+                  "unowned",
                   "if-false",
                   "silent",
                   "identical",
@@ -2407,6 +2408,7 @@
                 "type": "string",
                 "x-open-enum": [
                   "not-judged-layer",
+                  "unowned",
                   "if-false",
                   "silent",
                   "identical",
@@ -3705,6 +3707,7 @@
                 "type": "string",
                 "x-open-enum": [
                   "not-judged-layer",
+                  "unowned",
                   "if-false",
                   "silent",
                   "identical",
@@ -6491,7 +6494,7 @@
   {
     "name": "read_log",
     "title": "Read log",
-    "description": "Reads one launch's X4 debug log (path, else X4_LOG; never guessed) and runs the log check: every line at a judged level (default error; warnings come on the ERROR channel but are level warning) is unallowed unless a log entry in the repo's x4-allowlist.json matches it. Each judged line is tagged with the layer it names (folder, content id, MD script or aiscript name from the stack); with judge, a line another layer owns is info (not-judged-layer) and a line no layer owns is still judged. Returns the check report with the log header (start time, game version) and, with trace, the file-read trace; findings are paged.",
+    "description": "Reads one launch's X4 debug log (path, else X4_LOG; never guessed) and runs the log check: every line at a judged level (default error; warnings come on the ERROR channel but are level warning) is unallowed unless a log entry in the repo's x4-allowlist.json matches it. Each judged line is tagged with the layer it names (folder, content id, MD script or aiscript name from the stack); with judge, a line another layer owns is info (not-judged-layer); a line no layer owns is judged unless unowned is \"info\", which makes it info (unowned). Returns the check report with the log header (start time, game version) and, with trace, the file-read trace; findings are paged.",
     "annotations": {
       "readOnlyHint": true,
       "openWorldHint": false
@@ -6605,11 +6608,19 @@
           }
         },
         "judge": {
-          "description": "The layer ids whose lines are judged. Default every line. A line owned by another layer is info with why not-judged-layer; a line no layer owns is still judged.",
+          "description": "The layer ids whose lines are judged. Default every line. A line owned by another layer is info with why not-judged-layer; a line no layer owns is judged unless unowned is \"info\".",
           "type": "array",
           "items": {
             "type": "string"
           }
+        },
+        "unowned": {
+          "description": "What happens to a line no layer owns. \"judge\" (default) judges it; \"info\" makes it info with why unowned, never matched against the allowlist. Beware: a judged layer's own error that names none of its names is unowned too, so \"info\" stops it failing the check.",
+          "type": "string",
+          "enum": [
+            "judge",
+            "info"
+          ]
         },
         "trace": {
           "description": "Add the file-read trace of the scope: every file signature line, in order, paged with the findings.",
@@ -7612,6 +7623,7 @@
                 "type": "string",
                 "x-open-enum": [
                   "not-judged-layer",
+                  "unowned",
                   "if-false",
                   "silent",
                   "identical",

@@ -8,6 +8,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Added
 
+- `checkLog`, `judgeLog` and MCP `read_log` take `unowned: "judge" | "info"` (#193). `"judge"`, the default, judges a
+  line no layer owns as before. `"info"` makes it `info` with the new why `unowned`, never matched against the
+  allowlist, so a play session's engine and other-mod noise doesn't fail the check. A judged layer's error that names
+  none of its names is unowned too, so `"info"` stops it failing the check. The finding `why` enum gains `unowned`.
 - The layer-files check finds three load errors X4 refuses or silently mangles, each accepted by a `file` allowlist
   entry. Unlike the script rules, they read the judged layers' diffs too:
   - `text-paren`: a `<t>`'s text in a language file or neutral text file (`t/*.xml`, written whole or in a diff,
