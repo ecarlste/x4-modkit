@@ -6,6 +6,63 @@ Build and check X4: Foundations mods against the real game, its DLC and total co
 - **`x4-mod-mcp`**: an MCP server that offers the same features as read-only tools for agents: `config`, `stack`, `list_files`, `get_merged_file`, `check_patches`, `check_references`, `check_layer_files`, `find_id`, `schema` and `read_log`.
 - **The `x4-modkit` Claude Code plugin**: runs `x4-mod-mcp` for you.
 
+**Demo:** Claude, with the plugin, runs `check_patches` on a real SWI patch, finds a diff selector that matches nothing, fixes it and checks again.
+
+<details>
+<summary>The transcript (one recorded session, trimmed)</summary>
+
+<!-- demo:start (npm run demo:render writes this block) -->
+
+> Check this mod's patches against SWI, fix anything that's broken, then check again.
+
+<sub>Claude Code (claude-opus-5-5) with the x4-modkit plugin 1.2.0, in [ecarlste/x4-headhunter-swi-patch@3afdf25](https://github.com/ecarlste/x4-headhunter-swi-patch/tree/3afdf25b2ff8704f40e61a86461e8e1f632eefd2), which depends on the published x4-modkit 1.2.0. One selector was broken on purpose before the session. Recorded 2026-12-10.</sub>
+
+_Read `docs/agents/building.md` · loaded the `x4-modkit:x4-diff-patch` skill_
+
+**● check_patches** `{"orders":"all"}`
+
+```text
+patches check: FAIL (1 unallowed, 2 info) in 28 load orders
+unallowed no-match: hh_swi_patch extensions/chillheadhunter/md/headhuntermd.xml:12 <replace sel="//cue[@name='Speeky']/@instantiate"> matched 0, in all 28 load orders
+```
+
+_Read `patch/hh_swi_patch/extensions/chillheadhunter/md/headhuntermd.xml`_
+
+**● get_merged_file** `extensions/chillheadhunter/md/headhuntermd.xml` `//cue[contains(@name,'peek') or contains(@name,'Speek') or contains(@name,'Speak')]`
+
+→ 1 match: `<cue name="Speaky" instantiate="true">`
+
+The only failing op is a typo: `Speeky` should be `Speaky`. That cue exists on the merged file, and the other ops already target it by that name.
+
+**● Edit `patch/hh_swi_patch/extensions/chillheadhunter/md/headhuntermd.xml`**
+
+```diff
+- @name='Speeky']
++ @name='Speaky']
+```
+
+**● check_patches** `{"orders":"all","limit":10}`
+
+```text
+patches check: PASS (0 unallowed, 2 info) in 28 load orders
+```
+
+The patches now pass against SWI. One thing was broken and I fixed it.
+
+**What was broken:** In `patch/hh_swi_patch/extensions/chillheadhunter/md/headhuntermd.xml:12`, the op that sets the payout-voice cue to `instantiate="false"` pointed at `Speeky` instead of `Speaky`. Since no cue has that name, the game silently skipped the op. That left the fix for ecarlste/x4-headhunter-swi-patch#29 (the payout voice piling up across payouts) switched off, while the other two `Speaky` ops still applied. The check flagged it in all 28 load orders. That line was already among the uncommitted changes when I started.
+
+**Fix:** I changed the name to `Speaky`.
+
+**Second check:** `check_patches` passes in all 28 load orders: nothing unallowed and no stale allowlist entries. Two informational notes remain, and neither needs a change:
+- The check says the selector on line 36 (`.../match[@trueowner]/@trueowner`) isn't a valid xpath. The selector is fine, and the op applies in every load order, so this is the check's own lint being wrong.
+- The guarded radar-range add in `libraries/equipmentmods.xml` is skipped in 7 load orders, because in those orders the entry already survives. The guard is there to make that skip happen.
+
+I didn't run the full `npm run check` (the repo-specific lints, copy check and roster comparison) or any game run. Whether the payout voice now plays once in game still needs the ecarlste/x4-headhunter-swi-patch#29 self-test to run.
+
+<!-- demo:end -->
+
+</details>
+
 Both packages need **Node 26 or later**.
 
 ## Install
