@@ -40,10 +40,17 @@ Output of run and manual (readable progress and result by default):
 
 Exit codes: 0 passed, 1 tests or the log failed, 2 couldn't run.`;
 
+/**
+ * The ids a repeatable flag names, comma-separated or repeated. Test ids and
+ * content ids never hold a comma, so `--only a,b` and `--only a --only b` both name a and b.
+ */
+function commaList(flags: string[] | undefined): string[] | undefined {
+  return flags?.flatMap((ids) => ids.split(",")).map((id) => id.trim());
+}
+
 /** The options of an in-game run (`run`, `manual`) from its flags. */
 function inGameOptions(values: { judge?: string[]; json?: boolean; junit?: string; markdown?: string }) {
-  // Content ids never hold a comma, so `--judge a,b` and `--judge a --judge b` both add a and b.
-  const judge = values.judge?.flatMap((ids) => ids.split(",")).map((id) => id.trim());
+  const judge = commaList(values.judge);
   return {
     ...(judge && { judge }),
     json: values.json ?? false,
@@ -80,8 +87,7 @@ export async function main(argv: string[], io: CliIo): Promise<number> {
       if (tier === undefined) {
         throw new CouldNotRun(onlyFlags ? `--only needs --tier: x4-mod-runner run --tier <name> --only <ids>` : `run needs a tier: x4-mod-runner run --tier <name>`);
       }
-      // Test ids never hold a comma, so `--only a,b` and `--only a --only b` both select a and b.
-      const only = onlyFlags?.flatMap((ids) => ids.split(",")).map((id) => id.trim());
+      const only = commaList(onlyFlags);
       const settings = resolveSettings(io.cwd, { env: io.env });
       return await tierRun(settings, { name: tier, ...(only && { only }) }, { cwd: io.cwd, env: io.env, out: io.out, log: io.err, ...inGameOptions(values) });
     }

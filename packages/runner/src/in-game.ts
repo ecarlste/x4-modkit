@@ -201,7 +201,7 @@ async function inGameRun(settings: RunnerSettings, options: InGameRunOptions, ch
           timings: times,
           ...(watch && { watch }),
         });
-        run = { ...launched, kind, judged, record: startRunRecord(settings.runArchive, stack.top, launched.runId, join(profile, DEBUG_LOG)) };
+        run = { ...launched, kind, judged, judge: [...new Set([...judged.map((s) => s.id), ...(options.judge ?? [])])], record: startRunRecord(settings.runArchive, stack.top, launched.runId, join(profile, DEBUG_LOG)) };
         if (repo) run.repo = repo;
         if (leftover) run.leftoverDeploy = leftover;
       } finally {
@@ -264,8 +264,10 @@ function ofTier({ plan, tier, selection }: Pick<TierPlan, "plan" | "tier" | "sel
 /** A launch that ended, what kind of run it was, and the record it started. */
 type Run = Launched & {
   kind: RunKind;
-  /** The layers whose log lines the log check judges: the mod and its test extension. */
+  /** The layers the log check's stack is built from: the mod and its test extension. */
   judged: DeploySource[];
+  /** The content ids whose log lines the log check judges: `judged`'s and `--judge`'s, all layers of the mod's stack. */
+  judge: string[];
   record: { folder: string; runId: string };
   repo?: RepoState;
   leftoverDeploy?: CleanupReport;
@@ -275,7 +277,7 @@ type Run = Launched & {
 async function finishRecord(settings: RunnerSettings, stack: Stack, run: Run, hold: number, options: InGameRunOptions): Promise<number> {
   const { record, kind } = run;
   const source: LogSource = { cwd: options.cwd, env: options.env, pathHost: settings.host, path: join(record.folder, RUN_LOG_FILE) };
-  const logReport = await checkLog({ ...source, stack: logStack(run.judged), judge: [...new Set([...run.judged.map((s) => s.id), ...(options.judge ?? [])])] });
+  const logReport = await checkLog({ ...source, stack: logStack(run.judged), judge: run.judge });
   const gameTests = await kind.checkGameTests(source);
   const summary: RunSummary = {
     schemaVersion: RUN_SUMMARY_VERSION,

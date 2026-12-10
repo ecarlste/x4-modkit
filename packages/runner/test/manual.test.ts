@@ -6,7 +6,7 @@ import { parse as parseJUnit, type TestSuites } from "junit2json";
 import { describe, expect, test } from "vitest";
 import type { FakeGameStep } from "./fake-game/script.ts";
 import { runner, startRunner, until } from "./helpers.ts";
-import { LOG_HEADER, readSummary, setup } from "./run-setup.ts";
+import { LOG_HEADER, parseSummary, readSummary, setup } from "./run-setup.ts";
 
 /** Makes `folder` a git repo on `main` with one commit of everything in it but what `.gitignore` names. */
 async function commitAll(folder: string) {
@@ -131,7 +131,7 @@ describe("manual", () => {
 
     expect(plain.code).toBe(0);
     expect(judged.code).toBe(1);
-    expect(JSON.parse(judged.stdout).checks.log.findings).toMatchObject([{ verdict: "unallowed", subject: { kind: "log", line: { layer: "ego_dlc_split" } } }]);
+    expect(parseSummary(judged.stdout).checks.log.findings).toMatchObject([{ verdict: "unallowed", subject: { kind: "log", line: { layer: "ego_dlc_split" } } }]);
   });
 
   test("never deletes a record: a second run with the same log clock gets its own", async () => {
