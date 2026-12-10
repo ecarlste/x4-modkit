@@ -6,7 +6,7 @@ import { parse as parseJUnit, type TestSuites } from "junit2json";
 import { describe, expect, test } from "vitest";
 import type { FakeGameStep } from "./fake-game/script.ts";
 import { runner, startRunner, until } from "./helpers.ts";
-import { LOG_HEADER, readSummary, setup } from "./run-setup.ts";
+import { LOG_HEADER, parseSummary, readSummary, setup } from "./run-setup.ts";
 
 /** Makes `folder` a git repo on `main` with one commit of everything in it but what `.gitignore` names. */
 async function commitAll(folder: string) {
@@ -119,6 +119,19 @@ describe("manual", () => {
     expect(summary.repo.dirty).toBe(true);
     expect(summary.checks.log).toMatchObject({ status: "fail", counts: { unallowed: 1 } });
     expect(result.stdout).toContain("Error in AI script order.mymod: something");
+  });
+
+  test("--judge judges a layer of the mod's stack too: its error fails the manual run, owned by that layer", async () => {
+    await using s = await setup();
+    const dlcError = "[=ERROR=] 2.00 No matching node for path '/a' in patch file 'extensions\\ego_dlc_split\\md\\x.xml'. Skipping node.";
+    const game = await s.script({}, [dlcError]);
+
+    const plain = runner(["manual"], { cwd: s.cwd.path, env: { ...s.env, X4_FAKE_GAME_SCRIPT: game.path } });
+    const judged = runner(["manual", "--judge", "ego_dlc_split", "--json"], { cwd: s.cwd.path, env: { ...s.env, X4_FAKE_GAME_SCRIPT: game.path } });
+
+    expect(plain.code).toBe(0);
+    expect(judged.code).toBe(1);
+    expect(parseSummary(judged.stdout).checks.log.findings).toMatchObject([{ verdict: "unallowed", subject: { kind: "log", line: { layer: "ego_dlc_split" } } }]);
   });
 
   test("never deletes a record: a second run with the same log clock gets its own", async () => {

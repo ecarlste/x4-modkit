@@ -247,6 +247,31 @@ describe("run --tier", () => {
     });
   });
 
+  test("--judge adds a layer of the mod's stack to the judged layers: its error is owned, judged and fails the run", async () => {
+    await using s = await runSetup();
+    const dlcError = "[=ERROR=] 50.00 No matching node for path '/a' in patch file 'extensions\\ego_dlc_split\\md\\x.xml'. Skipping node.";
+    const game = await s.script({}, [...fastRun("PASS: ok", "PASS: ok"), dlcError]);
+
+    const result = runner(["run", "--tier", "fast", "--judge", "ego_dlc_split"], { cwd: s.cwd.path, env: { ...s.env, X4_FAKE_GAME_SCRIPT: game.path } });
+
+    expect(result.code).toBe(1);
+    expect(readSummary(join(s.archive, "mymod", "20261205-140322")).checks.log).toMatchObject({
+      status: "fail",
+      findings: [{ verdict: "unallowed", subject: { kind: "log", line: { layer: "ego_dlc_split" } } }],
+    });
+  });
+
+  test("--judge refuses a content id outside the mod's stack before launching, so its lines would never be owned", async () => {
+    await using s = await runSetup();
+    const game = await s.script({}, fastRun("PASS: ok", "PASS: ok"));
+
+    const result = runner(["run", "--tier", "fast", "--judge", "ego_dlc_split,playthrough_mod"], { cwd: s.cwd.path, env: { ...s.env, X4_FAKE_GAME_SCRIPT: game.path } });
+
+    expect(result.code).toBe(2);
+    expect(result.stderr).toContain("--judge playthrough_mod: not a layer of the mod's stack");
+    expect(existsSync(s.archive)).toBe(false);
+  });
+
   test("the test extension's and unowned error lines are still judged, each with its owner", async () => {
     await using s = await runSetup();
     const game = await s.script({}, [
