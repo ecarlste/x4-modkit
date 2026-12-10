@@ -55,7 +55,7 @@ describe("contract lockfiles", () => {
     expect(cli.commands.map((c: { name: string }) => c.name).sort()).toEqual(["attach", "clean", "lock", "manual", "preflight", "run"]);
     expect(cli.exitCodes).toEqual({ "0": "passed", "1": "failed", "2": "couldNotRun" });
     const run = cli.commands.find((c: { name: string }) => c.name === "run");
-    expect(run.options.map((o: { name: string }) => o.name).sort()).toEqual(["json", "junit", "markdown", "only", "tier"]);
+    expect(run.options.map((o: { name: string }) => o.name).sort()).toEqual(["json", "judge", "junit", "markdown", "only", "tier"]);
     expect(read("runner/harness.json")).toEqual({
       extensionId: "x4modkit_harness",
       mdScript: "X4Modkit_Harness",

@@ -8,6 +8,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Added
 
+- `x4-mod-runner run` and `manual` take `--judge <content ids>` (#192): the log check judges these layers' lines too,
+  besides the mod and its test extension, so a patch that breaks another extension's script fails the run. Each id must
+  be a layer of the mod's stack, so its lines are owned; any other is refused with exit code 2 before the game lock.
 - `checkLog`, `judgeLog` and MCP `read_log` take `unowned: "judge" | "info"` (#193). `"judge"`, the default, judges a
   line no layer owns as before. `"info"` makes it `info` with the new why `unowned`, never matched against the
   allowlist, so a play session's engine and other-mod noise doesn't fail the check. A judged layer's error that names

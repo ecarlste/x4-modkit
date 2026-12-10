@@ -21,6 +21,11 @@
           "multiple": true
         },
         {
+          "name": "judge",
+          "type": "string",
+          "multiple": true
+        },
+        {
           "name": "json",
           "type": "boolean"
         },
@@ -38,6 +43,11 @@
       "name": "manual",
       "positionals": [],
       "options": [
+        {
+          "name": "judge",
+          "type": "string",
+          "multiple": true
+        },
         {
           "name": "json",
           "type": "boolean"

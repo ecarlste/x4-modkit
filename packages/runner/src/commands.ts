@@ -8,13 +8,18 @@ export type FlagSpec = { type: "boolean" | "string"; multiple?: true; required?:
 /** A command's positionals (by name, for messages) and its flags. */
 export type CommandSpec = { positionals: readonly string[]; flags: Readonly<Record<string, FlagSpec>> };
 
-/** The output flags of an in-game run (`run`, `manual`). */
-const OUTPUT_FLAGS = { json: { type: "boolean" }, junit: { type: "string" }, markdown: { type: "string" } } as const satisfies Record<string, FlagSpec>;
+/** The flags of an in-game run (`run`, `manual`): the layers it judges besides the mod and its test extension, and its output. */
+const IN_GAME_FLAGS = {
+  judge: { type: "string", multiple: true },
+  json: { type: "boolean" },
+  junit: { type: "string" },
+  markdown: { type: "string" },
+} as const satisfies Record<string, FlagSpec>;
 
 export const COMMANDS = {
   preflight: { positionals: [], flags: {} },
-  run: { positionals: [], flags: { tier: { type: "string", required: true }, only: { type: "string", multiple: true }, ...OUTPUT_FLAGS } },
-  manual: { positionals: [], flags: OUTPUT_FLAGS },
+  run: { positionals: [], flags: { tier: { type: "string", required: true }, only: { type: "string", multiple: true }, ...IN_GAME_FLAGS } },
+  manual: { positionals: [], flags: IN_GAME_FLAGS },
   attach: { positionals: ["run-id"], flags: { result: { type: "string", required: true, values: ["pass", "fail"] }, note: { type: "string" } } },
   clean: { positionals: [], flags: {} },
   lock: { positionals: [], flags: {} },
