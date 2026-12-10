@@ -13,9 +13,7 @@ export function windowsCommand(name: string, host: PathHost = currentPathHost())
 
 /**
  * Runs a Windows command and returns its stdout, or `undefined` if it can't be
- * run or fails. The runner's tests stub every command this is called with
- * (`WINDOWS_COMMANDS` in `test/global-setup.ts`): add a new one there too, or
- * its tests reach real interop on WSL, seconds a call (#197).
+ * run or fails.
  */
 export function runWindows(name: string, args: string[], host: PathHost = currentPathHost()): string | undefined {
   const command = windowsCommand(name, host);

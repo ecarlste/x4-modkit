@@ -28,7 +28,7 @@ export default function setup(project: TestProject): void {
   project.provide("windowsStubs", process.platform === "win32" ? "" : buildWindowsStubs());
 }
 
-/** Every Windows command `runWindows` (`src/windows.ts`) is called with. */
+/** Every Windows command `runWindows` (`src/windows.ts`) is called with; `windows-stubs.test.ts` checks none is missing. */
 const WINDOWS_COMMANDS = ["tasklist", "taskkill", "reg", "cmd"];
 
 /**
