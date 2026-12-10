@@ -71,6 +71,16 @@ describe("preflight", () => {
     expect(result.stderr).toContain(`X4_EXE not found: ${exe}`);
   });
 
+  // #197: a real tasklist.exe through WSL interop takes seconds, so a test that doesn't opt in gets stubs that fail at once.
+  test.runIf(host === "wsl")("on WSL, runner() without interop gets failing Windows command stubs, so preflight's probe fails at once", async () => {
+    await using s = await setup({ exe: false });
+
+    const result = runner(["preflight"], { cwd: s.cwd.path, env: s.env });
+
+    expect(result.code).toBe(2);
+    expect(result.stderr).toContain("Couldn't check for a running X4 (tasklist failed)");
+  });
+
   test("refuses a missing profile root with exit 2, saying to set X4_PROFILE_ROOT", async () => {
     await using s = await setup();
     const missing = join(s.cwd.path, "no-profiles");
@@ -161,7 +171,7 @@ describe("preflight", () => {
   test.runIf(host !== "posix")("defaults the profile root to Documents, as Windows resolves it, plus Egosoft\\X4", async () => {
     await using s = await setup();
 
-    const result = runner(["preflight"], { cwd: s.cwd.path, env: { X4_PATH: s.install.path } });
+    const result = runner(["preflight"], { cwd: s.cwd.path, env: { X4_PATH: s.install.path }, interop: true });
 
     const root = /Profile root:\s+(.+)/.exec(result.stdout + result.stderr)?.[1];
     expect(root).toMatch(/[\\/]Egosoft[\\/]X4$/);

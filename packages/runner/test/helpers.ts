@@ -1,7 +1,7 @@
 import { spawn, spawnSync } from "node:child_process";
 import { copyFile, link, mkdir, mkdtempDisposable, readFile, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { delimiter, join } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
 import { inject } from "vitest";
 import type { FakeGameScript } from "./fake-game/script.ts";
@@ -11,15 +11,23 @@ const BIN = join(import.meta.dirname, "../src/bin.ts");
 export type CliResult = { code: number | null; stdout: string; stderr: string };
 
 /**
+ * How a test runs the CLI. `interop: true` lets the CLI reach the real Windows
+ * commands (`tasklist`, `reg`, ...) through WSL interop, which takes seconds a
+ * call; without it they are stubs that fail at once (#197). Only a test about
+ * what Windows answers opts in.
+ */
+export type RunnerOptions = { cwd: string; env?: Record<string, string>; interop?: boolean };
+
+/**
  * Runs the `x4-mod-runner` CLI from source in a child process, as a user would.
  * The environment is `env` plus only what a process needs to start: no real
  * `x4.env` keys, and home and the XDG folders point into `cwd`, so the user's
  * own config and run archive stay out.
  */
-export function runner(args: string[], { cwd, env = {} }: { cwd: string; env?: Record<string, string> }): CliResult {
+export function runner(args: string[], options: RunnerOptions): CliResult {
   const result = spawnSync(process.execPath, ["--conditions=x4-modkit-source", BIN, ...args], {
-    cwd,
-    env: { ...baseEnv(cwd), ...env },
+    cwd: options.cwd,
+    env: runnerEnv(options),
     encoding: "utf8",
   });
   return { code: result.status, stdout: result.stdout, stderr: result.stderr };
@@ -35,10 +43,10 @@ export type RunningRunner = {
 };
 
 /** Starts the CLI like {@link runner}, without waiting for it: for runs that race each other. */
-export function startRunner(args: string[], { cwd, env = {} }: { cwd: string; env?: Record<string, string> }): RunningRunner {
+export function startRunner(args: string[], options: RunnerOptions): RunningRunner {
   const child = spawn(process.execPath, ["--conditions=x4-modkit-source", BIN, ...args], {
-    cwd,
-    env: { ...baseEnv(cwd), ...env },
+    cwd: options.cwd,
+    env: runnerEnv(options),
     stdio: ["ignore", "pipe", "pipe"],
   });
   let stdout = "";
@@ -61,6 +69,14 @@ export async function until<T>(check: () => T | undefined | false, what: string,
     if (Date.now() > deadline) throw new Error(`timed out waiting for ${what}`);
     await sleep(10);
   }
+}
+
+/** The CLI's environment: {@link baseEnv}, `env`, and the Windows command stubs first on PATH unless `interop`. */
+function runnerEnv({ cwd, env = {}, interop = false }: RunnerOptions): Record<string, string> {
+  const merged = { ...baseEnv(cwd), ...env };
+  const stubs = inject("windowsStubs");
+  if (interop || !stubs) return merged;
+  return { ...merged, PATH: merged.PATH ? `${stubs}${delimiter}${merged.PATH}` : stubs };
 }
 
 /** The environment a child process needs, with home folders under `home`. */
