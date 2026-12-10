@@ -6,6 +6,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## Unreleased
 
+## [1.3.0] - 2026-12-10
+
 ### Added
 
 - `x4-mod-runner run` and `manual` take `--judge <content ids>` (#192): the log check judges these layers' lines too,
