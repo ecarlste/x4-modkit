@@ -68,6 +68,18 @@ describe("resolveConfig", () => {
     expect(config.runnerKeys?.X4_TEST_PROFILE_ID?.value).toBe("4242");
   });
 
+  test.each([
+    ["a Windows path host", { kind: "windows" } as const],
+    ["a posix path host", { kind: "posix" } as const],
+  ])("with %s, a path resolves on the running system: an absolute one is kept, a relative one joins cwd", async (_, pathHost) => {
+    await using repo = await mkdtempDisposable(join(tmpdir(), "x4-config-"));
+
+    const config = resolveConfig(repo.path, { env: { X4_PATH: repo.path, X4_MOD_PATH: "patch/mod" }, pathHost });
+
+    expect(config.keys.X4_PATH?.value).toBe(repo.path);
+    expect(config.keys.X4_MOD_PATH?.value).toBe(join(repo.path, "patch", "mod"));
+  });
+
   test("an x4.env above the repo root is not read", async () => {
     await using tmp = await mkdtempDisposable(join(tmpdir(), "x4-config-"));
     const repo = join(tmp.path, "repo");

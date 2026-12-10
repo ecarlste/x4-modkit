@@ -1,5 +1,5 @@
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
-import { basename, dirname, join, posix, resolve, win32 } from "node:path";
+import { basename, dirname, isAbsolute, join, posix, resolve, win32 } from "node:path";
 import { parseEnv } from "node:util";
 import { CONTENT_XML } from "./content-xml.ts";
 import { ModkitError } from "./errors.ts";
@@ -191,16 +191,17 @@ export function requireConfigKey(config: ResolvedConfig, key: ConfigKey): string
 const PATH_KEYS: readonly (ConfigKey | RunnerConfigKey)[] = ["X4_PATH", "X4_MOD_PATH", "X4_LOG", "X4_EXE", "X4_PROFILE_ROOT", "X4_RUN_ARCHIVE"];
 
 /**
- * A native path value made absolute, never against `process.cwd()`: one from
- * the repo's or the user's file against that file's folder, one from the main
- * checkout's file against the repo root (it stands in for the worktree's own
- * file), any other against `cwd`.
+ * A native path value made absolute on the running system, never against
+ * `process.cwd()`. A value absolute on the running system or for the path
+ * host is kept. Otherwise one from the repo's or the user's file resolves
+ * against that file's folder, one from the main checkout's file against the
+ * repo root (it stands in for the worktree's own file), any other against
+ * `cwd`.
  */
 function absolutePath({ value, source }: ResolvedKey, { cwd, root }: { cwd: string; root?: string }, host: PathHost): string {
-  const path = host.kind === "windows" ? win32 : posix;
-  if (path.isAbsolute(value)) return value;
+  if (isAbsolute(value) || (host.kind === "windows" ? win32 : posix).isAbsolute(value)) return value;
   const base = source.kind === "main-checkout-file" ? (root ?? cwd) : "path" in source ? dirname(source.path) : cwd;
-  return path.resolve(resolve(base), value);
+  return resolve(base, value);
 }
 
 type FileSourceKind = "repo-file" | "main-checkout-file" | "user-file";
