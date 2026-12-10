@@ -73,3 +73,8 @@ The `Failed to verify the file signature … x4mkq_universe\…` lines show when
   - **#185 settled:** O0 printed a, b; O1 printed **b, a**; O2 printed b, a. An installed optional dependency orders the load, so core is right.
   - **#106 not settled:** the positive controls N and C failed with `Could not find file '.\maps\x4mkq_universe\…'`. An index value is a path from the game root, so a file that only an extension has must be named `extensions\<folder>\…`, as DLC entries are. R01 and R34 both resolved (`issector=1`). Base `cluster_34_sector001_macro` resolves even though this gamestart doesn't load its galaxy. Lookups are lazy: each one opens the file its entry names when the game starts, and a name no entry matches logs `Cannot find XML file component macro '…' in index 'index\macros'`.
 - **Run 2:** the index values now name the extension folder.
+- **Run 2** (2026-12-10, the same setup with the fixed index): [`run2.excerpt.log`](run2.excerpt.log). The controls work: N and C resolve and X fails.
+  - Resolved: N, C, **W**, **U1**, R01, R34. Failed: **U2**, O, X. That is the "lazy" row.
+  - The file-read trace shows that clusters.xml is read at C's lookup and sectors.xml at N's lookup. extra.xml and orphan.xml are never read.
+  - U1 and W ran after N had opened sectors.xml. They resolved with no error, although no entry names U1 and W's entry names clusters.xml. U2's file was never opened, and it failed with `Cannot find XML file component macro … in index`.
+  - **Answer:** a lookup first checks the macros already registered, then the index. Opening a file registers every macro in it. R34 resolved the same way: R01 ran first, and its lookup opened sectors.xml.

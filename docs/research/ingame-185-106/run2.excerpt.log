@@ -1,0 +1,110 @@
+# x4-modkit #185/#106 probe run, 2026-12-10T10:49:32-07:00, run: game exited at 35s
+Logfile started, time Thu Dec 10 10:48:22 2026
+[General] 0.00 'NVIDIA GeForce RTX 3060' NVIDIA v616.92.0 (Vulkan 1.4.351) check=1
+[General] 0.00 ======================================
+4:[=ERROR=] 0.00 File I/O: Could not find signature file '.\extensions\x4mk_q_host\libraries\gamestarts.xml.sig' (there will be no more errors for missing signatures; enable debug filter 'fileio' to get all signature verification failures)
+6:[FileIO ] 0.00 File I/O: Failed to verify the file signature for file '.\extensions\x4mk_q_host\libraries\gamestarts.xml' (error: 14)
+7:[FileIO ] 0.00 File I/O: Failed to verify the file signature for file '.\extensions\x4mk_q_host\index\macros.xml' (error: 14)
+9:[FileIO ] 5.59 File I/O: Failed to verify the file signature for file '.\extensions\x4mk_q_host\ui.xml' (error: 14)
+12:[=ERROR=] 6.73 [x4mk] autostart: starting gamestart x4mk_q_start
+14:[FileIO ] 0.00 File I/O: Failed to verify the file signature for file '.\extensions\x4mk_q_host\index\macros.xml' (error: 14)
+15:[Init   ] 0.00 Starting new game using gamestart 'x4mk_q_start' in 8.00 (590967)
+16:[FileIO ] 0.00 File I/O: Failed to verify the file signature for file '.\extensions\x4mk_q_host\md\x4mk_q_macro_c.xml' (error: 14)
+17:[FileIO ] 0.00 File I/O: Failed to verify the file signature for file '.\extensions\x4mk_q_host\maps\x4mkq_universe\clusters.xml' (error: 14)
+18:[FileIO ] 0.00 File I/O: Failed to verify the file signature for file '.\extensions\x4mk_q_host\md\x4mk_q_macro_n.xml' (error: 14)
+19:[FileIO ] 0.00 File I/O: Failed to verify the file signature for file '.\extensions\x4mk_q_host\maps\x4mkq_universe\sectors.xml' (error: 14)
+20:[FileIO ] 0.00 File I/O: Failed to verify the file signature for file '.\extensions\x4mk_q_host\md\x4mk_q_macro_o.xml' (error: 14)
+22:[=ERROR=] 0.00 Cannot find XML file component macro 'x4mkn_orphan001_macro' in index 'index\macros'
+25:[=ERROR=] 0.00 Property lookup failed: macro.x4mkn_orphan001_macro
+28:[=ERROR=] 0.00 extensions\x4mk_q_host\md\x4mk_q_macro_o.xml(10): Warning while parsing expression: Property lookup failed
+29:* Input: 'x4mk MACRO o x4mkn_orphan001_macro = ' + macro.x4mkn_orphan001_macro + ' issector=' + macro.x4mkn_orphan001_macro.isclass.{class.sector}
+33:[=ERROR=] 0.00 Cannot find XML file component macro 'x4mkn_orphan001_macro' in index 'index\macros'
+36:[=ERROR=] 0.00 Property lookup failed: macro.x4mkn_orphan001_macro
+39:[=ERROR=] 0.00 extensions\x4mk_q_host\md\x4mk_q_macro_o.xml(10): Warning while parsing expression: Property lookup failed
+40:* Input: 'x4mk MACRO o x4mkn_orphan001_macro = ' + macro.x4mkn_orphan001_macro + ' issector=' + macro.x4mkn_orphan001_macro.isclass.{class.sector}
+43:[FileIO ] 0.00 File I/O: Failed to verify the file signature for file '.\extensions\x4mk_q_host\md\x4mk_q_macro_r01.xml' (error: 14)
+44:[FileIO ] 0.00 File I/O: Failed to verify the file signature for file '.\extensions\x4mk_q_host\md\x4mk_q_macro_r34.xml' (error: 14)
+45:[FileIO ] 0.00 File I/O: Failed to verify the file signature for file '.\extensions\x4mk_q_host\md\x4mk_q_macro_u1.xml' (error: 14)
+46:[FileIO ] 0.00 File I/O: Failed to verify the file signature for file '.\extensions\x4mk_q_host\md\x4mk_q_macro_u2.xml' (error: 14)
+48:[=ERROR=] 0.00 Cannot find XML file component macro 'x4mkn_sector002_macro' in index 'index\macros'
+51:[=ERROR=] 0.00 Property lookup failed: macro.x4mkn_sector002_macro
+54:[=ERROR=] 0.00 extensions\x4mk_q_host\md\x4mk_q_macro_u2.xml(10): Warning while parsing expression: Property lookup failed
+55:* Input: 'x4mk MACRO u2 x4mkn_sector002_macro = ' + macro.x4mkn_sector002_macro + ' issector=' + macro.x4mkn_sector002_macro.isclass.{class.sector}
+59:[=ERROR=] 0.00 Cannot find XML file component macro 'x4mkn_sector002_macro' in index 'index\macros'
+62:[=ERROR=] 0.00 Property lookup failed: macro.x4mkn_sector002_macro
+65:[=ERROR=] 0.00 extensions\x4mk_q_host\md\x4mk_q_macro_u2.xml(10): Warning while parsing expression: Property lookup failed
+66:* Input: 'x4mk MACRO u2 x4mkn_sector002_macro = ' + macro.x4mkn_sector002_macro + ' issector=' + macro.x4mkn_sector002_macro.isclass.{class.sector}
+69:[FileIO ] 0.00 File I/O: Failed to verify the file signature for file '.\extensions\x4mk_q_host\md\x4mk_q_macro_w.xml' (error: 14)
+70:[FileIO ] 0.00 File I/O: Failed to verify the file signature for file '.\extensions\x4mk_q_host\md\x4mk_q_macro_x.xml' (error: 14)
+72:[=ERROR=] 0.00 Cannot find XML file component macro 'x4mkn_nowhere001_macro' in index 'index\macros'
+75:[=ERROR=] 0.00 Property lookup failed: macro.x4mkn_nowhere001_macro
+78:[=ERROR=] 0.00 extensions\x4mk_q_host\md\x4mk_q_macro_x.xml(10): Warning while parsing expression: Property lookup failed
+79:* Input: 'x4mk MACRO x x4mkn_nowhere001_macro = ' + macro.x4mkn_nowhere001_macro + ' issector=' + macro.x4mkn_nowhere001_macro.isclass.{class.sector}
+83:[=ERROR=] 0.00 Cannot find XML file component macro 'x4mkn_nowhere001_macro' in index 'index\macros'
+86:[=ERROR=] 0.00 Property lookup failed: macro.x4mkn_nowhere001_macro
+89:[=ERROR=] 0.00 extensions\x4mk_q_host\md\x4mk_q_macro_x.xml(10): Warning while parsing expression: Property lookup failed
+90:* Input: 'x4mk MACRO x x4mkn_nowhere001_macro = ' + macro.x4mkn_nowhere001_macro + ' issector=' + macro.x4mkn_nowhere001_macro.isclass.{class.sector}
+93:[FileIO ] 0.00 File I/O: Failed to verify the file signature for file '.\extensions\x4mk_q_host\md\x4mk_q_order.xml' (error: 14)
+94:[FileIO ] 0.00 File I/O: Failed to verify the file signature for file '.\extensions\x4mk_q_o0_a\extensions\x4mk_q_host\md\x4mk_q_order.xml' (error: 14)
+95:[FileIO ] 0.00 File I/O: Failed to verify the file signature for file '.\extensions\x4mk_q_o0_b\extensions\x4mk_q_host\md\x4mk_q_order.xml' (error: 14)
+96:[FileIO ] 0.00 File I/O: Failed to verify the file signature for file '.\extensions\x4mk_q_o1_b\extensions\x4mk_q_host\md\x4mk_q_order.xml' (error: 14)
+97:[FileIO ] 0.00 File I/O: Failed to verify the file signature for file '.\extensions\x4mk_q_o2_b\extensions\x4mk_q_host\md\x4mk_q_order.xml' (error: 14)
+98:[FileIO ] 0.00 File I/O: Failed to verify the file signature for file '.\extensions\x4mk_q_o1_a\extensions\x4mk_q_host\md\x4mk_q_order.xml' (error: 14)
+99:[FileIO ] 0.00 File I/O: Failed to verify the file signature for file '.\extensions\x4mk_q_o2_a\extensions\x4mk_q_host\md\x4mk_q_order.xml' (error: 14)
+100:[Scripts] 1.00 *** Context:md.X4MK_Q_ORDER.Run: x4mk ORDER begin
+101:[Scripts] 1.00 *** Context:md.X4MK_Q_ORDER.Run: x4mk ORDER O0 (no dependency) start
+102:[Scripts] 1.00 *** Context:md.X4MK_Q_ORDER.Run: x4mk ORDER O0 applied: x4mk_q_o0_a
+103:[Scripts] 1.00 *** Context:md.X4MK_Q_ORDER.Run: x4mk ORDER O0 applied: x4mk_q_o0_b
+104:[Scripts] 1.00 *** Context:md.X4MK_Q_ORDER.Run: x4mk ORDER O0 end
+105:[Scripts] 1.00 *** Context:md.X4MK_Q_ORDER.Run: x4mk ORDER O1 (optional dependency) start
+106:[Scripts] 1.00 *** Context:md.X4MK_Q_ORDER.Run: x4mk ORDER O1 applied: x4mk_q_o1_b
+107:[Scripts] 1.00 *** Context:md.X4MK_Q_ORDER.Run: x4mk ORDER O1 applied: x4mk_q_o1_a
+108:[Scripts] 1.00 *** Context:md.X4MK_Q_ORDER.Run: x4mk ORDER O1 end
+109:[Scripts] 1.00 *** Context:md.X4MK_Q_ORDER.Run: x4mk ORDER O2 (required dependency) start
+110:[Scripts] 1.00 *** Context:md.X4MK_Q_ORDER.Run: x4mk ORDER O2 applied: x4mk_q_o2_b
+111:[Scripts] 1.00 *** Context:md.X4MK_Q_ORDER.Run: x4mk ORDER O2 applied: x4mk_q_o2_a
+112:[Scripts] 1.00 *** Context:md.X4MK_Q_ORDER.Run: x4mk ORDER O2 end
+113:[Scripts] 1.00 *** Context:md.X4MK_Q_ORDER.Run: x4mk ORDER end
+114:[Scripts] 2.00 *** Context:md.X4MK_Q_MACRO_C.Run: x4mk MACRO c begin
+115:[Scripts] 2.00 *** Context:md.X4MK_Q_MACRO_C.Run: x4mk MACRO c x4mkq_cluster01_macro = x4mkq_cluster01_macro iscluster=1
+116:[Scripts] 2.00 *** Context:md.X4MK_Q_MACRO_N.Run: x4mk MACRO n begin
+117:[Scripts] 2.00 *** Context:md.X4MK_Q_MACRO_N.Run: x4mk MACRO n x4mkq_c01_sector001_macro = x4mkq_c01_sector001_macro issector=1
+118:[Scripts] 2.00 *** Context:md.X4MK_Q_MACRO_O.Run: x4mk MACRO o begin
+119:[Scripts] 2.00 *** Context:md.X4MK_Q_MACRO_O.Run: x4mk MACRO o x4mkn_orphan001_macro = null issector=0
+120:[Scripts] 2.00 *** Context:md.X4MK_Q_MACRO_R01.Run: x4mk MACRO r01 begin
+121:[Scripts] 2.00 *** Context:md.X4MK_Q_MACRO_R01.Run: x4mk MACRO r01 cluster_01_sector001_macro = cluster_01_sector001_macro issector=1
+122:[Scripts] 2.00 *** Context:md.X4MK_Q_MACRO_R34.Run: x4mk MACRO r34 begin
+123:[Scripts] 2.00 *** Context:md.X4MK_Q_MACRO_R34.Run: x4mk MACRO r34 cluster_34_sector001_macro = cluster_34_sector001_macro issector=1
+124:[Scripts] 2.00 *** Context:md.X4MK_Q_MACRO_U1.Run: x4mk MACRO u1 begin
+125:[Scripts] 2.00 *** Context:md.X4MK_Q_MACRO_U1.Run: x4mk MACRO u1 x4mkn_sector001_macro = x4mkn_sector001_macro issector=1
+126:[Scripts] 2.00 *** Context:md.X4MK_Q_MACRO_U2.Run: x4mk MACRO u2 begin
+127:[Scripts] 2.00 *** Context:md.X4MK_Q_MACRO_U2.Run: x4mk MACRO u2 x4mkn_sector002_macro = null issector=0
+128:[Scripts] 2.00 *** Context:md.X4MK_Q_MACRO_W.Run: x4mk MACRO w begin
+129:[Scripts] 2.00 *** Context:md.X4MK_Q_MACRO_W.Run: x4mk MACRO w x4mkq_c34_sector001_macro = x4mkq_c34_sector001_macro issector=1
+130:[Scripts] 2.00 *** Context:md.X4MK_Q_MACRO_X.Run: x4mk MACRO x begin
+131:[Scripts] 2.00 *** Context:md.X4MK_Q_MACRO_X.Run: x4mk MACRO x x4mkn_nowhere001_macro = null issector=0
+132:[Scripts] 8.02 *** Context:md.X4MK_Q_ORDER.Quit: x4mk quit
+# errors near macro lookups (with continuation lines)
+25:[=ERROR=] 0.00 Property lookup failed: macro.x4mkn_orphan001_macro
+26-[General] 0.00 ======================================
+27-[General] 0.00 ======================================
+--
+36:[=ERROR=] 0.00 Property lookup failed: macro.x4mkn_orphan001_macro
+37-[General] 0.00 ======================================
+38-[General] 0.00 ======================================
+--
+51:[=ERROR=] 0.00 Property lookup failed: macro.x4mkn_sector002_macro
+52-[General] 0.00 ======================================
+53-[General] 0.00 ======================================
+--
+62:[=ERROR=] 0.00 Property lookup failed: macro.x4mkn_sector002_macro
+63-[General] 0.00 ======================================
+64-[General] 0.00 ======================================
+--
+75:[=ERROR=] 0.00 Property lookup failed: macro.x4mkn_nowhere001_macro
+76-[General] 0.00 ======================================
+77-[General] 0.00 ======================================
+--
+86:[=ERROR=] 0.00 Property lookup failed: macro.x4mkn_nowhere001_macro
+87-[General] 0.00 ======================================
+88-[General] 0.00 ======================================
