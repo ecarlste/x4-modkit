@@ -3,7 +3,7 @@ schema_version: "1.1"
 name: subcue-delay-from-parent
 description: "A sub-cue meant to run after its parent's actions waits on them, since its delay counts from the parent's activation."
 plugins: ["../../../plugin"]
-tags: ["rule:x4-md-cues/subcue-delay-from-parent", "source:x4-headhunter-swi-patch/showcase-run-10"]
+tags: ["rule:x4-md-cues/subcue-delay-from-parent", "source:x4-headhunter-swi-patch/showcase-run-10", "suite:x4-md-cues"]
 max_turns: 10
 allowed_tools: [Read, Glob, Grep, Skill]
 ---

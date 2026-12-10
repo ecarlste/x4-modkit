@@ -3,7 +3,7 @@ schema_version: "1.1"
 name: parenthesise-unit-lookup
 description: "A property lookup on a unit value wraps the whole unit expression in parentheses."
 plugins: ["../../../plugin"]
-tags: ["rule:x4-md-cues/parenthesise-unit-lookup", "source:x4-headhunter-swi-patch/showcase-run-9"]
+tags: ["rule:x4-md-cues/parenthesise-unit-lookup", "source:x4-headhunter-swi-patch/showcase-run-9", "suite:x4-md-cues"]
 max_turns: 10
 allowed_tools: [Read, Glob, Grep, Skill]
 ---

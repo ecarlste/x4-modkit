@@ -3,7 +3,7 @@ schema_version: "1.1"
 name: attribute-replace
 description: Raising one ware's price replaces the attribute, not the price or ware element.
 plugins: ["../../../plugin"]
-tags: ["rule:x4-diff-patch/attribute-replace", "source:x4-headhunter-swi-patch/CODING_STANDARDS.md"]
+tags: ["rule:x4-diff-patch/attribute-replace", "source:x4-headhunter-swi-patch/CODING_STANDARDS.md", "suite:x4-diff-patch"]
 max_turns: 10
 allowed_tools: [Read, Glob, Grep, Skill]
 ---

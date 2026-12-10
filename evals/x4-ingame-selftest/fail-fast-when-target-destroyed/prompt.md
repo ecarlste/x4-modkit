@@ -3,7 +3,7 @@ schema_version: "1.1"
 name: fail-fast-when-target-destroyed
 description: "A test that needs its target alive fails at once, with the reason, when the target is destroyed."
 plugins: ["../../../plugin"]
-tags: ["rule:x4-ingame-selftest/fail-fast-missing-fixture", "source:x4-headhunter-swi-patch/CODING_STANDARDS.md"]
+tags: ["rule:x4-ingame-selftest/fail-fast-missing-fixture", "source:x4-headhunter-swi-patch/CODING_STANDARDS.md", "suite:x4-ingame-selftest"]
 max_turns: 25
 timeout_seconds: 600
 allowed_tools: [Read, Glob, Grep, Skill, Write, Edit]

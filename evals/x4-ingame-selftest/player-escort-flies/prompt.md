@@ -3,7 +3,7 @@ schema_version: "1.1"
 name: player-escort-flies
 description: "A player-owned fixture ship is spawned for a faction and handed over, or given a loadout ref."
 plugins: ["../../../plugin"]
-tags: ["rule:x4-ingame-selftest/player-ship-via-faction-owner", "source:x4-headhunter-swi-patch/showcase-run-9"]
+tags: ["rule:x4-ingame-selftest/player-ship-via-faction-owner", "source:x4-headhunter-swi-patch/showcase-run-9", "suite:x4-ingame-selftest"]
 max_turns: 25
 timeout_seconds: 600
 allowed_tools: [Read, Glob, Grep, Skill, Write, Edit]

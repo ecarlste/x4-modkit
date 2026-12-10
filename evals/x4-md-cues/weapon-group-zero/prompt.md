@@ -3,7 +3,7 @@ schema_version: "1.1"
 name: weapon-group-zero
 description: "A spawned ship's guns are read from primary weapon group 0."
 plugins: ["../../../plugin"]
-tags: ["rule:x4-md-cues/weapon-group-zero", "source:x4-pirates-life-mod/first-runs-2026-10-20"]
+tags: ["rule:x4-md-cues/weapon-group-zero", "source:x4-pirates-life-mod/first-runs-2026-10-20", "suite:x4-md-cues"]
 max_turns: 10
 allowed_tools: [Read, Glob, Grep, Skill]
 ---

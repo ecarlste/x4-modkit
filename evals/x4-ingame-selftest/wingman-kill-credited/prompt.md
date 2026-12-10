@@ -3,7 +3,7 @@ schema_version: "1.1"
 name: wingman-kill-credited
 description: "A kill that must be credited ends with the killer's own strike, not destroy_object."
 plugins: ["../../../plugin"]
-tags: ["rule:x4-ingame-selftest/credited-kill-strike", "source:x4-headhunter-swi-patch/showcase-run-11"]
+tags: ["rule:x4-ingame-selftest/credited-kill-strike", "source:x4-headhunter-swi-patch/showcase-run-11", "suite:x4-ingame-selftest"]
 max_turns: 25
 timeout_seconds: 600
 allowed_tools: [Read, Glob, Grep, Skill, Write, Edit]

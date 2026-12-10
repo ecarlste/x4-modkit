@@ -3,7 +3,7 @@ schema_version: "1.1"
 name: shoot-at-in-visible-attention
 description: Making an order that runs in unknown attention fire puts shoot_at in a visible attention block only.
 plugins: ["../../../plugin"]
-tags: ["rule:x4-aiscripts/shoot-at-in-visible-attention", "source:x4-pirates-life-mod#207"]
+tags: ["rule:x4-aiscripts/shoot-at-in-visible-attention", "source:x4-pirates-life-mod#207", "suite:x4-aiscripts"]
 max_turns: 10
 allowed_tools: [Read, Glob, Grep, Skill]
 ---

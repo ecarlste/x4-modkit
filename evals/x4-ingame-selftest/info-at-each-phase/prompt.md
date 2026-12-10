@@ -3,7 +3,7 @@ schema_version: "1.1"
 name: info-at-each-phase
 description: "A multi-phase test logs Info at each phase with each needed ship's live state."
 plugins: ["../../../plugin"]
-tags: ["rule:x4-ingame-selftest/info-live-state", "source:x4-headhunter-swi-patch/CODING_STANDARDS.md"]
+tags: ["rule:x4-ingame-selftest/info-live-state", "source:x4-headhunter-swi-patch/CODING_STANDARDS.md", "suite:x4-ingame-selftest"]
 max_turns: 25
 timeout_seconds: 600
 allowed_tools: [Read, Glob, Grep, Skill, Write, Edit]

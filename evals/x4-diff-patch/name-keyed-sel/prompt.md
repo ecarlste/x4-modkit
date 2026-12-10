@@ -3,7 +3,7 @@ schema_version: "1.1"
 name: name-keyed-sel
 description: Changing a cue's delay selects the cue by its name, not by its position.
 plugins: ["../../../plugin"]
-tags: ["rule:x4-diff-patch/name-keyed-sel", "source:x4-headhunter-swi-patch/CODING_STANDARDS.md"]
+tags: ["rule:x4-diff-patch/name-keyed-sel", "source:x4-headhunter-swi-patch/CODING_STANDARDS.md", "suite:x4-diff-patch"]
 max_turns: 10
 allowed_tools: [Read, Glob, Grep, Skill]
 ---

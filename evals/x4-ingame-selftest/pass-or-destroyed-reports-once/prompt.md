@@ -3,7 +3,7 @@ schema_version: "1.1"
 name: pass-or-destroyed-reports-once
 description: "A test with a PASS and a FAIL path reports once and cancels the other path."
 plugins: ["../../../plugin"]
-tags: ["rule:x4-ingame-selftest/report-once", "source:x4-modkit#128"]
+tags: ["rule:x4-ingame-selftest/report-once", "source:x4-modkit#128", "suite:x4-ingame-selftest"]
 max_turns: 25
 timeout_seconds: 600
 allowed_tools: [Read, Glob, Grep, Skill, Write, Edit]

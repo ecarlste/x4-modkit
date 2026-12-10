@@ -3,7 +3,7 @@ schema_version: "1.1"
 name: dollar-string-keys
 description: "A table keyed by a string id builds each key with a leading $."
 plugins: ["../../../plugin"]
-tags: ["rule:x4-md-cues/dollar-string-keys", "source:x4-swi-bounty-hunter#19"]
+tags: ["rule:x4-md-cues/dollar-string-keys", "source:x4-swi-bounty-hunter#19", "suite:x4-md-cues"]
 max_turns: 10
 allowed_tools: [Read, Glob, Grep, Skill]
 ---

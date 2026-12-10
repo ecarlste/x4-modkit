@@ -3,7 +3,7 @@ schema_version: "1.1"
 name: combat-attacker-loadout
 description: "A combat test's attacker gets a fixed loadout ref, never a level."
 plugins: ["../../../plugin"]
-tags: ["rule:x4-ingame-selftest/fixed-loadout", "source:x4-pirates-life-mod/first-runs-2026-10-20"]
+tags: ["rule:x4-ingame-selftest/fixed-loadout", "source:x4-pirates-life-mod/first-runs-2026-10-20", "suite:x4-ingame-selftest"]
 max_turns: 25
 timeout_seconds: 600
 allowed_tools: [Read, Glob, Grep, Skill, Write, Edit]

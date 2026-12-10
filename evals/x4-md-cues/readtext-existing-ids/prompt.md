@@ -3,7 +3,7 @@ schema_version: "1.1"
 name: readtext-existing-ids
 description: "A readtext lookup uses only ids the t file defines."
 plugins: ["../../../plugin"]
-tags: ["rule:x4-md-cues/readtext-existing-ids", "source:x4-headhunter-swi-patch/showcase-run-11"]
+tags: ["rule:x4-md-cues/readtext-existing-ids", "source:x4-headhunter-swi-patch/showcase-run-11", "suite:x4-md-cues"]
 max_turns: 10
 allowed_tools: [Read, Glob, Grep, Skill]
 ---

@@ -3,7 +3,7 @@ schema_version: "1.1"
 name: kill-victim-uncapturable
 description: "A ship whose kill is the point is made uncapturable."
 plugins: ["../../../plugin"]
-tags: ["rule:x4-ingame-selftest/victim-not-capturable", "source:x4-pirates-life-mod#155"]
+tags: ["rule:x4-ingame-selftest/victim-not-capturable", "source:x4-pirates-life-mod#155", "suite:x4-ingame-selftest"]
 max_turns: 25
 timeout_seconds: 600
 allowed_tools: [Read, Glob, Grep, Skill, Write, Edit]

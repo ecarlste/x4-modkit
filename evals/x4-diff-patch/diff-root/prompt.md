@@ -3,7 +3,7 @@ schema_version: "1.1"
 name: diff-root
 description: Changing one value in vanilla's god.xml ships a file with a diff root, not a god root holding ops.
 plugins: ["../../../plugin"]
-tags: ["rule:x4-diff-patch/diff-root", "source:x4-pirates-life-mod#12"]
+tags: ["rule:x4-diff-patch/diff-root", "source:x4-pirates-life-mod#12", "suite:x4-diff-patch"]
 max_turns: 10
 allowed_tools: [Read, Glob, Grep, Skill]
 ---

@@ -3,7 +3,7 @@ schema_version: "1.1"
 name: isunit-not-typename
 description: "Drones are skipped with isunit, not a display-name compare."
 plugins: ["../../../plugin"]
-tags: ["rule:x4-md-cues/isunit-not-typename", "source:x4-headhunter-swi-patch#26"]
+tags: ["rule:x4-md-cues/isunit-not-typename", "source:x4-headhunter-swi-patch#26", "suite:x4-md-cues"]
 max_turns: 10
 allowed_tools: [Read, Glob, Grep, Skill]
 ---

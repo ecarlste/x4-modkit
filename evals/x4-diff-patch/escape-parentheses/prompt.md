@@ -3,7 +3,7 @@ schema_version: "1.1"
 name: escape-parentheses
 description: A text holding parentheses escapes them.
 plugins: ["../../../plugin"]
-tags: ["rule:x4-diff-patch/escape-parentheses", "source:x4-pirates-life-mod#79"]
+tags: ["rule:x4-diff-patch/escape-parentheses", "source:x4-pirates-life-mod#79", "suite:x4-diff-patch"]
 max_turns: 10
 allowed_tools: [Read, Glob, Grep, Skill]
 ---

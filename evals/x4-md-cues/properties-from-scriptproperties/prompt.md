@@ -3,7 +3,7 @@ schema_version: "1.1"
 name: properties-from-scriptproperties
 description: "A check on a string uses no property scriptproperties.xml lists only for lists and groups."
 plugins: ["../../../plugin"]
-tags: ["rule:x4-md-cues/properties-from-scriptproperties", "source:x4-pirates-life-mod#187"]
+tags: ["rule:x4-md-cues/properties-from-scriptproperties", "source:x4-pirates-life-mod#187", "suite:x4-md-cues"]
 max_turns: 10
 allowed_tools: [Read, Glob, Grep, Skill]
 ---

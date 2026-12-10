@@ -3,7 +3,7 @@ schema_version: "1.1"
 name: equipment-mods-by-definition
 description: "On 8.00, equipment mods are found with get_ware_definition flags=\"equipmentmod\"."
 plugins: ["../../../plugin"]
-tags: ["rule:x4-md-cues/equipment-mods-by-definition", "source:x4-headhunter-swi-patch#22"]
+tags: ["rule:x4-md-cues/equipment-mods-by-definition", "source:x4-headhunter-swi-patch#22", "suite:x4-md-cues"]
 max_turns: 10
 allowed_tools: [Read, Glob, Grep, Skill]
 ---

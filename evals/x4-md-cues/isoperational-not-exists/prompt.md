@@ -3,7 +3,7 @@ schema_version: "1.1"
 name: isoperational-not-exists
 description: "Waiting for a ship's death tests isoperational, not exists."
 plugins: ["../../../plugin"]
-tags: ["rule:x4-md-cues/isoperational-not-exists", "source:x4-headhunter-swi-patch/showcase-run-9"]
+tags: ["rule:x4-md-cues/isoperational-not-exists", "source:x4-headhunter-swi-patch/showcase-run-9", "suite:x4-md-cues"]
 max_turns: 10
 allowed_tools: [Read, Glob, Grep, Skill]
 ---

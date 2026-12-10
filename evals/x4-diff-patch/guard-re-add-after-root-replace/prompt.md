@@ -3,7 +3,7 @@ schema_version: "1.1"
 name: guard-re-add-after-root-replace
 description: Keeping a peer's entry alive after SWI's root replace re-adds it with an if guard.
 plugins: ["../../../plugin"]
-tags: ["rule:x4-diff-patch/guard-re-add-after-root-replace", "source:x4-headhunter-swi-patch#5"]
+tags: ["rule:x4-diff-patch/guard-re-add-after-root-replace", "source:x4-headhunter-swi-patch#5", "suite:x4-diff-patch"]
 max_turns: 10
 allowed_tools: [Read, Glob, Grep, Skill]
 ---

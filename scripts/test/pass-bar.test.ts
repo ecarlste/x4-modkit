@@ -3,7 +3,7 @@ import { mkdtempDisposable, readFile, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, test } from "vitest";
-import { applyPassBar, type EvalReport } from "../evals/pass-bar.ts";
+import { applyPassBar, notPasteable, PINNED, summary, type EvalReport } from "../evals/pass-bar.ts";
 
 const script = join(import.meta.dirname, "../evals/pass-bar.ts");
 /** A real report, from a free run of the x4-aiscripts suite at --runs 1 against a scripted stand-in for the API. */
@@ -18,6 +18,7 @@ function report(cases: Record<string, CaseScores>, extra: Partial<EvalReport> = 
   return {
     schemaVersion: 1,
     partial: false,
+    suite: { ablation: "with-without", modelOverride: PINNED.model, judgeModel: PINNED.judgeModel },
     ...extra,
     cases: Object.entries(cases).map(([path, scores]) => ({
       name: path.split("/")[1]!,
@@ -92,9 +93,9 @@ describe("the pass bar", () => {
     expect(result).toMatchObject({ delta: null, problems: ["every case scores 0.8 or more without the plugin: no Δ to measure"] });
   });
 
-  test("a case run fewer than three times isn't measured against the bar", () => {
-    const [result] = applyPassBar(report({ "x4-demo/a": { with: [1], without: [0] } }));
-    expect(result?.problems).toEqual(["a: ran 1 time with the plugin; the bar is measured at 3 runs"]);
+  test("a case run fewer than three times is still measured against the bar, as an indication", () => {
+    const results = applyPassBar(report({ "x4-demo/a": { with: [1], without: [0] }, "x4-low/a": { with: [0.5], without: [0] } }));
+    expect(results.map((v) => v.problems)).toEqual([[], ["mean with-plugin score 0.50 is below 0.8"]]);
   });
 
   test("a report without the no-plugin arm has no Δ, and misses the bar", () => {
@@ -121,14 +122,44 @@ describe("the pass bar", () => {
   });
 });
 
+describe("a pasteable summary", () => {
+  test("needs the bar's three runs and the pinned agent and judge models", () => {
+    const three = { "x4-demo/a": { with: [1, 1, 1], without: [0, 0, 0] } };
+    expect(notPasteable(report(three))).toEqual([]);
+    expect(notPasteable(report({ "x4-demo/a": { with: [1], without: [0] } }))).toEqual(["1 run per case (the bar is defined at 3 runs)"]);
+    expect(notPasteable(report(three, { suite: { modelOverride: "claude-sonnet-5-5", judgeModel: "claude-sonnet-5-5" } }))).toEqual([
+      "agent model claude-sonnet-5-5, not the pinned claude-opus-5-5",
+      "judge model claude-sonnet-5-5, not the pinned claude-haiku-5-5",
+    ]);
+  });
+
+  test("an indicative run says so above the table", () => {
+    const indicative = report({ "x4-demo/a": { with: [1], without: [0] } });
+    expect(summary(applyPassBar(indicative), indicative).split("\n")[0]).toBe(
+      "**Indicative, not pasteable:** 1 run per case (the bar is defined at 3 runs).",
+    );
+  });
+
+  test("says how many cases reused an earlier baseline, and from when", () => {
+    const reused = report(
+      { "x4-demo/a": { with: [1, 1, 1], without: [0, 0, 0] }, "x4-demo/b": { with: [1, 1, 1], without: [0, 0, 0] } },
+      { reusedBaselines: { a: "2026-12-08T10:00:00.000Z", b: "2026-12-06T09:00:00.000Z" } },
+    );
+    expect(summary(applyPassBar(reused), reused)).toContain(
+      "Without-plugin baseline reused for 2 of 2 cases, from runs as old as 2026-12-06.",
+    );
+  });
+});
+
 describe("the pass-bar script", () => {
   const run = (path: string) => spawnSync(process.execPath, [script, path], { encoding: "utf8" });
 
-  test("exits 1 and names each problem when a suite misses the bar", () => {
+  test("exits 1 and names each problem when a suite misses the bar, under a heading saying a 1-run report isn't pasteable", () => {
     const { status, stdout } = run(fixture);
     expect(status).toBe(1);
+    expect(stdout).toMatch(/^\*\*Indicative, not pasteable:\*\* 1 run per case \(the bar is defined at 3 runs\); agent model haiku/);
     expect(stdout).toContain("| x4-aiscripts |");
-    expect(stdout).toContain("burst-counts-turrets: ran 1 time with the plugin; the bar is measured at 3 runs");
+    expect(stdout).toContain("- x4-aiscripts: mean with-plugin score");
   });
 
   test("exits 0 when every suite meets the bar, and still lists flagged cases", async () => {

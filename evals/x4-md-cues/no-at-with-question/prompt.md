@@ -3,7 +3,7 @@ schema_version: "1.1"
 name: no-at-with-question
 description: "Testing for a missing value uses ? alone, never @ combined with ?."
 plugins: ["../../../plugin"]
-tags: ["rule:x4-md-cues/no-at-with-question", "source:x4-headhunter-swi-patch/showcase-run-14"]
+tags: ["rule:x4-md-cues/no-at-with-question", "source:x4-headhunter-swi-patch/showcase-run-14", "suite:x4-md-cues"]
 max_turns: 10
 allowed_tools: [Read, Glob, Grep, Skill]
 ---

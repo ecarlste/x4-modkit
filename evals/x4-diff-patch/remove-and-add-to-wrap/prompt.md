@@ -3,7 +3,7 @@ schema_version: "1.1"
 name: remove-and-add-to-wrap
 description: Putting a do_if around an existing start_script removes it and adds a do_if holding it.
 plugins: ["../../../plugin"]
-tags: ["rule:x4-diff-patch/remove-and-add-to-wrap", "source:x4-headhunter-swi-patch#29"]
+tags: ["rule:x4-diff-patch/remove-and-add-to-wrap", "source:x4-headhunter-swi-patch#29", "suite:x4-diff-patch"]
 max_turns: 10
 allowed_tools: [Read, Glob, Grep, Skill]
 ---

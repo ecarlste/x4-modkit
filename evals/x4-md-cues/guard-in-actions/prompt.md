@@ -3,7 +3,7 @@ schema_version: "1.1"
 name: guard-in-actions
 description: "A check that may fail for one event goes in the actions as a do_if, not in the event cue's conditions."
 plugins: ["../../../plugin"]
-tags: ["rule:x4-md-cues/guard-in-actions", "source:x4-headhunter-swi-patch#29"]
+tags: ["rule:x4-md-cues/guard-in-actions", "source:x4-headhunter-swi-patch#29", "suite:x4-md-cues"]
 max_turns: 10
 allowed_tools: [Read, Glob, Grep, Skill]
 ---

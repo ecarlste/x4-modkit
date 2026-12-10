@@ -3,7 +3,7 @@ schema_version: "1.1"
 name: guard-new-ship-lookups
 description: "A lookup on a just-spawned ship's order is @-guarded."
 plugins: ["../../../plugin"]
-tags: ["rule:x4-md-cues/guard-new-ship-lookups", "source:x4-swi-bounty-hunter#23"]
+tags: ["rule:x4-md-cues/guard-new-ship-lookups", "source:x4-swi-bounty-hunter#23", "suite:x4-md-cues"]
 max_turns: 10
 allowed_tools: [Read, Glob, Grep, Skill]
 ---

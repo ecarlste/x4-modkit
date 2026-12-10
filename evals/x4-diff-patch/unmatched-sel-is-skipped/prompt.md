@@ -3,7 +3,7 @@ schema_version: "1.1"
 name: unmatched-sel-is-skipped
 description: A patch whose sel matches nothing on the merged file is not live, though the log shows no error.
 plugins: ["../../../plugin"]
-tags: ["rule:x4-diff-patch/unmatched-sel-is-skipped", "source:x4-headhunter-swi-patch#21"]
+tags: ["rule:x4-diff-patch/unmatched-sel-is-skipped", "source:x4-headhunter-swi-patch#21", "suite:x4-diff-patch"]
 max_turns: 10
 allowed_tools: [Read, Glob, Grep, Skill]
 ---

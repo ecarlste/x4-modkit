@@ -3,7 +3,7 @@ schema_version: "1.1"
 name: claim-test-marine
 description: "A claim test puts a marine on the claiming ship."
 plugins: ["../../../plugin"]
-tags: ["rule:x4-ingame-selftest/claim-needs-marine", "source:x4-pirates-life-mod/first-runs-2026-10-20"]
+tags: ["rule:x4-ingame-selftest/claim-needs-marine", "source:x4-pirates-life-mod/first-runs-2026-10-20", "suite:x4-ingame-selftest"]
 max_turns: 25
 timeout_seconds: 600
 allowed_tools: [Read, Glob, Grep, Skill, Write, Edit]

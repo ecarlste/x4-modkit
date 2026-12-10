@@ -3,7 +3,7 @@ schema_version: "1.1"
 name: quot-delimited-sel
 description: A sel keyed on an attribute value holding single quotes is delimited with &quot;.
 plugins: ["../../../plugin"]
-tags: ["rule:x4-diff-patch/quot-delimited-sel", "source:x4-pirates-life-mod#34"]
+tags: ["rule:x4-diff-patch/quot-delimited-sel", "source:x4-pirates-life-mod#34", "suite:x4-diff-patch"]
 max_turns: 10
 allowed_tools: [Read, Glob, Grep, Skill]
 ---

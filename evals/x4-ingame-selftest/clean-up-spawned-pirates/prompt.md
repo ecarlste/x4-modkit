@@ -3,7 +3,7 @@ schema_version: "1.1"
 name: clean-up-spawned-pirates
 description: "A test that spawns ships destroys them when the harness ends the test."
 plugins: ["../../../plugin"]
-tags: ["rule:x4-ingame-selftest/clean-up-on-test-ended", "source:x4-swi-bounty-hunter#23"]
+tags: ["rule:x4-ingame-selftest/clean-up-on-test-ended", "source:x4-swi-bounty-hunter#23", "suite:x4-ingame-selftest"]
 max_turns: 25
 timeout_seconds: 600
 allowed_tools: [Read, Glob, Grep, Skill, Write, Edit]

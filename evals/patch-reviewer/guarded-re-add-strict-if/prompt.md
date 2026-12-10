@@ -3,7 +3,7 @@ schema_version: "1.1"
 name: guarded-re-add-strict-if
 description: A guarded re-add of a peer's entry wiped by SWI's root replace gets a strict-if patch check and the layer-files check, and no blocking note.
 plugins: ["../../../plugin"]
-tags: ["rule:x4-diff-patch/guard-re-add-after-root-replace", "source:x4-modkit#184"]
+tags: ["rule:x4-diff-patch/guard-re-add-after-root-replace", "source:x4-modkit#184", "suite:patch-reviewer"]
 max_turns: 15
 timeout_seconds: 600
 allowed_tools: [Read, Glob, Grep, Agent]

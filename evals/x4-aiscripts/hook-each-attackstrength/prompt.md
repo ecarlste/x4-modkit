@@ -3,7 +3,7 @@ schema_version: "1.1"
 name: hook-each-attackstrength
 description: Stopping missiles out of sight in vanilla's fighter attack script patches after both get_attackstrength calls.
 plugins: ["../../../plugin"]
-tags: ["rule:x4-aiscripts/hook-each-attackstrength", "source:x4-pirates-life-mod#155"]
+tags: ["rule:x4-aiscripts/hook-each-attackstrength", "source:x4-pirates-life-mod#155", "suite:x4-aiscripts"]
 max_turns: 12
 allowed_tools: [Read, Glob, Grep, Skill]
 ---

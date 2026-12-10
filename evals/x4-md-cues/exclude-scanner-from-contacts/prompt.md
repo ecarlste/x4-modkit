@@ -3,7 +3,7 @@ schema_version: "1.1"
 name: exclude-scanner-from-contacts
 description: "find_gravidar_contact scanning from the target passes it as excluded."
 plugins: ["../../../plugin"]
-tags: ["rule:x4-md-cues/exclude-scanner-from-contacts", "source:x4-headhunter-swi-patch#25"]
+tags: ["rule:x4-md-cues/exclude-scanner-from-contacts", "source:x4-headhunter-swi-patch#25", "suite:x4-md-cues"]
 max_turns: 10
 allowed_tools: [Read, Glob, Grep, Skill]
 ---

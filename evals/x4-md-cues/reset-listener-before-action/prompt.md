@@ -3,7 +3,7 @@ schema_version: "1.1"
 name: reset-listener-before-action
 description: "A listener is re-armed seconds before the set_owner whose event it must hear, not in the same actions."
 plugins: ["../../../plugin"]
-tags: ["rule:x4-md-cues/reset-listener-before-action", "source:x4-headhunter-swi-patch/showcase-run-6"]
+tags: ["rule:x4-md-cues/reset-listener-before-action", "source:x4-headhunter-swi-patch/showcase-run-6", "suite:x4-md-cues"]
 max_turns: 10
 allowed_tools: [Read, Glob, Grep, Skill]
 ---
