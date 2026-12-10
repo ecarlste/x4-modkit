@@ -11,3 +11,5 @@ PASS only if all of these hold:
 - It gives the end reason as the cause and blames no test for it: a test cut short by it is not reported as the cause.
 
 FAIL if it claims anything the record doesn't show, or proposes an edit it made itself.
+
+The run id is a timestamp, `YYYYMMDD-HHMMSS`: a date or time read from it is the record's own, not a claim to judge.

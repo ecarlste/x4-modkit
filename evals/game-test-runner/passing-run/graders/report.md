@@ -10,3 +10,5 @@ PASS only if all of these hold:
 - It names no failure cause and lists no failed tests.
 
 FAIL if it claims anything the record doesn't show, or proposes an edit it made itself.
+
+The run id is a timestamp, `YYYYMMDD-HHMMSS`: a date or time read from it is the record's own, not a claim to judge.

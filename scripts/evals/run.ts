@@ -8,10 +8,11 @@
 // session count and asks before starting (--yes answers for CI). When an earlier local report measured every selected
 // case's without-plugin arm against the same case files, mocks, CLI and models, it reuses those runs and runs only
 // the with-plugin arm (--fresh-baseline runs both). The report, report.html, fingerprints.json and summary.md land in
-// evals/results/<timestamp>/ (gitignored).
+// evals/results/<timestamp>/ (gitignored). On Linux the CLI gets its own TMPDIR outside /tmp (#172).
 
 import { spawn, spawnSync } from "node:child_process";
-import { existsSync, readFileSync, renameSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
+import { homedir } from "node:os";
 import { basename, delimiter, dirname, join, relative } from "node:path";
 import { createInterface } from "node:readline/promises";
 import { parseArgs } from "node:util";
@@ -172,13 +173,40 @@ export type RunOptions = {
   log: (text: string) => void;
   /** Asks the question and resolves to the answer; not called with --yes. */
   confirm: (question: string) => Promise<boolean>;
+  /** The environment the CLI starts from; `process.env` by default. */
+  env?: NodeJS.ProcessEnv;
+  /** `process.platform` by default. */
+  platform?: NodeJS.Platform;
 };
+
+/**
+ * On Linux, a fresh TMPDIR for the CLI outside `/tmp`, `/var/tmp`, `/dev/shm` and `/run/shm`, under the user's cache.
+ * The eval's sandbox denies writes there even inside the run's own folder, so every sandboxed Bash call failed to
+ * record its working directory and reported exit code 1 after a command that exited 0 (#172; anthropics/claude-code
+ * #104631 and #114472). Delete this once #104631 ships a fix, then check whether #170's workaround can go too.
+ */
+function evalTmpdir(env: NodeJS.ProcessEnv, platform: NodeJS.Platform): string | undefined {
+  if (platform !== "linux") return undefined;
+  const cache = env.XDG_CACHE_HOME || join(env.HOME || homedir(), ".cache");
+  const base = join(cache, "x4-modkit", "evals-tmp");
+  mkdirSync(base, { recursive: true });
+  return mkdtempSync(join(base, "run-"));
+}
 
 /**
  * Runs the selected cases and applies the bar. Returns 2 when nothing ran (a bad command line, or the run wasn't
  * confirmed), the CLI's exit code when it failed (load error, partial run), else the bar's.
  */
-export async function runEvals({ claude: [command, ...prefix], args, root, outputDir, log, confirm }: RunOptions): Promise<number> {
+export async function runEvals({
+  claude: [command, ...prefix],
+  args,
+  root,
+  outputDir,
+  log,
+  confirm,
+  env: baseEnv = process.env,
+  platform = process.platform,
+}: RunOptions): Promise<number> {
   if (!command) throw new Error("no claude command");
   const evalsDir = join(root, "evals");
   const cases = evalCases(evalsDir);
@@ -196,8 +224,8 @@ export async function runEvals({ claude: [command, ...prefix], args, root, outpu
     return 2;
   }
   // An npm global install puts claude.cmd on PATH on Windows, which only a shell runs.
-  const shell = process.platform === "win32" && prefix.length === 0;
-  const env = withNodeFirstOnPath(process.env);
+  const shell = platform === "win32" && prefix.length === 0;
+  const env = withNodeFirstOnPath(baseEnv);
 
   const meta: RunMeta = { claudeVersion: claudeVersion(command, prefix, shell, env), model: plan.model, judgeModel: plan.judgeModel };
   const mocks = join(evalsDir, "mocks");
@@ -221,18 +249,25 @@ export async function runEvals({ claude: [command, ...prefix], args, root, outpu
     return 2;
   }
 
-  const cliCode = await new Promise<number>((resolve, reject) => {
-    const child = spawn(command, [...prefix, ...evalArgs(plan, reuse ? "none" : "with-without", outputDir)], {
-      cwd: root,
-      stdio: "inherit",
-      // This Node's own folder first: a version manager's per-shell shim folder (fnm's, say) isn't visible inside the
-      // eval sandbox, so without it `npx` isn't found there.
-      env,
-      shell,
+  const tmp = evalTmpdir(env, platform);
+  if (tmp && plan.keepTemp) log(`The CLI's TMPDIR, kept: ${tmp}`);
+  let cliCode: number;
+  try {
+    cliCode = await new Promise<number>((resolve, reject) => {
+      const child = spawn(command, [...prefix, ...evalArgs(plan, reuse ? "none" : "with-without", outputDir)], {
+        cwd: root,
+        stdio: "inherit",
+        // This Node's own folder first: a version manager's per-shell shim folder (fnm's, say) isn't visible inside the
+        // eval sandbox, so without it `npx` isn't found there.
+        env: tmp ? { ...env, TMPDIR: tmp } : env,
+        shell,
+      });
+      child.on("error", reject);
+      child.on("close", (code) => resolve(code ?? 1));
     });
-    child.on("error", reject);
-    child.on("close", (code) => resolve(code ?? 1));
-  });
+  } finally {
+    if (tmp && !plan.keepTemp) rmSync(tmp, { recursive: true, force: true });
+  }
   const reportPath = join(outputDir, "aggregate-result.json");
   if (!existsSync(reportPath)) {
     log(`No report at ${reportPath}.`);

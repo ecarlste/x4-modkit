@@ -1,3 +1,4 @@
+import { existsSync } from "node:fs";
 import { mkdir, mkdtempDisposable, readFile, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { delimiter, dirname, join } from "node:path";
@@ -331,6 +332,55 @@ writeFileSync(out + "/path.txt", process.env.PATH);`,
     const path = (await readFile(join(out, "path.txt"), "utf8")).split(delimiter);
     expect(path[0]).toBe(dirname(process.execPath));
     expect(path.slice(1).join(delimiter)).toBe(process.env.PATH);
+  });
+
+  describe("the CLI's TMPDIR (#172)", () => {
+    /** Runs a stand-in that records its TMPDIR and whether that folder exists, on `platform` with `HOME` inside `dir`. */
+    async function tmpdirSeen(dir: string, platform: NodeJS.Platform, extra: string[] = []): Promise<{ tmp?: string; existed: boolean; home: string }> {
+      await repo(dir);
+      const out = join(dir, "results");
+      const home = join(dir, "home");
+      const claude = join(dir, "claude.mjs");
+      await writeFile(
+        claude,
+        `import { existsSync, mkdirSync, writeFileSync } from "node:fs";
+if (process.argv.includes("--version")) { console.log("2.1.322"); process.exit(0); }
+const out = process.argv[process.argv.indexOf("--output-dir") + 1];
+mkdirSync(out, { recursive: true });
+const tmp = process.env.TMPDIR;
+writeFileSync(out + "/tmpdir.json", JSON.stringify({ tmp, existed: tmp !== undefined && existsSync(tmp) }));`,
+      );
+      await runEvals({
+        claude: [process.execPath, claude],
+        args: ["demo", "-y", ...extra],
+        root: dir,
+        outputDir: out,
+        log: () => {},
+        confirm: async () => true,
+        env: { PATH: process.env.PATH, HOME: home },
+        platform,
+      });
+      return { ...(JSON.parse(await readFile(join(out, "tmpdir.json"), "utf8")) as { tmp?: string; existed: boolean }), home };
+    }
+
+    test("on Linux is a fresh folder under the user's cache, outside /tmp, /var/tmp, /dev/shm and /run/shm, gone afterwards", async () => {
+      await using dir = await mkdtempDisposable(join(tmpdir(), "x4-modkit-run-evals-"));
+      const { tmp, existed, home } = await tmpdirSeen(dir.path, "linux");
+      expect(tmp).toMatch(new RegExp(`^${home.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}/\\.cache/x4-modkit/evals-tmp/`));
+      expect(existed).toBe(true);
+      expect(existsSync(tmp!)).toBe(false);
+    });
+
+    test("on Linux stays after --keep-temp, beside the CLI's own kept files", async () => {
+      await using dir = await mkdtempDisposable(join(tmpdir(), "x4-modkit-run-evals-"));
+      const { tmp } = await tmpdirSeen(dir.path, "linux", ["--keep-temp"]);
+      expect(existsSync(tmp!)).toBe(true);
+    });
+
+    test("elsewhere is left as it was", async () => {
+      await using dir = await mkdtempDisposable(join(tmpdir(), "x4-modkit-run-evals-"));
+      expect((await tmpdirSeen(dir.path, "darwin")).tmp).toBeUndefined();
+    });
   });
 
   test("keeps the CLI's own failure, such as a partial run, when it exits non-zero", async () => {
