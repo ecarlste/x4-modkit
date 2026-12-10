@@ -33,6 +33,11 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Fixed
 
+- A check given a `cwd` other than the process's working folder finds a relative `X4_MOD_PATH` (#211): a
+  relative path in `x4.env` (`X4_PATH`, `X4_MOD_PATH`, `X4_LOG`, and the runner's `X4_EXE`, `X4_PROFILE_ROOT` and
+  `X4_RUN_ARCHIVE`) resolves against that file's folder, and one given as an argument or in the environment against
+  `cwd`, never against `process.cwd()`. `resolveConfig` returns these keys as absolute paths. A check's relative
+  `allowlist` path, and a relative `top` or `extraLayers` folder, resolve against `cwd` too.
 - A macro resolves when any file the macro index opens defines it, as the game registers every macro in a file it
   opens (#106). A file is opened when the index entry picked for some macro reference or definition names it. On
   8.00 the sector macros of clusters 34 and up (`cluster_34_sector001_macro`, the timelines DLC's

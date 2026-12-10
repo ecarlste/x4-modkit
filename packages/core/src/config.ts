@@ -1,5 +1,5 @@
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
-import { basename, dirname, join, resolve } from "node:path";
+import { basename, dirname, join, posix, resolve, win32 } from "node:path";
 import { parseEnv } from "node:util";
 import { CONTENT_XML } from "./content-xml.ts";
 import { ModkitError } from "./errors.ts";
@@ -97,7 +97,10 @@ export type ResolveConfigOptions = {
  * four folders, skipping dot-folders and `node_modules`. A test extension
  * (a folder with both `content.xml` and `tests.xml`) is never the mod
  * folder; the test extensions found are `testExtensions`. Every value goes
- * through {@link toNativePath}.
+ * through {@link toNativePath}, and a relative path key (`X4_PATH`,
+ * `X4_MOD_PATH`, `X4_LOG`, `X4_EXE`, `X4_PROFILE_ROOT`, `X4_RUN_ARCHIVE`) is
+ * made absolute: against its config file's folder, or `cwd` for an argument
+ * or the environment, never `process.cwd()`.
  *
  * It never throws for a missing key; see {@link requireConfigKey}.
  */
@@ -151,6 +154,10 @@ export function resolveConfig(cwd: string, options: ResolveConfigOptions = {}): 
   for (const resolved of [...Object.values(keys), ...Object.values(runnerKeys)]) {
     resolved.value = toNativePath(resolved.value, host);
   }
+  for (const key of PATH_KEYS) {
+    const resolved = keys[key as ConfigKey] ?? runnerKeys[key as RunnerConfigKey];
+    if (resolved) resolved.value = absolutePath(resolved, cwd, host);
+  }
   const testExtensions = findTestExtensionFolders(root ?? resolve(cwd));
   return { keys, runnerKeys, searched, modCandidates, modSearched, testExtensions };
 }
@@ -179,7 +186,21 @@ export function requireConfigKey(config: ResolvedConfig, key: ConfigKey): string
   );
 }
 
-type FileSourceKind = "repo-file" | "main-checkout-file" | "user-file";
+/** The keys whose values are paths, which {@link resolveConfig} makes absolute. */
+const PATH_KEYS: readonly (ConfigKey | RunnerConfigKey)[] = ["X4_PATH", "X4_MOD_PATH", "X4_LOG", "X4_EXE", "X4_PROFILE_ROOT", "X4_RUN_ARCHIVE"];
+
+/**
+ * A native path value made absolute: one from a config file against that
+ * file's folder, any other against `cwd`, never against `process.cwd()`.
+ */
+function absolutePath({ value, source }: ResolvedKey, cwd: string, host: PathHost): string {
+  const path = host.kind === "windows" ? win32 : posix;
+  if (path.isAbsolute(value)) return value;
+  const base = "path" in source ? dirname(source.path) : cwd;
+  return path.resolve(resolve(base), value);
+}
+
+type FileSourceKind ="repo-file" | "main-checkout-file" | "user-file";
 type ConfigFile = {
   source: Extract<ConfigSource, { kind: FileSourceKind }>;
   values: Record<string, string | undefined>;

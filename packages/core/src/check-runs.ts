@@ -1,7 +1,9 @@
-import { join, resolve as resolvePath } from "node:path";
+import { existsSync } from "node:fs";
+import { isAbsolute, join, resolve as resolvePath } from "node:path";
 import { ALLOWLIST_FILE, loadAllowlist, type Allowlist } from "./allowlist.ts";
 import { findRepoRoot, requireConfigKey, resolveConfig, type ResolveConfigOptions, type ResolvedConfig } from "./config.ts";
 import { ModkitError } from "./errors.ts";
+import { CONTENT_XML } from "./content-xml.ts";
 import { allowedOrders, resolveStack, type ResolveStackOptions, type Stack } from "./stack.ts";
 
 /**
@@ -44,7 +46,8 @@ export async function resolveCheckStacks(
   const install = requireConfigKey(config, "X4_PATH");
   const stacks: CheckStack[] = [];
   let judge: string[] | undefined;
-  for (const opts of Array.isArray(options.stack) ? options.stack : [options.stack ?? {}]) {
+  for (const given of Array.isArray(options.stack) ? options.stack : [options.stack ?? {}]) {
+    const opts = layerFoldersFrom(options.cwd, given);
     const mod = opts.top ?? defaultMod(config);
     const [testExtension, ...more] = config.testExtensions ?? [];
     // With no top given, the repo's one test extension is the top, with the mod as an extra layer.
@@ -58,6 +61,24 @@ export async function resolveCheckStacks(
   }
   if (stacks.length === 0) throw new Error("a check needs at least one stack");
   return { install, stacks, judge: judge! };
+}
+
+/**
+ * The stack options with each relative `top` and `extraLayers` argument that
+ * names a layer folder under `cwd` made absolute, so that it is never looked
+ * for under `process.cwd()`. Any other argument (a content id) is kept.
+ */
+function layerFoldersFrom(cwd: string, opts: CheckStackOptions): CheckStackOptions {
+  const folder = (arg: string) => {
+    if (isAbsolute(arg)) return arg;
+    const path = resolvePath(cwd, arg);
+    return existsSync(join(path, CONTENT_XML)) ? path : arg;
+  };
+  return {
+    ...opts,
+    ...(opts.top !== undefined && { top: folder(opts.top) }),
+    ...(opts.extraLayers !== undefined && { extraLayers: opts.extraLayers.map(folder) }),
+  };
 }
 
 /** `X4_MOD_PATH`, or `mod-not-found` when nothing sets it and no candidate was found. */
@@ -77,11 +98,15 @@ function samePath(a: string, b: string): boolean {
   return resolvePath(a) === resolvePath(b);
 }
 
-/** The check's allowlist: the one given, or the file (default `x4-allowlist.json` at the repo root). Internal. */
+/** The check's allowlist: the one given, or the file (relative to `cwd`; default `x4-allowlist.json` at the repo root). Internal. */
 export function checkAllowlist(options: CheckRunsOptions): Allowlist {
   return typeof options.allowlist === "object"
     ? options.allowlist
-    : loadAllowlist(options.allowlist ?? join(findRepoRoot(options.cwd) ?? options.cwd, ALLOWLIST_FILE));
+    : loadAllowlist(
+        options.allowlist === undefined
+          ? join(findRepoRoot(options.cwd) ?? options.cwd, ALLOWLIST_FILE)
+          : resolvePath(options.cwd, options.allowlist),
+      );
 }
 
 /**

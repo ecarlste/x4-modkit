@@ -66,6 +66,21 @@ describe("checkPatches", () => {
     });
   });
 
+  test("a relative allowlist path is found against cwd", async () => {
+    await using fixture = await install({ "md/a.xml": diff({ op: "remove", sel: "/r/nope" }) });
+    await using repo = await mkdtempDisposable(join(tmpdir(), "x4-repo-"));
+    await mkdir(join(repo.path, ".git"));
+    await writeFile(
+      join(repo.path, "mine.json"),
+      JSON.stringify({ entries: [{ op: { layer: "mod", file: "md/a.xml", sel: "/r/nope", outcome: "no-match" }, reason: "r" }] }),
+    );
+    expect(process.cwd()).not.toBe(repo.path);
+
+    const report = await checkPatches({ cwd: repo.path, env: { X4_PATH: fixture.path }, stack: { top: "mod" }, allowlist: "mine.json" });
+
+    expect(report.status).toBe("pass");
+  });
+
   test("an allowlist path overrides the default", async () => {
     await using fixture = await install({ "md/a.xml": diff({ op: "remove", sel: "/r/nope" }) });
     await using dir = await mkdtempDisposable(join(tmpdir(), "x4-al-"));
@@ -687,6 +702,36 @@ describe("checkPatches default stack (finding the mod and its test extension)", 
       ["hh_checks", "/r/tests_miss", "unallowed"],
     ]);
     validate(report);
+  });
+
+  test("a relative X4_MOD_PATH in x4.env is found from a cwd other than the process's working folder", async () => {
+    await using fixture = await repoWith({ "patch/hh_swi_patch": MOD });
+    await writeFile(join(fixture.repo, "x4.env"), "X4_MOD_PATH=patch/hh_swi_patch\n");
+    await mkdir(join(fixture.repo, "other"));
+    expect(process.cwd()).not.toBe(fixture.repo);
+
+    const report = await checkPatches({ cwd: join(fixture.repo, "other"), env: { X4_PATH: fixture.install } });
+
+    expect(report.status).toBe("fail");
+    expect(report.stack?.order).toEqual(["vanilla", "hh"]);
+    expect(missedSels(report)).toEqual([["hh", "/r/mod_miss", "unallowed"]]);
+  });
+
+  test("a relative top folder is found against cwd, and a relative extra layer too", async () => {
+    await using fixture = await repoWith({ "patch/hh_swi_patch": MOD, "checks/hh_swi_checks": TESTS });
+    expect(process.cwd()).not.toBe(fixture.repo);
+
+    const report = await checkPatches({
+      cwd: fixture.repo,
+      env: { X4_PATH: fixture.install },
+      stack: { top: "checks/hh_swi_checks", extraLayers: ["patch/hh_swi_patch"] },
+    });
+
+    expect(report.stack?.order).toEqual(["vanilla", "hh", "hh_checks"]);
+    expect(missedSels(report)).toEqual([
+      ["hh", "/r/mod_miss", "info"],
+      ["hh_checks", "/r/tests_miss", "unallowed"],
+    ]);
   });
 
   test("an explicit top is checked as given, with only it judged", async () => {

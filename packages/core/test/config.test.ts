@@ -46,6 +46,27 @@ describe("resolveConfig", () => {
     });
   });
 
+  test("a relative path resolves against its x4.env's folder, or for an argument or the environment against cwd", async () => {
+    await using tmp = await mkdtempDisposable(join(tmpdir(), "x4-config-"));
+    const { main, worktree } = await makeWorktree(tmp.path);
+    const sub = join(worktree, "src");
+    await writeFile(join(worktree, "x4.env"), "X4_MOD_PATH=patch/mod\nX4_LOG=../logs/debug.log\nX4_TEST_PROFILE_ID=4242\n");
+    await writeFile(join(main, "x4.env"), "X4_RUN_ARCHIVE=runs\n");
+
+    const config = resolveConfig(sub, {
+      args: { X4_PATH: "games/x4" },
+      env: { X4_EXE: "./X4.exe", X4_PROFILE_ROOT: "/abs/profiles" },
+    });
+
+    expect(config.keys.X4_MOD_PATH?.value).toBe(join(worktree, "patch", "mod"));
+    expect(config.keys.X4_LOG?.value).toBe(join(dirname(worktree), "logs", "debug.log"));
+    expect(config.keys.X4_PATH?.value).toBe(join(sub, "games", "x4"));
+    expect(config.runnerKeys?.X4_EXE?.value).toBe(join(sub, "X4.exe"));
+    expect(config.runnerKeys?.X4_PROFILE_ROOT?.value).toBe("/abs/profiles");
+    expect(config.runnerKeys?.X4_RUN_ARCHIVE?.value).toBe(join(main, "runs"));
+    expect(config.runnerKeys?.X4_TEST_PROFILE_ID?.value).toBe("4242");
+  });
+
   test("an x4.env above the repo root is not read", async () => {
     await using tmp = await mkdtempDisposable(join(tmpdir(), "x4-config-"));
     const repo = join(tmp.path, "repo");
@@ -172,14 +193,14 @@ describe("resolveConfig runner keys", () => {
     const resolveKey = (args: Record<string, string>, env: Record<string, string>) =>
       resolveConfig(worktree, { runnerArgs: args, env: { ...xdg, ...env } }).runnerKeys?.[key];
 
-    await writeFile(userFile, `${key}=user\n`);
-    expect(resolveKey({}, {})).toEqual({ value: "user", source: { kind: "user-file", path: userFile } });
-    await writeFile(mainFile, `${key}=main\n`);
-    expect(resolveKey({}, {})).toEqual({ value: "main", source: { kind: "main-checkout-file", path: mainFile } });
-    await writeFile(repoFile, `${key}=repo\n`);
-    expect(resolveKey({}, {})).toEqual({ value: "repo", source: { kind: "repo-file", path: repoFile } });
-    expect(resolveKey({}, { [key]: "env" })).toEqual({ value: "env", source: { kind: "environment" } });
-    expect(resolveKey({ [key]: "arg" }, { [key]: "env" })).toEqual({ value: "arg", source: { kind: "argument" } });
+    await writeFile(userFile, `${key}=/user\n`);
+    expect(resolveKey({}, {})).toEqual({ value: "/user", source: { kind: "user-file", path: userFile } });
+    await writeFile(mainFile, `${key}=/main\n`);
+    expect(resolveKey({}, {})).toEqual({ value: "/main", source: { kind: "main-checkout-file", path: mainFile } });
+    await writeFile(repoFile, `${key}=/repo\n`);
+    expect(resolveKey({}, {})).toEqual({ value: "/repo", source: { kind: "repo-file", path: repoFile } });
+    expect(resolveKey({}, { [key]: "/env" })).toEqual({ value: "/env", source: { kind: "environment" } });
+    expect(resolveKey({ [key]: "/arg" }, { [key]: "/env" })).toEqual({ value: "/arg", source: { kind: "argument" } });
   });
 
   test("a runner key left unset everywhere is absent, not defaulted", async () => {
