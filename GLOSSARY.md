@@ -36,6 +36,10 @@ _Avoid_: Patched file, final file
 A file as its layer ships it, before any merge: what the game reads from that layer, not what it makes of it.
 _Avoid_: Source file (a source is a catalog or loose folder inside a layer), own file, raw file
 
+**Diff**:
+A shipped file whose root is `<diff>`: ops that change what earlier layers make of the same game path, rather than taking its place. A shipped file that isn't a diff is _written whole_.
+_Avoid_: Own file, plain file, full file (for one written whole)
+
 **Provenance**:
 The layer, and the source within it, that last created or changed an element of a merged file.
 _Avoid_: Origin, blame, source (a source is a catalog or loose folder inside a layer)

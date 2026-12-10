@@ -36,6 +36,8 @@ A test drives only these: core's public exports (`x4-modkit`, `x4-modkit/testing
 - **Checks:** `src/check-runs.ts` resolves what every check shares: config, stacks and top layer, load orders and their run ids, the allowlist. `src/report.ts` has `FindingSet`, `EntryUsage`, `buildReport` and `formatReport`.
   - To add a finding subject kind: a member of `FindingSubject` and a case in `describeSubject` (`src/report.ts`), and its schema plus a `SUBJECT_KINDS` entry in `packages/core/scripts/schemas.ts`.
   - To add an allowlist matcher: `AllowlistMatcher` and `MATCHERS` in `src/allowlist.ts`, and `matchers` in `packages/core/scripts/schemas.ts`. `AllowlistMatcher` is in `INPUT_TYPES` (`scripts/contract/classify.ts`), so the contract gate takes a new arm as additive.
+  - To add a file problem: a member of `FileProblem` and its line in the list above it (`src/report.ts`), `FILE_PROBLEMS` in `packages/core/scripts/schemas.ts` (also `INFO_FILE_PROBLEMS` when it is only ever `info`), the rule's line in its check's header comment, a named case in `coverage.test.ts`, the open enum in `packages/mcp/test/check-layer-files-tool.test.ts`, the tool's description in `packages/mcp/src/tools/check-layer-files.ts` and a `CHANGELOG.md` entry. Then `npm run schemas -w packages/core`, `npm run schemas -w packages/runner`, `npm run contract:update` and `node scripts/evals/mock-tools.ts`.
+  - A file rule that picks files by game path also meets `extensions/<folder>/…`: a file for another extension, which X4 reads by the rules below that prefix, except `t/` there, which it never reads (`findUnread` in `src/stack.ts`). `scriptFolder` (`src/check-layer-files.ts`) matches MD and AI scripts with or without the prefix.
 
 ## MCP tools
 
