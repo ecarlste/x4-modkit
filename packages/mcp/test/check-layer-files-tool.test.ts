@@ -32,7 +32,7 @@ describe("check_layer_files tool", () => {
 
     expect(tool?.annotations?.readOnlyHint).toBe(true);
     expect(JSON.stringify(tool?.outputSchema)).toContain(
-      '"x-open-enum":["not-utf8","not-well-formed","content-id","unknown-element","script-name","duplicate-cue","elements-unchecked"]',
+      '"x-open-enum":["not-utf8","not-well-formed","content-id","unknown-element","script-name","duplicate-cue","text-paren","unit-lookup","nonevent-cue","elements-unchecked"]',
     );
   });
 

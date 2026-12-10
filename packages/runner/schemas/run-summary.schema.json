@@ -1076,6 +1076,9 @@
                               "unknown-element",
                               "script-name",
                               "duplicate-cue",
+                              "text-paren",
+                              "unit-lookup",
+                              "nonevent-cue",
                               "elements-unchecked"
                             ]
                           },
@@ -2291,6 +2294,9 @@
                               "unknown-element",
                               "script-name",
                               "duplicate-cue",
+                              "text-paren",
+                              "unit-lookup",
+                              "nonevent-cue",
                               "elements-unchecked"
                             ]
                           },
