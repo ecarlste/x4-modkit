@@ -13,7 +13,7 @@
 import { spawn, spawnSync } from "node:child_process";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
-import { basename, delimiter, dirname, join, relative } from "node:path";
+import { basename, delimiter, dirname, join, relative, sep } from "node:path";
 import { createInterface } from "node:readline/promises";
 import { parseArgs } from "node:util";
 import { readEvalCases } from "../plugin/read.ts";
@@ -192,9 +192,11 @@ const SANDBOX_DENIED = ["/tmp", "/var/tmp", "/dev/shm", "/run/shm"];
 function evalTmpdirBase(env: NodeJS.ProcessEnv, platform: NodeJS.Platform): string | undefined {
   if (platform !== "linux") return undefined;
   const base = join(env.XDG_CACHE_HOME || join(env.HOME || homedir(), ".cache"), "x4-modkit", "evals-tmp");
-  const denied = SANDBOX_DENIED.find((d) => base === d || base.startsWith(`${d}/`));
+  // As the Linux sandbox sees it: on Windows, where the tests also run, join spells it with backslashes.
+  const posixBase = base.split(sep).join("/");
+  const denied = SANDBOX_DENIED.find((d) => posixBase === d || posixBase.startsWith(`${d}/`));
   if (denied) {
-    throw new UsageError(`The CLI's TMPDIR must be outside ${SANDBOX_DENIED.join(", ")}, but ${base} is under ${denied}: set XDG_CACHE_HOME elsewhere (#172).`);
+    throw new UsageError(`The CLI's TMPDIR must be outside ${SANDBOX_DENIED.join(", ")}, but ${posixBase} is under ${denied}: set XDG_CACHE_HOME elsewhere (#172).`);
   }
   return base;
 }
