@@ -24,7 +24,8 @@
     "contract": "npm run build && node --conditions=x4-modkit-source scripts/contract/gate.ts",
     "contract:update": "npm run build && node --conditions=x4-modkit-source scripts/contract/gate.ts --update",
     "contract:replay": "node scripts/contract/replay.ts",
-    "release": "node scripts/release.ts"
+    "release": "node scripts/release.ts",
+    "changelog:check": "node scripts/changelog-check.ts origin/main"
   },
   "devDependencies": {
     "@microsoft/api-extractor": "7.60.2",
