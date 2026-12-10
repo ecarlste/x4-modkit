@@ -64,20 +64,22 @@ export async function resolveCheckStacks(
 }
 
 /**
- * The stack options with each relative `top` and `extraLayers` argument that
- * names a layer folder under `cwd` made absolute, so that it is never looked
- * for under `process.cwd()`. Any other argument (a content id) is kept.
+ * The stack options with each relative `top` and `extraLayers` path made
+ * absolute against `cwd`, so that it is never looked for under
+ * `process.cwd()`: an argument that looks like a path (it has a separator or
+ * starts with `.`), or that names a layer folder under `cwd`. Any other
+ * argument is a content id, kept as given.
  */
 function layerFoldersFrom(cwd: string, opts: CheckStackOptions): CheckStackOptions {
-  const folder = (arg: string) => {
+  const asLayerFolder = (arg: string) => {
     if (isAbsolute(arg)) return arg;
     const path = resolvePath(cwd, arg);
-    return existsSync(join(path, CONTENT_XML)) ? path : arg;
+    return /[\\/]/.test(arg) || arg.startsWith(".") || existsSync(join(path, CONTENT_XML)) ? path : arg;
   };
   return {
     ...opts,
-    ...(opts.top !== undefined && { top: folder(opts.top) }),
-    ...(opts.extraLayers !== undefined && { extraLayers: opts.extraLayers.map(folder) }),
+    ...(opts.top !== undefined && { top: asLayerFolder(opts.top) }),
+    ...(opts.extraLayers !== undefined && { extraLayers: opts.extraLayers.map(asLayerFolder) }),
   };
 }
 

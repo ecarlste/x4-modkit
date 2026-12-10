@@ -734,6 +734,15 @@ describe("checkPatches default stack (finding the mod and its test extension)", 
     ]);
   });
 
+  test("a relative top path with no layer under cwd is refused as that folder, never looked for in the process's working folder", async () => {
+    await using fixture = await repoWith({ "patch/hh_swi_patch": MOD });
+
+    const report = await checkPatches({ cwd: fixture.repo, env: { X4_PATH: fixture.install }, stack: { top: "patch/missing" } });
+
+    expect(report.status).toBe("not-checked");
+    expect(report.reason).toMatchObject({ code: "stack-missing-dependency", details: { dependency: join(fixture.repo, "patch", "missing") } });
+  });
+
   test("an explicit top is checked as given, with only it judged", async () => {
     await using fixture = await repoWith({ "patch/hh_swi_patch": MOD, "checks/hh_swi_checks": TESTS });
 

@@ -1,3 +1,4 @@
+import { resolve } from "node:path";
 import { hasMatcher, logRegex, type Allowlist } from "./allowlist.ts";
 import { checkAllowlist, resolveCheckStacks, type CheckStackOptions, type StackResolver } from "./check-runs.ts";
 import { requireConfigKey, resolveConfig, type ResolveConfigOptions } from "./config.ts";
@@ -114,7 +115,7 @@ export type CheckLogOptions = ResolveConfigOptions &
      * file is an empty allowlist.
      */
     allowlist?: string | Allowlist;
-    /** The debug log. Default `X4_LOG`; never guessed. */
+    /** The debug log, relative to `cwd`. Default `X4_LOG`; never guessed. */
     path?: string;
     /** Which part of the launch to judge. Default the whole launch. */
     scope?: LogScope;
@@ -137,7 +138,7 @@ export async function checkLog(options: CheckLogOptions): Promise<LogCheckReport
   const withLog = (report: CheckReport): LogCheckReport => (log ? { ...report, log } : report);
   try {
     const config = resolveConfig(options.cwd, options);
-    const path = options.path ?? requireConfigKey(config, "X4_LOG");
+    const path = options.path === undefined ? requireConfigKey(config, "X4_LOG") : resolve(options.cwd, options.path);
     const { stack } = (await resolveCheckStacks(options, config)).stacks[0]!;
     summary = summarizeStack(stack);
     const allowlist = checkAllowlist(options);

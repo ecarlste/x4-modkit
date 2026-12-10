@@ -1,3 +1,4 @@
+import { resolve } from "node:path";
 import type { LogCheckReport } from "./check-log.ts";
 import { requireConfigKey, resolveConfig, type ResolveConfigOptions } from "./config.ts";
 import { isModkitError } from "./errors.ts";
@@ -118,7 +119,7 @@ export type CheckGameTestsOptions = ResolveConfigOptions &
   JudgeGameTestsOptions & {
     /** The folder config is resolved from. */
     cwd: string;
-    /** The debug log of one in-game run. Default `X4_LOG`; never guessed. */
+    /** The debug log of one in-game run, relative to `cwd`. Default `X4_LOG`; never guessed. */
     path?: string;
   };
 
@@ -130,7 +131,7 @@ export type CheckGameTestsOptions = ResolveConfigOptions &
  */
 export async function checkGameTests(options: CheckGameTestsOptions): Promise<LogCheckReport> {
   try {
-    const path = options.path ?? requireConfigKey(resolveConfig(options.cwd, options), "X4_LOG");
+    const path = options.path === undefined ? requireConfigKey(resolveConfig(options.cwd, options), "X4_LOG") : resolve(options.cwd, options.path);
     const read = await readLog(path);
     return { ...judgeGameTests(read.lines, options), log: { path, header: read.header } };
   } catch (error) {

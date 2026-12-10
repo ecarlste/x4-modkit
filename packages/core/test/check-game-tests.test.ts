@@ -45,6 +45,16 @@ describe("checkGameTests", () => {
     validate(report);
   });
 
+  test("a relative path is read against cwd, never the process's working folder", async () => {
+    await using dir = await repo([harness(1, "run start: 0 tests"), harness(2, "run end: 0 passed, 0 failed, 0 skipped")]);
+    expect(process.cwd()).not.toBe(dir.path);
+
+    const report = await checkGameTests({ cwd: dir.path, path: "debuglog.txt", env: {}, marker: MARKER });
+
+    expect(report.status).toBe("pass");
+    expect(report.log?.path).toBe(dir.log);
+  });
+
   test("test results are not allowlistable: an allowlist entry matching a FAIL line allows nothing", async () => {
     await using dir = await repo([
       harness(1, "run start: 1 tests"),

@@ -99,8 +99,9 @@ export type ResolveConfigOptions = {
  * folder; the test extensions found are `testExtensions`. Every value goes
  * through {@link toNativePath}, and a relative path key (`X4_PATH`,
  * `X4_MOD_PATH`, `X4_LOG`, `X4_EXE`, `X4_PROFILE_ROOT`, `X4_RUN_ARCHIVE`) is
- * made absolute: against its config file's folder, or `cwd` for an argument
- * or the environment, never `process.cwd()`.
+ * made absolute: against its config file's folder (the repo root for the
+ * main checkout's), or `cwd` for an argument or the environment, never
+ * `process.cwd()`.
  *
  * It never throws for a missing key; see {@link requireConfigKey}.
  */
@@ -156,7 +157,7 @@ export function resolveConfig(cwd: string, options: ResolveConfigOptions = {}): 
   }
   for (const key of PATH_KEYS) {
     const resolved = keys[key as ConfigKey] ?? runnerKeys[key as RunnerConfigKey];
-    if (resolved) resolved.value = absolutePath(resolved, cwd, host);
+    if (resolved) resolved.value = absolutePath(resolved, { cwd, root }, host);
   }
   const testExtensions = findTestExtensionFolders(root ?? resolve(cwd));
   return { keys, runnerKeys, searched, modCandidates, modSearched, testExtensions };
@@ -190,17 +191,19 @@ export function requireConfigKey(config: ResolvedConfig, key: ConfigKey): string
 const PATH_KEYS: readonly (ConfigKey | RunnerConfigKey)[] = ["X4_PATH", "X4_MOD_PATH", "X4_LOG", "X4_EXE", "X4_PROFILE_ROOT", "X4_RUN_ARCHIVE"];
 
 /**
- * A native path value made absolute: one from a config file against that
- * file's folder, any other against `cwd`, never against `process.cwd()`.
+ * A native path value made absolute, never against `process.cwd()`: one from
+ * the repo's or the user's file against that file's folder, one from the main
+ * checkout's file against the repo root (it stands in for the worktree's own
+ * file), any other against `cwd`.
  */
-function absolutePath({ value, source }: ResolvedKey, cwd: string, host: PathHost): string {
+function absolutePath({ value, source }: ResolvedKey, { cwd, root }: { cwd: string; root?: string }, host: PathHost): string {
   const path = host.kind === "windows" ? win32 : posix;
   if (path.isAbsolute(value)) return value;
-  const base = "path" in source ? dirname(source.path) : cwd;
+  const base = source.kind === "main-checkout-file" ? (root ?? cwd) : "path" in source ? dirname(source.path) : cwd;
   return path.resolve(resolve(base), value);
 }
 
-type FileSourceKind ="repo-file" | "main-checkout-file" | "user-file";
+type FileSourceKind = "repo-file" | "main-checkout-file" | "user-file";
 type ConfigFile = {
   source: Extract<ConfigSource, { kind: FileSourceKind }>;
   values: Record<string, string | undefined>;

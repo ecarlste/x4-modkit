@@ -139,6 +139,17 @@ describe("checkLog", () => {
     ]);
   });
 
+  test("a relative path is read against cwd, never the process's working folder", async () => {
+    await using fixture = await install();
+    const path = await logIn(fixture.path, ["[=ERROR=] 0.00 x"]);
+    expect(process.cwd()).not.toBe(fixture.path);
+
+    const report = await checkLog({ cwd: fixture.path, env: { X4_PATH: fixture.path }, path: "debuglog.txt", stack: { top: "vanilla" } });
+
+    expect(report.status).not.toBe("not-checked");
+    expect(report.log?.path).toBe(path);
+  });
+
   test("an empty scope is not-checked with nothing-to-check", async () => {
     await using fixture = await install();
     const path = await logIn(fixture.path, ["[=ERROR=] 0.00 x"]);

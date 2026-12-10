@@ -46,7 +46,7 @@ describe("resolveConfig", () => {
     });
   });
 
-  test("a relative path resolves against its x4.env's folder, or for an argument or the environment against cwd", async () => {
+  test("a relative path resolves against its x4.env's folder (the worktree root for the main checkout's), or for an argument or the environment against cwd", async () => {
     await using tmp = await mkdtempDisposable(join(tmpdir(), "x4-config-"));
     const { main, worktree } = await makeWorktree(tmp.path);
     const sub = join(worktree, "src");
@@ -63,7 +63,8 @@ describe("resolveConfig", () => {
     expect(config.keys.X4_PATH?.value).toBe(join(sub, "games", "x4"));
     expect(config.runnerKeys?.X4_EXE?.value).toBe(join(sub, "X4.exe"));
     expect(config.runnerKeys?.X4_PROFILE_ROOT?.value).toBe("/abs/profiles");
-    expect(config.runnerKeys?.X4_RUN_ARCHIVE?.value).toBe(join(main, "runs"));
+    // The main checkout's x4.env stands in for the worktree's own: its relative paths are the worktree's.
+    expect(config.runnerKeys?.X4_RUN_ARCHIVE?.value).toBe(join(worktree, "runs"));
     expect(config.runnerKeys?.X4_TEST_PROFILE_ID?.value).toBe("4242");
   });
 
