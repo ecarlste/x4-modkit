@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { cutRelease, misplacedEntries, missingEntry, releaseCut } from "../changelog.ts";
+import { cutRelease, misplacedEntries, needsEntry, releaseCut } from "../changelog.ts";
 
 const changelog = [
   "# Changelog", //                1
@@ -76,15 +76,15 @@ describe("releaseCut", () => {
   });
 });
 
-describe("missingEntry", () => {
+describe("needsEntry", () => {
   test("a change under packages/ or plugin/ with no CHANGELOG.md change is missing its entry", () => {
-    expect(missingEntry(["packages/core/src/report.ts", "docs/agents/codebase.md"])).toBe(true);
-    expect(missingEntry(["plugin/skills/x/SKILL.md"])).toBe(true);
+    expect(needsEntry(["packages/core/src/report.ts", "docs/agents/codebase.md"])).toBe(true);
+    expect(needsEntry(["plugin/skills/x/SKILL.md"])).toBe(true);
   });
 
   test("an entry in CHANGELOG.md, or no change under packages/ or plugin/, needs nothing more", () => {
-    expect(missingEntry(["packages/core/src/report.ts", "CHANGELOG.md"])).toBe(false);
-    expect(missingEntry(["docs/agents/codebase.md", "scripts/changelog.ts", "packages.md"])).toBe(false);
-    expect(missingEntry([])).toBe(false);
+    expect(needsEntry(["packages/core/src/report.ts", "CHANGELOG.md"])).toBe(false);
+    expect(needsEntry(["docs/agents/codebase.md", "scripts/changelog.ts", "packages.md"])).toBe(false);
+    expect(needsEntry([])).toBe(false);
   });
 });

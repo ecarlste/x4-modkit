@@ -74,7 +74,7 @@ export function bumpBetween(from: string, to: string): Bump | undefined {
 
 /** Whether a change to these paths (repo-relative, `/`-separated) needs a CHANGELOG.md entry it lacks: it touches
  * `packages/` or `plugin/` and leaves CHANGELOG.md alone. */
-export function missingEntry(changed: string[]): boolean {
+export function needsEntry(changed: string[]): boolean {
   return changed.some((path) => /^(packages|plugin)\//.test(path)) && !changed.includes("CHANGELOG.md");
 }
 

@@ -7,19 +7,19 @@
 
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { misplacedEntries, missingEntry, releaseCut } from "./changelog.ts";
+import { misplacedEntries, needsEntry, releaseCut } from "./changelog.ts";
 import { git } from "./contract/git.ts";
 
 const root = join(import.meta.dirname, "..");
 
-const MISSING =
+const MISSING_ENTRY =
   "Changes under packages/ or plugin/ need an entry under '## Unreleased' in CHANGELOG.md. " +
   "If nothing user-facing changed (tests, comments, docs), label the PR no-changelog instead.";
 
 function check(base: string): number {
   const changed = git(root, "diff", "--name-only", `${base}...HEAD`).split("\n").filter(Boolean);
-  if (missingEntry(changed)) {
-    console.log(`::error file=CHANGELOG.md::${MISSING}`);
+  if (needsEntry(changed)) {
+    console.log(`::error file=CHANGELOG.md::${MISSING_ENTRY}`);
     return 1;
   }
   const diff = git(root, "diff", `${base}...HEAD`, "--", "CHANGELOG.md");
