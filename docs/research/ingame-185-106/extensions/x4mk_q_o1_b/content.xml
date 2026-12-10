@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- PROTOTYPE: throwaway experiment extension for x4-modkit#185 and #106. Delete after the run. -->
+<content id="x4mk_q_o1_b" name="x4mk_q_o1_b" description="x4-modkit experiment (throwaway)" author="x4-modkit" version="100" date="2026-12-10" save="0" enabled="1">
+  <dependency version="800"/>
+  <dependency id="x4mk_q_host" name="x4mk_q_host"/>
+</content>

@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- PROTOTYPE (x4-modkit#106). No index entry names this file. -->
+<macros>
+  <macro name="x4mkn_orphan001_macro" class="sector">
+    <component ref="standardsector"/>
+  </macro>
+</macros>

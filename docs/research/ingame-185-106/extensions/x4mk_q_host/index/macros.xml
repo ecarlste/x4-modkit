@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- PROTOTYPE (x4-modkit#106). Mirrors base: cluster_01_sector* -> sectors, then the catch-all cluster_* -> clusters. -->
+<diff>
+  <add sel="/index">
+    <entry name="x4mkq_c01_sector*" value="maps\x4mkq_universe\sectors" />
+    <entry name="x4mkq_z01_sector*" value="maps\x4mkq_universe\extra" />
+    <entry name="x4mkq_*" value="maps\x4mkq_universe\clusters" />
+  </add>
+</diff>

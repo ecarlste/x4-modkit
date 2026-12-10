@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<mdscript name="X4MK_Q_ORDER" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="md.xsd">
+  <cues>
+    <cue name="Run">
+      <conditions><check_any><event_game_started/><event_game_loaded/></check_any></conditions>
+      <delay exact="1s"/>
+      <actions>
+        <debug_text text="'x4mk ORDER begin'"/>
+        <debug_text text="'x4mk ORDER O0 (no dependency) start'"/>
+        <debug_text text="'x4mk ORDER O0 end'" comment="o0end"/>
+        <debug_text text="'x4mk ORDER O1 (optional dependency) start'"/>
+        <debug_text text="'x4mk ORDER O1 end'" comment="o1end"/>
+        <debug_text text="'x4mk ORDER O2 (required dependency) start'"/>
+        <debug_text text="'x4mk ORDER O2 end'" comment="o2end"/>
+        <debug_text text="'x4mk ORDER end'"/>
+      </actions>
+    </cue>
+    <cue name="Quit">
+      <conditions><check_any><event_game_started/><event_game_loaded/></check_any></conditions>
+      <delay exact="8s"/>
+      <actions>
+        <debug_text text="'x4mk quit'"/>
+        <quit_to_desktop/>
+      </actions>
+    </cue>
+  </cues>
+</mdscript>

@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<mdscript name="X4MK_Q_MACRO_N" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="md.xsd">
+  <!-- N (positive control): its own glob entry names its file. -->
+  <cues>
+    <cue name="Run">
+      <conditions><check_any><event_game_started/><event_game_loaded/></check_any></conditions>
+      <delay exact="2s"/>
+      <actions>
+        <debug_text text="'x4mk MACRO n begin'"/>
+        <debug_text text="'x4mk MACRO n x4mkq_c01_sector001_macro = ' + macro.x4mkq_c01_sector001_macro + ' issector=' + macro.x4mkq_c01_sector001_macro.isclass.{class.sector}"/>
+      </actions>
+    </cue>
+  </cues>
+</mdscript>

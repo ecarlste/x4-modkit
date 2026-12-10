@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<mdscript name="X4MK_Q_MACRO_W" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="md.xsd">
+  <!-- W (the real cluster_34 shape): only the catch-all matches, and it names a file that lacks it; sectors.xml (named by another entry) has it. -->
+  <cues>
+    <cue name="Run">
+      <conditions><check_any><event_game_started/><event_game_loaded/></check_any></conditions>
+      <delay exact="2s"/>
+      <actions>
+        <debug_text text="'x4mk MACRO w begin'"/>
+        <debug_text text="'x4mk MACRO w x4mkq_c34_sector001_macro = ' + macro.x4mkq_c34_sector001_macro + ' issector=' + macro.x4mkq_c34_sector001_macro.isclass.{class.sector}"/>
+      </actions>
+    </cue>
+  </cues>
+</mdscript>

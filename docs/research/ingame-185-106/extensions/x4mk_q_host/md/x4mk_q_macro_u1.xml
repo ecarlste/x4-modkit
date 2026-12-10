@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<mdscript name="X4MK_Q_MACRO_U1" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="md.xsd">
+  <!-- U1: no entry matches; it sits in sectors.xml, which an entry names and N's lookup uses. -->
+  <cues>
+    <cue name="Run">
+      <conditions><check_any><event_game_started/><event_game_loaded/></check_any></conditions>
+      <delay exact="2s"/>
+      <actions>
+        <debug_text text="'x4mk MACRO u1 begin'"/>
+        <debug_text text="'x4mk MACRO u1 x4mkn_sector001_macro = ' + macro.x4mkn_sector001_macro + ' issector=' + macro.x4mkn_sector001_macro.isclass.{class.sector}"/>
+      </actions>
+    </cue>
+  </cues>
+</mdscript>

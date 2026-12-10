@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<mdscript name="X4MK_Q_MACRO_R01" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="md.xsd">
+  <!-- R01 (real, control): base Cluster_01_Sector001_macro, which its own glob entry names. -->
+  <cues>
+    <cue name="Run">
+      <conditions><check_any><event_game_started/><event_game_loaded/></check_any></conditions>
+      <delay exact="2s"/>
+      <actions>
+        <debug_text text="'x4mk MACRO r01 begin'"/>
+        <debug_text text="'x4mk MACRO r01 cluster_01_sector001_macro = ' + macro.cluster_01_sector001_macro + ' issector=' + macro.cluster_01_sector001_macro.isclass.{class.sector}"/>
+      </actions>
+    </cue>
+  </cues>
+</mdscript>

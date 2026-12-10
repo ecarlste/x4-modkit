@@ -1,0 +1,4 @@
+<?xml version="1.0" encoding="utf-8"?>
+<diff>
+  <add sel="//debug_text[@comment='o2end']" pos="before"><debug_text text="'x4mk ORDER O2 applied: x4mk_q_o2_b'"/></add>
+</diff>

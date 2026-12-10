@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- PROTOTYPE (x4-modkit#106). Named by the x4mkq_c01_sector* entry. -->
+<macros>
+  <macro name="x4mkq_c01_sector001_macro" class="sector">
+    <component ref="standardsector"/>
+  </macro>
+  <macro name="x4mkq_c34_sector001_macro" class="sector">
+    <component ref="standardsector"/>
+  </macro>
+  <macro name="x4mkn_sector001_macro" class="sector">
+    <component ref="standardsector"/>
+  </macro>
+</macros>

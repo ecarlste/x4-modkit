@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<mdscript name="X4MK_Q_MACRO_C" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="md.xsd">
+  <!-- C (positive control): the catch-all names its file. -->
+  <cues>
+    <cue name="Run">
+      <conditions><check_any><event_game_started/><event_game_loaded/></check_any></conditions>
+      <delay exact="2s"/>
+      <actions>
+        <debug_text text="'x4mk MACRO c begin'"/>
+        <debug_text text="'x4mk MACRO c x4mkq_cluster01_macro = ' + macro.x4mkq_cluster01_macro + ' iscluster=' + macro.x4mkq_cluster01_macro.isclass.{class.cluster}"/>
+      </actions>
+    </cue>
+  </cues>
+</mdscript>
