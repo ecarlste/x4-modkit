@@ -208,7 +208,8 @@ describe("findId: macros resolve through the merged index (inferred)", () => {
               "</index>",
             ].join("\n"),
             "assets/units/ship_a_macro.xml":
-              '<macros><macro name="ship_a_macro"/><macro name="unindexed_macro"/></macros>',
+              '<macros><macro name="ship_a_macro"/></macros>',
+            "assets/units/unopened.xml": '<macros><macro name="unindexed_macro"/></macros>',
             "libraries/character_macros.xml":
               '<macros><macro name="character_bob_macro"/></macros>',
             "assets/entry.xml":
@@ -240,7 +241,7 @@ describe("findId: macros resolve through the merged index (inferred)", () => {
             gamePath: "assets/units/ship_a_macro.xml",
             line: 1,
           },
-          path: "/macros/macro[1]",
+          path: "/macros/macro",
           entry: {
             at: {
               layer: "vanilla",
@@ -285,7 +286,7 @@ describe("findId: macros resolve through the merged index (inferred)", () => {
     ).toBeUndefined();
   });
 
-  test("a macro defined in a file but absent from the index is not a definition", async () => {
+  test("a macro defined in a file nothing opens is not a definition", async () => {
     await using install = await macroInstall();
     const match = (
       await findId(await resolveStack(install.path), "unindexed_macro", {
@@ -351,6 +352,78 @@ describe("findId: macros resolve through the merged index (inferred)", () => {
       id: "Sector_A_macro",
       entry: { name: "Sector_*" },
     });
+  });
+
+  // The run-2 probes of #106: sectors.xml is opened by its own glob entry, so every macro in it is defined.
+  async function openedInstall() {
+    return await fakeInstall({
+      vanilla: layer({
+        catalogs: [
+          {
+            "index/macros.xml": [
+              "<index>",
+              '<entry name="probe_c01_sector*" value="maps\\probe\\sectors"/>',
+              '<entry name="probe_z01_sector*" value="maps\\probe\\extra"/>',
+              '<entry name="probe_*" value="maps\\probe\\clusters"/>',
+              "</index>",
+            ].join("\n"),
+            "maps/probe/sectors.xml":
+              '<macros><macro name="probe_c01_sector001_macro"/><macro name="probe_c34_sector001_macro"/><macro name="unindexed_u1_macro"/></macros>',
+            "maps/probe/clusters.xml": '<macros><macro name="probe_c01_macro"/></macros>',
+            "maps/probe/extra.xml": '<macros><macro name="unindexed_u2_macro"/></macros>',
+            "maps/probe/unopened.xml": '<macros><macro name="unindexed_o_macro"/></macros>',
+            "libraries/jobs.xml": [
+              '<jobs><job id="j">',
+              '<ship macro="probe_c34_sector001_macro"/><ship macro="unindexed_u1_macro"/><ship macro="unindexed_u2_macro"/>',
+              '<ship macro="unindexed_o_macro"/><ship macro="unindexed_x_macro"/><ship macro="probe_c01_macro"/>',
+              "</job></jobs>",
+            ].join(""),
+          },
+        ],
+      }),
+    });
+  }
+
+  test("a macro no entry names is defined when its file is opened by another macro's entry", async () => {
+    await using install = await openedInstall();
+    const stack = await resolveStack(install.path);
+
+    expect((await findId(stack, "unindexed_u1_macro", { kind: "macro" })).kinds[0]?.definition).toMatchObject({
+      id: "unindexed_u1_macro",
+      at: { gamePath: "maps/probe/sectors.xml" },
+      path: "/macros/macro[3]",
+      entry: { name: "probe_c01_sector*" },
+    });
+  });
+
+  test("a macro whose catch-all names a file that lacks it is defined in the file another entry opens", async () => {
+    await using install = await openedInstall();
+    const definition = (await findId(await resolveStack(install.path), "probe_c34_sector001_macro", { kind: "macro" }))
+      .kinds[0]?.definition;
+
+    expect(definition).toMatchObject({ at: { gamePath: "maps/probe/sectors.xml" }, entry: { name: "probe_c01_sector*" } });
+    expect(definition?.broken).toBeUndefined();
+  });
+
+  test("a file an entry names stays closed when no reference or definition picks that entry", async () => {
+    await using install = await openedInstall();
+    const stack = await resolveStack(install.path);
+
+    expect((await findId(stack, "unindexed_u2_macro", { kind: "macro" })).kinds[0]?.definition).toBeUndefined();
+    expect((await findId(stack, "unindexed_o_macro", { kind: "macro" })).kinds[0]?.definition).toBeUndefined();
+    expect((await findId(stack, "unindexed_x_macro", { kind: "macro" })).kinds[0]?.definition).toBeUndefined();
+  });
+
+  test("the index lists the macros of opened files, and only those", async () => {
+    await using install = await openedInstall();
+    const index = await buildIdIndex(await resolveStack(install.path), { kinds: ["macro"] });
+
+    expect(index.definitions.map((d) => [d.id, d.entry?.name])).toEqual([
+      ["probe_c01_macro", "probe_*"],
+      ["probe_c01_sector001_macro", "probe_c01_sector*"],
+      ["probe_c34_sector001_macro", "probe_c01_sector*"],
+      ["unindexed_u1_macro", "probe_c01_sector*"],
+    ]);
   });
 
   test("a macro an exact entry and a glob both name, in different case, is listed once", async () => {

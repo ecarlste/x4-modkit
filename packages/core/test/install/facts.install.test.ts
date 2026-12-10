@@ -91,11 +91,11 @@ describe("references", () => {
       return checkReferences({ cwd: process.cwd(), stack, judge: [SWI_ID], allowlist: { entries: [] } });
     }));
   const ids = (findings: Finding[]) => [...new Set(findings.flatMap((f) => (f.subject.kind === "reference" ? [f.subject.reference.id] : [])))].sort();
-  const references = (r: CheckReport, layer: string, idKind: string, folder: string) =>
+  const references = (r: CheckReport, layer: string, idKind: string | undefined, folder: string) =>
     r.findings.filter(
       (f) =>
         f.subject.kind === "reference" &&
-        f.subject.idKind === idKind &&
+        (idKind === undefined || f.subject.idKind === idKind) &&
         f.subject.reference.at.layer === layer &&
         f.subject.reference.at.gamePath.startsWith(folder),
     );
@@ -114,9 +114,9 @@ describe("references", () => {
     expect(ids(references(r, SWI_ID, "text", ""))).toHaveLength(6);
   });
 
-  test("base md/'s dangling macro references are info under the judged-layer rule", async () => {
+  test("base md/'s dangling references are info under the judged-layer rule", async () => {
     const r = await referenceReport();
-    const found = references(r, "vanilla", "macro", "md/");
+    const found = references(r, "vanilla", undefined, "md/");
 
     expect(r.status).not.toBe("not-checked");
     expect(found.length).toBeGreaterThan(0);
@@ -124,14 +124,12 @@ describe("references", () => {
   });
 
   // The base game defines `Cluster_23_macro` (maps/xu_ep2_universe/clusters.xml) and its md/ references
-  // `cluster_23_macro`: macro ids resolve without case (#105), or dozens of cluster and sector macros would dangle.
-  // The 23 left on 8.00 are sector macros of clusters 34+ that sectors.xml defines but no index entry names (#106):
-  // when those resolve, tighten the bound back to about 10. The test above checks that the same report ran, so a
-  // failure here is on the count, not a broken check.
-  test("base md/ has at most 25 dangling macro references", async () => {
+  // `cluster_23_macro`: macro ids resolve without case (#105). The sector macros of clusters 34+ and 7xx that
+  // sectors.xml defines but no index entry names resolve because cluster_01_sector*'s entry opens that file (#106).
+  // The test above checks that the same report ran, so a failure here is on the count, not a broken check.
+  test("base md/ has no dangling macro references", async () => {
     const found = references(await referenceReport(), "vanilla", "macro", "md/");
 
-    expect(ids(found).length).toBeGreaterThanOrEqual(5);
-    expect(ids(found).length).toBeLessThanOrEqual(25);
+    expect(ids(found)).toEqual([]);
   });
 });
