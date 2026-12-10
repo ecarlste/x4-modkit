@@ -96,6 +96,19 @@ describe("renderTranscript", () => {
     expect(md).not.toContain("Base directory for this skill");
   });
 
+  it("shows only the lead of Claude's closing message, since the steps above already show what it reports", () => {
+    const md = renderTranscript([
+      meta,
+      say("The only failing op is a typo.\n\nIt names the wrong cue."),
+      use("t2", CHECK, { orders: "all" }),
+      result("t2", report("pass", [], { unallowed: 0, info: 0 })),
+      say("The patches now pass. One thing was broken and I fixed it.\n\n**What was broken:** a typo.\n\n**Fix:** renamed it."),
+    ]);
+    expect(md).toContain("The only failing op is a typo.\n\nIt names the wrong cue.");
+    expect(md).toMatch(/The patches now pass\. One thing was broken and I fixed it\.\n\n_\(The rest of Claude's summary is trimmed\.\)_\n$/);
+    expect(md).not.toContain("**What was broken:**");
+  });
+
   it("qualifies the recorded repo's issue numbers, so GitHub doesn't link them to this repo's issues", () => {
     const md = renderTranscript([meta, say("That left the fix for #29 switched off (see #3).")]);
     expect(md).toContain("the fix for ecarlste/x4-headhunter-swi-patch#29 switched off (see ecarlste/x4-headhunter-swi-patch#3).");

@@ -13,11 +13,12 @@ import { spawn, spawnSync } from "node:child_process";
 import { copyFileSync, createWriteStream, existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { homedir, tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
-import { createInterface } from "node:readline/promises";
+import { finished } from "node:stream/promises";
 import { pathToFileURL } from "node:url";
 import { parseArgs } from "node:util";
 import type { CheckReport } from "x4-modkit";
 import { PINNED } from "../evals/pass-bar.ts";
+import { askOnTerminal } from "../evals/run.ts";
 
 const ROOT = resolve(import.meta.dirname, "../..");
 export const RECORD = join(ROOT, "docs/demo/check-patches.jsonl");
@@ -56,23 +57,16 @@ function defaultRepo(): string {
   return resolve(dirname(common), "../x4-headhunter-swi-patch");
 }
 
-async function confirm(question: string): Promise<boolean> {
-  if (!process.stdin.isTTY) {
-    process.stdout.write("No terminal to confirm on: pass --yes to start without asking.\n");
-    return false;
-  }
-  const rl = createInterface({ input: process.stdin, output: process.stdout });
-  try {
-    return /^y(es)?$/i.test((await rl.question(`${question} [y/N] `)).trim());
-  } finally {
-    rl.close();
-  }
-}
-
-/** Fails unless the planted selector is the only thing check_patches finds wrong, so no paid session is wasted. */
-async function preflight(worktree: string) {
+/**
+ * Fails unless the planted selector is the only thing check_patches finds wrong, so no paid session is wasted.
+ * Returns the install path, for scrubbing.
+ */
+async function preflight(worktree: string): Promise<string | undefined> {
   const entry = join(worktree, "node_modules/x4-modkit/dist/index.js");
-  const { checkPatches } = (await import(pathToFileURL(entry).href)) as { checkPatches: (o: { cwd: string }) => Promise<CheckReport> };
+  const { checkPatches, resolveConfig } = (await import(pathToFileURL(entry).href)) as Pick<
+    typeof import("x4-modkit"),
+    "checkPatches" | "resolveConfig"
+  >;
   // x4-modkit 1.2.0 resolves a relative X4_MOD_PATH against process.cwd(), not `cwd`, so run from the worktree.
   const back = process.cwd();
   process.chdir(worktree);
@@ -83,6 +77,39 @@ async function preflight(worktree: string) {
   if (report.status !== "fail" || unallowed.length === 0 || !unallowed.every(planted)) {
     throw new Error(`Preflight: expected only the planted no-match, got status ${report.status}:\n${JSON.stringify(report.reason ?? unallowed, null, 2)}`);
   }
+  return resolveConfig(worktree).keys.X4_PATH?.value.replace(/\/+$/, "");
+}
+
+type RecordLine = { type: string; subtype?: string; [key: string]: unknown };
+
+/** The plugin's own entries in an init list: everything else is the recording account's setup. */
+const isModkit = (entry: unknown) => /x4-modkit/.test(typeof entry === "string" ? entry : JSON.stringify(entry));
+
+/**
+ * The stream-json lines worth keeping: the conversation, an init line cut down to the model, CLI version and the
+ * x4-modkit plugin, and the result's outcome. Everything else (the account's connectors and plugins, rate limits,
+ * progress heartbeats, usage) is noise in a public file, or private.
+ */
+export function trimRecord(lines: RecordLine[]): RecordLine[] {
+  const kept: RecordLine[] = [];
+  for (const l of lines) {
+    if (l.type === "assistant" || l.type === "user") kept.push(l);
+    else if (l.type === "system" && l.subtype === "init") {
+      const list = (key: string) => ((l[key] as unknown[] | undefined) ?? []).filter(isModkit);
+      kept.push({
+        type: "system",
+        subtype: "init",
+        model: l.model,
+        claude_code_version: l.claude_code_version,
+        plugins: list("plugins"),
+        mcp_servers: list("mcp_servers"),
+        tools: list("tools"),
+      });
+    } else if (l.type === "result") {
+      kept.push({ type: "result", subtype: l.subtype, is_error: l.is_error, num_turns: l.num_turns, duration_ms: l.duration_ms, result: l.result });
+    }
+  }
+  return kept;
 }
 
 /**
@@ -106,15 +133,6 @@ export function scrub(text: string, paths: { worktree: string; home: string; ins
   return out.replaceAll(paths.home, "~").replaceAll(dashed(paths.home), "-~");
 }
 
-function installPath(worktree: string): string | undefined {
-  for (const file of [join(worktree, "x4.env"), join(homedir(), ".config/x4-modkit/x4.env")]) {
-    if (!existsSync(file)) continue;
-    const m = /^X4_PATH=(.+)$/m.exec(readFileSync(file, "utf8"));
-    if (m) return m[1]!.trim().replace(/\/+$/, "");
-  }
-  return process.env.X4_PATH;
-}
-
 async function main() {
   const { values } = parseArgs({ options: { repo: { type: "string" }, yes: { type: "boolean", default: false }, "dry-run": { type: "boolean", default: false } } });
   const repo = resolve(values.repo ?? defaultRepo());
@@ -122,9 +140,11 @@ async function main() {
   const pluginVersion = (JSON.parse(readFileSync(join(plugin, ".claude-plugin/plugin.json"), "utf8")) as { version: string }).version;
 
   process.stdout.write(
-    `This records one Claude session (claude -p, ${PINNED.model}) in a throwaway worktree of ${repo}: a real model call on your credentials.\n`,
+    values["dry-run"]
+      ? `Dry run: the preflight only, in a throwaway worktree of ${repo}. No session.\n`
+      : `This records one Claude session (claude -p, ${PINNED.model}) in a throwaway worktree of ${repo}: a real model call on your credentials.\n`,
   );
-  if (!values.yes && !values["dry-run"] && !(await confirm("Start it?"))) return;
+  if (!values.yes && !values["dry-run"] && !(await askOnTerminal("Start it?"))) return;
 
   run("git", ["fetch", "--quiet", "origin"], repo);
   const worktree = mkdtempSync(join(tmpdir(), "x4-headhunter-demo-"));
@@ -142,7 +162,7 @@ async function main() {
     if (source.split(PLANT.from).length !== 2) throw new Error(`Expected exactly one ${PLANT.from} in ${PLANT.file}`);
     writeFileSync(file, source.replace(PLANT.from, PLANT.to));
     process.stdout.write("Planted the selector; checking it is the only finding...\n");
-    await preflight(worktree);
+    const install = await preflight(worktree);
     if (values["dry-run"]) {
       process.stdout.write("Preflight passed; --dry-run stops before the session.\n");
       return;
@@ -174,7 +194,7 @@ async function main() {
           PINNED.model,
           "--plugin-dir",
           plugin,
-          // Project settings only: the user's own plugins and settings stay out of the recording.
+          // Project settings only, so the user's own plugins stay out of the session; trimRecord drops what still shows.
           "--setting-sources",
           "project",
           "--no-session-persistence",
@@ -192,14 +212,19 @@ async function main() {
         ],
         { cwd: worktree, stdio: ["ignore", "pipe", "inherit"] },
       );
-      child.stdout.pipe(createWriteStream(raw));
+      const sink = createWriteStream(raw);
+      child.stdout.pipe(sink);
       child.on("error", fail);
-      child.on("close", done);
+      // Read the record only once the file has it all: the child's close can come before the stream's finish.
+      child.on("close", (exit) => {
+        finished(sink).then(() => done(exit), fail);
+      });
     });
     if (code !== 0) throw new Error(`claude exited ${code}; the raw record is lost with the worktree`);
 
-    const body = scrub(readFileSync(raw, "utf8"), { worktree, home: homedir(), install: installPath(worktree) });
-    writeFileSync(RECORD, `${JSON.stringify(meta)}\n${body}`);
+    const body = scrub(readFileSync(raw, "utf8"), { worktree, home: homedir(), install });
+    const lines = [meta, ...trimRecord(body.trim().split("\n").map((l) => JSON.parse(l) as RecordLine))];
+    writeFileSync(RECORD, `${lines.map((l) => JSON.stringify(l)).join("\n")}\n`);
     process.stdout.write(`Saved ${RECORD}. Next: npm run demo:render\n`);
   } finally {
     spawnSync("git", ["worktree", "remove", "--force", worktree], { cwd: repo });

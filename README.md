@@ -49,15 +49,7 @@ patches check: PASS (0 unallowed, 2 info) in 28 load orders
 
 The patches now pass against SWI. One thing was broken and I fixed it.
 
-**What was broken:** In `patch/hh_swi_patch/extensions/chillheadhunter/md/headhuntermd.xml:12`, the op that sets the payout-voice cue to `instantiate="false"` pointed at `Speeky` instead of `Speaky`. Since no cue has that name, the game silently skipped the op. That left the fix for ecarlste/x4-headhunter-swi-patch#29 (the payout voice piling up across payouts) switched off, while the other two `Speaky` ops still applied. The check flagged it in all 28 load orders. That line was already among the uncommitted changes when I started.
-
-**Fix:** I changed the name to `Speaky`.
-
-**Second check:** `check_patches` passes in all 28 load orders: nothing unallowed and no stale allowlist entries. Two informational notes remain, and neither needs a change:
-- The check says the selector on line 36 (`.../match[@trueowner]/@trueowner`) isn't a valid xpath. The selector is fine, and the op applies in every load order, so this is the check's own lint being wrong.
-- The guarded radar-range add in `libraries/equipmentmods.xml` is skipped in 7 load orders, because in those orders the entry already survives. The guard is there to make that skip happen.
-
-I didn't run the full `npm run check` (the repo-specific lints, copy check and roster comparison) or any game run. Whether the payout voice now plays once in game still needs the ecarlste/x4-headhunter-swi-patch#29 self-test to run.
+_(The rest of Claude's summary is trimmed.)_
 
 <!-- demo:end -->
 

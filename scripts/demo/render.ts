@@ -1,7 +1,10 @@
 // Turns the demo record (docs/demo/check-patches.jsonl, from npm run demo:record) into the README's short transcript.
 // Usage: npm run demo:render
 
-import type { DemoMeta } from "./record.ts";
+import { readFileSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
+import type { CheckReport } from "x4-modkit";
+import { RECORD, type DemoMeta } from "./record.ts";
 
 type Line = { type: string; [key: string]: unknown };
 
@@ -19,6 +22,7 @@ export function renderTranscript(lines: unknown[]): string {
       `x4-modkit ${meta.x4modkit}. One selector was broken on purpose before the session. Recorded ${meta.recorded}.</sub>`,
   ];
 
+  const closing = closingText(records);
   const uses = new Map<string, { name: string; input: Record<string, unknown> }>();
   let folded: string[] = [];
   const emit = (lines: string[]) => {
@@ -32,9 +36,11 @@ export function renderTranscript(lines: unknown[]): string {
     for (const block of (l.message as { content: Block[] }).content) {
       if (block.type === "text" && l.type === "assistant") {
         // The session's #n are the recorded repo's issues; bare, GitHub would link them to this repo's.
-        emit([(block as { text: string }).text.trim().replace(/(^|[^\w/#])#(\d+)\b/g, `$1${meta.repo}#$2`)]);
-      }
-      else if (block.type === "tool_use") {
+        const text = (block as { text: string }).text.trim().replace(/(^|[^\w/#])#(\d+)\b/g, `$1${meta.repo}#$2`);
+        // The closing summary repeats the steps above it: its lead says how it ended.
+        if (block === closing && text.includes("\n\n")) emit([text.split("\n\n")[0]!, "", "_(The rest of Claude's summary is trimmed.)_"]);
+        else emit([text]);
+      } else if (block.type === "tool_use") {
         const { id, name, input } = block as Extract<Block, { type: "tool_use" }>;
         uses.set(id, { name, input });
       } else if (block.type === "tool_result") {
@@ -52,6 +58,19 @@ export function renderTranscript(lines: unknown[]): string {
   }
   if (folded.length > 0) emit([]);
   return `${out.join("\n").trimEnd()}\n`;
+}
+
+/** Claude's last text block, when no tool call follows it: its closing summary. */
+function closingText(records: Line[]): Block | undefined {
+  let last: Block | undefined;
+  for (const l of records) {
+    if (l.type !== "assistant") continue;
+    for (const block of (l.message as { content: Block[] }).content) {
+      if (block.type === "text") last = block;
+      else if (block.type === "tool_use") last = undefined;
+    }
+  }
+  return last;
 }
 
 /** A path in the headhunter worktree, relative to it. */
@@ -99,28 +118,16 @@ function step(name: string, input: Record<string, unknown>, result: string): str
   return undefined;
 }
 
-type Finding = {
-  verdict: string;
-  subject: { kind: string; outcome?: { kind: string; op: string; sel: string; at: { layer: string; gamePath: string; line?: number }; matched?: number } };
-  runs: string[];
-};
-
 /** A check report as its verdict line and one line per unallowed finding, with its load orders counted, not listed. */
 function checkSummary(result: string): string[] {
-  const report = JSON.parse(result) as {
-    check: string;
-    status: string;
-    runs: unknown[];
-    findings: Finding[];
-    counts: { unallowed: number; info: number };
-  };
+  const report = JSON.parse(result) as CheckReport;
   const total = report.runs.length;
   const lines = [
     `${report.check} check: ${report.status.toUpperCase()} (${report.counts.unallowed} unallowed, ${report.counts.info} info) in ${total} load orders`,
   ];
   for (const f of report.findings) {
     if (f.verdict !== "unallowed") continue;
-    const o = f.subject.outcome;
+    const o = f.subject.kind === "op" ? f.subject.outcome : undefined;
     const where = f.runs.length === total ? `in all ${total} load orders` : `in ${f.runs.length} of ${total} load orders`;
     lines.push(
       o
@@ -143,14 +150,11 @@ export function withTranscript(readme: string, transcript: string): string {
   return `${readme.slice(0, start + README_START.length)}\n\n${transcript}\n${readme.slice(end)}`;
 }
 
-async function main() {
-  const { readFileSync, writeFileSync } = await import("node:fs");
-  const { join } = await import("node:path");
-  const { RECORD } = await import("./record.ts");
+function main() {
   const lines = readFileSync(RECORD, "utf8").trim().split("\n").map((line) => JSON.parse(line) as unknown);
   const readmePath = join(import.meta.dirname, "../../README.md");
   writeFileSync(readmePath, withTranscript(readFileSync(readmePath, "utf8"), renderTranscript(lines)));
   process.stdout.write(`Wrote the transcript into ${readmePath}\n`);
 }
 
-if (import.meta.main) await main();
+if (import.meta.main) main();
