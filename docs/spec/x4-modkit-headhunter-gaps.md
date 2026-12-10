@@ -149,6 +149,7 @@ One minor release, **1.2.0**, that closes each gap additively under ADR 0002:
 - Omitted: every line is judged, as today.
 - Given: a line owned by a layer outside the list becomes `info` with why `not-judged-layer`. A line no layer owns is still judged, and a `log` allowlist entry can accept it.
 - The runner passes `judge` = the mod and its test extension.
+- `unowned?: "judge" | "info"` on `checkLog`, `judgeLog` and `read_log` (#193), independent of `judge`. `"judge"`, the default, keeps the rule above. `"info"` makes a line no layer owns `info` with why `unowned`, never matched against the allowlist, so a play session's engine and other-mod noise doesn't fail the check. A judged layer's error that names none of its names is unowned too and stops failing it; the option's docs say so. The runner doesn't pass it.
 
 ### Finding the mod and its test extension (ADR 0005)
 

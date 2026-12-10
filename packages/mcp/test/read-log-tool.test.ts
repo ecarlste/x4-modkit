@@ -91,6 +91,23 @@ describe("read_log tool", () => {
     });
   });
 
+  test("unowned info keeps unowned lines as info", async () => {
+    await using fixture = await install();
+    const path = await log(fixture.path, ["[=ERROR=] 0.00 Error in MD cue md.X4MK_L.Start[0x1]: boom", "[=ERROR=] 0.00 nobody's"]);
+    await using mcp = await connect({ cwd: fixture.path, env: { X4_PATH: fixture.path } });
+
+    const result = await mcp.call("read_log", { path, stack: { top: "x4mk" }, judge: ["x4mk"], unowned: "info" });
+
+    expect(result.isError).toBeFalsy();
+    expect(result.structuredContent).toMatchObject({
+      status: "fail",
+      findings: [
+        { verdict: "unallowed", subject: { line: { layer: "x4mk" } } },
+        { verdict: "info", why: "unowned", subject: { line: { text: "nobody's" } } },
+      ],
+    });
+  });
+
   test("scope, levels and trace", async () => {
     await using fixture = await install();
     const path = await log(fixture.path, [

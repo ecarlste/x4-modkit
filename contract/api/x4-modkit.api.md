@@ -398,7 +398,7 @@ export type FindingSubject = {
 };
 
 // @public
-export type FindingWhy = "not-judged-layer" | "if-false" | "silent" | "identical" | "lint" | "run-info" | "test-info" | "no-schema" | (string & {});
+export type FindingWhy = "not-judged-layer" | "unowned" | "if-false" | "silent" | "identical" | "lint" | "run-info" | "test-info" | "no-schema" | (string & {});
 
 // @public
 export function formatReport(report: CheckReport, options?: FormatReportOptions): string;
@@ -488,6 +488,7 @@ export type JudgeLogOptions = {
     labels?: string[];
     levels?: LogLevel[];
     judge?: string[];
+    unowned?: "judge" | "info";
 };
 
 // @public

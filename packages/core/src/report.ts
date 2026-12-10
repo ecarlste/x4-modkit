@@ -25,7 +25,7 @@ export type Verdict = "unallowed" | "allowed" | "info";
  * `run-info`, `test-info`: a harness `run info` or `test <id>: info` line, reported and never judged.
  * `no-schema`: a layer-files rule skipped a file because the base layer lacks the schema it needs.
  */
-export type FindingWhy = "not-judged-layer" | "if-false" | "silent" | "identical" | "lint" | "run-info" | "test-info" | "no-schema" | (string & {});
+export type FindingWhy = "not-judged-layer" | "unowned" | "if-false" | "silent" | "identical" | "lint" | "run-info" | "test-info" | "no-schema" | (string & {});
 
 /**
  * What is wrong with an in-game run as a whole, by the harness log grammar. An open enum.

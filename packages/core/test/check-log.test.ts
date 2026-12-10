@@ -100,6 +100,18 @@ describe("checkLog", () => {
     ]);
   });
 
+  test("unowned info keeps unowned lines as info", async () => {
+    await using fixture = await install();
+    const path = await logIn(fixture.path, ["[=ERROR=] 0.00 Error in MD cue md.X4MK_L.Start[0x1]: boom", "[=ERROR=] 0.00 CheckGzipHeader() failed"]);
+
+    const report = await checkLog({ cwd: fixture.path, env: { X4_PATH: fixture.path }, path, stack: { top: "x4mk" }, judge: ["x4mk"], unowned: "info" });
+
+    expect(report.findings.map((f) => [f.verdict, f.why ?? null])).toEqual([
+      ["unallowed", null],
+      ["info", "unowned"],
+    ]);
+  });
+
   test("path, scope, levels and trace", async () => {
     await using fixture = await install();
     const path = await logIn(fixture.path, [
