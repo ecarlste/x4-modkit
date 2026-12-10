@@ -403,7 +403,7 @@ describe("checkLayerFiles", () => {
     validate(report);
   });
 
-  test("text-paren: a <t> with an unescaped parenthesis in a text file, own or diff; escaped ones and other folders don't count", async () => {
+  test("text-paren: a <t> with an unescaped parenthesis in a language file, written whole or in a diff; escaped ones and other folders don't count", async () => {
     const own = `<language id="44">
   <page id="1001">
     <t id="1">Fine \\(escaped\\)</t>
@@ -439,7 +439,7 @@ describe("checkLayerFiles", () => {
     validate(report);
   });
 
-  test("unit-lookup: a property lookup straight on a unit value in an MD or AI script, own or diff; parenthesised and quoted ones don't count", async () => {
+  test("unit-lookup: a property lookup straight on a unit value in an MD or AI script or a diff of one; parenthesised and quoted ones don't count", async () => {
     const md = `<mdscript name="Mod">
   <cues><cue name="Start"><actions>
     <set_value name="$a" exact="($price)Cr.formatted"/>
@@ -474,7 +474,7 @@ describe("checkLayerFiles", () => {
     validate(report);
   });
 
-  test("nonevent-cue: an MD cue, own or added by a diff, whose conditions are all non-event ones with no checkinterval, checktime or onfail", async () => {
+  test("nonevent-cue: an MD cue, written whole in a script or added by a diff, whose conditions are all non-event ones with no checkinterval, checktime or onfail", async () => {
     const md = `<mdscript name="Mod">
   <cues>
     <cue name="Polls"><conditions><check_value value="$x"/></conditions><cues>
@@ -510,7 +510,47 @@ describe("checkLayerFiles", () => {
     validate(report);
   });
 
-  test("diff files under md/ and aiscripts/ are left to checkPatches: no script rule reads them", async () => {
+  test("text-paren: a replace of a <t>'s text() in a language file diff sets text that counts; escaped ones don't", async () => {
+    const diff = `<diff>
+  <replace sel="/language/page[@id='1']/t[@id='2']/text()">Foo (bar)</replace>
+  <replace sel="/language/page[@id='1']/t[@id='3']/text()">Foo \\(bar\\)</replace>
+  <replace sel="//t[last()]/text()">Odd (one)</replace>
+  <replace sel="/language/page[@id='1']/t[@id='4']/@id">(5)</replace>
+</diff>`;
+    await using fixture = await install({ "t/0001-l044.xml": diff });
+
+    const report = await checkLayerFiles({ cwd: fixture.path, env: { X4_PATH: fixture.path }, stack: { top: "mod" } });
+
+    const at = (line: number) => ({ layer: "mod", source: "loose", gamePath: "t/0001-l044.xml", line });
+    const detail = (id: string, text: string) => `t ${id} has an unescaped parenthesis (X4 drops "(...)" as a comment; write \\( and \\)): ${text}`;
+    expect(report.findings.map((f) => f.subject)).toEqual([
+      { kind: "file", problem: "text-paren", at: at(2), detail: detail("2", "Foo (bar)") },
+      { kind: "file", problem: "text-paren", at: at(4), detail: detail("?", "Odd (one)") },
+    ]);
+    validate(report);
+  });
+
+  test("unit-lookup and nonevent-cue judge a script or a diff for another extension, under extensions/<folder>/md/ or aiscripts/; text-paren never reads its t/", async () => {
+    const diff = `<diff>
+  <add sel="/mdscript/cues"><cue name="Added"><conditions><check_value value="$z"/></conditions><actions><set_value name="$a" exact="100Cr.formatted"/></actions></cue></add>
+</diff>`;
+    await using fixture = await install({
+      "extensions/ego_dlc_boron/md/x.xml": diff,
+      "extensions/ego_dlc_boron/aiscripts/x.xml": '<diff><add sel="/aiscript/attention/actions"><wait exact="(2)min.ceil"/></add></diff>',
+      "extensions/ego_dlc_boron/t/0001-l044.xml": '<diff><add sel="/language/page[@id=\'1\']"><t id="1">Never (read)</t></add></diff>',
+    });
+
+    const report = await checkLayerFiles({ cwd: fixture.path, env: { X4_PATH: fixture.path }, stack: { top: "mod" } });
+
+    expect(problems(report)).toEqual([
+      ["unit-lookup", "mod", "extensions/ego_dlc_boron/aiscripts/x.xml", "unallowed"],
+      ["unit-lookup", "mod", "extensions/ego_dlc_boron/md/x.xml", "unallowed"],
+      ["nonevent-cue", "mod", "extensions/ego_dlc_boron/md/x.xml", "unallowed"],
+    ]);
+    validate(report);
+  });
+
+  test("the element-name, script-name and duplicate-cue rules don't read diffs under md/ and aiscripts/: those are left to checkPatches", async () => {
     await using fixture = await install({
       "md/swi_main.xml": '<diff><add sel="/mdscript/cues"><cue name="A"/><cue name="A"/><bogus/></add></diff>',
       "aiscripts/order.trade.xml": '<diff><add sel="/aiscript/attention/actions"><bogus/></add></diff>',

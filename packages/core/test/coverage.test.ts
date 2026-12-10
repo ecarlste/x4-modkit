@@ -238,15 +238,18 @@ const FILE_PROBLEM_CASES: Record<string, Case[]> = {
   ],
   "duplicate-cue": [c(LF, "duplicate-cue: a cue name used again in one MD script, nested or not; AI scripts and other scripts don't count")],
   "text-paren": [
-    c(LF, "text-paren: a <t> with an unescaped parenthesis in a text file, own or diff; escaped ones and other folders don't count"),
+    c(LF, "text-paren: a <t> with an unescaped parenthesis in a language file, written whole or in a diff; escaped ones and other folders don't count"),
+    c(LF, "text-paren: a replace of a <t>'s text() in a language file diff sets text that counts; escaped ones don't"),
     c(LF, "the file matcher allows text-paren, unit-lookup and nonevent-cue in one file each"),
   ],
   "unit-lookup": [
-    c(LF, "unit-lookup: a property lookup straight on a unit value in an MD or AI script, own or diff; parenthesised and quoted ones don't count"),
+    c(LF, "unit-lookup: a property lookup straight on a unit value in an MD or AI script or a diff of one; parenthesised and quoted ones don't count"),
+    c(LF, "unit-lookup and nonevent-cue judge a script or a diff for another extension, under extensions/<folder>/md/ or aiscripts/; text-paren never reads its t/"),
     c(LF, "the file matcher allows text-paren, unit-lookup and nonevent-cue in one file each"),
   ],
   "nonevent-cue": [
-    c(LF, "nonevent-cue: an MD cue, own or added by a diff, whose conditions are all non-event ones with no checkinterval, checktime or onfail"),
+    c(LF, "nonevent-cue: an MD cue, written whole in a script or added by a diff, whose conditions are all non-event ones with no checkinterval, checktime or onfail"),
+    c(LF, "unit-lookup and nonevent-cue judge a script or a diff for another extension, under extensions/<folder>/md/ or aiscripts/; text-paren never reads its t/"),
     c(LF, "the file matcher allows text-paren, unit-lookup and nonevent-cue in one file each"),
   ],
   "elements-unchecked": [

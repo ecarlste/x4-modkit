@@ -55,11 +55,28 @@ type ScriptKind = "md" | "aiscripts";
 const SCRIPT_XSD: Record<ScriptKind, string> = { md: "libraries/md.xsd", aiscripts: "libraries/aiscripts.xsd" };
 const COMMON_XSD = "libraries/common.xsd";
 
-/** The script kind of a file directly under `md/` or `aiscripts/` that isn't a diff, else undefined. */
-function scriptKind({ at, doc }: ShippedXml): ScriptKind | undefined {
+/**
+ * The script folder of an MD or AI script or a diff of one: `md` or
+ * `aiscripts` for a file directly in it, also below an `extensions/<folder>/`
+ * prefix (a file for another extension, which X4 reads by the same rules).
+ * Else undefined.
+ */
+function scriptFolder({ at }: ShippedXml): ScriptKind | undefined {
+  return /^(?:extensions\/[^/]+\/)?(md|aiscripts)\/[^/]+\.xml$/.exec(at.gamePath)?.[1] as ScriptKind | undefined;
+}
+
+/** The script kind of a file directly under the layer's own `md/` or `aiscripts/` (not `extensions/<folder>/`'s) that isn't a diff, else undefined. */
+function scriptKind(file: ShippedXml): ScriptKind | undefined {
+  const { at, doc } = file;
   if (at.gamePath === CONTENT_XML && at.source === CONTENT_SOURCE) return undefined;
-  const folder = /^(md|aiscripts)\/[^/]+\.xml$/.exec(at.gamePath)?.[1] as ScriptKind | undefined;
-  return folder !== undefined && doc.documentElement?.tagName !== "diff" ? folder : undefined;
+  if (at.gamePath.startsWith("extensions/") || doc.documentElement?.tagName === "diff") return undefined;
+  return scriptFolder(file);
+}
+
+/** A diff's ops: its root's child elements. None for a file that isn't a diff. */
+function diffOps(doc: XDocument): ReadonlySet<XElement> {
+  const root = doc.documentElement;
+  return new Set(root?.tagName === "diff" ? root.childNodes.filter((n) => n instanceof XElement) : []);
 }
 
 /** Every element in a document, or an element and every element below it, in document order. */
@@ -152,9 +169,6 @@ const duplicateCue: FileRule = (file) => {
   return found;
 };
 
-/** Whether a shipped file is an MD or AI script or a diff of one: directly under `md/` or `aiscripts/`. */
-const isScriptOrDiff = ({ at }: ShippedXml) => /^(md|aiscripts)\/[^/]+\.xml$/.test(at.gamePath);
-
 /** A number or a closing parenthesis, then a unit, then a property lookup: `($x)Cr.formatted`, `100Cr.formatted`. */
 const UNIT_LOOKUP = /(?:\)|(?<![\w$.])\d+(?:\.\d+)?)\s*(?:Cr|ct|km|ms|min|mps|deg|rad|m|s|h)\.[A-Za-z_$]/;
 
@@ -172,27 +186,30 @@ function opAttribute(op: XElement): string | undefined {
 }
 
 /**
- * `unit-lookup`: in an MD or AI script, or a diff of one, an attribute value
- * with a property lookup straight on a unit value, quoted strings left out.
+ * `unit-lookup`: in an MD or AI script, or a diff of one (also for another
+ * extension, under `extensions/<folder>/`), an attribute value with a
+ * property lookup straight on a unit value, quoted strings left out.
  * X4 refuses it at load ("Property lookup on numeric unit expression not
  * allowed, parentheses required"): `($x)Cr.formatted` must be
  * `(($x)Cr).formatted`. A diff's ops' own attributes are XPath and aren't
  * read; an op that sets an attribute from its text has that text read.
  */
 const unitLookup: FileRule = (file) => {
-  if (!isScriptOrDiff(file)) return [];
-  const root = file.doc.documentElement;
-  const ops = new Set(root?.tagName === "diff" ? root.childNodes.filter((n) => n instanceof XElement) : []);
+  if (!scriptFolder(file)) return [];
+  const ops = diffOps(file.doc);
   const found: FileFinding[] = [];
-  const check = (element: XElement, name: string, value: string) => {
+  const reportIfUnitLookup = (element: XElement, name: string, value: string) => {
     if (!hasUnitLookup(value)) return;
     const detail = `${name}="${value}": a property lookup on a numeric unit expression needs parentheses`;
     found.push({ problem: "unit-lookup", at: { ...file.at, ...lineOf(element) }, detail });
   };
   for (const element of elementsOf(file.doc)) {
-    if (!ops.has(element)) for (const { name, value } of element.attributes) check(element, name, value);
-    const attribute = ops.has(element) ? opAttribute(element) : undefined;
-    if (attribute !== undefined) check(element, `@${attribute}`, element.textContent.trim());
+    if (!ops.has(element)) {
+      for (const { name, value } of element.attributes) reportIfUnitLookup(element, name, value);
+      continue;
+    }
+    const attribute = opAttribute(element);
+    if (attribute !== undefined) reportIfUnitLookup(element, `@${attribute}`, element.textContent.trim());
   }
   return found;
 };
@@ -201,41 +218,59 @@ const unitLookup: FileRule = (file) => {
 const CHECKED_BY = ["checkinterval", "checktime", "onfail"];
 
 /**
- * `nonevent-cue`: a cue in an MD script or a diff of one whose conditions are
- * all non-event ones (none `event_*`, at any depth) and which has no
+ * `nonevent-cue`: a cue in an MD script or a diff of one (also for another
+ * extension, under `extensions/<folder>/`) whose conditions are all non-event ones (none `event_*`, at any depth) and which has no
  * `checkinterval`, `checktime` or `onfail`. X4 refuses it at load ("Found
  * non-event condition ..., event condition required"). Only cues written
  * whole in the file: a diff that changes a cue elsewhere isn't merged here.
  */
 const noneventCue: FileRule = (file) => {
-  if (!isScriptOrDiff(file) || !file.at.gamePath.startsWith("md/")) return [];
+  if (scriptFolder(file) !== "md") return [];
   const found: FileFinding[] = [];
   for (const cue of elementsOf(file.doc)) {
     if (cue.tagName !== "cue" || CHECKED_BY.some((name) => cue.hasAttribute(name))) continue;
     const conditions = cue.childNodes.find((n): n is XElement => n instanceof XElement && n.tagName === "conditions");
-    const checks = conditions ? [...elementsOf(conditions)].slice(1) : [];
-    if (!checks.length || checks.some((check) => check.tagName.startsWith("event_"))) continue;
+    const conditionElements = conditions ? [...elementsOf(conditions)].slice(1) : [];
+    if (!conditionElements.length || conditionElements.some((condition) => condition.tagName.startsWith("event_"))) continue;
     const detail = `cue "${cue.getAttribute("name") ?? "?"}" has only non-event conditions: give it checkinterval, checktime or onfail (X4: event condition required)`;
     found.push({ problem: "nonevent-cue", at: { ...file.at, ...lineOf(cue) }, detail });
   }
   return found;
 };
 
-/** Whether a shipped file is a text file X4 reads: directly under the layer's own `t/` folder. */
+/**
+ * Whether a shipped file is a language file or neutral text file X4 reads:
+ * directly under `t/` at the layer's top, not `extensions/<folder>/t/`
+ * (which X4 never reads).
+ */
 const isTextFile = ({ at }: ShippedXml) => /^t\/[^/]+\.xml$/.test(at.gamePath);
 
 /**
- * `text-paren`: a `<t>` in a text file, its own or a diff's, with a
- * parenthesis not escaped as `\(` or `\)`. X4 reads `(...)` in text as a
- * comment and drops it.
+ * The `<t>` id a diff op sets the text of, from its text: a `replace` whose
+ * `sel` ends in `/text()`, its id read from a `t[@id='…']` step right before
+ * that, else `?`. Undefined for any other op.
+ */
+function opTextId(op: XElement): string | undefined {
+  const sel = op.tagName === "replace" ? op.getAttribute("sel") : null;
+  if (!sel?.endsWith("/text()")) return undefined;
+  return /\bt\[@id=(['"])([^'"]*)\1\]\/text\(\)$/.exec(sel)?.[2] ?? "?";
+}
+
+/**
+ * `text-paren`: a `<t>`'s text in a language file or neutral text file,
+ * written whole or in a diff (a `<t>` an op adds, or a `replace` of a `<t>`'s
+ * `text()`), with a parenthesis not escaped as `\(` or `\)`. X4 reads
+ * `(...)` in text as a comment and drops it.
  */
 const textParen: FileRule = (file) => {
   if (!isTextFile(file)) return [];
+  const ops = diffOps(file.doc);
   const found: FileFinding[] = [];
-  for (const t of elementsOf(file.doc)) {
-    if (t.tagName !== "t" || !/(?<!\\)[()]/.test(t.textContent)) continue;
-    const detail = `t ${t.getAttribute("id") ?? "?"} has an unescaped parenthesis (X4 drops "(...)" as a comment; write \\( and \\)): ${t.textContent}`;
-    found.push({ problem: "text-paren", at: { ...file.at, ...lineOf(t) }, detail });
+  for (const element of elementsOf(file.doc)) {
+    const id = ops.has(element) ? opTextId(element) : element.tagName === "t" ? (element.getAttribute("id") ?? "?") : undefined;
+    if (id === undefined || !/(?<!\\)[()]/.test(element.textContent)) continue;
+    const detail = `t ${id} has an unescaped parenthesis (X4 drops "(...)" as a comment; write \\( and \\)): ${element.textContent}`;
+    found.push({ problem: "text-paren", at: { ...file.at, ...lineOf(element) }, detail });
   }
   return found;
 };
@@ -291,14 +326,18 @@ export type CheckLayerFilesOptions = CheckRunsOptions & {
  *   name used twice. Without those schemas, each script gets an `info`
  *   `elements-unchecked` (why `no-schema`) instead of the element-name rule;
  * - three load-error lints that read diffs too, each file as shipped:
- *   `text-paren` for a `<t>` in `t/*.xml` with a parenthesis not escaped as
- *   `\(` or `\)`; `unit-lookup` for an attribute value in `md/*.xml` or
- *   `aiscripts/*.xml` with a property lookup straight on a unit value
- *   (`($x)Cr.formatted`), a diff op's own XPath attributes left out and the
- *   text of an op that sets an attribute read; `nonevent-cue` for a cue in
- *   `md/*.xml` whose conditions are all non-event ones, with no
- *   `checkinterval`, `checktime` or `onfail` (only cues written whole in the
- *   file: a diff that changes a cue elsewhere isn't merged here).
+ *   `text-paren` for a `<t>`'s text in a language file or neutral text file
+ *   (`t/*.xml` at the layer's top, not `extensions/<folder>/t/`, which X4
+ *   never reads), written whole or set by a `replace` of its `text()`, with a
+ *   parenthesis not escaped as `\(` or `\)`; `unit-lookup` for an attribute
+ *   value in `md/*.xml` or `aiscripts/*.xml` (also below an
+ *   `extensions/<folder>/` prefix) with a property lookup straight on a unit
+ *   value (`($x)Cr.formatted`), a diff op's own XPath attributes left out and
+ *   the text of an op that sets an attribute read; `nonevent-cue` for a cue in
+ *   `md/*.xml` (also below `extensions/<folder>/`) whose conditions are all
+ *   non-event ones, with no `checkinterval`, `checktime` or `onfail` (only
+ *   cues written whole in the file: a diff that changes a cue elsewhere isn't
+ *   merged here).
  *
  * A finding other than an encoding or parse problem is `allowed` by the first
  * active `file` allowlist entry for its layer, file and problem, else
