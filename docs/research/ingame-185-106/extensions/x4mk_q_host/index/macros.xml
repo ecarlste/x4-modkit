@@ -1,9 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- PROTOTYPE (x4-modkit#106). Mirrors base: cluster_01_sector* -> sectors, then the catch-all cluster_* -> clusters. -->
+<!-- PROTOTYPE (x4-modkit#106). Paths name the extension folder, as DLC entries do (a bare maps\... path is looked up from the game root only). Mirrors base: cluster_01_sector* -> sectors, then the catch-all cluster_* -> clusters. -->
 <diff>
   <add sel="/index">
-    <entry name="x4mkq_c01_sector*" value="maps\x4mkq_universe\sectors" />
-    <entry name="x4mkq_z01_sector*" value="maps\x4mkq_universe\extra" />
-    <entry name="x4mkq_*" value="maps\x4mkq_universe\clusters" />
+    <entry name="x4mkq_c01_sector*" value="extensions\x4mk_q_host\maps\x4mkq_universe\sectors" />
+    <entry name="x4mkq_z01_sector*" value="extensions\x4mk_q_host\maps\x4mkq_universe\extra" />
+    <entry name="x4mkq_*" value="extensions\x4mk_q_host\maps\x4mkq_universe\clusters" />
   </add>
 </diff>

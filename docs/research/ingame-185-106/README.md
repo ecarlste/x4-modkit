@@ -66,3 +66,10 @@ A probe **resolves** when its line prints a macro and `is<class>=1`, as N and R0
 R34 checks the conclusion on the real install. If it resolves with no galaxy referencing it, then base `md/` references to clusters 34+ are good, which is what `facts.install.test.ts` will be tightened to.
 
 The `Failed to verify the file signature … x4mkq_universe\…` lines show when each probe file was read. If extra.xml is read at startup, before `Starting new game`, the game loads index-named files eagerly.
+
+## Runs
+
+- **Run 1** (2026-12-10, X4 8.00 (590967), only the probes enabled, profile `90000501`): [`run1.excerpt.log`](run1.excerpt.log).
+  - **#185 settled:** O0 printed a, b; O1 printed **b, a**; O2 printed b, a. An installed optional dependency orders the load, so core is right.
+  - **#106 not settled:** the positive controls N and C failed with `Could not find file '.\maps\x4mkq_universe\…'`. An index value is a path from the game root, so a file that only an extension has must be named `extensions\<folder>\…`, as DLC entries are. R01 and R34 both resolved (`issector=1`). Base `cluster_34_sector001_macro` resolves even though this gamestart doesn't load its galaxy. Lookups are lazy: each one opens the file its entry names when the game starts, and a name no entry matches logs `Cannot find XML file component macro '…' in index 'index\macros'`.
+- **Run 2:** the index values now name the extension folder.

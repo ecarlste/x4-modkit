@@ -1,0 +1,196 @@
+# x4-modkit #185/#106 probe run, 2026-12-10T10:45:10-07:00, run: game exited at 35s
+Logfile started, time Thu Dec 10 10:43:58 2026
+[General] 0.00 'NVIDIA GeForce RTX 3060' NVIDIA v616.92.0 (Vulkan 1.4.351) check=1
+[General] 0.00 ======================================
+4:[=ERROR=] 0.00 File I/O: Could not find signature file '.\extensions\x4mk_q_host\libraries\gamestarts.xml.sig' (there will be no more errors for missing signatures; enable debug filter 'fileio' to get all signature verification failures)
+6:[FileIO ] 0.00 File I/O: Failed to verify the file signature for file '.\extensions\x4mk_q_host\libraries\gamestarts.xml' (error: 14)
+7:[FileIO ] 0.00 File I/O: Failed to verify the file signature for file '.\extensions\x4mk_q_host\index\macros.xml' (error: 14)
+9:[FileIO ] 5.49 File I/O: Failed to verify the file signature for file '.\extensions\x4mk_q_host\ui.xml' (error: 14)
+12:[=ERROR=] 6.67 [x4mk] autostart: starting gamestart x4mk_q_start
+14:[FileIO ] 0.00 File I/O: Failed to verify the file signature for file '.\extensions\x4mk_q_host\index\macros.xml' (error: 14)
+15:[Init   ] 0.00 Starting new game using gamestart 'x4mk_q_start' in 8.00 (590967)
+16:[FileIO ] 0.00 File I/O: Failed to verify the file signature for file '.\extensions\x4mk_q_host\md\x4mk_q_macro_c.xml' (error: 14)
+18:[=ERROR=] 0.00 File I/O: Could not find file '.\maps\x4mkq_universe\clusters'
+21:[=ERROR=] 0.00 XMLManager::InputOpenCallback(): Failed to open the file: maps/x4mkq_universe/clusters
+24:[=ERROR=] 0.00 File I/O: Could not find file '.\maps\x4mkq_universe\clusters'
+27:[=ERROR=] 0.00 XMLManager::InputOpenCallback(): Failed to open the file: maps/x4mkq_universe/clusters
+30:[=ERROR=] 0.00 Error loading component macro: Error loading from XML file 'maps\x4mkq_universe\clusters'. Check the log for further information.
+33:[=ERROR=] 0.00 Property lookup failed: macro.x4mkq_cluster01_macro
+36:[=ERROR=] 0.00 extensions\x4mk_q_host\md\x4mk_q_macro_c.xml(10): Warning while parsing expression: Property lookup failed
+37:* Input: 'x4mk MACRO c x4mkq_cluster01_macro = ' + macro.x4mkq_cluster01_macro + ' iscluster=' + macro.x4mkq_cluster01_macro.isclass.{class.cluster}
+41:[=ERROR=] 0.00 File I/O: Could not find file '.\maps\x4mkq_universe\clusters'
+44:[=ERROR=] 0.00 XMLManager::InputOpenCallback(): Failed to open the file: maps/x4mkq_universe/clusters
+47:[=ERROR=] 0.00 File I/O: Could not find file '.\maps\x4mkq_universe\clusters'
+50:[=ERROR=] 0.00 XMLManager::InputOpenCallback(): Failed to open the file: maps/x4mkq_universe/clusters
+53:[=ERROR=] 0.00 Error loading component macro: Error loading from XML file 'maps\x4mkq_universe\clusters'. Check the log for further information.
+56:[=ERROR=] 0.00 Property lookup failed: macro.x4mkq_cluster01_macro
+59:[=ERROR=] 0.00 extensions\x4mk_q_host\md\x4mk_q_macro_c.xml(10): Warning while parsing expression: Property lookup failed
+60:* Input: 'x4mk MACRO c x4mkq_cluster01_macro = ' + macro.x4mkq_cluster01_macro + ' iscluster=' + macro.x4mkq_cluster01_macro.isclass.{class.cluster}
+63:[FileIO ] 0.00 File I/O: Failed to verify the file signature for file '.\extensions\x4mk_q_host\md\x4mk_q_macro_n.xml' (error: 14)
+65:[=ERROR=] 0.00 File I/O: Could not find file '.\maps\x4mkq_universe\sectors'
+68:[=ERROR=] 0.00 XMLManager::InputOpenCallback(): Failed to open the file: maps/x4mkq_universe/sectors
+71:[=ERROR=] 0.00 File I/O: Could not find file '.\maps\x4mkq_universe\sectors'
+74:[=ERROR=] 0.00 XMLManager::InputOpenCallback(): Failed to open the file: maps/x4mkq_universe/sectors
+77:[=ERROR=] 0.00 Error loading component macro: Error loading from XML file 'maps\x4mkq_universe\sectors'. Check the log for further information.
+80:[=ERROR=] 0.00 Property lookup failed: macro.x4mkq_c01_sector001_macro
+83:[=ERROR=] 0.00 extensions\x4mk_q_host\md\x4mk_q_macro_n.xml(10): Warning while parsing expression: Property lookup failed
+84:* Input: 'x4mk MACRO n x4mkq_c01_sector001_macro = ' + macro.x4mkq_c01_sector001_macro + ' issector=' + macro.x4mkq_c01_sector001_macro.isclass.{class.sector}
+88:[=ERROR=] 0.00 File I/O: Could not find file '.\maps\x4mkq_universe\sectors'
+91:[=ERROR=] 0.00 XMLManager::InputOpenCallback(): Failed to open the file: maps/x4mkq_universe/sectors
+94:[=ERROR=] 0.00 File I/O: Could not find file '.\maps\x4mkq_universe\sectors'
+97:[=ERROR=] 0.00 XMLManager::InputOpenCallback(): Failed to open the file: maps/x4mkq_universe/sectors
+100:[=ERROR=] 0.00 Error loading component macro: Error loading from XML file 'maps\x4mkq_universe\sectors'. Check the log for further information.
+103:[=ERROR=] 0.00 Property lookup failed: macro.x4mkq_c01_sector001_macro
+106:[=ERROR=] 0.00 extensions\x4mk_q_host\md\x4mk_q_macro_n.xml(10): Warning while parsing expression: Property lookup failed
+107:* Input: 'x4mk MACRO n x4mkq_c01_sector001_macro = ' + macro.x4mkq_c01_sector001_macro + ' issector=' + macro.x4mkq_c01_sector001_macro.isclass.{class.sector}
+110:[FileIO ] 0.00 File I/O: Failed to verify the file signature for file '.\extensions\x4mk_q_host\md\x4mk_q_macro_o.xml' (error: 14)
+112:[=ERROR=] 0.00 Cannot find XML file component macro 'x4mkn_orphan001_macro' in index 'index\macros'
+115:[=ERROR=] 0.00 Property lookup failed: macro.x4mkn_orphan001_macro
+118:[=ERROR=] 0.00 extensions\x4mk_q_host\md\x4mk_q_macro_o.xml(10): Warning while parsing expression: Property lookup failed
+119:* Input: 'x4mk MACRO o x4mkn_orphan001_macro = ' + macro.x4mkn_orphan001_macro + ' issector=' + macro.x4mkn_orphan001_macro.isclass.{class.sector}
+123:[=ERROR=] 0.00 Cannot find XML file component macro 'x4mkn_orphan001_macro' in index 'index\macros'
+126:[=ERROR=] 0.00 Property lookup failed: macro.x4mkn_orphan001_macro
+129:[=ERROR=] 0.00 extensions\x4mk_q_host\md\x4mk_q_macro_o.xml(10): Warning while parsing expression: Property lookup failed
+130:* Input: 'x4mk MACRO o x4mkn_orphan001_macro = ' + macro.x4mkn_orphan001_macro + ' issector=' + macro.x4mkn_orphan001_macro.isclass.{class.sector}
+133:[FileIO ] 0.00 File I/O: Failed to verify the file signature for file '.\extensions\x4mk_q_host\md\x4mk_q_macro_r01.xml' (error: 14)
+134:[FileIO ] 0.00 File I/O: Failed to verify the file signature for file '.\extensions\x4mk_q_host\md\x4mk_q_macro_r34.xml' (error: 14)
+135:[FileIO ] 0.00 File I/O: Failed to verify the file signature for file '.\extensions\x4mk_q_host\md\x4mk_q_macro_u1.xml' (error: 14)
+137:[=ERROR=] 0.00 Cannot find XML file component macro 'x4mkn_sector001_macro' in index 'index\macros'
+140:[=ERROR=] 0.00 Property lookup failed: macro.x4mkn_sector001_macro
+143:[=ERROR=] 0.00 extensions\x4mk_q_host\md\x4mk_q_macro_u1.xml(10): Warning while parsing expression: Property lookup failed
+144:* Input: 'x4mk MACRO u1 x4mkn_sector001_macro = ' + macro.x4mkn_sector001_macro + ' issector=' + macro.x4mkn_sector001_macro.isclass.{class.sector}
+148:[=ERROR=] 0.00 Cannot find XML file component macro 'x4mkn_sector001_macro' in index 'index\macros'
+151:[=ERROR=] 0.00 Property lookup failed: macro.x4mkn_sector001_macro
+154:[=ERROR=] 0.00 extensions\x4mk_q_host\md\x4mk_q_macro_u1.xml(10): Warning while parsing expression: Property lookup failed
+155:* Input: 'x4mk MACRO u1 x4mkn_sector001_macro = ' + macro.x4mkn_sector001_macro + ' issector=' + macro.x4mkn_sector001_macro.isclass.{class.sector}
+158:[FileIO ] 0.00 File I/O: Failed to verify the file signature for file '.\extensions\x4mk_q_host\md\x4mk_q_macro_u2.xml' (error: 14)
+160:[=ERROR=] 0.00 Cannot find XML file component macro 'x4mkn_sector002_macro' in index 'index\macros'
+163:[=ERROR=] 0.00 Property lookup failed: macro.x4mkn_sector002_macro
+166:[=ERROR=] 0.00 extensions\x4mk_q_host\md\x4mk_q_macro_u2.xml(10): Warning while parsing expression: Property lookup failed
+167:* Input: 'x4mk MACRO u2 x4mkn_sector002_macro = ' + macro.x4mkn_sector002_macro + ' issector=' + macro.x4mkn_sector002_macro.isclass.{class.sector}
+171:[=ERROR=] 0.00 Cannot find XML file component macro 'x4mkn_sector002_macro' in index 'index\macros'
+174:[=ERROR=] 0.00 Property lookup failed: macro.x4mkn_sector002_macro
+177:[=ERROR=] 0.00 extensions\x4mk_q_host\md\x4mk_q_macro_u2.xml(10): Warning while parsing expression: Property lookup failed
+178:* Input: 'x4mk MACRO u2 x4mkn_sector002_macro = ' + macro.x4mkn_sector002_macro + ' issector=' + macro.x4mkn_sector002_macro.isclass.{class.sector}
+181:[FileIO ] 0.00 File I/O: Failed to verify the file signature for file '.\extensions\x4mk_q_host\md\x4mk_q_macro_w.xml' (error: 14)
+183:[=ERROR=] 0.00 File I/O: Could not find file '.\maps\x4mkq_universe\clusters'
+186:[=ERROR=] 0.00 XMLManager::InputOpenCallback(): Failed to open the file: maps/x4mkq_universe/clusters
+189:[=ERROR=] 0.00 File I/O: Could not find file '.\maps\x4mkq_universe\clusters'
+192:[=ERROR=] 0.00 XMLManager::InputOpenCallback(): Failed to open the file: maps/x4mkq_universe/clusters
+195:[=ERROR=] 0.00 Error loading component macro: Error loading from XML file 'maps\x4mkq_universe\clusters'. Check the log for further information.
+198:[=ERROR=] 0.00 Property lookup failed: macro.x4mkq_c34_sector001_macro
+201:[=ERROR=] 0.00 extensions\x4mk_q_host\md\x4mk_q_macro_w.xml(10): Warning while parsing expression: Property lookup failed
+202:* Input: 'x4mk MACRO w x4mkq_c34_sector001_macro = ' + macro.x4mkq_c34_sector001_macro + ' issector=' + macro.x4mkq_c34_sector001_macro.isclass.{class.sector}
+206:[=ERROR=] 0.00 File I/O: Could not find file '.\maps\x4mkq_universe\clusters'
+209:[=ERROR=] 0.00 XMLManager::InputOpenCallback(): Failed to open the file: maps/x4mkq_universe/clusters
+212:[=ERROR=] 0.00 File I/O: Could not find file '.\maps\x4mkq_universe\clusters'
+215:[=ERROR=] 0.00 XMLManager::InputOpenCallback(): Failed to open the file: maps/x4mkq_universe/clusters
+218:[=ERROR=] 0.00 Error loading component macro: Error loading from XML file 'maps\x4mkq_universe\clusters'. Check the log for further information.
+221:[=ERROR=] 0.00 Property lookup failed: macro.x4mkq_c34_sector001_macro
+224:[=ERROR=] 0.00 extensions\x4mk_q_host\md\x4mk_q_macro_w.xml(10): Warning while parsing expression: Property lookup failed
+225:* Input: 'x4mk MACRO w x4mkq_c34_sector001_macro = ' + macro.x4mkq_c34_sector001_macro + ' issector=' + macro.x4mkq_c34_sector001_macro.isclass.{class.sector}
+228:[FileIO ] 0.00 File I/O: Failed to verify the file signature for file '.\extensions\x4mk_q_host\md\x4mk_q_macro_x.xml' (error: 14)
+230:[=ERROR=] 0.00 Cannot find XML file component macro 'x4mkn_nowhere001_macro' in index 'index\macros'
+233:[=ERROR=] 0.00 Property lookup failed: macro.x4mkn_nowhere001_macro
+236:[=ERROR=] 0.00 extensions\x4mk_q_host\md\x4mk_q_macro_x.xml(10): Warning while parsing expression: Property lookup failed
+237:* Input: 'x4mk MACRO x x4mkn_nowhere001_macro = ' + macro.x4mkn_nowhere001_macro + ' issector=' + macro.x4mkn_nowhere001_macro.isclass.{class.sector}
+241:[=ERROR=] 0.00 Cannot find XML file component macro 'x4mkn_nowhere001_macro' in index 'index\macros'
+244:[=ERROR=] 0.00 Property lookup failed: macro.x4mkn_nowhere001_macro
+247:[=ERROR=] 0.00 extensions\x4mk_q_host\md\x4mk_q_macro_x.xml(10): Warning while parsing expression: Property lookup failed
+248:* Input: 'x4mk MACRO x x4mkn_nowhere001_macro = ' + macro.x4mkn_nowhere001_macro + ' issector=' + macro.x4mkn_nowhere001_macro.isclass.{class.sector}
+251:[FileIO ] 0.00 File I/O: Failed to verify the file signature for file '.\extensions\x4mk_q_host\md\x4mk_q_order.xml' (error: 14)
+252:[FileIO ] 0.00 File I/O: Failed to verify the file signature for file '.\extensions\x4mk_q_o0_a\extensions\x4mk_q_host\md\x4mk_q_order.xml' (error: 14)
+253:[FileIO ] 0.00 File I/O: Failed to verify the file signature for file '.\extensions\x4mk_q_o0_b\extensions\x4mk_q_host\md\x4mk_q_order.xml' (error: 14)
+254:[FileIO ] 0.00 File I/O: Failed to verify the file signature for file '.\extensions\x4mk_q_o1_b\extensions\x4mk_q_host\md\x4mk_q_order.xml' (error: 14)
+255:[FileIO ] 0.00 File I/O: Failed to verify the file signature for file '.\extensions\x4mk_q_o2_b\extensions\x4mk_q_host\md\x4mk_q_order.xml' (error: 14)
+256:[FileIO ] 0.00 File I/O: Failed to verify the file signature for file '.\extensions\x4mk_q_o1_a\extensions\x4mk_q_host\md\x4mk_q_order.xml' (error: 14)
+257:[FileIO ] 0.00 File I/O: Failed to verify the file signature for file '.\extensions\x4mk_q_o2_a\extensions\x4mk_q_host\md\x4mk_q_order.xml' (error: 14)
+258:[Scripts] 1.00 *** Context:md.X4MK_Q_ORDER.Run: x4mk ORDER begin
+259:[Scripts] 1.00 *** Context:md.X4MK_Q_ORDER.Run: x4mk ORDER O0 (no dependency) start
+260:[Scripts] 1.00 *** Context:md.X4MK_Q_ORDER.Run: x4mk ORDER O0 applied: x4mk_q_o0_a
+261:[Scripts] 1.00 *** Context:md.X4MK_Q_ORDER.Run: x4mk ORDER O0 applied: x4mk_q_o0_b
+262:[Scripts] 1.00 *** Context:md.X4MK_Q_ORDER.Run: x4mk ORDER O0 end
+263:[Scripts] 1.00 *** Context:md.X4MK_Q_ORDER.Run: x4mk ORDER O1 (optional dependency) start
+264:[Scripts] 1.00 *** Context:md.X4MK_Q_ORDER.Run: x4mk ORDER O1 applied: x4mk_q_o1_b
+265:[Scripts] 1.00 *** Context:md.X4MK_Q_ORDER.Run: x4mk ORDER O1 applied: x4mk_q_o1_a
+266:[Scripts] 1.00 *** Context:md.X4MK_Q_ORDER.Run: x4mk ORDER O1 end
+267:[Scripts] 1.00 *** Context:md.X4MK_Q_ORDER.Run: x4mk ORDER O2 (required dependency) start
+268:[Scripts] 1.00 *** Context:md.X4MK_Q_ORDER.Run: x4mk ORDER O2 applied: x4mk_q_o2_b
+269:[Scripts] 1.00 *** Context:md.X4MK_Q_ORDER.Run: x4mk ORDER O2 applied: x4mk_q_o2_a
+270:[Scripts] 1.00 *** Context:md.X4MK_Q_ORDER.Run: x4mk ORDER O2 end
+271:[Scripts] 1.00 *** Context:md.X4MK_Q_ORDER.Run: x4mk ORDER end
+272:[Scripts] 2.00 *** Context:md.X4MK_Q_MACRO_C.Run: x4mk MACRO c begin
+273:[Scripts] 2.00 *** Context:md.X4MK_Q_MACRO_C.Run: x4mk MACRO c x4mkq_cluster01_macro = null iscluster=0
+274:[Scripts] 2.00 *** Context:md.X4MK_Q_MACRO_N.Run: x4mk MACRO n begin
+275:[Scripts] 2.00 *** Context:md.X4MK_Q_MACRO_N.Run: x4mk MACRO n x4mkq_c01_sector001_macro = null issector=0
+276:[Scripts] 2.00 *** Context:md.X4MK_Q_MACRO_O.Run: x4mk MACRO o begin
+277:[Scripts] 2.00 *** Context:md.X4MK_Q_MACRO_O.Run: x4mk MACRO o x4mkn_orphan001_macro = null issector=0
+278:[Scripts] 2.00 *** Context:md.X4MK_Q_MACRO_R01.Run: x4mk MACRO r01 begin
+279:[Scripts] 2.00 *** Context:md.X4MK_Q_MACRO_R01.Run: x4mk MACRO r01 cluster_01_sector001_macro = cluster_01_sector001_macro issector=1
+280:[Scripts] 2.00 *** Context:md.X4MK_Q_MACRO_R34.Run: x4mk MACRO r34 begin
+281:[Scripts] 2.00 *** Context:md.X4MK_Q_MACRO_R34.Run: x4mk MACRO r34 cluster_34_sector001_macro = cluster_34_sector001_macro issector=1
+282:[Scripts] 2.00 *** Context:md.X4MK_Q_MACRO_U1.Run: x4mk MACRO u1 begin
+283:[Scripts] 2.00 *** Context:md.X4MK_Q_MACRO_U1.Run: x4mk MACRO u1 x4mkn_sector001_macro = null issector=0
+284:[Scripts] 2.00 *** Context:md.X4MK_Q_MACRO_U2.Run: x4mk MACRO u2 begin
+285:[Scripts] 2.00 *** Context:md.X4MK_Q_MACRO_U2.Run: x4mk MACRO u2 x4mkn_sector002_macro = null issector=0
+286:[Scripts] 2.00 *** Context:md.X4MK_Q_MACRO_W.Run: x4mk MACRO w begin
+287:[Scripts] 2.00 *** Context:md.X4MK_Q_MACRO_W.Run: x4mk MACRO w x4mkq_c34_sector001_macro = null issector=0
+288:[Scripts] 2.00 *** Context:md.X4MK_Q_MACRO_X.Run: x4mk MACRO x begin
+289:[Scripts] 2.00 *** Context:md.X4MK_Q_MACRO_X.Run: x4mk MACRO x x4mkn_nowhere001_macro = null issector=0
+290:[Scripts] 8.00 *** Context:md.X4MK_Q_ORDER.Quit: x4mk quit
+# errors near macro lookups (with continuation lines)
+33:[=ERROR=] 0.00 Property lookup failed: macro.x4mkq_cluster01_macro
+34-[General] 0.00 ======================================
+35-[General] 0.00 ======================================
+--
+56:[=ERROR=] 0.00 Property lookup failed: macro.x4mkq_cluster01_macro
+57-[General] 0.00 ======================================
+58-[General] 0.00 ======================================
+--
+80:[=ERROR=] 0.00 Property lookup failed: macro.x4mkq_c01_sector001_macro
+81-[General] 0.00 ======================================
+82-[General] 0.00 ======================================
+--
+103:[=ERROR=] 0.00 Property lookup failed: macro.x4mkq_c01_sector001_macro
+104-[General] 0.00 ======================================
+105-[General] 0.00 ======================================
+--
+115:[=ERROR=] 0.00 Property lookup failed: macro.x4mkn_orphan001_macro
+116-[General] 0.00 ======================================
+117-[General] 0.00 ======================================
+--
+126:[=ERROR=] 0.00 Property lookup failed: macro.x4mkn_orphan001_macro
+127-[General] 0.00 ======================================
+128-[General] 0.00 ======================================
+--
+140:[=ERROR=] 0.00 Property lookup failed: macro.x4mkn_sector001_macro
+141-[General] 0.00 ======================================
+142-[General] 0.00 ======================================
+--
+151:[=ERROR=] 0.00 Property lookup failed: macro.x4mkn_sector001_macro
+152-[General] 0.00 ======================================
+153-[General] 0.00 ======================================
+--
+163:[=ERROR=] 0.00 Property lookup failed: macro.x4mkn_sector002_macro
+164-[General] 0.00 ======================================
+165-[General] 0.00 ======================================
+--
+174:[=ERROR=] 0.00 Property lookup failed: macro.x4mkn_sector002_macro
+175-[General] 0.00 ======================================
+176-[General] 0.00 ======================================
+--
+198:[=ERROR=] 0.00 Property lookup failed: macro.x4mkq_c34_sector001_macro
+199-[General] 0.00 ======================================
+200-[General] 0.00 ======================================
+--
+221:[=ERROR=] 0.00 Property lookup failed: macro.x4mkq_c34_sector001_macro
+222-[General] 0.00 ======================================
+223-[General] 0.00 ======================================
+--
+233:[=ERROR=] 0.00 Property lookup failed: macro.x4mkn_nowhere001_macro
+234-[General] 0.00 ======================================
+235-[General] 0.00 ======================================
+--
+244:[=ERROR=] 0.00 Property lookup failed: macro.x4mkn_nowhere001_macro
+245-[General] 0.00 ======================================
+246-[General] 0.00 ======================================
