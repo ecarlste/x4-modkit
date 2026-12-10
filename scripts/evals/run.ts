@@ -179,18 +179,24 @@ export type RunOptions = {
   platform?: NodeJS.Platform;
 };
 
+/** Where the eval sandbox denies writes, even inside the run's own folder (#172). */
+const SANDBOX_DENIED = ["/tmp", "/var/tmp", "/dev/shm", "/run/shm"];
+
 /**
- * On Linux, a fresh TMPDIR for the CLI outside `/tmp`, `/var/tmp`, `/dev/shm` and `/run/shm`, under the user's cache.
- * The eval's sandbox denies writes there even inside the run's own folder, so every sandboxed Bash call failed to
- * record its working directory and reported exit code 1 after a command that exited 0 (#172; anthropics/claude-code
- * #104631 and #114472). Delete this once #104631 ships a fix, then check whether #170's workaround can go too.
+ * On Linux, the folder under the user's cache that holds the CLI's TMPDIR, outside `SANDBOX_DENIED`; elsewhere
+ * undefined. Every sandboxed Bash call failed to record its working directory under /tmp and reported exit code 1
+ * after a command that exited 0 (#172; anthropics/claude-code#104631 and #114472). Delete this once #104631 ships a
+ * fix, then check whether #170's workaround (the run cases' records placed by the scaffold, since the stand-in runner
+ * can't write the workspace) can go too. Throws `UsageError` when the cache itself is under a denied folder.
  */
-function evalTmpdir(env: NodeJS.ProcessEnv, platform: NodeJS.Platform): string | undefined {
+function evalTmpdirBase(env: NodeJS.ProcessEnv, platform: NodeJS.Platform): string | undefined {
   if (platform !== "linux") return undefined;
-  const cache = env.XDG_CACHE_HOME || join(env.HOME || homedir(), ".cache");
-  const base = join(cache, "x4-modkit", "evals-tmp");
-  mkdirSync(base, { recursive: true });
-  return mkdtempSync(join(base, "run-"));
+  const base = join(env.XDG_CACHE_HOME || join(env.HOME || homedir(), ".cache"), "x4-modkit", "evals-tmp");
+  const denied = SANDBOX_DENIED.find((d) => base === d || base.startsWith(`${d}/`));
+  if (denied) {
+    throw new UsageError(`The CLI's TMPDIR must be outside ${SANDBOX_DENIED.join(", ")}, but ${base} is under ${denied}: set XDG_CACHE_HOME elsewhere (#172).`);
+  }
+  return base;
 }
 
 /**
@@ -213,6 +219,14 @@ export async function runEvals({
   let plan: RunPlan;
   try {
     plan = parseRunArgs(args, [...new Set(cases.map((c) => c.suite))].sort());
+  } catch (e) {
+    if (!(e instanceof UsageError)) throw e;
+    log(e.message);
+    return 2;
+  }
+  let tmpBase: string | undefined;
+  try {
+    tmpBase = evalTmpdirBase(baseEnv, platform);
   } catch (e) {
     if (!(e instanceof UsageError)) throw e;
     log(e.message);
@@ -249,7 +263,7 @@ export async function runEvals({
     return 2;
   }
 
-  const tmp = evalTmpdir(env, platform);
+  const tmp = tmpBase && (mkdirSync(tmpBase, { recursive: true }), mkdtempSync(join(tmpBase, "run-")));
   if (tmp && plan.keepTemp) log(`The CLI's TMPDIR, kept: ${tmp}`);
   let cliCode: number;
   try {
