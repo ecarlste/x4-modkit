@@ -72,7 +72,7 @@ describe("preflight", () => {
   });
 
   // #197: a real tasklist.exe through WSL interop takes seconds, so a test that doesn't opt in gets stubs that fail at once.
-  test.runIf(host === "wsl")("on WSL, probes for a running X4 through the helper's failing stubs, not through interop", async () => {
+  test.runIf(host === "wsl")("on WSL, runner() without interop gets failing Windows command stubs, so preflight's probe fails at once", async () => {
     await using s = await setup({ exe: false });
 
     const result = runner(["preflight"], { cwd: s.cwd.path, env: s.env });
