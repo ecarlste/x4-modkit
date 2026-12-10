@@ -7,26 +7,31 @@ import { expect, inject, test } from "vitest";
 
 const SRC = join(import.meta.dirname, "../src");
 
-/** Each `runWindows(` call's first argument, as written, with the file it is in. */
-function runWindowsCalls(): { file: string; arg: string }[] {
-  return globSync("**/*.ts", { cwd: SRC }).flatMap((file) =>
-    [...readFileSync(join(SRC, file), "utf8").matchAll(/(?<!function )\brunWindows\(\s*([^,)]*)/g)].map((m) => ({
-      file,
-      arg: m[1]!.trim(),
-    })),
-  );
+// The declaration, an import, or any other mention of `runWindows`, which must be a call with a literal name.
+const MENTION =
+  /function\s+runWindows\b|import\s*\{(?<imports>[^}]*)\}|\brunWindows\b(?:\("(?<name>[^"]+)"\s*,|(?<rest>.{0,30}))/g;
+
+/** The command names `src/` calls `runWindows` with, and every mention this test can't read a name from. */
+function readRunWindows(): { names: Set<string>; unreadable: string[] } {
+  const names = new Set<string>();
+  const unreadable: string[] = [];
+  for (const file of globSync("**/*.ts", { cwd: SRC })) {
+    const code = readFileSync(join(SRC, file), "utf8").replace(/\/\*[\s\S]*?\*\/|\/\/[^\n]*/g, "");
+    for (const { groups } of code.matchAll(MENTION)) {
+      if (groups?.imports && /\brunWindows\s+as\b/.test(groups.imports)) unreadable.push(`${file}: renamed import`);
+      else if (groups?.name) names.add(groups.name);
+      else if (groups?.rest !== undefined) unreadable.push(`${file}: runWindows${groups.rest}`);
+    }
+  }
+  return { names, unreadable };
 }
 
 test.skipIf(process.platform === "win32")("every command runWindows is called with has a Windows stub", () => {
-  const calls = runWindowsCalls();
-  expect(calls.length, "found no runWindows calls under src/").toBeGreaterThan(0);
-
-  const nonLiteral = calls.filter(({ arg }) => !/^"[^"]+"$/.test(arg));
-  expect(nonLiteral, "runWindows called with a name this test can't read; pass a string literal").toEqual([]);
+  const { names, unreadable } = readRunWindows();
+  expect(unreadable, "runWindows used other than called with a literal name, which this test can't read").toEqual([]);
+  expect(names.size, "found no runWindows calls under src/").toBeGreaterThan(0);
 
   const stubs = inject("windowsStubs");
-  const missing = [...new Set(calls.map(({ arg }) => arg.slice(1, -1)))].filter(
-    (name) => !existsSync(join(stubs, `${name}.exe`)),
-  );
+  const missing = [...names].filter((name) => !existsSync(join(stubs, `${name}.exe`)));
   expect(missing, "add these to WINDOWS_COMMANDS in test/global-setup.ts").toEqual([]);
 });

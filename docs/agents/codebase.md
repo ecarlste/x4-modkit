@@ -17,7 +17,7 @@ Core is `packages/core` (`x4-modkit`), mcp is `packages/mcp` (`x4-mod-mcp`), the
 
 ## Test seams
 
-A test drives only these: core's public exports (`x4-modkit`, `x4-modkit/testing`, `x4-modkit/zod`) on fake installs, MCP tool calls through `connect` in `packages/mcp/test/helpers.ts`, the runner's CLI through `runner` in `packages/runner/test/helpers.ts`, and an opt-in project against a real install. The one internal exception is the XPath fast path. Agree a `/tdd` seam inside this list: [Testing Decisions](../spec/x4-modkit-core-and-mcp.md#testing-decisions).
+A test drives only these: core's public exports (`x4-modkit`, `x4-modkit/testing`, `x4-modkit/zod`) on fake installs, MCP tool calls through `connect` in `packages/mcp/test/helpers.ts`, the runner's CLI through `runner` in `packages/runner/test/helpers.ts`, and an opt-in project against a real install. The internal exceptions are the XPath fast path and `windows-stubs.test.ts`, which reads the runner's `src/` as text. Agree a `/tdd` seam inside this list: [Testing Decisions](../spec/x4-modkit-core-and-mcp.md#testing-decisions).
 
 - **Fake installs:** `x4-modkit/testing` builds them with `fakeInstall`, `layer`, `contentXml` and `diff`. Hold the install with `await using`, and write `return await` inside that scope, so the install outlives the promise.
 - **XPath:** add every new `sel`/`if` expression to `packages/core/test/xpath-corpus.ts`, where the fast path is diff-tested against the `xpath` fallback.
