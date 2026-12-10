@@ -238,12 +238,14 @@ say "The wizard needs the X4 install folder and the Egosoft\\X4 profile folder, 
 seed X4_PATH "$(repo_x4_path || true)"
 seed X4_PROFILE_ROOT "$( (d=$(win_documents) && printf '%s/Egosoft/X4' "$d") || true)"
 while :; do
+  _existing X4_PATH >/dev/null && note "Enter keeps: $(_existing X4_PATH)"
   ask X4_PATH "X4 install folder (holds 01.cat and extensions/):"
   [[ -f "$X4_PATH/01.cat" && -d "$X4_PATH/extensions" ]] && break
   warn "no 01.cat or extensions/ under $X4_PATH; try again"
 done
 write_env X4_PATH "$X4_PATH"
 while :; do
+  _existing X4_PROFILE_ROOT >/dev/null && note "Enter keeps: $(_existing X4_PROFILE_ROOT)"
   ask X4_PROFILE_ROOT "Profile root (Documents/Egosoft/X4, holds numbered profile folders):"
   [[ -d "$X4_PROFILE_ROOT" ]] && break
   warn "$X4_PROFILE_ROOT is not a folder; try again"
