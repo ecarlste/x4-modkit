@@ -95,7 +95,10 @@ There is no prerelease channel. To fix a bad release, ship a fix release, then r
 
 A repository ruleset, `main`, guards `main` for everyone, admins included (no bypass list):
 - Changes arrive only through a pull request. No approval is required: GitHub doesn't let you approve your own PR.
-- The PR's CI must pass: Conflict markers, Test (ubuntu-latest), Test (windows-latest), Lint, Plugin validate, Contract gate and Changelog entry. Rename a job in `ci.yml` and the ruleset must follow, or every PR waits for a check that never reports.
+- The PR's CI must pass: Conflict markers, Test (ubuntu-latest), Test (windows-latest), Lint, Plugin validate, Contract gate and Changelog entry. The ruleset matches checks by name, whichever workflow reports them: Changelog entry runs from `changelog.yml`, the rest from `ci.yml`. Rename a job and the ruleset must follow, or every PR waits for a check that never reports.
+  - Changelog entry has its own workflow because it reruns when the `no-changelog` label is added or removed, and nothing else should. A label run of `ci.yml` would be the latest run for the commit, and any job it skipped would count as passing.
+  - A PR whose every changed file is on the safe list in `ci.yml`'s `changes` job (`docs/`, the root guidance docs and a few more) skips Test, Lint, Plugin validate and Contract gate. They still report, as passing. Conflict markers and Changelog entry always run, and so does everything on a push or a manual run.
+  - A required job can't be skipped by leaving it out: GitHub leaves a workflow skipped by a `paths` filter, or a check that never runs, pending forever. Skip it with a job-level `if:` instead, which reports as passing. A matrix job such as Test is the exception: it skips its steps, and its job-level `if:` must never be false. Users report that a skipped matrix job shows up under its unexpanded name, `Test (${{ matrix.os }})`.
 - No force pushes, and `main` can't be deleted.
 
 Tags aren't covered: `npm run release -- tag` pushes `vX.Y.Z` directly, and `release.yml` refuses a tag that isn't on `main`.
