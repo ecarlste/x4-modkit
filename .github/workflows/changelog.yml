@@ -1,0 +1,37 @@
+name: Changelog
+
+# Its own workflow so that adding or removing the no-changelog label reruns only this check (#223). A label event in
+# ci.yml would make that run the latest for the commit, and any CI job it skipped would count as passing.
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, labeled, unlabeled]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: changelog-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  changelog:
+    name: Changelog entry
+    runs-on: ubuntu-latest
+    env:
+      SKIP: ${{ contains(github.event.pull_request.labels.*.name, 'no-changelog') }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+      - name: The no-changelog label skips the check
+        if: env.SKIP == 'true'
+        run: echo "PR has the no-changelog label; skipping."
+      - uses: actions/setup-node@v5
+        if: env.SKIP != 'true'
+        with:
+          node-version-file: .nvmrc
+      - name: A change under packages/ or plugin/ has a CHANGELOG.md entry, inside '## Unreleased'
+        if: env.SKIP != 'true'
+        # The same check as `npm run changelog:check`. HEAD is the PR's merge commit, so its first parent is the base
+        # branch as merged: main commits since the PR's base.sha (a release's version heading, say) stay out of the diff.
+        run: node scripts/changelog-check.ts HEAD^1

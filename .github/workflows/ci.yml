@@ -1,10 +1,11 @@
 name: CI
 
+# Changelog entry, also a required check, runs from changelog.yml: it has to rerun on label events, and this workflow
+# mustn't (#223).
 on:
   push:
     branches: [main, "feat/**", "ticket/**", "chore/**", "fix/**"]
   pull_request:
-    types: [opened, synchronize, reopened, labeled, unlabeled]
   workflow_dispatch:
 
 permissions:
@@ -16,6 +17,47 @@ concurrency:
   cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 
 jobs:
+  # `run` is false only for a PR whose every changed file is on the safe list below: Test, Lint, Plugin validate and
+  # Contract gate then skip, still reporting as passing. A push or dispatch always runs everything. Each job skips
+  # only on an explicit `false`, so if this job fails its output is empty and everything runs.
+  changes:
+    name: Changed paths
+    runs-on: ubuntu-latest
+    outputs:
+      run: ${{ steps.diff.outputs.run }}
+    steps:
+      - uses: actions/checkout@v5
+        if: github.event_name == 'pull_request'
+        with:
+          # HEAD is the PR's merge commit; its first parent is the base branch, so the diff is the whole PR as merged.
+          fetch-depth: 2
+      - name: Does the PR change anything outside the safe list?
+        id: diff
+        run: |
+          if [ "$GITHUB_EVENT_NAME" != pull_request ]; then
+            echo "A $GITHUB_EVENT_NAME runs everything."
+            echo "run=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          # --no-renames lists a rename's old path too, so moving a file out of packages/ into docs/ still runs CI.
+          files=$(git diff --name-only --no-renames HEAD^1 HEAD)
+          run=false
+          while IFS= read -r path; do
+            [ -n "$path" ] || continue
+            case "$path" in
+              # The safe list: files no CI job reads. Kept off it: CHANGELOG.md (the Contract gate reads ### Breaking),
+              # LICENSE (scripts/test/publish.test.ts), evals/** (the plugin lint and eval-mock-tools tests read the
+              # real evals/), the rest of .github/ (tests read evals.yml and release.yml). docs/demo/ feeds only the
+              # Demo GIF workflow, and x4.env.example only the opt-in real-install and real-game tests.
+              docs/*|README.md|AGENTS.md|CLAUDE.md|CODING_STANDARDS.md|GLOSSARY.md|.github/pull_request_template.md|.teach/*|x4.env.example)
+                echo "safe: $path" ;;
+              *)
+                echo "runs CI: $path"
+                run=true ;;
+            esac
+          done <<< "$files"
+          echo "run=$run" >> "$GITHUB_OUTPUT"
+
   conflict-markers:
     name: Conflict markers
     runs-on: ubuntu-latest
@@ -31,6 +73,13 @@ jobs:
 
   test:
     name: Test (${{ matrix.os }})
+    needs: changes
+    # Skips its steps, never the job: a matrix job skipped by a job-level `if:` is reported, by users, under its
+    # unexpanded name, `Test (${{ matrix.os }})`, so the required `Test (ubuntu-latest)` would never arrive. This `if:`
+    # is false only when the run is being cancelled, so a failed changes job still runs the tests.
+    if: ${{ !cancelled() }}
+    env:
+      SKIP: ${{ needs.changes.outputs.run == 'false' }}
     strategy:
       fail-fast: false
       matrix:
@@ -39,17 +88,27 @@ jobs:
     # A normal run takes about 4 minutes; a hung one (a child process left running) fails here instead of after 6 hours.
     timeout-minutes: 15
     steps:
+      - name: Only safe paths changed; skipping
+        if: env.SKIP == 'true'
+        run: echo "This PR changes only paths no test reads (see the changes job)."
       - uses: actions/checkout@v5
+        if: env.SKIP != 'true'
       - uses: actions/setup-node@v5
+        if: env.SKIP != 'true'
         with:
           node-version-file: .nvmrc
           cache: npm
       - run: npm ci
+        if: env.SKIP != 'true'
       - run: npm run typecheck
+        if: env.SKIP != 'true'
       - run: npm test
+        if: env.SKIP != 'true'
 
   lint:
     name: Lint
+    needs: changes
+    if: ${{ !cancelled() && needs.changes.outputs.run != 'false' }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5
@@ -62,6 +121,8 @@ jobs:
 
   plugin:
     name: Plugin validate
+    needs: changes
+    if: ${{ !cancelled() && needs.changes.outputs.run != 'false' }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5
@@ -75,6 +136,8 @@ jobs:
 
   contract:
     name: Contract gate
+    needs: changes
+    if: ${{ !cancelled() && needs.changes.outputs.run != 'false' }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5
@@ -91,26 +154,3 @@ jobs:
         run: npm run contract
       - name: The last release's contract tests pass against this code
         run: npm run contract:replay
-
-  changelog:
-    name: Changelog entry
-    if: github.event_name == 'pull_request'
-    runs-on: ubuntu-latest
-    env:
-      SKIP: ${{ contains(github.event.pull_request.labels.*.name, 'no-changelog') }}
-    steps:
-      - uses: actions/checkout@v5
-        with:
-          fetch-depth: 0
-      - name: The no-changelog label skips the check
-        if: env.SKIP == 'true'
-        run: echo "PR has the no-changelog label; skipping."
-      - uses: actions/setup-node@v5
-        if: env.SKIP != 'true'
-        with:
-          node-version-file: .nvmrc
-      - name: A change under packages/ or plugin/ has a CHANGELOG.md entry, inside '## Unreleased'
-        if: env.SKIP != 'true'
-        # The same check as `npm run changelog:check`. HEAD is the PR's merge commit, so its first parent is the base
-        # branch as merged: main commits since the PR's base.sha (a release's version heading, say) stay out of the diff.
-        run: node scripts/changelog-check.ts HEAD^1
