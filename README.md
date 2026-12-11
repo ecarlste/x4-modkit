@@ -2,6 +2,10 @@
 
 Build and check X4: Foundations mods against the real game, its DLC and total conversions such as SWI. Everything is read straight from the install's catalogs, with no unpacking.
 
+![A terminal: a mod's diff selects the ware id energycels, a typo; the patches check FAILs with an unallowed no-match finding; sed fixes the id; the check PASSes; the merged prices show which layer set each one.](docs/demo/gif/demo.gif)
+
+<sub>Core's `checkPatches` on a tiny fake install. `check-patches.ts` and `merged.ts` are a few lines each around the library, not shipped commands. `npm run demo:gif` renders this.</sub>
+
 - **`x4-modkit`** (core): a Node library. It merges any game file through the layer stack the way the game does, with provenance and an outcome for every diff op. It also checks patches, references and debug logs against an allowlist, and answers schema and id lookups.
 - **`x4-mod-mcp`**: an MCP server that offers the same features as read-only tools for agents: `config`, `stack`, `list_files`, `get_merged_file`, `check_patches`, `check_references`, `check_layer_files`, `find_id`, `schema` and `read_log`.
 - **The `x4-modkit` Claude Code plugin**: runs `x4-mod-mcp` for you.

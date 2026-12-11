@@ -1,0 +1,50 @@
+name: Demo GIF
+
+# Renders the README's demo GIF with the pinned VHS and checks it still shows the FAIL then the PASS, with text output
+# identical to the committed docs/demo/gif/demo.txt. It never commits: an agent re-renders with `npm run demo:gif` (#209).
+on:
+  push:
+    branches: [main, "feat/**", "ticket/**", "chore/**", "fix/**"]
+    paths:
+      - docs/demo/gif/**
+      - scripts/demo/gif/**
+      - packages/core/src/**
+      - package-lock.json
+      - .github/workflows/demo-gif.yml
+  pull_request:
+    paths:
+      - docs/demo/gif/**
+      - scripts/demo/gif/**
+      - packages/core/src/**
+      - package-lock.json
+      - .github/workflows/demo-gif.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: demo-gif-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+
+jobs:
+  render:
+    name: Demo GIF renders
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - name: The pinned VHS version
+        id: vhs
+        run: echo "version=$(node --conditions=x4-modkit-source scripts/demo/gif/render.ts --vhs-version)" >> "$GITHUB_OUTPUT"
+      # vhs-action v3.0.0, pinned by commit. With no `path` it only installs VHS, ffmpeg and the fonts.
+      - uses: charmbracelet/vhs-action@0aaf74bab0f8f2acdeb31659800925cce8923073
+        with:
+          version: ${{ steps.vhs.outputs.version }}
+      - name: The GIF shows the FAIL then the PASS, and its text matches the committed demo.txt
+        run: npm run demo:gif -- --check
