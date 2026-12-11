@@ -6,6 +6,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## Unreleased
 
+## [1.3.1] - 2026-12-11
+
 ### Changed
 
 - The `x4-md-cues` skill tells an agent writing a new MD script to name its file in lowercase, whatever the script's
