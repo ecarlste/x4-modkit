@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # SessionStart hook: fetch origin, bring the main checkout onto an up-to-date main when it is clean,
 # then report how this checkout stands against origin/main and list the other worktrees,
-# so the session can see what other sessions are working on.
+# so the session can see what other sessions are working on, with the probably merged ones apart as safe to remove.
 # It writes only to the main checkout, and only when that has no uncommitted files: see docs/adr/0003.
 # Its stdout is added to the session's context. See "Starting work" in AGENTS.md.
 
@@ -73,20 +73,36 @@ fi
 echo "Git status at session start: $fetch. On branch '$branch', $behind commit(s) behind origin/main and $ahead ahead, with $dirty uncommitted file(s).$upstream See 'Starting work' in AGENTS.md."
 
 # Every other worktree, with its branch and uncommitted count. The first entry is the main checkout.
-# Bare and missing (prunable) entries are skipped; each status call is capped so slow disks can't eat the hook's budget.
+# A worktree whose branch's upstream is gone (pruned by the fetch above, so probably merged), that has no
+# uncommitted files and isn't locked is listed apart, on one line, as safe to remove; the hook removes nothing.
+# One whose status can't be read stays in progress. Bare and missing (prunable) entries are skipped; each status
+# call is capped so slow disks can't eat the hook's budget.
 here=$(g rev-parse --show-toplevel)
 others=""
+removable=""
 while IFS= read -r line; do
   case "$line" in
-    "worktree "*) wt="${line#worktree }"; wt_branch="(detached HEAD)" ;;
+    "worktree "*) wt="${line#worktree }"; wt_branch="(detached HEAD)"; wt_locked="" ;;
     "branch refs/heads/"*) wt_branch="${line#branch refs/heads/}" ;;
+    locked*) wt_locked=1 ;;
     bare) wt="" ;;
     "")
       if [ -n "$wt" ] && [ "$wt" != "$here" ] && [ -d "$wt" ]; then
-        wt_dirty=$(timeout 5 git -C "$wt" status --porcelain 2>/dev/null | wc -l | tr -d ' ')
-        label="$wt"; [ "$wt" = "$main_dir" ] && label="$wt (main checkout)"
-        others="$others
+        if wt_status=$(timeout 5 git -C "$wt" status --porcelain 2>/dev/null | tr -d '\r'; exit "${PIPESTATUS[0]}"); then
+          wt_dirty=$(printf '%s' "$wt_status" | grep -c .)
+        else
+          wt_dirty="?"
+        fi
+        wt_track=""
+        [ "$wt_branch" != "(detached HEAD)" ] && wt_track=$(g for-each-ref --format='%(upstream:track)' "refs/heads/$wt_branch")
+        if [ "$wt_track" = "[gone]" ] && [ "$wt_dirty" = "0" ] && [ -z "$wt_locked" ] && [ "$wt" != "$main_dir" ]; then
+          # Paths under the main checkout are named relative to it, to keep the line short.
+          removable="$removable $(printf '%q,' "${wt#"$main_dir"/}")"
+        else
+          label="$wt"; [ "$wt" = "$main_dir" ] && label="$wt (main checkout)"
+          others="$others
 - $label: branch '$wt_branch', $wt_dirty uncommitted file(s)"
+        fi
       fi
       wt="" ;;
   esac
@@ -95,6 +111,9 @@ done < <(g worktree list --porcelain | tr -d '\r'; echo)
 if [ -n "$others" ]; then
   echo "Other worktrees, which may be other sessions' work in progress:$others"
 else
-  echo "No other worktrees."
+  echo "No other worktrees in progress."
+fi
+if [ -n "$removable" ]; then
+  echo "Probably merged worktrees (upstream gone, no uncommitted files), safe to remove if the user agrees, each with \`git worktree remove <path>\` run in the main checkout ($main_dir):${removable%,}"
 fi
 exit 0

@@ -54,6 +54,23 @@ async function repos(tmp: string) {
   return { origin, main, pusher, worktree };
 }
 
+/** Adds a worktree under .claude/worktrees/ on a new branch pushed to origin with its upstream set; returns its path. */
+function addPushedWorktree(main: string, branch: string): string {
+  const path = join(main, ".claude/worktrees", branch);
+  git(main, "worktree", "add", "-q", path, "-b", branch, "origin/main");
+  git(path, "push", "-q", "-u", "origin", branch);
+  return path;
+}
+
+/** The hook's list of worktrees in progress: the bullet lines under its "Other worktrees" heading. */
+function inProgress(stdout: string): string {
+  const lines = stdout.split("\n");
+  const start = lines.findIndex((line) => line.startsWith("Other worktrees"));
+  if (start < 0) return "";
+  const end = lines.findIndex((line, i) => i > start && !line.startsWith("- "));
+  return lines.slice(start + 1, end < 0 ? undefined : end).join("\n");
+}
+
 /** Runs the hook as Claude Code does, with the session's checkout as the project dir. */
 function runHook(projectDir: string) {
   const started = Date.now();
@@ -173,6 +190,49 @@ describe("SessionStart hook", () => {
     expect(git(main, "rev-parse", "HEAD")).toBe(looseHead);
     expect(stdout).toMatch(/detached HEAD/);
     expect(stdout).toContain(looseHead.slice(0, 7));
+  });
+
+  test("lists a clean worktree whose upstream is gone on one merged line, apart from those in progress", async () => {
+    await using dir = await mkdtempDisposable(join(tmpdir(), "x4-hook-"));
+    const { main, pusher, worktree } = await repos(dir.path);
+    const merged = addPushedWorktree(main, "merged");
+    git(pusher, "push", "-q", "origin", "--delete", "merged");
+
+    const { stdout } = runHook(worktree);
+
+    const mergedLine = stdout.split("\n").find((line) => /merged/i.test(line) && line.includes(".claude/worktrees/merged"));
+    expect(mergedLine).toMatch(/safe to remove/i);
+    expect(mergedLine).toContain("`git worktree remove <path>`");
+    expect(mergedLine).toContain(main);
+    expect(inProgress(stdout)).not.toContain(merged);
+    expect(inProgress(stdout)).toContain(`${main} (main checkout)`);
+  });
+
+  test("keeps a locked worktree in progress even when its upstream is gone, since git won't remove it", async () => {
+    await using dir = await mkdtempDisposable(join(tmpdir(), "x4-hook-"));
+    const { main, pusher, worktree } = await repos(dir.path);
+    const locked = addPushedWorktree(main, "locked");
+    git(pusher, "push", "-q", "origin", "--delete", "locked");
+    git(main, "worktree", "lock", locked);
+
+    const { stdout } = runHook(worktree);
+
+    expect(inProgress(stdout)).toContain(`${locked}: branch 'locked'`);
+    expect(stdout).not.toMatch(/safe to remove/i);
+  });
+
+  test("keeps in progress a gone-upstream worktree with uncommitted files, and a branch never pushed", async () => {
+    await using dir = await mkdtempDisposable(join(tmpdir(), "x4-hook-"));
+    const { main, pusher, worktree } = await repos(dir.path);
+    const dirty = addPushedWorktree(main, "dirty");
+    git(pusher, "push", "-q", "origin", "--delete", "dirty");
+    await writeFile(join(dirty, "unsaved.txt"), "work\n");
+
+    const { stdout } = runHook(main);
+
+    expect(inProgress(stdout)).toContain(`${dirty}: branch 'dirty', 1 uncommitted file(s)`);
+    expect(inProgress(stdout)).toContain(`${worktree}: branch 'wt', 0 uncommitted file(s)`);
+    expect(stdout).not.toMatch(/safe to remove/i);
   });
 
   test("switches a detached main checkout whose commit a branch already holds", async () => {
