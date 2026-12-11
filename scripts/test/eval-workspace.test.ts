@@ -25,7 +25,11 @@ async function scaffold(mode: "run" | "explain", caseName: string, now?: string,
 
 const json = async (path: string) => JSON.parse(await readFile(path, "utf8"));
 
-describe("workspace.sh run", () => {
+// Paid evals run only where the CLI's OS sandbox does (bubblewrap on Linux), never on Windows, where Git Bash copies
+// the workspace's node_modules/.bin symlink to the stand-in instead of linking it.
+const evalHost = process.platform !== "win32";
+
+describe.runIf(evalHost)("workspace.sh run", () => {
   it("re-dates the record so the run ended a minute before the scaffold", async () => {
     const workspace = await scaffold("run", "passing-run", "2026-12-11T20:00:00.000Z");
     const record = join(workspace, "runs", "mymod", "20261211-195832");
@@ -69,7 +73,7 @@ describe("workspace.sh run", () => {
   });
 });
 
-describe("workspace.sh explain", () => {
+describe.runIf(evalHost)("workspace.sh explain", () => {
   it("leaves the record's dates as they are, since the prompt names its run id", async () => {
     const workspace = await scaffold("explain", "timeout", "2026-12-11T20:00:00.000Z", "America/Denver");
     expect(await readdir(join(workspace, "runs", "mymod"))).toEqual(["20261101-224816"]);
