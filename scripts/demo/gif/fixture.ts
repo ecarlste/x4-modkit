@@ -1,5 +1,5 @@
 /**
- * The README GIF's scenario, built into a folder:
+ * The README GIF's fixture, built into a new or empty folder:
  *
  *   <dir>/game/              a tiny fake install (vanilla wares.xml in 01.cat)
  *   <dir>/cheap_cells/       a mod whose diff patches the energycells price under a typo'd id
@@ -7,9 +7,9 @@
  *   <dir>/check-patches.ts   link to ./check-patches.ts
  *   <dir>/merged.ts          link to ./merged.ts
  *
- * It rebuilds the folder from scratch. Needs no game, network or API key.
+ * Needs no game, network or API key.
  */
-import { rm, symlink, writeFile } from "node:fs/promises";
+import { symlink, writeFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { contentXml, diff, layer, writeInstall, writeLayer } from "x4-modkit/testing";
 
@@ -24,14 +24,13 @@ const WARES = `<?xml version="1.0" encoding="utf-8"?>
 </wares>
 `;
 
-/** The scripts the GIF types, linked into the scenario so they run as `node <name>`. */
+/** The scripts the GIF types, linked into the fixture so they run as `node <name>`. */
 const SCRIPTS = ["check-patches.ts", "merged.ts"];
 
-export async function writeScenario(folder: string): Promise<void> {
+export async function writeDemoFixture(folder: string): Promise<void> {
   const dir = resolve(folder);
   const install = join(dir, "game");
   const mod = join(dir, "cheap_cells");
-  await rm(dir, { recursive: true, force: true });
   await writeInstall(install, { vanilla: layer({ catalogs: [{ "libraries/wares.xml": WARES }] }) });
   await writeLayer(
     mod,
@@ -40,7 +39,7 @@ export async function writeScenario(folder: string): Promise<void> {
       loose: { "libraries/wares.xml": diff({ op: "replace", sel: "//ware[@id='energycels']/price/@max", content: "18" }) },
     }),
   );
-  // Relative paths resolve against x4.env's own folder, so the file says nothing about where the scenario lives.
+  // Relative paths resolve against x4.env's own folder, so the file says nothing about where the fixture lives.
   await writeFile(join(dir, "x4.env"), "X4_PATH=game\nX4_MOD_PATH=cheap_cells\n");
   for (const script of SCRIPTS) await symlink(join(import.meta.dirname, script), join(dir, script));
 }

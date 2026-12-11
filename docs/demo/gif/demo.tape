@@ -1,4 +1,4 @@
-# The README's demo GIF. Render it with `npm run demo:gif`, which builds the scenario (scripts/demo/gif/scenario.ts),
+# The README's demo GIF. Render it with `npm run demo:gif`, which builds the fixture (scripts/demo/gif/fixture.ts),
 # runs the pinned VHS on this tape and checks the text output. Run on its own, the tape has no $DEMO_DIR to cd into.
 Output demo.gif
 Output demo.txt
