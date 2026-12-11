@@ -9,9 +9,9 @@ on:
 permissions:
   contents: read
 
-concurrency:
-  group: changelog-${{ github.ref }}
-  cancel-in-progress: true
+# No concurrency group. `gh pr create --label` sends `opened` and `labeled` together, and cancel-in-progress cancelled one
+# of the two runs, which the PR showed as a failed check. The job takes seconds and decides from the event's own
+# labels, and the newest run for a commit is the one that counts, so letting every run finish costs nothing.
 
 jobs:
   changelog:
