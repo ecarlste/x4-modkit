@@ -5,7 +5,7 @@
 import { createHash } from "node:crypto";
 import { existsSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join, relative } from "node:path";
-import type { EvalReport, EvalRun } from "./pass-bar.ts";
+import { runInfrastructureError, type EvalReport, type EvalRun } from "./pass-bar.ts";
 
 /** What a run's without-plugin arm depends on besides each case's files. */
 export type RunMeta = { claudeVersion: string; model: string; judgeModel: string };
@@ -42,8 +42,8 @@ export function fingerprint(caseDir: string, mocksDir: string): string {
 
 /**
  * For each wanted case, the without-plugin runs of the newest report under `resultsDir` that measured the same
- * fingerprint with the same CLI and models, at least `runs` of them and none failed. A report that itself reused a
- * baseline passes on when that baseline ran. Cases with no such report are left out.
+ * fingerprint with the same CLI and models, at least `runs` of them, none failed and every one started (#218). A
+ * report that itself reused a baseline passes on when that baseline ran. Cases with no such report are left out.
  */
 export function findBaselines(resultsDir: string, meta: RunMeta, wanted: Record<string, string>, runs: number): Map<string, Baseline> {
   const found = new Map<string, Baseline>();
@@ -63,7 +63,7 @@ export function findBaselines(resultsDir: string, meta: RunMeta, wanted: Record<
     for (const c of report.cases) {
       if (found.has(c.name) || wanted[c.name] === undefined || fingerprints.cases[c.name] !== wanted[c.name]) continue;
       const without = c.arms.without ?? [];
-      if (without.length < runs || without.some((r) => r.error !== null)) continue;
+      if (without.length < runs || without.some((r) => r.error !== null || runInfrastructureError(r))) continue;
       const at = report.reusedBaselines?.[c.name] ?? report.startedAt ?? name;
       found.set(c.name, { at, runs: without });
     }
