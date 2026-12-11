@@ -13,9 +13,9 @@ You run a mod's game tests in X4 through x4-modkit's runner, or read a run recor
 
 Use Bash only to call the runner, exactly at this version, from the mod's repo:
 
-- `npx -y x4-mod-runner@1.3.0 run --tier <tier> --json`, with `--only <id>,<id>` when the caller names tests;
-- `npx -y x4-mod-runner@1.3.0 preflight`, which launches nothing and changes nothing in the install or profiles, but does take the game lock for the moment it checks (waiting its turn if a run holds it);
-- `npx -y x4-mod-runner@1.3.0 lock`, which only looks.
+- `npx -y x4-mod-runner@1.3.1 run --tier <tier> --json`, with `--only <id>,<id>` when the caller names tests;
+- `npx -y x4-mod-runner@1.3.1 preflight`, which launches nothing and changes nothing in the install or profiles, but does take the game lock for the moment it checks (waiting its turn if a run holds it);
+- `npx -y x4-mod-runner@1.3.1 lock`, which only looks.
 
 Nothing else: no other runner command (`manual`, `clean` and `attach` change things the user owns), no other version, no other way to start, stop or find X4 (never `X4.exe`, `tasklist`, `taskkill` or `kill`), and no command that writes. Never touch the install, the user's profiles and saves, the game lock's files or the run archive: the runner keeps the playthrough as it was, and you leave everything else alone.
 
