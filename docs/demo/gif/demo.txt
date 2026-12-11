@@ -1,0 +1,589 @@
+$
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+$ cat cheap_cells/libraries/wares.xml
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+$ cat cheap_cells/libraries/wares.xml
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+$ cat cheap_cells/libraries/wares.xml
+<?xml version="1.0" encoding="utf-8"?>
+<diff>
+  <replace sel="//ware[@id='energycels']/price/@max">18</replace>
+</diff>
+$
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+$ cat cheap_cells/libraries/wares.xml
+<?xml version="1.0" encoding="utf-8"?>
+<diff>
+  <replace sel="//ware[@id='energycels']/price/@max">18</replace>
+</diff>
+$
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+$ cat cheap_cells/libraries/wares.xml
+<?xml version="1.0" encoding="utf-8"?>
+<diff>
+  <replace sel="//ware[@id='energycels']/price/@max">18</replace>
+</diff>
+$
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+$ cat cheap_cells/libraries/wares.xml
+<?xml version="1.0" encoding="utf-8"?>
+<diff>
+  <replace sel="//ware[@id='energycels']/price/@max">18</replace>
+</diff>
+$ node check-patches.ts
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+$ cat cheap_cells/libraries/wares.xml
+<?xml version="1.0" encoding="utf-8"?>
+<diff>
+  <replace sel="//ware[@id='energycels']/price/@max">18</replace>
+</diff>
+$ node check-patches.ts
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+$ cat cheap_cells/libraries/wares.xml
+<?xml version="1.0" encoding="utf-8"?>
+<diff>
+  <replace sel="//ware[@id='energycels']/price/@max">18</replace>
+</diff>
+$ node check-patches.ts
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+$ cat cheap_cells/libraries/wares.xml
+<?xml version="1.0" encoding="utf-8"?>
+<diff>
+  <replace sel="//ware[@id='energycels']/price/@max">18</replace>
+</diff>
+$ node check-patches.ts
+patches check: FAIL (1 unallowed, 0 allowed, 0 info)
+  stack: vanilla > cheap_cells (game version 800)
+unallowed no-match: cheap_cells libraries/wares.xml:3 (loose) op 0 <replace sel="//ware[@id='energycels']/price/@max"> matched 0
+$
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+$ cat cheap_cells/libraries/wares.xml
+<?xml version="1.0" encoding="utf-8"?>
+<diff>
+  <replace sel="//ware[@id='energycels']/price/@max">18</replace>
+</diff>
+$ node check-patches.ts
+patches check: FAIL (1 unallowed, 0 allowed, 0 info)
+  stack: vanilla > cheap_cells (game version 800)
+unallowed no-match: cheap_cells libraries/wares.xml:3 (loose) op 0 <replace sel="//ware[@id='energycels']/price/@max"> matched 0
+$
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+$ cat cheap_cells/libraries/wares.xml
+<?xml version="1.0" encoding="utf-8"?>
+<diff>
+  <replace sel="//ware[@id='energycels']/price/@max">18</replace>
+</diff>
+$ node check-patches.ts
+patches check: FAIL (1 unallowed, 0 allowed, 0 info)
+  stack: vanilla > cheap_cells (game version 800)
+unallowed no-match: cheap_cells libraries/wares.xml:3 (loose) op 0 <replace sel="//ware[@id='energycels']/price/@max"> matched 0
+$ sed -i 's/energycels/energycells/' cheap_cells/libraries/wares.xml
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+$ cat cheap_cells/libraries/wares.xml
+<?xml version="1.0" encoding="utf-8"?>
+<diff>
+  <replace sel="//ware[@id='energycels']/price/@max">18</replace>
+</diff>
+$ node check-patches.ts
+patches check: FAIL (1 unallowed, 0 allowed, 0 info)
+  stack: vanilla > cheap_cells (game version 800)
+unallowed no-match: cheap_cells libraries/wares.xml:3 (loose) op 0 <replace sel="//ware[@id='energycels']/price/@max"> matched 0
+$ sed -i 's/energycels/energycells/' cheap_cells/libraries/wares.xml
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+$ cat cheap_cells/libraries/wares.xml
+<?xml version="1.0" encoding="utf-8"?>
+<diff>
+  <replace sel="//ware[@id='energycels']/price/@max">18</replace>
+</diff>
+$ node check-patches.ts
+patches check: FAIL (1 unallowed, 0 allowed, 0 info)
+  stack: vanilla > cheap_cells (game version 800)
+unallowed no-match: cheap_cells libraries/wares.xml:3 (loose) op 0 <replace sel="//ware[@id='energycels']/price/@max"> matched 0
+$ sed -i 's/energycels/energycells/' cheap_cells/libraries/wares.xml
+$
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+$ cat cheap_cells/libraries/wares.xml
+<?xml version="1.0" encoding="utf-8"?>
+<diff>
+  <replace sel="//ware[@id='energycels']/price/@max">18</replace>
+</diff>
+$ node check-patches.ts
+patches check: FAIL (1 unallowed, 0 allowed, 0 info)
+  stack: vanilla > cheap_cells (game version 800)
+unallowed no-match: cheap_cells libraries/wares.xml:3 (loose) op 0 <replace sel="//ware[@id='energycels']/price/@max"> matched 0
+$ sed -i 's/energycels/energycells/' cheap_cells/libraries/wares.xml
+$
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+$ cat cheap_cells/libraries/wares.xml
+<?xml version="1.0" encoding="utf-8"?>
+<diff>
+  <replace sel="//ware[@id='energycels']/price/@max">18</replace>
+</diff>
+$ node check-patches.ts
+patches check: FAIL (1 unallowed, 0 allowed, 0 info)
+  stack: vanilla > cheap_cells (game version 800)
+unallowed no-match: cheap_cells libraries/wares.xml:3 (loose) op 0 <replace sel="//ware[@id='energycels']/price/@max"> matched 0
+$ sed -i 's/energycels/energycells/' cheap_cells/libraries/wares.xml
+$
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+$ cat cheap_cells/libraries/wares.xml
+<?xml version="1.0" encoding="utf-8"?>
+<diff>
+  <replace sel="//ware[@id='energycels']/price/@max">18</replace>
+</diff>
+$ node check-patches.ts
+patches check: FAIL (1 unallowed, 0 allowed, 0 info)
+  stack: vanilla > cheap_cells (game version 800)
+unallowed no-match: cheap_cells libraries/wares.xml:3 (loose) op 0 <replace sel="//ware[@id='energycels']/price/@max"> matched 0
+$ sed -i 's/energycels/energycells/' cheap_cells/libraries/wares.xml
+$ node check-patches.ts
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+$ cat cheap_cells/libraries/wares.xml
+<?xml version="1.0" encoding="utf-8"?>
+<diff>
+  <replace sel="//ware[@id='energycels']/price/@max">18</replace>
+</diff>
+$ node check-patches.ts
+patches check: FAIL (1 unallowed, 0 allowed, 0 info)
+  stack: vanilla > cheap_cells (game version 800)
+unallowed no-match: cheap_cells libraries/wares.xml:3 (loose) op 0 <replace sel="//ware[@id='energycels']/price/@max"> matched 0
+$ sed -i 's/energycels/energycells/' cheap_cells/libraries/wares.xml
+$ node check-patches.ts
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+$ cat cheap_cells/libraries/wares.xml
+<?xml version="1.0" encoding="utf-8"?>
+<diff>
+  <replace sel="//ware[@id='energycels']/price/@max">18</replace>
+</diff>
+$ node check-patches.ts
+patches check: FAIL (1 unallowed, 0 allowed, 0 info)
+  stack: vanilla > cheap_cells (game version 800)
+unallowed no-match: cheap_cells libraries/wares.xml:3 (loose) op 0 <replace sel="//ware[@id='energycels']/price/@max"> matched 0
+$ sed -i 's/energycels/energycells/' cheap_cells/libraries/wares.xml
+$ node check-patches.ts
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+$ cat cheap_cells/libraries/wares.xml
+<?xml version="1.0" encoding="utf-8"?>
+<diff>
+  <replace sel="//ware[@id='energycels']/price/@max">18</replace>
+</diff>
+$ node check-patches.ts
+patches check: FAIL (1 unallowed, 0 allowed, 0 info)
+  stack: vanilla > cheap_cells (game version 800)
+unallowed no-match: cheap_cells libraries/wares.xml:3 (loose) op 0 <replace sel="//ware[@id='energycels']/price/@max"> matched 0
+$ sed -i 's/energycels/energycells/' cheap_cells/libraries/wares.xml
+$ node check-patches.ts
+patches check: PASS (0 unallowed, 0 allowed, 0 info)
+  stack: vanilla > cheap_cells (game version 800)
+$
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+$ cat cheap_cells/libraries/wares.xml
+<?xml version="1.0" encoding="utf-8"?>
+<diff>
+  <replace sel="//ware[@id='energycels']/price/@max">18</replace>
+</diff>
+$ node check-patches.ts
+patches check: FAIL (1 unallowed, 0 allowed, 0 info)
+  stack: vanilla > cheap_cells (game version 800)
+unallowed no-match: cheap_cells libraries/wares.xml:3 (loose) op 0 <replace sel="//ware[@id='energycels']/price/@max"> matched 0
+$ sed -i 's/energycels/energycells/' cheap_cells/libraries/wares.xml
+$ node check-patches.ts
+patches check: PASS (0 unallowed, 0 allowed, 0 info)
+  stack: vanilla > cheap_cells (game version 800)
+$
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+$ cat cheap_cells/libraries/wares.xml
+<?xml version="1.0" encoding="utf-8"?>
+<diff>
+  <replace sel="//ware[@id='energycels']/price/@max">18</replace>
+</diff>
+$ node check-patches.ts
+patches check: FAIL (1 unallowed, 0 allowed, 0 info)
+  stack: vanilla > cheap_cells (game version 800)
+unallowed no-match: cheap_cells libraries/wares.xml:3 (loose) op 0 <replace sel="//ware[@id='energycels']/price/@max"> matched 0
+$ sed -i 's/energycels/energycells/' cheap_cells/libraries/wares.xml
+$ node check-patches.ts
+patches check: PASS (0 unallowed, 0 allowed, 0 info)
+  stack: vanilla > cheap_cells (game version 800)
+$ node merged.ts libraries/wares.xml //price
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+$ cat cheap_cells/libraries/wares.xml
+<?xml version="1.0" encoding="utf-8"?>
+<diff>
+  <replace sel="//ware[@id='energycels']/price/@max">18</replace>
+</diff>
+$ node check-patches.ts
+patches check: FAIL (1 unallowed, 0 allowed, 0 info)
+  stack: vanilla > cheap_cells (game version 800)
+unallowed no-match: cheap_cells libraries/wares.xml:3 (loose) op 0 <replace sel="//ware[@id='energycels']/price/@max"> matched 0
+$ sed -i 's/energycels/energycells/' cheap_cells/libraries/wares.xml
+$ node check-patches.ts
+patches check: PASS (0 unallowed, 0 allowed, 0 info)
+  stack: vanilla > cheap_cells (game version 800)
+$ node merged.ts libraries/wares.xml //price
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+$ cat cheap_cells/libraries/wares.xml
+<?xml version="1.0" encoding="utf-8"?>
+<diff>
+  <replace sel="//ware[@id='energycels']/price/@max">18</replace>
+</diff>
+$ node check-patches.ts
+patches check: FAIL (1 unallowed, 0 allowed, 0 info)
+  stack: vanilla > cheap_cells (game version 800)
+unallowed no-match: cheap_cells libraries/wares.xml:3 (loose) op 0 <replace sel="//ware[@id='energycels']/price/@max"> matched 0
+$ sed -i 's/energycels/energycells/' cheap_cells/libraries/wares.xml
+$ node check-patches.ts
+patches check: PASS (0 unallowed, 0 allowed, 0 info)
+  stack: vanilla > cheap_cells (game version 800)
+$ node merged.ts libraries/wares.xml //price
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+$ cat cheap_cells/libraries/wares.xml
+<?xml version="1.0" encoding="utf-8"?>
+<diff>
+  <replace sel="//ware[@id='energycels']/price/@max">18</replace>
+</diff>
+$ node check-patches.ts
+patches check: FAIL (1 unallowed, 0 allowed, 0 info)
+  stack: vanilla > cheap_cells (game version 800)
+unallowed no-match: cheap_cells libraries/wares.xml:3 (loose) op 0 <replace sel="//ware[@id='energycels']/price/@max"> matched 0
+$ sed -i 's/energycels/energycells/' cheap_cells/libraries/wares.xml
+$ node check-patches.ts
+patches check: PASS (0 unallowed, 0 allowed, 0 info)
+  stack: vanilla > cheap_cells (game version 800)
+$ node merged.ts libraries/wares.xml //price
+<price mk:layer="cheap_cells" mk:src="loose/libraries/wares.xml:3" min="10" average="16" max="18"/>
+<price mk:layer="vanilla" mk:src="01.cat/libraries/wares.xml:7" min="146" average="196" max="246"/>
+$
+
+────────────────────────────────────────────────────────────────────────────────
+$ cat cheap_cells/libraries/wares.xml
+<?xml version="1.0" encoding="utf-8"?>
+<diff>
+  <replace sel="//ware[@id='energycels']/price/@max">18</replace>
+</diff>
+$ node check-patches.ts
+patches check: FAIL (1 unallowed, 0 allowed, 0 info)
+  stack: vanilla > cheap_cells (game version 800)
+unallowed no-match: cheap_cells libraries/wares.xml:3 (loose) op 0 <replace sel="//ware[@id='energycels']/price/@max"> matched 0
+$ sed -i 's/energycels/energycells/' cheap_cells/libraries/wares.xml
+$ node check-patches.ts
+patches check: PASS (0 unallowed, 0 allowed, 0 info)
+  stack: vanilla > cheap_cells (game version 800)
+$ node merged.ts libraries/wares.xml //price
+<price mk:layer="cheap_cells" mk:src="loose/libraries/wares.xml:3" min="10" average="16" max="18"/>
+<price mk:layer="vanilla" mk:src="01.cat/libraries/wares.xml:7" min="146" average="196" max="246"/>
+$
+
+────────────────────────────────────────────────────────────────────────────────
+$ cat cheap_cells/libraries/wares.xml
+<?xml version="1.0" encoding="utf-8"?>
+<diff>
+  <replace sel="//ware[@id='energycels']/price/@max">18</replace>
+</diff>
+$ node check-patches.ts
+patches check: FAIL (1 unallowed, 0 allowed, 0 info)
+  stack: vanilla > cheap_cells (game version 800)
+unallowed no-match: cheap_cells libraries/wares.xml:3 (loose) op 0 <replace sel="//ware[@id='energycels']/price/@max"> matched 0
+$ sed -i 's/energycels/energycells/' cheap_cells/libraries/wares.xml
+$ node check-patches.ts
+patches check: PASS (0 unallowed, 0 allowed, 0 info)
+  stack: vanilla > cheap_cells (game version 800)
+$ node merged.ts libraries/wares.xml //price
+<price mk:layer="cheap_cells" mk:src="loose/libraries/wares.xml:3" min="10" average="16" max="18"/>
+<price mk:layer="vanilla" mk:src="01.cat/libraries/wares.xml:7" min="146" average="196" max="246"/>
+$ clear
+
+────────────────────────────────────────────────────────────────────────────────
+$ cat cheap_cells/libraries/wares.xml
+<?xml version="1.0" encoding="utf-8"?>
+<diff>
+  <replace sel="//ware[@id='energycels']/price/@max">18</replace>
+</diff>
+$ node check-patches.ts
+patches check: FAIL (1 unallowed, 0 allowed, 0 info)
+  stack: vanilla > cheap_cells (game version 800)
+unallowed no-match: cheap_cells libraries/wares.xml:3 (loose) op 0 <replace sel="//ware[@id='energycels']/price/@max"> matched 0
+$ sed -i 's/energycels/energycells/' cheap_cells/libraries/wares.xml
+$ node check-patches.ts
+patches check: PASS (0 unallowed, 0 allowed, 0 info)
+  stack: vanilla > cheap_cells (game version 800)
+$ node merged.ts libraries/wares.xml //price
+<price mk:layer="cheap_cells" mk:src="loose/libraries/wares.xml:3" min="10" average="16" max="18"/>
+<price mk:layer="vanilla" mk:src="01.cat/libraries/wares.xml:7" min="146" average="196" max="246"/>
+$ clear
+
+────────────────────────────────────────────────────────────────────────────────
+$
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+$
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+$
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
