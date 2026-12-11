@@ -177,26 +177,47 @@ export type RunOptions = {
   env?: NodeJS.ProcessEnv;
   /** `process.platform` by default. */
   platform?: NodeJS.Platform;
+  /** Test seam: the longest TMPDIR, in bytes, the run hands the CLI; `TMPDIR_MAX_BYTES` by default. */
+  tmpdirMaxBytes?: number;
 };
 
 /** Where the eval sandbox denies writes, even inside the run's own folder (#172). */
 const SANDBOX_DENIED = ["/tmp", "/var/tmp", "/dev/shm", "/run/shm"];
 
 /**
+ * The longest TMPDIR the CLI can take on Linux (#216). The CLI gives each session `<TMPDIR>/claude-eval-XXXXXX/tmp`
+ * as its temp folder, and the sandbox listens on `<that>/claude-socks-<16 hex>.sock` (also `claude-http-…`, which
+ * is shorter). A Unix socket path holds at most 107 bytes (sun_path is 108, with its NUL); past that the sandbox
+ * fails to start, "Failed to create bridge sockets", for every Bash call.
+ */
+export const TMPDIR_MAX_BYTES = 107 - "/claude-eval-XXXXXX/tmp".length - "/claude-socks-0123456789abcdef.sock".length;
+
+/** What `mkdtempSync` adds to the base: a separator and six characters. */
+const TMPDIR_SUFFIX_BYTES = "/XXXXXX".length;
+
+/**
  * On Linux, the folder under the user's cache that holds the CLI's TMPDIR, outside `SANDBOX_DENIED`; elsewhere
  * undefined. Every sandboxed Bash call failed to record its working directory under /tmp and reported exit code 1
  * after a command that exited 0 (#172; anthropics/claude-code#104631 and #114472). Delete this once #104631 ships a
  * fix, then check whether #170's workaround (the run cases' records placed by the scaffold, since the stand-in runner
- * can't write the workspace) can go too. Throws `UsageError` when the cache itself is under a denied folder.
+ * can't write the workspace) can go too. Throws `UsageError` when the cache itself is under a denied folder, or when
+ * the TMPDIR would be longer than `maxBytes`.
  */
-function evalTmpdirBase(env: NodeJS.ProcessEnv, platform: NodeJS.Platform): string | undefined {
+function evalTmpdirBase(env: NodeJS.ProcessEnv, platform: NodeJS.Platform, maxBytes: number): string | undefined {
   if (platform !== "linux") return undefined;
-  const base = join(env.XDG_CACHE_HOME || join(env.HOME || homedir(), ".cache"), "x4-modkit", "evals-tmp");
+  // Short names: the whole TMPDIR has to fit in `maxBytes` (#216).
+  const base = join(env.XDG_CACHE_HOME || join(env.HOME || homedir(), ".cache"), "x4mk");
   // As the Linux sandbox sees it: on Windows, where the tests also run, join spells it with backslashes.
   const posixBase = base.split(sep).join("/");
   const denied = SANDBOX_DENIED.find((d) => posixBase === d || posixBase.startsWith(`${d}/`));
   if (denied) {
     throw new UsageError(`The CLI's TMPDIR must be outside ${SANDBOX_DENIED.join(", ")}, but ${posixBase} is under ${denied}: set XDG_CACHE_HOME elsewhere (#172).`);
+  }
+  const bytes = Buffer.byteLength(posixBase) + TMPDIR_SUFFIX_BYTES;
+  if (bytes > maxBytes) {
+    throw new UsageError(
+      `The CLI's TMPDIR, ${posixBase}/XXXXXX, would be ${bytes} bytes, over the ${maxBytes} the sandbox's socket paths leave room for, so every Bash call would fail: set XDG_CACHE_HOME to a shorter folder (#216).`,
+    );
   }
   return base;
 }
@@ -214,6 +235,7 @@ export async function runEvals({
   confirm,
   env: baseEnv = process.env,
   platform = process.platform,
+  tmpdirMaxBytes = TMPDIR_MAX_BYTES,
 }: RunOptions): Promise<number> {
   if (!command) throw new Error("no claude command");
   const evalsDir = join(root, "evals");
@@ -228,7 +250,7 @@ export async function runEvals({
   }
   let tmpBase: string | undefined;
   try {
-    tmpBase = evalTmpdirBase(baseEnv, platform);
+    tmpBase = evalTmpdirBase(baseEnv, platform, tmpdirMaxBytes);
   } catch (e) {
     if (!(e instanceof UsageError)) throw e;
     log(e.message);
@@ -265,7 +287,7 @@ export async function runEvals({
     return 2;
   }
 
-  const tmp = tmpBase && (mkdirSync(tmpBase, { recursive: true }), mkdtempSync(join(tmpBase, "run-")));
+  const tmp = tmpBase && (mkdirSync(tmpBase, { recursive: true }), mkdtempSync(`${tmpBase}${sep}`));
   if (tmp && plan.keepTemp) log(`The CLI's TMPDIR, kept: ${tmp}`);
   let cliCode: number;
   try {

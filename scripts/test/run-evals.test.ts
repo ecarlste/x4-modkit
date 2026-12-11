@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { delimiter, dirname, join } from "node:path";
 import { describe, expect, test } from "vitest";
 import type { EvalReport } from "../evals/pass-bar.ts";
-import { evalArgs, parseRunArgs, runEvals, selectCases, UsageError, type CaseInfo, type RunPlan } from "../evals/run.ts";
+import { evalArgs, parseRunArgs, runEvals, selectCases, TMPDIR_MAX_BYTES, UsageError, type CaseInfo, type RunPlan } from "../evals/run.ts";
 
 const fixture = join(import.meta.dirname, "fixtures/aggregate-result.json");
 const SUITES = ["game-test-runner", "x4-aiscripts"];
@@ -340,7 +340,14 @@ writeFileSync(out + "/path.txt", process.env.PATH);`,
 
     type Seen = { tmp?: string; existed: boolean; code: number; log: string };
     /** Runs a stand-in that records its TMPDIR and whether that folder exists, on `platform` with `HOME` at `home`. */
-    async function tmpdirSeen(dir: string, home: string, platform: NodeJS.Platform, { extraArgs = [], cache }: { extraArgs?: string[]; cache?: string } = {}): Promise<Seen> {
+    // The test homes sit deep in the checkout, past the real limit, so the limit is lifted unless `maxBytes` is given
+    // (null: runEvals's own default).
+    async function tmpdirSeen(
+      dir: string,
+      home: string,
+      platform: NodeJS.Platform,
+      { extraArgs = [], cache, maxBytes = 1000 }: { extraArgs?: string[]; cache?: string; maxBytes?: number | null } = {},
+    ): Promise<Seen> {
       await repo(dir);
       const out = join(dir, "results");
       const claude = join(dir, "claude.mjs");
@@ -363,6 +370,7 @@ writeFileSync(out + "/tmpdir.json", JSON.stringify({ tmp, existed: tmp !== undef
         confirm: async () => true,
         env: { PATH: process.env.PATH, HOME: home, ...(cache && { XDG_CACHE_HOME: cache }) },
         platform,
+        ...(maxBytes !== null && { tmpdirMaxBytes: maxBytes }),
       });
       const seen = existsSync(join(out, "tmpdir.json")) ? (JSON.parse(await readFile(join(out, "tmpdir.json"), "utf8")) as Pick<Seen, "tmp" | "existed">) : { existed: false };
       return { ...seen, code, log: lines.join("\n") };
@@ -373,7 +381,7 @@ writeFileSync(out + "/tmpdir.json", JSON.stringify({ tmp, existed: tmp !== undef
       await mkdir(homes, { recursive: true });
       await using home = await mkdtempDisposable(join(homes, "x4-modkit-run-evals-home-"));
       const { tmp, existed } = await tmpdirSeen(dir.path, home.path, "linux");
-      expect(dirname(tmp!)).toBe(join(home.path, ".cache/x4-modkit/evals-tmp"));
+      expect(dirname(tmp!)).toBe(join(home.path, ".cache/x4mk"));
       expect(existed).toBe(true);
       expect(existsSync(tmp!)).toBe(false);
     });
@@ -392,7 +400,40 @@ writeFileSync(out + "/tmpdir.json", JSON.stringify({ tmp, existed: tmp !== undef
       const { code, log, tmp } = await tmpdirSeen(dir.path, "/home/someone", "linux", { cache: "/tmp/someone/.cache" });
       expect(code).toBe(2);
       expect(tmp).toBeUndefined();
-      expect(log).toContain("/tmp/someone/.cache/x4-modkit/evals-tmp is under /tmp");
+      expect(log).toContain("/tmp/someone/.cache/x4mk is under /tmp");
+      expect(await calls(dir.path)).toEqual([]);
+    });
+
+    test("leaves room for the sandbox's socket under the CLI's per-session temp folder (#216)", () => {
+      // `<TMPDIR>/claude-eval-XXXXXX/tmp/claude-socks-<16 hex>.sock` within sun_path's 107 bytes.
+      expect(TMPDIR_MAX_BYTES).toBe(107 - "/claude-eval-XXXXXX/tmp/claude-socks-0123456789abcdef.sock".length);
+      // A usual home fits: /home/<a 20-character name>/.cache/x4mk/XXXXXX.
+      expect(`/home/${"u".repeat(20)}/.cache/x4mk/XXXXXX`.length).toBeLessThanOrEqual(TMPDIR_MAX_BYTES);
+    });
+
+    test("on Linux, starts with a TMPDIR at the limit, and refuses one byte over it (#216)", async () => {
+      await mkdir(homes, { recursive: true });
+      await using home = await mkdtempDisposable(join(homes, "x4-modkit-run-evals-home-"));
+      const exact = Buffer.byteLength(join(home.path, ".cache/x4mk/XXXXXX"));
+      await using fits = await mkdtempDisposable(join(tmpdir(), "x4-modkit-run-evals-"));
+      const seen = await tmpdirSeen(fits.path, home.path, "linux", { maxBytes: exact });
+      expect(Buffer.byteLength(seen.tmp!)).toBe(exact);
+      expect(seen.existed).toBe(true);
+
+      await using over = await mkdtempDisposable(join(tmpdir(), "x4-modkit-run-evals-"));
+      const { code, log, tmp } = await tmpdirSeen(over.path, home.path, "linux", { maxBytes: exact - 1 });
+      expect(code).toBe(2);
+      expect(tmp).toBeUndefined();
+      expect(log).toContain(`would be ${exact} bytes, over the ${exact - 1}`);
+      expect(log).toContain("set XDG_CACHE_HOME to a shorter folder");
+      expect(await calls(over.path)).toEqual([]);
+    });
+
+    test("on Linux, refuses a cache deep enough to break the sandbox, by default (#216)", async () => {
+      await using dir = await mkdtempDisposable(join(tmpdir(), "x4-modkit-run-evals-"));
+      const { code, log } = await tmpdirSeen(dir.path, "/home/someone", "linux", { cache: `/home/someone/${"d".repeat(30)}`, maxBytes: null });
+      expect(code).toBe(2);
+      expect(log).toContain(`over the ${TMPDIR_MAX_BYTES} the sandbox's socket paths leave room for`);
       expect(await calls(dir.path)).toEqual([]);
     });
 
