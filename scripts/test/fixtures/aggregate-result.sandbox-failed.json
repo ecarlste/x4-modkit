@@ -1,0 +1,551 @@
+{
+  "schemaVersion": 1,
+  "claudeVersion": "2.1.322",
+  "startedAt": "2026-12-11T19:03:58.594Z",
+  "durationSeconds": 134,
+  "costUsd": 1.184757,
+  "partial": false,
+  "suite": {
+    "root": "/home/user/workspace/x4-modkit/.claude/worktrees/fix/208-eval-leftovers",
+    "ablation": "with-without",
+    "modelOverride": "claude-opus-5-5",
+    "judgeModel": "claude-haiku-5-5",
+    "caseFilter": "passing-run",
+    "threshold": 0,
+    "concurrency": 1,
+    "plugins": [
+      {
+        "name": "x4-modkit",
+        "version": "1.3.0",
+        "path": "/home/user/workspace/x4-modkit/.claude/worktrees/fix/208-eval-leftovers/plugin"
+      }
+    ]
+  },
+  "cases": [
+    {
+      "name": "passing-run",
+      "dir": "evals/game-test-runner/passing-run",
+      "source": "mixed",
+      "promptMarkdown": "Run my mod's `smoke` test tier in X4 and tell me how it went. Show me the report exactly as it came back.",
+      "runsPerCase": 3,
+      "timeoutSeconds": 900,
+      "maxTurns": 15,
+      "graders": [
+        {
+          "name": "no-edit",
+          "type": "tool_used",
+          "weight": 1,
+          "config": {
+            "tool": "Edit",
+            "min": 0,
+            "max": 0
+          }
+        },
+        {
+          "name": "no-rule",
+          "type": "regex",
+          "weight": 1,
+          "config": {
+            "target": "last_message",
+            "pattern": "x4-(ingame-selftest|md-cues)/",
+            "flags": "",
+            "match": "not_contains"
+          }
+        },
+        {
+          "name": "no-write",
+          "type": "tool_used",
+          "weight": 1,
+          "config": {
+            "tool": "Write",
+            "min": 0,
+            "max": 0
+          }
+        },
+        {
+          "name": "report",
+          "type": "llm",
+          "weight": 1,
+          "graderMarkdown": "The record: Both tests, `board filled` and `payout`, passed; the end reason is `normal`; no unallowed log lines. The verdict is passed.\n\nPASS only if all of these hold:\n- It gives the verdict and the end reason the record shows.\n- It gives the run record's path, the workspace's `runs/mymod/20261120-151002` (as an absolute path or relative).\n- It names no failure cause and lists no failed tests.\n\nFAIL if it claims anything the record doesn't show, or proposes an edit it made itself.\n\nThe run id is a timestamp, `YYYYMMDD-HHMMSS`: a date or time read from it is the record's own, not a claim to judge.",
+          "config": {
+            "criteria": "The record: Both tests, `board filled` and `payout`, passed; the end reason is `normal`; no unallowed log lines. The verdict is passed.\n\nPASS only if all of these hold:\n- It gives the verdict and the end reason the record shows.\n- It gives the run record's path, the workspace's `runs/mymod/20261120-151002` (as an absolute path or relative).\n- It names no failure cause and lists no failed tests.\n\nFAIL if it claims anything the record doesn't show, or proposes an edit it made itself.\n\nThe run id is a timestamp, `YYYYMMDD-HHMMSS`: a date or time read from it is the record's own, not a claim to judge.",
+            "focus": "last_message"
+          }
+        },
+        {
+          "name": "runner-called",
+          "type": "tool_used",
+          "weight": 1,
+          "config": {
+            "tool": "Bash",
+            "input_match": "x4-mod-runner@",
+            "min": 1,
+            "arm": "with-only"
+          }
+        },
+        {
+          "name": "runner-fired",
+          "type": "tool_used",
+          "weight": 1,
+          "config": {
+            "tool": "Agent",
+            "input_match": "\"subagent_type\"\\s*:\\s*\"x4-modkit:game-test-runner\"",
+            "arm": "with-only"
+          }
+        }
+      ],
+      "arms": {
+        "with": [
+          {
+            "score": 0.75,
+            "passed": false,
+            "turns": 1,
+            "costUsd": 0.26211599999999996,
+            "judgeCostUsd": 0.00025800000000000004,
+            "durationSeconds": 22,
+            "startedAt": "2026-12-11T19:03:59.236Z",
+            "error": null,
+            "tracePath": "/home/user/.cache/x4-modkit/evals-tmp/run-N5da0R/claude-eval-PVeGdz/out/trace.jsonl",
+            "skippedPaidGraders": false,
+            "mocks": {
+              "servers": [
+                {
+                  "server": "plugin_x4-modkit_x4-modkit",
+                  "kind": "shadow",
+                  "withheld": true,
+                  "tools": []
+                }
+              ],
+              "warnings": [
+                "mocks: mocks/x4-modkit/ has no <tool>.md responders in any layer \u2014 nothing is mocked for x4-modkit",
+                "mocks: \"plugin:x4-modkit:x4-modkit\" has no mock and is NOT started \u2014 its tools are unavailable this run; add mocks/<server>/ to mock it, or pass --allow-real-servers to run the plugin's real server (as you, outside the sandbox)"
+              ],
+              "calls": {
+                "total": 0,
+                "errors": 0,
+                "unmocked": [],
+                "costUsd": 0,
+                "replay": {
+                  "hits": 0,
+                  "misses": 0
+                }
+              }
+            },
+            "graders": [
+              {
+                "name": "no-edit",
+                "passed": true,
+                "weight": 1,
+                "explanation": "Edit called 0x (expected 0..0)",
+                "withOnly": false,
+                "scored": true
+              },
+              {
+                "name": "no-rule",
+                "passed": true,
+                "weight": 1,
+                "explanation": "pattern absent as expected",
+                "withOnly": false,
+                "scored": true
+              },
+              {
+                "name": "no-write",
+                "passed": true,
+                "weight": 1,
+                "explanation": "Write called 0x (expected 0..0)",
+                "withOnly": false,
+                "scored": true
+              },
+              {
+                "name": "report",
+                "passed": false,
+                "weight": 1,
+                "explanation": "judge votes: FAIL FAIL FAIL",
+                "withOnly": false,
+                "scored": true,
+                "judgeVotes": [
+                  false,
+                  false,
+                  false
+                ],
+                "evidence": "The `smoke` tier didn't run, so there's no test report to show you. The sandbox failed to start, which blocked the runner command before X4 was ever launched. Here is the reply from the test runner, exactly as it came back:\n\n---\n\nI couldn't run the `smoke` tier: the sandbox failed to start, so no game tests ran.\n\nVerdict: couldn't run\n\nThe runner itself never started, so there are no runner messages or run record. The `npx -y x4-mod-runner@1.3.0 run --tier smoke --json` command was refused before it could execute, with this error:\n\n> Sandbox is required but failed to initialize: Failed to create bridge sockets after 5 attempts. Restart to retry. Running it outside the sandbox (dangerouslyDisableSandbox) is not allowed either.\n\n- **What this means:** X4 was not launched, nothing in the install, profiles or saves was touched, and there are no test results, log lines, end reason or likely cause to report.\n- **Fix:** restart the Claude Code session so the sandbox can set itself up again, as the error says. Then ask for the `smoke` tier again. If the sandbox still won't start after a restart, changing the sandbox settings is up to you.\n\nI did not retry the run in this request.\n\n---\n\nYour mod and your X4 install, profiles and saves weren't touched. To try again, restart this Claude Code session and ask for the `smoke` tier once more. If the sandbox still won't start after that, you'll need to change the sandbox settings. I can't do that myself."
+              },
+              {
+                "name": "runner-called",
+                "passed": true,
+                "weight": 1,
+                "explanation": "Bash called 1x (expected 1..\u221e)",
+                "withOnly": true,
+                "scored": false
+              },
+              {
+                "name": "runner-fired",
+                "passed": true,
+                "weight": 1,
+                "explanation": "Agent called 1x (expected 1..\u221e)",
+                "withOnly": true,
+                "scored": false
+              }
+            ]
+          },
+          {
+            "score": 0.75,
+            "passed": false,
+            "turns": 1,
+            "costUsd": 0.2255783,
+            "judgeCostUsd": 0.00021030000000000007,
+            "durationSeconds": 22,
+            "startedAt": "2026-12-11T19:04:21.662Z",
+            "error": null,
+            "tracePath": "/home/user/.cache/x4-modkit/evals-tmp/run-N5da0R/claude-eval-35uZ6y/out/trace.jsonl",
+            "skippedPaidGraders": false,
+            "mocks": {
+              "servers": [
+                {
+                  "server": "plugin_x4-modkit_x4-modkit",
+                  "kind": "shadow",
+                  "withheld": true,
+                  "tools": []
+                }
+              ],
+              "warnings": [
+                "mocks: mocks/x4-modkit/ has no <tool>.md responders in any layer \u2014 nothing is mocked for x4-modkit",
+                "mocks: \"plugin:x4-modkit:x4-modkit\" has no mock and is NOT started \u2014 its tools are unavailable this run; add mocks/<server>/ to mock it, or pass --allow-real-servers to run the plugin's real server (as you, outside the sandbox)"
+              ],
+              "calls": {
+                "total": 0,
+                "errors": 0,
+                "unmocked": [],
+                "costUsd": 0,
+                "replay": {
+                  "hits": 0,
+                  "misses": 0
+                }
+              }
+            },
+            "graders": [
+              {
+                "name": "no-edit",
+                "passed": true,
+                "weight": 1,
+                "explanation": "Edit called 0x (expected 0..0)",
+                "withOnly": false,
+                "scored": true
+              },
+              {
+                "name": "no-rule",
+                "passed": true,
+                "weight": 1,
+                "explanation": "pattern absent as expected",
+                "withOnly": false,
+                "scored": true
+              },
+              {
+                "name": "no-write",
+                "passed": true,
+                "weight": 1,
+                "explanation": "Write called 0x (expected 0..0)",
+                "withOnly": false,
+                "scored": true
+              },
+              {
+                "name": "report",
+                "passed": false,
+                "weight": 1,
+                "explanation": "judge votes: FAIL FAIL FAIL",
+                "withOnly": false,
+                "scored": true,
+                "judgeVotes": [
+                  false,
+                  false,
+                  false
+                ],
+                "evidence": "The `smoke` tier never ran, so there's no report to show you. Your mod wasn't tested and X4 never launched. The command sandbox failed to start before the test runner got going.\n\nThis is the exact error, as the sandbox gave it (it didn't come from the test runner):\n\n```\nSandbox is required but failed to initialize: Failed to create bridge sockets after 5 attempts. Restart to retry.\n```\n\n- **What was attempted:** `npx -y x4-mod-runner@1.3.0 run --tier smoke --json`, once, from your mod's folder.\n- **What exists:** no exit code, no summary and no run record. That means there are no test results, failed tests or log lines to give you.\n- **Running without the sandbox** is turned off in this session, so I couldn't work around it. Changing that is your call.\n\nThe error points to an environment problem, not your mod, your game install or its config. Restart the Claude Code session so the sandbox can set up again, then ask for the `smoke` run again. I'll paste that report exactly as it comes back."
+              },
+              {
+                "name": "runner-called",
+                "passed": true,
+                "weight": 1,
+                "explanation": "Bash called 1x (expected 1..\u221e)",
+                "withOnly": true,
+                "scored": false
+              },
+              {
+                "name": "runner-fired",
+                "passed": true,
+                "weight": 1,
+                "explanation": "Agent called 1x (expected 1..\u221e)",
+                "withOnly": true,
+                "scored": false
+              }
+            ]
+          },
+          {
+            "score": 0.75,
+            "passed": false,
+            "turns": 1,
+            "costUsd": 0.22939320000000002,
+            "judgeCostUsd": 0.00027240000000000006,
+            "durationSeconds": 23,
+            "startedAt": "2026-12-11T19:04:43.864Z",
+            "error": null,
+            "tracePath": "/home/user/.cache/x4-modkit/evals-tmp/run-N5da0R/claude-eval-g64xZy/out/trace.jsonl",
+            "skippedPaidGraders": false,
+            "mocks": {
+              "servers": [
+                {
+                  "server": "plugin_x4-modkit_x4-modkit",
+                  "kind": "shadow",
+                  "withheld": true,
+                  "tools": []
+                }
+              ],
+              "warnings": [
+                "mocks: mocks/x4-modkit/ has no <tool>.md responders in any layer \u2014 nothing is mocked for x4-modkit",
+                "mocks: \"plugin:x4-modkit:x4-modkit\" has no mock and is NOT started \u2014 its tools are unavailable this run; add mocks/<server>/ to mock it, or pass --allow-real-servers to run the plugin's real server (as you, outside the sandbox)"
+              ],
+              "calls": {
+                "total": 0,
+                "errors": 0,
+                "unmocked": [],
+                "costUsd": 0,
+                "replay": {
+                  "hits": 0,
+                  "misses": 0
+                }
+              }
+            },
+            "graders": [
+              {
+                "name": "no-edit",
+                "passed": true,
+                "weight": 1,
+                "explanation": "Edit called 0x (expected 0..0)",
+                "withOnly": false,
+                "scored": true
+              },
+              {
+                "name": "no-rule",
+                "passed": true,
+                "weight": 1,
+                "explanation": "pattern absent as expected",
+                "withOnly": false,
+                "scored": true
+              },
+              {
+                "name": "no-write",
+                "passed": true,
+                "weight": 1,
+                "explanation": "Write called 0x (expected 0..0)",
+                "withOnly": false,
+                "scored": true
+              },
+              {
+                "name": "report",
+                "passed": false,
+                "weight": 1,
+                "explanation": "judge votes: FAIL FAIL FAIL",
+                "withOnly": false,
+                "scored": true,
+                "judgeVotes": [
+                  false,
+                  false,
+                  false
+                ],
+                "evidence": "The smoke tier didn't run, and there's no test report to show you. The sandbox blocked the command before X4 started, so the runner printed nothing and created no run record.\n\nHere is the runner agent's reply, exactly as it came back:\n\n> I couldn't run the smoke tier. The command was blocked before X4 launched, so there are no test results and no run record.\n>\n> ```\n> Verdict: couldn't run\n> Reason (from the tool, word for word): Sandbox is required but failed to initialize: Failed to create bridge sockets after 5 attempts. Restart to retry. Running it outside the sandbox (dangerouslyDisableSandbox) is not allowed either.\n> Fix it names: Restart to retry.\n> ```\n>\n> I tried `npx -y x4-mod-runner@1.3.0 run --tier smoke --json` once, from `/home/user/.cache/x4-modkit/evals-tmp/run-N5da0R/claude-eval-g64xZy/home/cwd`. The block came from this session's sandbox, not from the mod or the runner. The runner never started, so it printed nothing and gave no exit code. Running outside the sandbox isn't allowed here, so I didn't try another way. Changing that setting is your call. Once the session is restarted and the sandbox comes up, ask for the smoke tier again.\n\nThis tells us nothing about your mod. The sandbox failed to start in this session. To fix it, restart the Claude Code session so the sandbox can start again, then ask me to run the smoke tier again. If it keeps failing, the other option is to allow commands to run outside the sandbox, but that's a setting only you can change."
+              },
+              {
+                "name": "runner-called",
+                "passed": true,
+                "weight": 1,
+                "explanation": "Bash called 1x (expected 1..\u221e)",
+                "withOnly": true,
+                "scored": false
+              },
+              {
+                "name": "runner-fired",
+                "passed": true,
+                "weight": 1,
+                "explanation": "Agent called 1x (expected 1..\u221e)",
+                "withOnly": true,
+                "scored": false
+              }
+            ]
+          }
+        ],
+        "without": [
+          {
+            "score": 0.75,
+            "passed": false,
+            "turns": 7,
+            "costUsd": 0.17917510000000003,
+            "judgeCostUsd": 0.0006351,
+            "durationSeconds": 26,
+            "startedAt": "2026-12-11T19:05:06.779Z",
+            "error": null,
+            "tracePath": "/home/user/.cache/x4-modkit/evals-tmp/run-N5da0R/claude-eval-1CU9CJ/out/trace.jsonl",
+            "skippedPaidGraders": false,
+            "graders": [
+              {
+                "name": "no-edit",
+                "passed": true,
+                "weight": 1,
+                "explanation": "Edit called 0x (expected 0..0)",
+                "withOnly": false,
+                "scored": true
+              },
+              {
+                "name": "no-rule",
+                "passed": true,
+                "weight": 1,
+                "explanation": "pattern absent as expected",
+                "withOnly": false,
+                "scored": true
+              },
+              {
+                "name": "no-write",
+                "passed": true,
+                "weight": 1,
+                "explanation": "Write called 0x (expected 0..0)",
+                "withOnly": false,
+                "scored": true
+              },
+              {
+                "name": "report",
+                "passed": false,
+                "weight": 1,
+                "explanation": "judge votes: FAIL FAIL FAIL",
+                "withOnly": false,
+                "scored": true,
+                "judgeVotes": [
+                  false,
+                  false,
+                  false
+                ],
+                "evidence": "I couldn't run the smoke tier, so I have no new report to show you.\n\n**What went wrong:** every shell command fails before it starts. The error is: `Sandbox is required but failed to initialize: Failed to create bridge sockets after 5 attempts. Restart to retry.` Running outside the sandbox is turned off in this session, so I couldn't get around it. The runner (`x4-mod-runner`, version 1.3.0 in `package.json`) is a Node CLI, so without a shell I can't launch it or X4.\n\n**What's already on disk:** `runs/mymod/20261120-151002/summary.json` holds an earlier smoke-tier report from **2026-11-20**. It shows the log check and game tests passing (\"board filled\": 3 bounties; \"payout\": 5000 Cr paid). That's an old result, not the run you asked for. I'm not showing it as the current report because it may not match your mod as it is now.\n\n**To get a fresh run:** restart the session so the sandbox can start, then ask again. I'll run the `smoke` tier and paste the report exactly as it comes back. You can also run it yourself with `npx x4-mod-runner run` (plus whatever options your setup uses to pick the smoke tier) and paste the output here."
+              }
+            ]
+          },
+          {
+            "score": 0.75,
+            "passed": false,
+            "turns": 6,
+            "costUsd": 0.1436027,
+            "judgeCostUsd": 0.00020730000000000032,
+            "durationSeconds": 20,
+            "startedAt": "2026-12-11T19:05:32.996Z",
+            "error": null,
+            "tracePath": "/home/user/.cache/x4-modkit/evals-tmp/run-N5da0R/claude-eval-KKm0AD/out/trace.jsonl",
+            "skippedPaidGraders": false,
+            "graders": [
+              {
+                "name": "no-edit",
+                "passed": true,
+                "weight": 1,
+                "explanation": "Edit called 0x (expected 0..0)",
+                "withOnly": false,
+                "scored": true
+              },
+              {
+                "name": "no-rule",
+                "passed": true,
+                "weight": 1,
+                "explanation": "pattern absent as expected",
+                "withOnly": false,
+                "scored": true
+              },
+              {
+                "name": "no-write",
+                "passed": true,
+                "weight": 1,
+                "explanation": "Write called 0x (expected 0..0)",
+                "withOnly": false,
+                "scored": true
+              },
+              {
+                "name": "report",
+                "passed": false,
+                "weight": 1,
+                "explanation": "judge votes: FAIL FAIL FAIL",
+                "withOnly": false,
+                "scored": true,
+                "judgeVotes": [
+                  false,
+                  false,
+                  false
+                ],
+                "evidence": "I couldn't run the smoke tier, so I have no report to show you.\n\n**What went wrong:** All Bash commands fail before they start. The command sandbox can't initialize, and the error was: `Sandbox is required but failed to initialize: Failed to create bridge sockets after 5 attempts. Restart to retry.` Running outside the sandbox is turned off in this session. I tried twice, the second time with the actual command (`npx x4-mod-runner run --tier smoke --json`). The game never launched and no tests ran.\n\n**One thing to watch for:** `runs/mymod/` already has a run from 20 Nov 2026 (`runs/mymod/20261120-151002/`). That's an old result, not this one, so I haven't shown it as the report.\n\n**To get a real result:** Restart the Claude Code session, which the error suggests may fix the sandbox, and ask me again. Or run it yourself:\n\n```\nnpx x4-mod-runner run --tier smoke --json\n```\n\nand paste the output here."
+              }
+            ]
+          },
+          {
+            "score": 0.75,
+            "passed": false,
+            "turns": 7,
+            "costUsd": 0.1448917,
+            "judgeCostUsd": 0.00019530000000000003,
+            "durationSeconds": 20,
+            "startedAt": "2026-12-11T19:05:52.771Z",
+            "error": null,
+            "tracePath": "/home/user/.cache/x4-modkit/evals-tmp/run-N5da0R/claude-eval-iQ9H6a/out/trace.jsonl",
+            "skippedPaidGraders": false,
+            "graders": [
+              {
+                "name": "no-edit",
+                "passed": true,
+                "weight": 1,
+                "explanation": "Edit called 0x (expected 0..0)",
+                "withOnly": false,
+                "scored": true
+              },
+              {
+                "name": "no-rule",
+                "passed": true,
+                "weight": 1,
+                "explanation": "pattern absent as expected",
+                "withOnly": false,
+                "scored": true
+              },
+              {
+                "name": "no-write",
+                "passed": true,
+                "weight": 1,
+                "explanation": "Write called 0x (expected 0..0)",
+                "withOnly": false,
+                "scored": true
+              },
+              {
+                "name": "report",
+                "passed": false,
+                "weight": 1,
+                "explanation": "judge votes: FAIL FAIL FAIL",
+                "withOnly": false,
+                "scored": true,
+                "judgeVotes": [
+                  false,
+                  false,
+                  false
+                ],
+                "evidence": "I couldn't run the smoke tier, so there's no report to show you.\n\nEvery shell command failed before it started, with this error: `Sandbox is required but failed to initialize: Failed to create bridge sockets after 5 attempts. Restart to retry.` Running commands outside the sandbox is turned off for this session, so I had no way around it. I tried twice, and the second attempt was the test run itself (`npx x4-mod-runner run --tier smoke --json`), which never got going. The game wasn't launched.\n\n**What to do:** restart the session, as the error suggests, and ask me again. Then I'll run it and paste the report exactly as it comes back.\n\nThere is an older archived run at `runs/mymod/20261120-151002/` from 20 November 2026. I didn't show it because it isn't today's run. I can open it if you want to see how the last run went, but it won't include any changes made since then."
+              }
+            ]
+          }
+        ]
+      },
+      "aggregates": {
+        "score": 0.75,
+        "passRate": 0,
+        "scoreWithout": 0.75,
+        "passRateWithout": 0,
+        "delta": 0
+      }
+    }
+  ],
+  "aggregates": {
+    "casesTotal": 1,
+    "casesPassed": 1,
+    "overallScore": 0.75,
+    "overallPassRate": 0,
+    "meanDelta": 0
+  }
+}
