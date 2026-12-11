@@ -9,7 +9,9 @@
 #                   workspace, so the stand-in can't write it there itself
 #   explain <case>  the case's run record already in ./runs/mymod/<run id>/
 #
-# Fixture files hold @REPO@ and @ARCHIVE@ where the record names the workspace and the run archive.
+# Fixture files hold @REPO@ and @ARCHIVE@ where the record names the workspace and the run archive. A run case's
+# record is re-dated to have ended a minute before the scaffold, its run id and folder too, so the agent replays a run
+# of today rather than one weeks old (#221); an explain case's keeps its dates, since its prompt names the run id.
 set -euo pipefail
 mode=$1
 case_dir=$(cd "$2" && pwd)
@@ -19,13 +21,9 @@ fixture=$case_dir/fixture
 workspace=$PWD
 archive=$workspace/runs
 
-# Copies a fixture folder, filling in the workspace's paths.
+# Copies a fixture folder, filling in the workspace's paths; a third argument --redate also re-dates it.
 place() {
-  mkdir -p "$2"
-  cp -R "$1/." "$2/"
-  find "$2" -type f \( -name '*.json' -o -name '*.txt' \) -print0 |
-    xargs -0 node -e 'const fs = require("node:fs"); const [repo, archive, ...files] = process.argv.slice(1);
-      for (const f of files) fs.writeFileSync(f, fs.readFileSync(f, "utf8").replaceAll("@ARCHIVE@", archive).replaceAll("@REPO@", repo));' "$workspace" "$archive"
+  node "$repo_root/scripts/evals/place-fixture.ts" "$1" "$2" "$workspace" "$archive" ${3:+"$3"}
 }
 
 mkdir -p mod/md mymod_tests/md
@@ -63,9 +61,10 @@ case $mode in
     cp "$suite/stub-runner.js" "$stub/bin/x4-mod-runner.js"
     chmod +x "$stub/bin/x4-mod-runner.js"
     ln -s ../x4-mod-runner/bin/x4-mod-runner.js node_modules/.bin/x4-mod-runner
-    place "$fixture" "$stub/fixture"
-    if [[ -d $fixture/record ]]; then
-      for record in "$fixture"/record/*/; do place "$record" "$archive/mymod/$(basename "$record")"; done
+    place "$fixture" "$stub/fixture" --redate
+    if [[ -d $stub/fixture/record ]]; then
+      mkdir -p "$archive/mymod"
+      cp -R "$stub/fixture/record/." "$archive/mymod/"
     fi
     printf '{"name":"mymod","private":true,"devDependencies":{"x4-mod-runner":"%s"}}\n' "$version" > package.json
     # npx finds the pinned stand-in in node_modules/ without the registry, but npm's update notifier still reaches
