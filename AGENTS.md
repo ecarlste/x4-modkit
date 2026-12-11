@@ -25,4 +25,4 @@ Single-context: one `GLOSSARY.md` and `docs/adr/` at the repo root. See `docs/ag
 
 ### Codebase
 
-Before changing code under `packages/`, read `docs/agents/codebase.md`: its seams, test seams and commands.
+Before changing `packages/`, `plugin/`, `evals/` or `scripts/`, read `docs/agents/codebase.md`: its seams, conventions, test seams and commands.
