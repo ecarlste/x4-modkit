@@ -223,3 +223,4 @@ _Avoid_: Kill limit (that assumes no time warp, and ends the run), runtime
 **End reason**:
 How an in-game run ended: normally, by timeout, by the game exiting early or failing to launch, or by the player dying or a new game starting.
 _Avoid_: Exit status, outcome
+
