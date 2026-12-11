@@ -14,7 +14,19 @@ const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "
 const DAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 const pad = (n: number, width = 2) => String(n).padStart(width, "0");
 
-/** A way the runner and the game write a moment. Every one is read and written as UTC: only the shift matters. */
+/** A moment's calendar fields, on the machine's clock or in UTC. */
+function clock(ms: number, utc: boolean) {
+  const t = new Date(ms);
+  return utc
+    ? { y: t.getUTCFullYear(), mo: t.getUTCMonth(), d: t.getUTCDate(), wd: t.getUTCDay(), h: t.getUTCHours(), mi: t.getUTCMinutes(), s: t.getUTCSeconds() }
+    : { y: t.getFullYear(), mo: t.getMonth(), d: t.getDate(), wd: t.getDay(), h: t.getHours(), mi: t.getMinutes(), s: t.getSeconds() };
+}
+
+/**
+ * A way the runner and the game write a moment. A fixture writes every one on the same clock, so each is read as UTC;
+ * a re-dated one is written as the runner would: the run id and the game log's times on the machine's clock (the
+ * game's), the summary's `Z` times in UTC.
+ */
 interface DateForm {
   pattern: RegExp;
   /** `match` is the whole match, then its groups, as `exec` and `replace` give them. */
@@ -28,17 +40,18 @@ const FORMS: DateForm[] = [
     pattern: /\b(\d{4})(\d{2})(\d{2})-(\d{2})(\d{2})(\d{2})\b/g,
     read: ([, y, mo, d, h, mi, s]) => Date.UTC(+y!, +mo! - 1, +d!, +h!, +mi!, +s!),
     write: (ms) => {
-      const t = new Date(ms);
-      return `${t.getUTCFullYear()}${pad(t.getUTCMonth() + 1)}${pad(t.getUTCDate())}-${pad(t.getUTCHours())}${pad(t.getUTCMinutes())}${pad(t.getUTCSeconds())}`;
+      const t = clock(ms, false);
+      return `${t.y}${pad(t.mo + 1)}${pad(t.d)}-${pad(t.h)}${pad(t.mi)}${pad(t.s)}`;
     },
   },
   {
-    // ISO 8601, with or without milliseconds and Z: the summary's times and the log header's start.
+    // ISO 8601, with or without milliseconds and Z: the summary's times, and the log header's start without Z.
     pattern: /\b(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2}):(\d{2})(\.\d{3})?(Z?)/g,
     read: ([, y, mo, d, h, mi, s, frac]) => Date.UTC(+y!, +mo! - 1, +d!, +h!, +mi!, +s!, frac ? +frac.slice(1) : 0),
     write: (ms, [, , , , , , , frac, z]) => {
-      const iso = new Date(ms).toISOString();
-      return `${iso.slice(0, 19)}${frac ? iso.slice(19, 23) : ""}${z}`;
+      const t = clock(ms, z === "Z");
+      const millis = frac ? `.${pad(new Date(ms).getUTCMilliseconds(), 3)}` : "";
+      return `${t.y}-${pad(t.mo + 1)}-${pad(t.d)}T${pad(t.h)}:${pad(t.mi)}:${pad(t.s)}${millis}${z}`;
     },
   },
   {
@@ -46,9 +59,8 @@ const FORMS: DateForm[] = [
     pattern: /\b(?:Sun|Mon|Tue|Wed|Thu|Fri|Sat) (Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec) ([ \d]\d) (\d{2}):(\d{2}):(\d{2}) (\d{4})\b/g,
     read: ([, mo, d, h, mi, s, y]) => Date.UTC(+y!, MONTHS.indexOf(mo!), +d!, +h!, +mi!, +s!),
     write: (ms) => {
-      const t = new Date(ms);
-      const day = String(t.getUTCDate()).padStart(2, " ");
-      return `${DAYS[t.getUTCDay()]} ${MONTHS[t.getUTCMonth()]} ${day} ${pad(t.getUTCHours())}:${pad(t.getUTCMinutes())}:${pad(t.getUTCSeconds())} ${t.getUTCFullYear()}`;
+      const t = clock(ms, false);
+      return `${DAYS[t.wd]} ${MONTHS[t.mo]} ${String(t.d).padStart(2, " ")} ${pad(t.h)}:${pad(t.mi)}:${pad(t.s)} ${t.y}`;
     },
   },
 ];
@@ -75,19 +87,19 @@ function walk(dir: string): string[] {
 
 const isText = (path: string) => [".json", ".txt"].includes(extname(path));
 
-export function placeFixture(fixture: string, dest: string, options: { repo: string; archive: string; now?: number }) {
+/** Copies `fixture` to `dest` with the workspace's paths filled in and, given `redateTo`, re-dated to end a minute before it. */
+function placeFixture(fixture: string, dest: string, options: { repo: string; archive: string; redateTo?: number }) {
   cpSync(fixture, dest, { recursive: true });
   const paths = walk(dest);
   const texts = new Map(paths.filter((p) => !statSync(p).isDirectory() && isText(p)).map((p) => [p, readFileSync(p, "utf8")]));
-  let shift = 0;
-  if (options.now !== undefined) {
-    const latest = Math.max(...[...texts.values()].flatMap(moments), ...paths.flatMap((p) => moments(basename(p))));
-    if (Number.isFinite(latest)) shift = Math.floor(options.now / 1000) * 1000 - 60_000 - latest;
-  }
+  const latest = Math.max(...[...texts.values()].flatMap(moments), ...paths.flatMap((p) => moments(basename(p))));
+  const redate = options.redateTo !== undefined && Number.isFinite(latest);
+  const shift = redate ? Math.floor(options.redateTo! / 1000) * 1000 - 60_000 - latest : 0;
   for (const [path, text] of texts) {
-    writeFileSync(path, shiftDates(text, shift).replaceAll("@ARCHIVE@", options.archive).replaceAll("@REPO@", options.repo));
+    const dated = redate ? shiftDates(text, shift) : text;
+    writeFileSync(path, dated.replaceAll("@ARCHIVE@", options.archive).replaceAll("@REPO@", options.repo));
   }
-  if (shift) {
+  if (redate) {
     for (const path of paths) {
       const renamed = shiftDates(basename(path), shift);
       if (renamed !== basename(path)) renameSync(path, join(dirname(path), renamed));
@@ -102,5 +114,5 @@ if (import.meta.main) {
     process.exit(2);
   }
   const now = process.env.X4MK_EVAL_NOW ? Date.parse(process.env.X4MK_EVAL_NOW) : Date.now();
-  placeFixture(fixture, dest, { repo, archive, ...(flag && { now }) });
+  placeFixture(fixture, dest, { repo, archive, ...(flag && { redateTo: now }) });
 }
