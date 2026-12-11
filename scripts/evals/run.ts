@@ -8,7 +8,8 @@
 // session count and asks before starting (--yes answers for CI). When an earlier local report measured every selected
 // case's without-plugin arm against the same case files, mocks, CLI and models, it reuses those runs and runs only
 // the with-plugin arm (--fresh-baseline runs both). The report, report.html, fingerprints.json and summary.md land in
-// evals/results/<timestamp>/ (gitignored). On Linux the CLI gets its own TMPDIR outside /tmp (#172).
+// evals/results/<timestamp>/ (gitignored). On Linux the CLI gets its own TMPDIR outside /tmp (#172). Before that
+// folder goes, each run's trace is read for a sandbox that never started, an infrastructure failure (#218).
 
 import { spawn, spawnSync } from "node:child_process";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
@@ -18,7 +19,7 @@ import { createInterface } from "node:readline/promises";
 import { parseArgs } from "node:util";
 import { readEvalCases } from "../plugin/read.ts";
 import { findBaselines, fingerprint, withBaselines, writeFingerprints, type Baseline, type RunMeta } from "./baseline.ts";
-import { applyPassBar, PINNED, summary, type EvalReport } from "./pass-bar.ts";
+import { applyPassBar, failsBar, markInfrastructureFailures, PINNED, summary, type EvalReport } from "./pass-bar.ts";
 
 /** A command line that can't run: the message says why. */
 export class UsageError extends Error {}
@@ -303,6 +304,8 @@ export async function runEvals({
       child.on("error", reject);
       child.on("close", (code) => resolve(code ?? 1));
     });
+    // The traces live under the TMPDIR, so read them before it goes (#218).
+    markFromTraces(join(outputDir, "aggregate-result.json"));
   } finally {
     if (tmp && !plan.keepTemp) rmSync(tmp, { recursive: true, force: true });
   }
@@ -324,7 +327,19 @@ export async function runEvals({
   const text = summary(results, report);
   writeFileSync(join(outputDir, "summary.md"), text);
   log(text);
-  return cliCode || (results.some((v) => v.problems.length) ? 1 : 0);
+  return cliCode || (failsBar(results) ? 1 : 0);
+}
+
+/**
+ * Marks, in the report at `reportPath`, each run whose trace shows its environment never started, so the mark
+ * outlives the trace. Leaves the report as it is when there is none, or nothing to mark.
+ */
+function markFromTraces(reportPath: string): void {
+  if (!existsSync(reportPath)) return;
+  const report = JSON.parse(readFileSync(reportPath, "utf8")) as EvalReport;
+  const marked = markInfrastructureFailures(report, (path) => (existsSync(path) ? readFileSync(path, "utf8") : undefined));
+  const runs = (r: EvalReport) => r.cases.flatMap((c) => [...c.arms.with, ...(c.arms.without ?? [])]);
+  if (runs(marked).some((run, i) => run !== runs(report)[i])) writeFileSync(reportPath, `${JSON.stringify(marked, null, 2)}\n`);
 }
 
 const plural = (n: number) => (n === 1 ? "" : "s");

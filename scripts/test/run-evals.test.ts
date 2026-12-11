@@ -306,6 +306,18 @@ copyFileSync(${JSON.stringify(fixture)}, out + "/aggregate-result.json");`,
       expect(log).toContain("× 2 arms");
     });
 
+    test("isn't reused when one of its runs never started (#218)", async () => {
+      await using dir = await mkdtempDisposable(join(tmpdir(), "x4-modkit-run-evals-"));
+      await repo(dir.path);
+      await run(dir.path, ["demo"], { stamp: "2026-12-09T10-00-00Z" });
+      const path = join(dir.path, "evals/results/2026-12-09T10-00-00Z/aggregate-result.json");
+      const first = JSON.parse(await readFile(path, "utf8")) as EvalReport;
+      first.cases[1]!.arms.without![0]!.infrastructureError = "Sandbox is required but failed to initialize";
+      await writeFile(path, JSON.stringify(first));
+      const { log } = await run(dir.path, ["demo"], { answer: false });
+      expect(log).toContain("Baseline: 1 of 2 cases have one to reuse, but not b, so both arms run for all.");
+    });
+
     test("--fresh-baseline runs both arms anyway", async () => {
       await using dir = await mkdtempDisposable(join(tmpdir(), "x4-modkit-run-evals-"));
       await repo(dir.path);
@@ -440,6 +452,56 @@ writeFileSync(out + "/tmpdir.json", JSON.stringify({ tmp, existed: tmp !== undef
     test("elsewhere is left as it was", async () => {
       await using dir = await mkdtempDisposable(join(tmpdir(), "x4-modkit-run-evals-"));
       expect((await tmpdirSeen(dir.path, "/home/someone", "darwin")).tmp).toBeUndefined();
+    });
+
+    test("is read for each run's trace before it goes: a run whose sandbox never started is an infrastructure failure (#218)", async () => {
+      await using dir = await mkdtempDisposable(join(tmpdir(), "x4-modkit-run-evals-"));
+      await mkdir(homes, { recursive: true });
+      await using home = await mkdtempDisposable(join(homes, "x4-modkit-run-evals-home-"));
+      await repo(dir.path, ["a"]);
+      const out = join(dir.path, "results");
+      const claude = join(dir.path, "claude.mjs");
+      // Each session's trace sits under the TMPDIR; only the with-plugin session's sandbox failed, and no grader
+      // quoted the error, so only the trace shows it.
+      await writeFile(
+        claude,
+        `import { mkdirSync, writeFileSync } from "node:fs";
+if (process.argv.includes("--version")) { console.log("2.1.322"); process.exit(0); }
+const opt = (f) => process.argv[process.argv.indexOf(f) + 1];
+const trace = (name, text) => { const path = process.env.TMPDIR + "/" + name + ".jsonl"; writeFileSync(path, text); return path; };
+const run = (score, tracePath) => ({ score, passed: score === 1, error: null, tracePath,
+  graders: [{ name: "cites", passed: score === 1, explanation: score === 1 ? "pattern found" : "pattern not found in last_message", scored: true }] });
+const report = { schemaVersion: 1, partial: false,
+  suite: { ablation: "with-without", modelOverride: opt("--model"), judgeModel: opt("--judge-model") },
+  cases: [{ name: "a", dir: "evals/demo/a",
+    arms: { with: [run(0, trace("with", '{"content":"Sandbox is required but failed to initialize: Failed to create bridge sockets after 5 attempts. Restart to retry."}'))],
+            without: [run(0, trace("without", '{"content":"ok"}'))] },
+    aggregates: { score: 0, scoreWithout: 0, delta: 0 } }] };
+const out = opt("--output-dir");
+mkdirSync(out, { recursive: true });
+writeFileSync(out + "/aggregate-result.json", JSON.stringify(report));`,
+      );
+      const lines: string[] = [];
+      const code = await runEvals({
+        claude: [process.execPath, claude],
+        args: ["demo", "-y"],
+        root: dir.path,
+        outputDir: out,
+        log: (text) => lines.push(text),
+        confirm: async () => true,
+        env: { PATH: process.env.PATH, HOME: home.path },
+        platform: "linux",
+        tmpdirMaxBytes: 1000,
+      });
+      expect(code).toBe(1);
+      const text = await readFile(join(out, "summary.md"), "utf8");
+      expect(text).toMatch(/^\*\*Infrastructure failure:\*\*/);
+      expect(text).toContain("- demo/a, with the plugin: 1 of 1 run. Sandbox is required but failed to initialize: Failed to create bridge sockets after 5 attempts.");
+      expect(text).toContain("| demo | n/a | n/a | 1 | 0 | infrastructure failure |");
+      // The mark is kept in the report, so the bar reads the same once the trace is gone.
+      const saved = JSON.parse(await readFile(join(out, "aggregate-result.json"), "utf8")) as EvalReport;
+      expect(saved.cases[0]!.arms.with[0]!.infrastructureError).toBe("Sandbox is required but failed to initialize: Failed to create bridge sockets after 5 attempts.");
+      expect(saved.cases[0]!.arms.without![0]!.infrastructureError).toBeUndefined();
     });
   });
   test("keeps the CLI's own failure, such as a partial run, when it exits non-zero", async () => {
