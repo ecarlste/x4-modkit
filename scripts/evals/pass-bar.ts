@@ -52,8 +52,18 @@ export type EvalGrader = {
   evidence?: string;
 };
 
-/** Runs of one case's arm that never got a working environment, so measured nothing. */
-export type InfrastructureFailure = { case: string; arm: "with" | "without"; runs: number; of: number; error: string };
+/** A case's two sets of runs: with the plugin, and the baseline without it. */
+export type Arm = "with" | "without";
+
+const ARMS: readonly Arm[] = ["with", "without"];
+
+/** Each run of the case, with its arm and its 1-based number within that arm. */
+function runsOf(c: EvalCase): { arm: Arm; n: number; run: EvalRun }[] {
+  return ARMS.flatMap((arm) => (c.arms[arm] ?? []).map((run, i) => ({ arm, n: i + 1, run })));
+}
+
+/** Runs of one case's arm that never got a working environment, so measured nothing: `runs` of its `total`. */
+export type InfrastructureFailure = { case: string; arm: Arm; runs: number; total: number; error: string };
 
 /** How one suite measures against the pass bar. */
 export type SuiteBarResult = {
@@ -70,7 +80,7 @@ export type SuiteBarResult = {
   flagged: string[];
   /** Why the suite misses the bar; empty when it passes, or when it has infrastructure failures. */
   problems: string[];
-  /** Runs left out of the scores because their environment never started. Any one leaves the suite with no verdict. */
+  /** Runs left out of the scores because their environment never started. Any one leaves the suite with no result on the bar. */
   infrastructureFailures: InfrastructureFailure[];
 };
 
@@ -85,9 +95,10 @@ const mean = (xs: number[]) => round(xs.reduce((a, b) => a + b, 0) / xs.length);
 
 /**
  * The sandbox's own words when it can't start: every Bash call is refused with them, so the session measures the
- * environment, not the skill (#216). The message runs to its first full stop.
+ * environment, not the skill (#216). The message runs to its first full stop, which in a JSON trace is followed by an
+ * escape (`\"`, `\n`) rather than a space.
  */
-const SANDBOX_FAILED = /Sandbox is required but failed to initialize(?::[^\n`]*?\.(?=\s|`|$))?/;
+const SANDBOX_FAILED = /Sandbox is required but failed to initialize(?::[^\n`"\\]*?\.(?=\s|[`"\\]|$))?/;
 
 /** The error that kept a run's environment from starting, read from the text a report keeps of it; else undefined. */
 export function infrastructureError(text: string): string | undefined {
@@ -120,12 +131,12 @@ export function markInfrastructureFailures(report: EvalReport, readTrace: (path:
 }
 
 /** The case's failed runs, per arm and error, and the case scored without them (undefined for an arm with none left). */
-function withoutInfrastructureFailures(c: EvalCase): { failures: InfrastructureFailure[]; score?: number; scoreWithout?: number } {
+function scoreWithoutInfrastructureFailures(c: EvalCase): { failures: InfrastructureFailure[]; score?: number; scoreWithout?: number } {
   const failures: InfrastructureFailure[] = [];
-  const scoreArm = (arm: "with" | "without", runs: EvalRun[], given: number | undefined) => {
+  const scoreArm = (arm: Arm, runs: EvalRun[], given: number | undefined) => {
     const errors = runs.map(runInfrastructureError);
     for (const [error, failed] of Map.groupBy(errors.filter((e) => e !== undefined), (e) => e)) {
-      failures.push({ case: c.name, arm, runs: failed.length, of: runs.length, error });
+      failures.push({ case: c.name, arm, runs: failed.length, total: runs.length, error });
     }
     if (!errors.some(Boolean)) return given;
     const left = runs.filter((_, i) => !errors[i]);
@@ -139,7 +150,7 @@ function withoutInfrastructureFailures(c: EvalCase): { failures: InfrastructureF
 export function applyPassBar(report: EvalReport): SuiteBarResult[] {
   const suites = Map.groupBy(report.cases, (c) => suiteOf(c.dir));
   return [...suites].map(([suite, cases]) => {
-    const scored = cases.map(withoutInfrastructureFailures);
+    const scored = cases.map(scoreWithoutInfrastructureFailures);
     const infrastructureFailures = scored.flatMap((s) => s.failures);
     if (infrastructureFailures.length) {
       const withScores = scored.flatMap((s) => (s.score === undefined ? [] : [s.score]));
@@ -211,26 +222,23 @@ export function notPasteable(report: EvalReport): string[] {
 /** How many of a judge's evidence lines the summary quotes, and how long each may be. */
 const EVIDENCE = { lines: 3, chars: 200 } as const;
 
-const armLabel = (arm: "with" | "without") => `${arm} the plugin`;
+const armLabel = (arm: Arm) => `${arm} the plugin`;
 
-/** Each failed grader of every run that started, with its explanation and its judge's first lines of evidence. */
+/** Each failed grader of every run, with its explanation and its judge's first lines of evidence. */
 function failedGraders(report: EvalReport): string[] {
   return report.cases.flatMap((c) =>
-    (["with", "without"] as const).flatMap((arm) =>
-      (c.arms[arm] ?? []).flatMap((run, i) => {
-        if (runInfrastructureError(run)) return [];
-        return (run.graders ?? [])
-          .filter((g) => !g.passed)
-          .flatMap((g) => {
-            const lines = (g.evidence ?? "").split("\n").map((l) => l.trim()).filter(Boolean);
-            const quoted = lines.slice(0, EVIDENCE.lines).map((l) => `  > ${l.length > EVIDENCE.chars ? `${l.slice(0, EVIDENCE.chars)}…` : l}`);
-            return [
-              `- ${suiteOf(c.dir)}/${c.name}, ${armLabel(arm)}, run ${i + 1}: ${g.name}${g.scored === false ? " (unscored)" : ""}: ${g.explanation}`,
-              ...quoted,
-              ...(lines.length > EVIDENCE.lines ? ["  > …"] : []),
-            ];
-          });
-      }),
+    runsOf(c).flatMap(({ arm, n, run }) =>
+      (run.graders ?? [])
+        .filter((g) => !g.passed)
+        .flatMap((g) => {
+          const lines = (g.evidence ?? "").split("\n").map((l) => l.trim()).filter(Boolean);
+          const quoted = lines.slice(0, EVIDENCE.lines).map((l) => `  > ${l.length > EVIDENCE.chars ? `${l.slice(0, EVIDENCE.chars)}…` : l}`);
+          return [
+            `- ${suiteOf(c.dir)}/${c.name}, ${armLabel(arm)}, run ${n}: ${g.name}${g.scored === false ? " (unscored)" : ""}: ${g.explanation}`,
+            ...quoted,
+            ...(lines.length > EVIDENCE.lines ? ["  > …"] : []),
+          ];
+        }),
     ),
   );
 }
@@ -245,9 +253,9 @@ export function summary(results: SuiteBarResult[], report: EvalReport): string {
   const reused = Object.values(report.reusedBaselines ?? {});
   const oldest = reused.toSorted()[0]?.slice(0, 10);
   const failures = results.flatMap((v) =>
-    v.infrastructureFailures.map((f) => `- ${v.suite}/${f.case}, ${armLabel(f.arm)}: ${f.runs} of ${f.of} run${plural(f.of)}. ${f.error}`),
+    v.infrastructureFailures.map((f) => `- ${v.suite}/${f.case}, ${armLabel(f.arm)}: ${f.runs} of ${f.total} run${plural(f.total)}. ${f.error}`),
   );
-  const verdict = (v: SuiteBarResult) => (v.infrastructureFailures.length ? "infrastructure failure" : v.problems.length ? "misses the bar" : "passes");
+  const barResult = (v: SuiteBarResult) => (v.infrastructureFailures.length ? "infrastructure failure" : v.problems.length ? "misses the bar" : "passes");
   const score = (n: number | null, show: (n: number) => string) => (n === null ? "n/a" : show(n));
   const rows = results.map((v) => [
     v.suite,
@@ -255,7 +263,7 @@ export function summary(results: SuiteBarResult[], report: EvalReport): string {
     score(v.delta, signed),
     v.cases,
     v.guards.length,
-    verdict(v),
+    barResult(v),
   ]);
   const notes = results.flatMap((v) => [
     ...v.problems.map((p) => `- ${v.suite}: ${p}`),
@@ -265,7 +273,7 @@ export function summary(results: SuiteBarResult[], report: EvalReport): string {
   return [
     ...(failures.length
       ? [
-          "**Infrastructure failure:** these runs' environment never started, so they measured nothing. They are left out of the scores, and their suites get no verdict on the bar.",
+          "**Infrastructure failure:** these runs' environment never started, so they measured nothing. They are left out of the scores, and their suites get no result on the bar.",
           "",
           ...failures,
           "",
@@ -284,9 +292,9 @@ export function summary(results: SuiteBarResult[], report: EvalReport): string {
   ].join("\n");
 }
 
-const plural = (n: number) => (n === 1 ? "" : "s");
+export const plural = (n: number) => (n === 1 ? "" : "s");
 
-/** True when a suite has no pass on the bar: it misses it, or an infrastructure failure left it with no verdict. */
+/** True when a suite has no pass on the bar: it misses it, or an infrastructure failure left it with no result. */
 export const failsBar = (results: SuiteBarResult[]) => results.some((v) => v.problems.length || v.infrastructureFailures.length);
 
 if (import.meta.main) {

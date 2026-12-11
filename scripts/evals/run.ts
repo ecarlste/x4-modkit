@@ -19,7 +19,7 @@ import { createInterface } from "node:readline/promises";
 import { parseArgs } from "node:util";
 import { readEvalCases } from "../plugin/read.ts";
 import { findBaselines, fingerprint, withBaselines, writeFingerprints, type Baseline, type RunMeta } from "./baseline.ts";
-import { applyPassBar, failsBar, markInfrastructureFailures, PINNED, summary, type EvalReport } from "./pass-bar.ts";
+import { applyPassBar, failsBar, markInfrastructureFailures, PINNED, plural, summary, type EvalReport } from "./pass-bar.ts";
 
 /** A command line that can't run: the message says why. */
 export class UsageError extends Error {}
@@ -338,11 +338,10 @@ function markFromTraces(reportPath: string): void {
   if (!existsSync(reportPath)) return;
   const report = JSON.parse(readFileSync(reportPath, "utf8")) as EvalReport;
   const marked = markInfrastructureFailures(report, (path) => (existsSync(path) ? readFileSync(path, "utf8") : undefined));
-  const runs = (r: EvalReport) => r.cases.flatMap((c) => [...c.arms.with, ...(c.arms.without ?? [])]);
-  if (runs(marked).some((run, i) => run !== runs(report)[i])) writeFileSync(reportPath, `${JSON.stringify(marked, null, 2)}\n`);
+  // The CLI's own report carries no marks, so any mark is new.
+  const anyMarked = marked.cases.some((c) => [...c.arms.with, ...(c.arms.without ?? [])].some((run) => run.infrastructureError));
+  if (anyMarked) writeFileSync(reportPath, `${JSON.stringify(marked, null, 2)}\n`);
 }
-
-const plural = (n: number) => (n === 1 ? "" : "s");
 
 function baselineLine(plan: RunPlan, selected: CaseInfo[], found: Map<string, Baseline>): string {
   if (plan.freshBaseline) return "Baseline: --fresh-baseline, so both arms run.";

@@ -3,7 +3,7 @@ import { mkdtempDisposable, readFile, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, test } from "vitest";
-import { applyPassBar, markInfrastructureFailures, notPasteable, PINNED, summary, type EvalReport } from "../evals/pass-bar.ts";
+import { applyPassBar, infrastructureError, markInfrastructureFailures, notPasteable, PINNED, summary, type EvalReport } from "../evals/pass-bar.ts";
 
 const script = join(import.meta.dirname, "../evals/pass-bar.ts");
 /** A real report, from a free run of the x4-aiscripts suite at --runs 1 against a scripted stand-in for the API. */
@@ -126,7 +126,7 @@ describe("the pass bar", () => {
 });
 
 describe("an infrastructure failure", () => {
-  test("a report whose sandbox never started has no score and no verdict on the bar", async () => {
+  test("a report whose sandbox never started has no score and no result on the bar", async () => {
     const real = JSON.parse(await readFile(sandboxFailed, "utf8")) as EvalReport;
     expect(applyPassBar(real)).toEqual([
       {
@@ -138,23 +138,30 @@ describe("an infrastructure failure", () => {
         flagged: [],
         problems: [],
         infrastructureFailures: [
-          { case: "passing-run", arm: "with", runs: 3, of: 3, error: SANDBOX_ERROR },
-          { case: "passing-run", arm: "without", runs: 3, of: 3, error: SANDBOX_ERROR },
+          { case: "passing-run", arm: "with", runs: 3, total: 3, error: SANDBOX_ERROR },
+          { case: "passing-run", arm: "without", runs: 3, total: 3, error: SANDBOX_ERROR },
         ],
       },
     ]);
   });
 
-  test("a run that failed to start is left out of its case's score, and its suite still gets no verdict", () => {
+  test("a run that failed to start is left out of its case's score, and its suite still gets no result on the bar", () => {
     const partly = report({
       "x4-demo/a": { with: [1, 0, 0.5], without: [0, 0, 0] },
       "x4-other/a": { with: [1, 1, 1], without: [0, 0, 0] },
     });
     partly.cases[0]!.arms.with[1]!.error = `Bash failed: ${SANDBOX_ERROR} Restart to retry.`;
     expect(applyPassBar(partly)).toMatchObject([
-      { suite: "x4-demo", withScore: 0.75, delta: 0.75, problems: [], infrastructureFailures: [{ case: "a", arm: "with", runs: 1, of: 3, error: SANDBOX_ERROR }] },
+      { suite: "x4-demo", withScore: 0.75, delta: 0.75, problems: [], infrastructureFailures: [{ case: "a", arm: "with", runs: 1, total: 3, error: SANDBOX_ERROR }] },
       { suite: "x4-other", withScore: 1, delta: 1, problems: [], infrastructureFailures: [] },
     ]);
+  });
+
+  test("the error is read whole from a JSON trace, whatever escape follows it", () => {
+    expect(infrastructureError(`{"content":"${SANDBOX_ERROR}"}`)).toBe(SANDBOX_ERROR);
+    expect(infrastructureError(`{"content":"${SANDBOX_ERROR}\\nRestart to retry. Running it outside the sandbox. Then more."}`)).toBe(SANDBOX_ERROR);
+    expect(infrastructureError(`{"content":"Error: \\"${SANDBOX_ERROR}\\" Restart."}`)).toBe(SANDBOX_ERROR);
+    expect(infrastructureError("Sandbox is required but failed to initialize")).toBe("Sandbox is required but failed to initialize");
   });
 
   test("a run is marked from its trace while the trace still exists", () => {
@@ -169,16 +176,16 @@ describe("an infrastructure failure", () => {
     const marked = markInfrastructureFailures(traced, (path) => traces[path]);
     expect(marked.cases[0]!.arms.with.map((r) => r.infrastructureError)).toEqual([SANDBOX_ERROR, undefined]);
     expect(marked.cases[0]!.arms.without!.map((r) => r.infrastructureError)).toEqual([undefined, undefined]);
-    expect(applyPassBar(marked)[0]?.infrastructureFailures).toEqual([{ case: "a", arm: "with", runs: 1, of: 2, error: SANDBOX_ERROR }]);
+    expect(applyPassBar(marked)[0]?.infrastructureFailures).toEqual([{ case: "a", arm: "with", runs: 1, total: 2, error: SANDBOX_ERROR }]);
   });
 });
 
 describe("the summary of an infrastructure failure", () => {
-  test("heads the summary with each failed case and arm, how many runs and the error, and gives the suite no score or verdict", async () => {
+  test("heads the summary with each failed case and arm, how many runs and the error, and gives the suite no score or result", async () => {
     const real = JSON.parse(await readFile(sandboxFailed, "utf8")) as EvalReport;
     const lines = summary(applyPassBar(real), real).split("\n");
     expect(lines.slice(0, 5)).toEqual([
-      "**Infrastructure failure:** these runs' environment never started, so they measured nothing. They are left out of the scores, and their suites get no verdict on the bar.",
+      "**Infrastructure failure:** these runs' environment never started, so they measured nothing. They are left out of the scores, and their suites get no result on the bar.",
       "",
       `- game-test-runner/passing-run, with the plugin: 3 of 3 runs. ${SANDBOX_ERROR}`,
       `- game-test-runner/passing-run, without the plugin: 3 of 3 runs. ${SANDBOX_ERROR}`,
@@ -221,9 +228,11 @@ describe("the failed graders in a summary", () => {
     expect(text).not.toContain("no-edit");
   });
 
-  test("leave out the runs already headed as infrastructure failures", async () => {
+  test("include the runs headed as infrastructure failures, so what their sessions said shows too", async () => {
     const real = JSON.parse(await readFile(sandboxFailed, "utf8")) as EvalReport;
-    expect(summary(applyPassBar(real), real)).not.toContain("Failed graders:");
+    const text = summary(applyPassBar(real), real);
+    expect(text).toContain("- game-test-runner/passing-run, with the plugin, run 1: report: judge votes: FAIL FAIL FAIL\n  > The `smoke` tier didn't run");
+    expect(text.match(/: report: judge votes/g)).toHaveLength(6);
   });
 });
 
