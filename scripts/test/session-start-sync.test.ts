@@ -62,6 +62,11 @@ function addPushedWorktree(main: string, branch: string): string {
   return path;
 }
 
+/** A path as git prints it in `worktree list`: with forward slashes, also on Windows. */
+function asGit(path: string): string {
+  return path.replaceAll("\\", "/");
+}
+
 /** The hook's list of worktrees in progress: the bullet lines under its "Other worktrees" heading. */
 function inProgress(stdout: string): string {
   const lines = stdout.split("\n");
@@ -203,9 +208,9 @@ describe("SessionStart hook", () => {
     const mergedLine = stdout.split("\n").find((line) => /merged/i.test(line) && line.includes(".claude/worktrees/merged"));
     expect(mergedLine).toMatch(/safe to remove/i);
     expect(mergedLine).toContain("`git worktree remove <path>`");
-    expect(mergedLine).toContain(main);
-    expect(inProgress(stdout)).not.toContain(merged);
-    expect(inProgress(stdout)).toContain(`${main} (main checkout)`);
+    expect(mergedLine).toContain(asGit(main));
+    expect(inProgress(stdout)).not.toContain(asGit(merged));
+    expect(inProgress(stdout)).toContain(`${asGit(main)} (main checkout)`);
   });
 
   test("keeps a locked worktree in progress even when its upstream is gone, since git won't remove it", async () => {
@@ -217,7 +222,7 @@ describe("SessionStart hook", () => {
 
     const { stdout } = runHook(worktree);
 
-    expect(inProgress(stdout)).toContain(`${locked}: branch 'locked'`);
+    expect(inProgress(stdout)).toContain(`${asGit(locked)}: branch 'locked'`);
     expect(stdout).not.toMatch(/safe to remove/i);
   });
 
@@ -230,8 +235,8 @@ describe("SessionStart hook", () => {
 
     const { stdout } = runHook(main);
 
-    expect(inProgress(stdout)).toContain(`${dirty}: branch 'dirty', 1 uncommitted file(s)`);
-    expect(inProgress(stdout)).toContain(`${worktree}: branch 'wt', 0 uncommitted file(s)`);
+    expect(inProgress(stdout)).toContain(`${asGit(dirty)}: branch 'dirty', 1 uncommitted file(s)`);
+    expect(inProgress(stdout)).toContain(`${asGit(worktree)}: branch 'wt', 0 uncommitted file(s)`);
     expect(stdout).not.toMatch(/safe to remove/i);
   });
 
