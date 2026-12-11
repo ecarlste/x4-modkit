@@ -6,6 +6,12 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## Unreleased
 
+### Changed
+
+- The `x4-md-cues` skill tells an agent writing a new MD script to name its file in lowercase, whatever the script's
+  `name`, pointing to `x4-diff-patch`'s `lowercase-file-names` rule (#208). An MD-script prompt loads `x4-md-cues`,
+  not `x4-diff-patch`, so the rule never reached it.
+
 ## [1.3.0] - 2026-12-10
 
 ### Added

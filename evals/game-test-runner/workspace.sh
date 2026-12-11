@@ -3,7 +3,8 @@
 # x4.env points the run archive at ./runs. Each case's scaffold.sh calls it with its mode and its own folder:
 #
 #   run <case>      a stand-in x4-mod-runner in node_modules/ at the version the agent pins, which replays the
-#                   case's recorded run (fixture/runner.json) when the agent calls npx -y. The case's run record
+#                   case's recorded run (fixture/runner.json) when the agent calls npx -y, with an .npmrc that
+#                   keeps npm off the network. The case's run record
 #                   (fixture/record/) is already in ./runs: the eval sandbox gives Bash no write access to the
 #                   workspace, so the stand-in can't write it there itself
 #   explain <case>  the case's run record already in ./runs/mymod/<run id>/
@@ -67,6 +68,10 @@ case $mode in
       for record in "$fixture"/record/*/; do place "$record" "$archive/mymod/$(basename "$record")"; done
     fi
     printf '{"name":"mymod","private":true,"devDependencies":{"x4-mod-runner":"%s"}}\n' "$version" > package.json
+    # npx finds the pinned stand-in in node_modules/ without the registry, but npm's update notifier still reaches
+    # registry.npmjs.org on a cold cache, which the sandbox blocks (#208). Offline, a pin the stand-in doesn't match
+    # fails loudly instead of fetching the real runner.
+    printf 'update-notifier=false\noffline=true\n' > .npmrc
     ;;
   *)
     echo "workspace.sh: unknown mode $mode" >&2
