@@ -70,7 +70,7 @@ claude plugin marketplace add ecarlste/x4-modkit
 claude plugin install x4-modkit@x4-modkit
 ```
 
-**Turn on auto-update for the marketplace.** In Claude Code, run `/plugin`, open **Marketplaces**, select `x4-modkit` and choose **Enable auto-update**. Each release pins the plugin to an exact `x4-mod-mcp` version. Without auto-update you stay on the version you installed until you run `claude plugin marketplace update x4-modkit`.
+**Turn on auto-update for the marketplace.** In Claude Code, run `/plugin`, open **Marketplaces**, select `x4-modkit` and choose **Enable auto-update**. Each release pins the plugin to an exact `x4-mod-mcp` version. Without auto-update you stay on the version you installed until you update it yourself (see [Update](#update)).
 
 ### Any other MCP harness (Cursor, Codex, Claude Desktop, VS Code…)
 
@@ -101,6 +101,33 @@ process.exitCode = report.status === "pass" ? 0 : 1;
 ```
 
 `x4-modkit/testing` builds fake installs, with real `.cat/.dat` pairs, for a repo's own tests. `x4-modkit/zod` has `openEnum` for zod schemas that mark open enums the way modkit's do (it needs `zod` v4). The JSON Schemas for the allowlist, the check reports, tool errors and `x4.env` ship as `x4-modkit/schemas/*.json`.
+
+## Update
+
+Check [CHANGELOG.md](CHANGELOG.md) before you move to a new major version: breaking changes are listed under `### Breaking`.
+
+### Claude Code plugin
+
+With auto-update on, Claude Code picks up each release by itself. Without it:
+
+```sh
+claude plugin marketplace update x4-modkit
+claude plugin update x4-modkit@x4-modkit
+```
+
+Restart Claude Code to load the new version.
+
+### `npx x4-mod-mcp`
+
+Unpinned (`npx -y x4-mod-mcp`), npx checks the registry each time the server starts and fetches a newer release if there is one. A copy of `x4-mod-mcp` installed in the mod repo or globally takes priority, so update that copy instead. Pinned (`x4-mod-mcp@1.2.3`), change the version in your MCP config. Either way, restart the MCP client or the server so the new version runs.
+
+### The library
+
+```sh
+npm install --save-dev x4-modkit@latest
+```
+
+`npm update x4-modkit` stays inside the range in `package.json`, so it won't cross a major version.
 
 ## Configure
 
