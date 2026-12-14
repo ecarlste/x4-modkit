@@ -6,6 +6,15 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## Unreleased
 
+### Added
+
+- The layer-files check finds `at-optional` (#232): an expression term that combines `@` with `?`, such as `@$x?` or
+  `@global.$Tracker.{$v2}?`, in an attribute value of an MD or AI script or a diff of one, also for another extension
+  under `extensions/<folder>/`. X4 refuses it at load ("'@' cannot be combined with '?'") and never loads the script;
+  drop the `@`, since `?` alone already tolerates a missing value. It reads the same values as `unit-lookup` (quoted
+  strings and a diff op's own XPath attributes left out, the text of an op that sets an attribute read) and is
+  accepted by a `file` allowlist entry. The `file` problem enum gains `at-optional`.
+
 ### Changed
 
 - `x4-mod-runner run` and `manual` leave a log line no layer owns as `info` with why `unowned` (#233), through core's

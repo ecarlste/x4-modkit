@@ -240,17 +240,22 @@ const FILE_PROBLEM_CASES: Record<string, Case[]> = {
   "text-paren": [
     c(LF, "text-paren: a <t> with an unescaped parenthesis in a language file, written whole or in a diff; escaped ones and other folders don't count"),
     c(LF, "text-paren: a replace of a <t>'s text() in a language file diff sets text that counts; escaped ones don't"),
-    c(LF, "the file matcher allows text-paren, unit-lookup and nonevent-cue in one file each"),
+    c(LF, "the file matcher allows text-paren, unit-lookup, at-optional and nonevent-cue in one file each"),
   ],
   "unit-lookup": [
     c(LF, "unit-lookup: a property lookup straight on a unit value in an MD or AI script or a diff of one; parenthesised and quoted ones don't count"),
-    c(LF, "unit-lookup and nonevent-cue judge a script or a diff for another extension, under extensions/<folder>/md/ or aiscripts/; text-paren never reads its t/"),
-    c(LF, "the file matcher allows text-paren, unit-lookup and nonevent-cue in one file each"),
+    c(LF, "unit-lookup, at-optional and nonevent-cue judge a script or a diff for another extension, under extensions/<folder>/md/ or aiscripts/; text-paren never reads its t/"),
+    c(LF, "the file matcher allows text-paren, unit-lookup, at-optional and nonevent-cue in one file each"),
+  ],
+  "at-optional": [
+    c(LF, "at-optional: an expression term combining @ with ? in an MD or AI script or a diff of one; quoted ones and a diff op's own XPath don't count"),
+    c(LF, "unit-lookup, at-optional and nonevent-cue judge a script or a diff for another extension, under extensions/<folder>/md/ or aiscripts/; text-paren never reads its t/"),
+    c(LF, "the file matcher allows text-paren, unit-lookup, at-optional and nonevent-cue in one file each"),
   ],
   "nonevent-cue": [
     c(LF, "nonevent-cue: an MD cue, written whole in a script or added by a diff, whose conditions are all non-event ones with no checkinterval, checktime or onfail"),
-    c(LF, "unit-lookup and nonevent-cue judge a script or a diff for another extension, under extensions/<folder>/md/ or aiscripts/; text-paren never reads its t/"),
-    c(LF, "the file matcher allows text-paren, unit-lookup and nonevent-cue in one file each"),
+    c(LF, "unit-lookup, at-optional and nonevent-cue judge a script or a diff for another extension, under extensions/<folder>/md/ or aiscripts/; text-paren never reads its t/"),
+    c(LF, "the file matcher allows text-paren, unit-lookup, at-optional and nonevent-cue in one file each"),
   ],
   "elements-unchecked": [
     c(LF, "elements-unchecked: with no md.xsd or aiscripts.xsd, that element-name rule is skipped as an info finding per script; the other rules still run"),

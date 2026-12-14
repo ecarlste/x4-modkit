@@ -19,6 +19,7 @@ import {
   type Finding,
   type FindingSubject,
   type FindingWhy,
+  type FileProblem,
 } from "./report.ts";
 import { listSourceFiles, readSourceFile } from "./sources.ts";
 import { summarizeStack, VANILLA_ID, type Layer, type Stack, type StackSummary } from "./stack.ts";
@@ -172,8 +173,6 @@ const duplicateCue: FileRule = (file) => {
 /** A number or a closing parenthesis, then a unit, then a property lookup: `($x)Cr.formatted`, `100Cr.formatted`. */
 const UNIT_LOOKUP = /(?:\)|(?<![\w$.])\d+(?:\.\d+)?)\s*(?:Cr|ct|km|ms|min|mps|deg|rad|m|s|h)\.[A-Za-z_$]/;
 
-/** Whether an expression has a property lookup on a unit value, outside its quoted strings. */
-const hasUnitLookup = (expression: string) => UNIT_LOOKUP.test(expression.replace(/'[^']*'/g, "''"));
 
 /**
  * The attribute a diff op sets from its text: a `replace` whose `sel` ends
@@ -186,33 +185,59 @@ function opAttribute(op: XElement): string | undefined {
 }
 
 /**
- * `unit-lookup`: in an MD or AI script, or a diff of one (also for another
- * extension, under `extensions/<folder>/`), an attribute value with a
- * property lookup straight on a unit value, quoted strings left out.
- * X4 refuses it at load ("Property lookup on numeric unit expression not
- * allowed, parentheses required"): `($x)Cr.formatted` must be
- * `(($x)Cr).formatted`. A diff's ops' own attributes are XPath and aren't
- * read; an op that sets an attribute from its text has that text read.
+ * The expressions an MD or AI script, or a diff of one, holds: every
+ * attribute value of an element that isn't a diff op, and the text of an
+ * op that sets an attribute from it (named `@name`). A diff's ops' own
+ * attributes are XPath and aren't expressions.
  */
-const unitLookup: FileRule = (file) => {
-  if (!scriptFolder(file)) return [];
-  const ops = diffOps(file.doc);
-  const found: FileFinding[] = [];
-  const reportIfUnitLookup = (element: XElement, name: string, value: string) => {
-    if (!hasUnitLookup(value)) return;
-    const detail = `${name}="${value}": a property lookup on a numeric unit expression needs parentheses`;
-    found.push({ problem: "unit-lookup", at: { ...file.at, ...lineOf(element) }, detail });
-  };
-  for (const element of elementsOf(file.doc)) {
+function* expressions(doc: XDocument): Generator<{ element: XElement; name: string; value: string }> {
+  const ops = diffOps(doc);
+  for (const element of elementsOf(doc)) {
     if (!ops.has(element)) {
-      for (const { name, value } of element.attributes) reportIfUnitLookup(element, name, value);
+      for (const { name, value } of element.attributes) yield { element, name, value };
       continue;
     }
     const attribute = opAttribute(element);
-    if (attribute !== undefined) reportIfUnitLookup(element, `@${attribute}`, element.textContent.trim());
+    if (attribute !== undefined) yield { element, name: `@${attribute}`, value: element.textContent.trim() };
   }
-  return found;
-};
+}
+
+/**
+ * A rule over the expressions of MD and AI scripts and diffs of them (also
+ * for another extension, under `extensions/<folder>/`): one `problem`
+ * finding per expression that `pattern` matches with its quoted strings
+ * left out, its detail the expression as written then `explanation`.
+ */
+function expressionRule(problem: FileProblem, pattern: RegExp, explanation: string): FileRule {
+  return (file) => {
+    if (!scriptFolder(file)) return [];
+    const found: FileFinding[] = [];
+    for (const { element, name, value } of expressions(file.doc)) {
+      if (!pattern.test(value.replace(/'[^']*'/g, "''"))) continue;
+      found.push({ problem, at: { ...file.at, ...lineOf(element) }, detail: `${name}="${value}": ${explanation}` });
+    }
+    return found;
+  };
+}
+
+/**
+ * `unit-lookup`: an expression with a property lookup straight on a unit
+ * value.
+ * X4 refuses it at load ("Property lookup on numeric unit expression not
+ * allowed, parentheses required"): `($x)Cr.formatted` must be
+ * `(($x)Cr).formatted`.
+ */
+const unitLookup = expressionRule("unit-lookup", UNIT_LOOKUP, "a property lookup on a numeric unit expression needs parentheses");
+
+/** A term that starts with `@` and ends in `?`: no space, `,`, `(`, `)`, `[`, `]`, `=` or quote in it, and one of those or the end after it. */
+const AT_OPTIONAL = /@[^\s,()[\]='"]+\?(?=[\s,()[\]='"]|$)/;
+
+/**
+ * `at-optional`: an expression term that combines `@` with `?`. X4 refuses it at load ("'@' cannot
+ * be combined with '?'") and never loads the script; `?` alone already
+ * tolerates a missing value.
+ */
+const atOptional = expressionRule("at-optional", AT_OPTIONAL, "'@' cannot be combined with '?': drop the '@', since '?' alone tolerates a missing value");
 
 /** A cue's attributes that check its non-event conditions by time or once, so it needs no event condition. */
 const CHECKED_BY = ["checkinterval", "checktime", "onfail"];
@@ -281,7 +306,7 @@ function lineOf(element: XElement | null): { line?: number } {
 }
 
 /** The rules run on every parsed shipped file, in order. */
-const RULES: readonly FileRule[] = [contentId, unknownElement, scriptName, duplicateCue, textParen, unitLookup, noneventCue];
+const RULES: readonly FileRule[] = [contentId, unknownElement, scriptName, duplicateCue, textParen, unitLookup, atOptional, noneventCue];
 
 /** The source a layer's `content.xml` is read from: its folder, as a loose file. */
 const CONTENT_SOURCE = "loose";
@@ -325,7 +350,7 @@ export type CheckLayerFilesOptions = CheckRunsOptions & {
  *   the file name, ignoring case, or the root is another element, and in MD scripts `duplicate-cue` for a cue
  *   name used twice. Without those schemas, each script gets an `info`
  *   `elements-unchecked` (why `no-schema`) instead of the element-name rule;
- * - three load-error lints that read diffs too, each file as shipped:
+ * - four load-error lints that read diffs too, each file as shipped:
  *   `text-paren` for a `<t>`'s text in a language file or neutral text file
  *   (`t/*.xml` at the layer's top, not `extensions/<folder>/t/`, which X4
  *   never reads), written whole or set by a `replace` of its `text()`, with a
@@ -333,7 +358,9 @@ export type CheckLayerFilesOptions = CheckRunsOptions & {
  *   value in `md/*.xml` or `aiscripts/*.xml` (also below an
  *   `extensions/<folder>/` prefix) with a property lookup straight on a unit
  *   value (`($x)Cr.formatted`), a diff op's own XPath attributes left out and
- *   the text of an op that sets an attribute read; `nonevent-cue` for a cue in
+ *   the text of an op that sets an attribute read; `at-optional` for an
+ *   expression term in the same values that combines `@` with `?` (`@$x?`);
+ *   `nonevent-cue` for a cue in
  *   `md/*.xml` (also below `extensions/<folder>/`) whose conditions are all
  *   non-event ones, with no `checkinterval`, `checktime` or `onfail` (only
  *   cues written whole in the file: a diff that changes a cue elsewhere isn't
