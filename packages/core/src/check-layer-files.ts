@@ -229,8 +229,13 @@ function expressionRule(problem: FileProblem, pattern: RegExp, explanation: stri
  */
 const unitLookup = expressionRule("unit-lookup", UNIT_LOOKUP, "a property lookup on a numeric unit expression needs parentheses");
 
-/** A term that starts with `@` and ends in `?`: no space, `,`, `(`, `)`, `[`, `]`, `=` or quote in it, and one of those or the end after it. */
-const AT_OPTIONAL = /@[^\s,()[\]='"]+\?(?=[\s,()[\]='"]|$)/;
+/**
+ * A term that starts with `@` and ends in `?`: no space, `,`, `(`, `)`, `[`, `]`, `=`, quote or
+ * operator (`+ - * / < > ! : | &`) in it outside a `{…}` lookup (nested once at most), and one of
+ * those or the end after it. An operator ends a term, so `@$a+$b?` is two terms, as in
+ * x4-headhunter-swi-patch#52's own check, but `@$x.{$y-1}?` is one.
+ */
+const AT_OPTIONAL = /@(?:[^\s,()[\]='"+\-*/<>!:|&{}]|\{(?:[^{}]|\{[^{}]*\})*\})+\?(?=[\s,()[\]='"+\-*/<>!:|&]|$)/;
 
 /**
  * `at-optional`: an expression term that combines `@` with `?`. X4 refuses it at load ("'@' cannot
