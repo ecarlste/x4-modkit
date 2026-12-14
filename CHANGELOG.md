@@ -6,6 +6,12 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## Unreleased
 
+### Fixed
+
+- `x4-mod-runner run` no longer stalls when the harness skips a test that isn't the tier's last (#235): one not in
+  `--only`, or one with no limit for the tier's timing. The skip now moves on to the next test; before, the run sat on
+  heartbeats until the kill limit and ended `no-run-end` with missing results.
+
 ## [1.3.1] - 2026-12-11
 
 ### Changed

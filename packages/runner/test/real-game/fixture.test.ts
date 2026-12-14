@@ -26,15 +26,16 @@ test("the fixture's tier, logged as the harness would, meets the real-game proje
     profileRoot,
     steps: [
       { log: LOG_HEADER },
-      { log: harness(10, "run start: 3 tests") },
+      { log: harness(10, "run start: 4 tests") },
       { log: harness(11, "test passes: start") },
       { log: harness(13, "test passes: PASS: the mod answered 42") },
+      { log: harness(13, "test no-limit: SKIP: no limit for timing default") },
       { log: harness(16, "test fails: start") },
       { log: harness(16, "test fails: info: failing on purpose") },
       { log: harness(16, "test fails: FAIL: on purpose") },
       { log: harness(19, "test skips: start") },
       { log: harness(19, "test skips: SKIP: on purpose") },
-      { log: harness(22, "run end: 1 passed, 1 failed, 1 skipped") },
+      { log: harness(22, "run end: 1 passed, 1 failed, 2 skipped") },
     ],
   });
   const before = installSnapshot(install.path);
