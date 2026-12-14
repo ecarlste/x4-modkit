@@ -6,6 +6,15 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## Unreleased
 
+### Changed
+
+- `x4-mod-runner run` and `manual` leave a log line no layer owns as `info` with why `unowned` (#233), through core's
+  `unowned: "info"`. The engine's noise and other mods outside the stack (`CheckGzipHeader() …`, `Budget … has invalid
+  group`, `Ware … will cause integer overflows`) no longer fail a run whose tests passed, and no `log` allowlist entry
+  is needed for them. Lines the mod, its test extension and `--judge` layers own are judged as before. An error the mod
+  causes that names none of its folder, content id, MD scripts or AI scripts is unowned too, so it no longer fails the
+  run.
+
 ### Fixed
 
 - `x4-mod-runner run` no longer stalls when the harness skips a test that isn't the tier's last (#235): one not in

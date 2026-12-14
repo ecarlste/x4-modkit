@@ -32,6 +32,8 @@ Commands:
 Log judging of run and manual (the mod and its test extension by default):
   --judge <ids>      Also judge these layers' log lines (comma-separated content ids): the layers the mod patches. Each must be a
                      layer of the mod's stack.
+                     A line no layer of the stack owns (the engine's, another mod's) is info with why unowned and never
+                     fails the run. So is an error of the mod that names none of its folder, content id or scripts.
 
 Output of run and manual (readable progress and result by default):
   --json             Print the run record's summary (schemas/run-summary.schema.json) instead of the readable result.
