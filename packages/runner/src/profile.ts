@@ -15,9 +15,12 @@ export function profileFolder(profileRoot: string, profileId: string): string {
 /**
  * Prepares the test profile for a launch of `stack`: rewrites its
  * `content.xml` whole, every extension in the install listed, the stack's and
- * `alsoOn` (the test extension, the harness) on and every other off; forces `uisafemode` false in a `config.xml` an earlier
- * launch left (the first launch writes its own, which is kept from then on);
- * and deletes the last launch's debug log, so a missing log means this launch wrote none.
+ * `alsoOn` (the test extension, the harness) on and every other off; leaves
+ * a `config.xml` with `uisafemode` false, forcing it in one the game wrote and
+ * keeping every other setting, or writing a minimal one when there is none,
+ * since X4 doesn't reliably write its own (Protected UI Mode would refuse every
+ * mod's Lua); and deletes the last launch's debug log, so a missing log means
+ * this launch wrote none.
  */
 export function prepareTestProfile(folder: string, stack: Stack, alsoOn: string[] = []): void {
   mkdirSync(folder, { recursive: true });
@@ -33,6 +36,9 @@ export function prepareTestProfile(folder: string, stack: Stack, alsoOn: string[
       ? text.replace(/<uisafemode>[^<]*<\/uisafemode>/, "<uisafemode>false</uisafemode>")
       : text.replace(/(\s*)(<\/[^>]+>\s*)$/, "$1  <uisafemode>false</uisafemode>$1$2");
     if (forced !== text) replaceFile(config, forced);
+  } else {
+    // As X4 writes its own: the same declaration and `<root>`, with only this setting.
+    replaceFile(config, ['<?xml version="1.0" encoding="UTF-8"?>', "<root>", "  <uisafemode>false</uisafemode>", "</root>", ""].join("\n"));
   }
   rmSync(join(folder, DEBUG_LOG), { force: true });
 }

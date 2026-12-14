@@ -11,6 +11,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - `x4-mod-runner run` no longer stalls when the harness skips a test that isn't the tier's last (#235): one not in
   `--only`, or one with no limit for the tier's timing scale. The skip now moves on to the next test; before, the run sat on
   heartbeats until the kill limit and ended `no-run-end` with missing results.
+- `x4-mod-runner` writes a minimal `config.xml` with `uisafemode` false into a test profile that has none (#234).
+  X4 doesn't reliably write its own on a profile's first launch, so the game ran in Protected UI Mode and refused
+  every mod's Lua, failing the log check. A `config.xml` the game wrote keeps its settings, `uisafemode` forced false.
 
 ## [1.3.1] - 2026-12-11
 
