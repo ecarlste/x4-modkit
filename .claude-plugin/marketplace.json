@@ -10,10 +10,10 @@
         "source": "git-subdir",
         "url": "ecarlste/x4-modkit",
         "path": "plugin",
-        "ref": "v1.4.0"
+        "ref": "v1.4.1"
       },
       "description": "Inspect and check X4: Foundations mods through the x4-mod-mcp server.",
-      "version": "1.4.0"
+      "version": "1.4.1"
     }
   ]
 }
