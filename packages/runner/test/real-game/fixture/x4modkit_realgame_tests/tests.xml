@@ -6,6 +6,10 @@
     <limit timing="default" value="30s"/>
     <param name="answer" value="42"/>
   </test>
+  <!-- No limit at the tier's timing, so the harness skips it; not the last test, so the run must move on (#235) -->
+  <test id="no-limit" cue="md.X4Modkit_RealGame_Tests.Passes" tiers="smoke">
+    <limit timing="slow" value="30s"/>
+  </test>
   <test id="fails" cue="md.X4Modkit_RealGame_Tests.Fails" tiers="smoke" speed="realtime">
     <limit timing="default" value="30s"/>
   </test>

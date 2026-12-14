@@ -102,6 +102,27 @@ describe("the harness extension", () => {
     expect(has(named("Quit"), "delay", { exact: "3s" }) && has(named("Quit"), "quit_to_desktop")).toBe(true);
   });
 
+  // Inside an instance, a cue's own name means that instance, which nothing listens to: a skip that signalled
+  // Next_Test by name stalled the run (#235). Moving on from a skip signals the static cue.
+  test("Next_Test moves on from each kind of skipped test by signalling the static cue", () => {
+    // Each skip branch: the block that itself logs a SKIP line.
+    const skips = [...descendants(named("Next_Test"))].filter((e) =>
+      e.children.some((c) => c.name === "run_actions" && c.attributes.ref === "Log" && c.children[0]!.attributes.value!.includes("SKIP")),
+    );
+    expect(skips.map((e) => e.children.filter((c) => c.name === "signal_cue").map((c) => c.attributes.cue))).toEqual([
+      ["Next_Test.static"],
+      ["Next_Test.static"],
+    ]);
+  });
+
+  test("no instantiated cue signals itself by its bare name", () => {
+    const selfSignals = roots
+      .filter((c) => c.name === "cue" && c.attributes.instantiate === "true")
+      .filter((c) => ["signal_cue", "signal_cue_instantly"].some((action) => has(c, action, { cue: c.attributes.name! })))
+      .map((c) => c.attributes.name);
+    expect(selfSignals).toEqual([]);
+  });
+
   test("waits for Ready up to the ready limit, logging when it passed, then settles 5 s", () => {
     const begin = named("Begin");
     expect(has(begin, "check_value", { value: "Ready.state == cuestate.complete or player.age ge $since + Run.$readylimit" })).toBe(true);

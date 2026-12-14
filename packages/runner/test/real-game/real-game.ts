@@ -20,7 +20,7 @@ export const MARKER = "[x4modkit-realgame]";
 const LOCK_ENTRIES = new Set(["game.lock", "game.queue"]);
 
 /** Each fixture test's result, by id. */
-const EXPECTED_RESULTS = { passes: "PASS", fails: "FAIL", skips: "SKIP" };
+const EXPECTED_RESULTS = { passes: "PASS", "no-limit": "SKIP", fails: "FAIL", skips: "SKIP" };
 
 /** The fixture copied into a temp folder holding `.git`, so the runner finds its test extension and nothing else. */
 export async function fixtureRepo() {
