@@ -121,6 +121,18 @@ describe("manual", () => {
     expect(result.stdout).toContain("Error in AI script order.mymod: something");
   });
 
+  test("a line no layer owns is info unowned and never fails the manual run", async () => {
+    await using s = await setup();
+    const game = await s.script({}, ["[=ERROR=] 2.00 Budget story_hq_boso of gamestart custom_creative has invalid group"]);
+
+    const result = runner(["manual", "--json"], { cwd: s.cwd.path, env: { ...s.env, X4_FAKE_GAME_SCRIPT: game.path } });
+
+    expect(result.code).toBe(0);
+    const log = parseSummary(result.stdout).checks.log;
+    expect(log).toMatchObject({ status: "pass", findings: [{ verdict: "info", why: "unowned", subject: { kind: "log" } }] });
+    expect(log.findings[0].subject.line).not.toHaveProperty("layer");
+  });
+
   test("--judge judges a layer of the mod's stack too: its error fails the manual run, owned by that layer", async () => {
     await using s = await setup();
     const dlcError = "[=ERROR=] 2.00 No matching node for path '/a' in patch file 'extensions\\ego_dlc_split\\md\\x.xml'. Skipping node.";

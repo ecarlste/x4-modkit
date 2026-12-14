@@ -80,7 +80,7 @@ One minor release, **1.2.0**, that closes each gap additively under ADR 0002:
 41. As a mod author, I want to accept such an unowned line with a `log` allowlist entry, so that a known engine line doesn't block CI.
 42. As a mod author, I want every line judged when I pass no layers, so that today's behaviour is unchanged.
 43. As an agent using the MCP server, I want `read_log` to take the same `judge` list, so that I can judge a log the way the runner does.
-44. As a mod author running in-game tests, I want the runner to judge only the mod and its test extension, so that a game test isn't failed by someone else's error.
+44. As a mod author running in-game tests, I want the runner to judge only the mod and its test extension, so that a game test isn't failed by someone else's error, and to leave a line no layer owns as information, so that the engine's noise on a real gamestart doesn't fail every run.
 
 ### Finding the mod and its test extension
 
@@ -149,7 +149,8 @@ One minor release, **1.2.0**, that closes each gap additively under ADR 0002:
 - Omitted: every line is judged, as today.
 - Given: a line owned by a layer outside the list becomes `info` with why `not-judged-layer`. A line no layer owns is still judged, and a `log` allowlist entry can accept it.
 - The runner passes `judge` = the mod and its test extension, plus any layers `run` and `manual` name with `--judge <content ids>` (#192). Each must be a layer of the mod's stack, which puts it in the runner's log stack, so its lines are owned and judged, never unowned; any other id is refused before the game lock.
-- `unowned?: "judge" | "info"` on `checkLog`, `judgeLog` and `read_log` (#193), independent of `judge`. `"judge"`, the default, keeps the rule above. `"info"` makes a line no layer owns `info` with why `unowned`, never matched against the allowlist, so a play session's engine and other-mod noise doesn't fail the check. A judged layer's error that names none of its names is unowned too and stops failing it; the option's docs say so. The runner doesn't pass it.
+- `unowned?: "judge" | "info"` on `checkLog`, `judgeLog` and `read_log` (#193), independent of `judge`. `"judge"`, the default, keeps the rule above. `"info"` makes a line no layer owns `info` with why `unowned`, never matched against the allowlist, so a play session's engine and other-mod noise doesn't fail the check. A judged layer's error that names none of its names is unowned too and stops failing it; the option's docs say so.
+- The runner passes `unowned: "info"` (#233). With every game test passing, real runs failed on 10 to 45 unowned lines from the engine and from mods outside the stack, which vary with the galaxy and the machine, so no allowlist could hold them. Its log stack is the mod's whole stack, so vanilla, DLC and dependency lines are already owned and `not-judged-layer`; only lines naming no layer become `unowned`. An error the mod causes that names none of its names no longer fails the run: accepted, since the `game-tests` check judges the tests and the line stays in the summary as `info`.
 
 ### Finding the mod and its test extension (ADR 0005)
 

@@ -18,7 +18,7 @@ npx -y x4-mod-runner preflight
 - `attach <run-id> --result pass|fail [--note <text>]`: records your result on a manual run in its run record.
 - `preflight`: checks whether a run could start (the exe, the profile root, no X4 already running, a valid `tests.xml`) and reports the install's game version, any leftover deploy, and each test tier's kill limit and hold estimate against `X4_GAME_LOCK_BUDGET`. It never changes anything.
 
-`run` and `manual` judge the log lines of the mod and its test extension. A line another layer owns is `info` with why `not-judged-layer`, and a line no layer owns is judged.
+`run` and `manual` judge the log lines of the mod and its test extension. A line another layer of the mod's stack owns is `info` with why `not-judged-layer`. A line no layer owns, such as the engine's own noise or another mod's outside the stack, is `info` with why `unowned`: it is never matched against `x4-allowlist.json` and never fails the run, since it varies with the galaxy and the machine. The trade-off: an error your mod causes that names none of its folder, content id, MD scripts or AI scripts is unowned too, so it doesn't fail the run either. It is still in the run summary's log findings.
 
 - `--judge <content ids>` (comma-separated, or repeated) judges more layers' lines too: the layers the mod patches, such as another mod it writes diffs into. Each must be a layer of the mod's stack (one it depends on), so it is loaded and owns its lines; any other id is refused with exit code 2 before the game lock. An upstream error of such a layer is accepted, like any line, by a `log` entry in `x4-allowlist.json`.
 

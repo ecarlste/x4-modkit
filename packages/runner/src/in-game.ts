@@ -277,7 +277,7 @@ type Run = Launched & {
 async function finishRecord(settings: RunnerSettings, stack: Stack, run: Run, hold: number, options: InGameRunOptions): Promise<number> {
   const { record, kind } = run;
   const source: LogSource = { cwd: options.cwd, env: options.env, pathHost: settings.host, path: join(record.folder, RUN_LOG_FILE) };
-  const logReport = await checkLog({ ...source, stack: logStack(run.judged), judge: run.judge });
+  const logReport = await checkLog({ ...source, stack: logStack(run.judged), judge: run.judge, unowned: "info" });
   const gameTests = await kind.checkGameTests(source);
   const summary: RunSummary = {
     schemaVersion: RUN_SUMMARY_VERSION,

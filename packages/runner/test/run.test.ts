@@ -272,7 +272,7 @@ describe("run --tier", () => {
     expect(existsSync(s.archive)).toBe(false);
   });
 
-  test("the test extension's and unowned error lines are still judged, each with its owner", async () => {
+  test("the test extension's error line is still judged, and a line no layer owns is info unowned", async () => {
     await using s = await runSetup();
     const game = await s.script({}, [
       ...fastRun("PASS: ok", "PASS: ok"),
@@ -284,10 +284,30 @@ describe("run --tier", () => {
 
     expect(result.code).toBe(1);
     const log = readSummary(join(s.archive, "mymod", "20261205-140322")).checks.log;
-    expect(log).toMatchObject({ status: "fail", counts: { unallowed: 2 } });
-    expect(log.findings.map((f: any) => [f.verdict, f.subject.line.layer])).toEqual([
-      ["unallowed", "mymod_tests"],
-      ["unallowed", undefined],
+    expect(log).toMatchObject({ status: "fail", counts: { unallowed: 1 } });
+    expect(log.findings.map((f: any) => [f.verdict, f.why, f.subject.line.layer])).toEqual([
+      ["unallowed", undefined, "mymod_tests"],
+      ["info", "unowned", undefined],
+    ]);
+  });
+
+  test("engine noise no layer owns leaves a passing run passing, and an allowlist entry that only matches it is unused", async () => {
+    await using s = await runSetup();
+    await writeFile(join(s.cwd.path, "x4-allowlist.json"), JSON.stringify({ entries: [{ log: { match: "CheckGzipHeader", example: "CheckGzipHeader() not a gzip source buffer" }, reason: "engine noise" }] }));
+    const game = await s.script({}, [
+      ...fastRun("PASS: ok", "PASS: ok"),
+      "[=ERROR=] 50.00 CheckGzipHeader() not a gzip source buffer",
+      "[=ERROR=] 50.00 Ware Ice in sector Cluster_01_Sector001_macro will cause integer overflows",
+    ]);
+
+    const result = runner(["run", "--tier", "fast"], { cwd: s.cwd.path, env: { ...s.env, X4_FAKE_GAME_SCRIPT: game.path } });
+
+    expect(result.code).toBe(0);
+    const log = readSummary(join(s.archive, "mymod", "20261205-140322")).checks.log;
+    expect(log).toMatchObject({ status: "pass", counts: { unallowed: 0, allowed: 0, unused: 1 } });
+    expect(log.findings.map((f: any) => [f.verdict, f.why, f.subject.line.layer])).toEqual([
+      ["info", "unowned", undefined],
+      ["info", "unowned", undefined],
     ]);
   });
 
