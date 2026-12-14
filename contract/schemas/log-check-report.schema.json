@@ -836,6 +836,7 @@
                       "duplicate-cue",
                       "text-paren",
                       "unit-lookup",
+                      "at-optional",
                       "nonevent-cue",
                       "elements-unchecked"
                     ]
