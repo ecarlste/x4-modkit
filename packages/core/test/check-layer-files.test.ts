@@ -522,6 +522,36 @@ describe("checkLayerFiles", () => {
     validate(report);
   });
 
+  test("at-optional: an operator ends a term, so '@' and '?' on two terms it joins don't combine, unless it sits inside a {…} lookup", async () => {
+    // from x4-headhunter-swi-patch#52: its at-optional check passes "@$a+$b?" (its "joined" case), two terms an operator joins
+    const md = `<mdscript name="Mod">
+  <cues><cue name="Start"><actions>
+    <set_value name="$a" exact="@$a+$b?"/>
+    <set_value name="$b" exact="@$a-$b? * @$c/$d? - @$e - $f?"/>
+    <set_value name="$c" exact="@$a!=$b? or @$a&lt;$b? or @$a&gt;=$b?"/>
+    <set_value name="$d" exact="@$a|$b? and @$a&amp;$b? and @$a:$b?"/>
+    <set_value name="$e" exact="@$x.{$y-1}?"/>
+    <set_value name="$f" exact="@$x?+1"/>
+    <set_value name="$g" exact="@$x.{'a+b'}?"/>
+    <set_value name="$h" exact="@$x.{$y.{$z+1}}?"/>
+  </actions></cue></cues>
+</mdscript>`;
+    await using fixture = await install({ "md/mod.xml": md });
+
+    const report = await checkLayerFiles({ cwd: fixture.path, env: { X4_PATH: fixture.path }, stack: { top: "mod" } });
+
+    const found = report.findings.map((f) => f.subject).filter((s) => s.kind === "file" && s.problem === "at-optional");
+    const at = (line: number) => ({ layer: "mod", source: "loose", gamePath: "md/mod.xml", line });
+    const drop = "'@' cannot be combined with '?': drop the '@', since '?' alone tolerates a missing value";
+    expect(found).toEqual([
+      { kind: "file", problem: "at-optional", at: at(7), detail: `exact="@$x.{$y-1}?": ${drop}` },
+      { kind: "file", problem: "at-optional", at: at(8), detail: `exact="@$x?+1": ${drop}` },
+      { kind: "file", problem: "at-optional", at: at(9), detail: `exact="@$x.{'a+b'}?": ${drop}` },
+      { kind: "file", problem: "at-optional", at: at(10), detail: `exact="@$x.{$y.{$z+1}}?": ${drop}` },
+    ]);
+    validate(report);
+  });
+
   test("nonevent-cue: an MD cue, written whole in a script or added by a diff, whose conditions are all non-event ones with no checkinterval, checktime or onfail", async () => {
     const md = `<mdscript name="Mod">
   <cues>

@@ -6,6 +6,13 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## Unreleased
 
+### Fixed
+
+- The layer-files check's `at-optional` no longer flags two terms an operator joins (#242): an operator
+  (`+ - * / < > ! : | &`) ends a term, so `@$a+$b?` puts `@` and `?` on separate terms and gives no finding, as in
+  x4-headhunter-swi-patch's own check. An operator or a quoted string inside a `{…}` lookup belongs to the term, so
+  `@$x.{$y-1}?` is still found, as are `@$x?` and `@global.$Tracker.{$v2}?`, and `@$x.{'a+b'}?` now is too.
+
 ## [1.4.0] - 2026-12-14
 
 ### Added
