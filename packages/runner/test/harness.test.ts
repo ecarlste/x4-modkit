@@ -104,18 +104,22 @@ describe("the harness extension", () => {
 
   // Inside an instance, a cue's own name means that instance, which nothing listens to: a skip that signalled
   // Next_Test by name stalled the run (#235). Moving on from a skip signals the static cue.
-  test("Next_Test moves on from a skipped test by signalling the static cue", () => {
-    expect(has(named("Next_Test"), "signal_cue", { cue: "static.Next_Test" })).toBe(true);
+  test("Next_Test moves on from each kind of skipped test by signalling the static cue", () => {
+    // Each skip branch: the block that itself logs a SKIP line.
+    const skips = [...descendants(named("Next_Test"))].filter((e) =>
+      e.children.some((c) => c.name === "run_actions" && c.attributes.ref === "Log" && c.children[0]!.attributes.value!.includes("SKIP")),
+    );
+    expect(skips.map((e) => e.children.filter((c) => c.name === "signal_cue").map((c) => c.attributes.cue))).toEqual([
+      ["static.Next_Test"],
+      ["static.Next_Test"],
+    ]);
   });
 
   test("no instantiated cue signals itself by its bare name", () => {
     const selfSignals = roots
       .filter((c) => c.name === "cue" && c.attributes.instantiate === "true")
-      .flatMap((c) =>
-        [...descendants(c)]
-          .filter((e) => (e.name === "signal_cue" || e.name === "signal_cue_instantly") && e.attributes.cue === c.attributes.name)
-          .map(() => c.attributes.name),
-      );
+      .filter((c) => ["signal_cue", "signal_cue_instantly"].some((action) => has(c, action, { cue: c.attributes.name! })))
+      .map((c) => c.attributes.name);
     expect(selfSignals).toEqual([]);
   });
 
