@@ -110,8 +110,8 @@ describe("the harness extension", () => {
       e.children.some((c) => c.name === "run_actions" && c.attributes.ref === "Log" && c.children[0]!.attributes.value!.includes("SKIP")),
     );
     expect(skips.map((e) => e.children.filter((c) => c.name === "signal_cue").map((c) => c.attributes.cue))).toEqual([
-      ["static.Next_Test"],
-      ["static.Next_Test"],
+      ["Next_Test.static"],
+      ["Next_Test.static"],
     ]);
   });
 

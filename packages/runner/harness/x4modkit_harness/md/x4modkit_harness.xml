@@ -218,7 +218,7 @@
       </actions>
     </cue>
 
-    <!-- Starts the next test, or ends the run. A skip moves on through static.Next_Test: inside the instance, the bare
+    <!-- Starts the next test, or ends the run. A skip moves on through Next_Test.static: inside the instance, the bare
          name means the instance itself, which nothing listens to -->
     <cue name="Next_Test" instantiate="true" namespace="this">
       <conditions>
@@ -233,14 +233,14 @@
               <param name="Text" value="'test %s: SKIP: not selected'.[$t.$id]"/>
             </run_actions>
             <set_value name="State.$skipped" operation="add"/>
-            <signal_cue cue="static.Next_Test"/>
+            <signal_cue cue="Next_Test.static"/>
           </do_if>
           <do_elseif value="$t.$limit == null">
             <run_actions ref="Log">
               <param name="Text" value="'test %s: SKIP: no limit for timing %s'.[$t.$id, Run.$timing]"/>
             </run_actions>
             <set_value name="State.$skipped" operation="add"/>
-            <signal_cue cue="static.Next_Test"/>
+            <signal_cue cue="Next_Test.static"/>
           </do_elseif>
           <do_else>
             <run_actions ref="Keep_Player_Safe"/>
