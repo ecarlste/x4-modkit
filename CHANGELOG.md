@@ -6,6 +6,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## Unreleased
 
+## [1.4.0] - 2026-12-14
+
 ### Added
 
 - The layer-files check finds `at-optional` (#232): an expression term that combines `@` with `?`, such as `@$x?` or
