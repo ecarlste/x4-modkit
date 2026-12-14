@@ -61,17 +61,26 @@ describe("manual", () => {
     );
   });
 
-  test("keeps only the first launch's config.xml, forcing uisafemode false on every later launch", async () => {
+  test("writes a minimal config.xml with uisafemode false into a test profile that has none", async () => {
     await using s = await setup();
-    const config = "<config>\n  <uisafemode>true</uisafemode>\n  <volume_master>0.3</volume_master>\n</config>\n";
+    const game = await s.script({ snapshot: { config: join(s.profile, "config.xml") } });
+
+    expect(runner(["manual"], { cwd: s.cwd.path, env: { ...s.env, X4_FAKE_GAME_SCRIPT: game.path } }).code).toBe(0);
+
+    expect(game.started().snapshot.config).toBe('<?xml version="1.0" encoding="UTF-8"?>\n<root>\n  <uisafemode>false</uisafemode>\n</root>\n');
+  });
+
+  test("keeps the settings the game wrote into config.xml, forcing uisafemode false on every later launch", async () => {
+    await using s = await setup();
+    const config = "<root>\n  <uisafemode>true</uisafemode>\n  <volume_master>0.3</volume_master>\n</root>\n";
     const first = await s.script({ config, snapshot: { config: join(s.profile, "config.xml") } });
-    const second = await s.script({ config: "<config>the playthrough's</config>\n", snapshot: { config: join(s.profile, "config.xml") } });
+    const second = await s.script({ snapshot: { config: join(s.profile, "config.xml") } });
 
     expect(runner(["manual"], { cwd: s.cwd.path, env: { ...s.env, X4_FAKE_GAME_SCRIPT: first.path } }).code).toBe(0);
     expect(runner(["manual"], { cwd: s.cwd.path, env: { ...s.env, X4_FAKE_GAME_SCRIPT: second.path } }).code).toBe(0);
 
     expect(first.started().snapshot.config).toBe(config);
-    expect(second.started().snapshot.config).toBe("<config>\n  <uisafemode>false</uisafemode>\n  <volume_master>0.3</volume_master>\n</config>\n");
+    expect(second.started().snapshot.config).toBe("<root>\n  <uisafemode>false</uisafemode>\n  <volume_master>0.3</volume_master>\n</root>\n");
   });
 
   test("leaves a run record in the run archive, grouped by mod: the whole debug log and a summary", async () => {

@@ -25,13 +25,11 @@ const logPath =
     ? join(script.profileRoot, arg("-personalfolderid") ?? "", arg("-logfile") ?? "debuglog.txt")
     : undefined;
 
-// Like X4 on a profile's first launch: write a config.xml when there is none.
+// Like X4 when it saves its settings: write the profile's config.xml, replacing any.
 if (script.config !== undefined && script.profileRoot !== undefined) {
   const config = join(script.profileRoot, arg("-personalfolderid") ?? "", "config.xml");
-  if (!existsSync(config)) {
-    mkdirSync(join(config, ".."), { recursive: true });
-    writeFileSync(config, script.config);
-  }
+  mkdirSync(join(config, ".."), { recursive: true });
+  writeFileSync(config, script.config);
 }
 
 if (script.started) {

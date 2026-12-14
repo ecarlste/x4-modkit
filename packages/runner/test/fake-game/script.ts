@@ -22,8 +22,9 @@ export type FakeGameScript = {
    */
   started?: string;
   /**
-   * What the game writes as the profile's `config.xml` when the profile has
-   * none, as X4 does on a profile's first launch. Needs `profileRoot`.
+   * What the game writes as the profile's `config.xml` as it starts,
+   * replacing any the profile has: a game that saves its own settings.
+   * Needs `profileRoot`.
    */
   config?: string;
   /** Files or folders whose contents (or entries) the game records in `started`, keyed by a name of the test's. */
