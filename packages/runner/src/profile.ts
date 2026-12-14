@@ -7,6 +7,9 @@ import { VANILLA_ID, type Stack } from "x4-modkit";
 /** The log file name every launch passes with `-logfile`. */
 export const DEBUG_LOG = "debuglog.txt";
 
+/** The `config.xml` setting that turns Protected UI Mode off, so the game loads a mod's Lua. */
+const UI_SAFE_MODE_OFF = "<uisafemode>false</uisafemode>";
+
 /** The test profile's folder under the profile root. */
 export function profileFolder(profileRoot: string, profileId: string): string {
   return join(profileRoot, profileId);
@@ -33,12 +36,12 @@ export function prepareTestProfile(folder: string, stack: Stack, alsoOn: string[
   if (existsSync(config)) {
     const text = readFileSync(config, "utf8");
     const forced = /<uisafemode>[^<]*<\/uisafemode>/.test(text)
-      ? text.replace(/<uisafemode>[^<]*<\/uisafemode>/, "<uisafemode>false</uisafemode>")
-      : text.replace(/(\s*)(<\/[^>]+>\s*)$/, "$1  <uisafemode>false</uisafemode>$1$2");
+      ? text.replace(/<uisafemode>[^<]*<\/uisafemode>/, UI_SAFE_MODE_OFF)
+      : text.replace(/(\s*)(<\/[^>]+>\s*)$/, `$1  ${UI_SAFE_MODE_OFF}$1$2`);
     if (forced !== text) replaceFile(config, forced);
   } else {
     // As X4 writes its own: the same declaration and `<root>`, with only this setting.
-    replaceFile(config, ['<?xml version="1.0" encoding="UTF-8"?>', "<root>", "  <uisafemode>false</uisafemode>", "</root>", ""].join("\n"));
+    replaceFile(config, ['<?xml version="1.0" encoding="UTF-8"?>', "<root>", `  ${UI_SAFE_MODE_OFF}`, "</root>", ""].join("\n"));
   }
   rmSync(join(folder, DEBUG_LOG), { force: true });
 }
