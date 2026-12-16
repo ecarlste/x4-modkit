@@ -28,3 +28,7 @@ Three mod repos already run game tests, each its own way ([Game-test runner inve
 - Release CI publishes three packages, and bumps the version pinned in the subagent's prompt alongside `plugin/.mcp.json`.
 - The lock protocol can't change without a major, and its known bugs (an empty lock never going stale, torn reads, a swallowed first write) need regression tests in the runner.
 - One install runs one game at a time. Running in-game runs in parallel, across machines or hosted game instances, is a later effort; the runner's launch, kill and log-reading seams are where such a game host would plug in.
+
+## Amendment: native Linux
+
+_2026-12-16, from [Spec: the runner's install and play, and native Linux defaults](https://github.com/ecarlste/x4-modkit/issues/248)._ Plain Linux is no longer refused. The Linux `X4` binary launches on the POSIX side of the process seam, which stops being only the fake game's, and the probe for a running game looks for processes of the install's own binary there. On plain POSIX, `X4_EXE` defaults to `X4` in the install and `X4_PROFILE_ROOT` to `$HOME/.config/EgoSoft/X4`, with no XDG lookup. A Windows executable stays refused on plain POSIX. Windows and WSL are unchanged. In-game runs and play sessions on native Linux are supported but unproven until someone runs one; in-game sign-off stays on Windows.

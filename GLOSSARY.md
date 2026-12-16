@@ -185,8 +185,16 @@ An in-game run of a hand-picked selection of game tests rather than a whole test
 _Avoid_: Only run, subset run
 
 **Playthrough**:
-The player's own game in their real profile. Nothing in x4-modkit launches it, changes it or keeps its logs.
+The player's own game in a profile that is neither a test profile nor a play profile. Nothing in x4-modkit launches it, changes it or keeps its logs.
 _Avoid_: Real game, manual run
+
+**Play profile**:
+A numbered game profile that a mod repo names for playing its installed mod with chosen extensions on. Its saves are the player's: the runner changes only which extensions it switches on, and Protected UI Mode.
+_Avoid_: Test profile (the runner owns that one outright), play setup
+
+**Play session**:
+One launch of the game in a play profile, played by a human from what is installed. It is not an in-game run: nothing is deployed, no harness drives it, and no run record is kept.
+_Avoid_: Manual run (that plays a deploy in the test profile), playthrough
 
 **Run record**:
 What one in-game run leaves behind: its whole debug log, and a summary of what ran (commit, layer stack, tier or selection), how it ended, and its check reports. Nothing deletes it automatically.
@@ -205,8 +213,12 @@ What the game-test runner puts into the install for one in-game run: the mod und
 _Avoid_: Install (that is the game folder), sync
 
 **Leftover deploy**:
-A deploy that a dead game-test runner never undid. The next run that takes the game lock undoes it before anything else.
+A deploy that a dead game-test runner never undid. The next runner command that takes the game lock undoes it before anything else.
 _Avoid_: Stale install, orphan
+
+**Installed extension**:
+An extension a mod repo copied into the install's extensions folder to stay, switched off by default so that only the profiles that name it load it. Unlike a deploy, nothing undoes it.
+_Avoid_: Deploy (that is undone after its run), install (that is the game folder)
 
 **Game lock**:
 The claim one tool holds on an install while it uses the game, with a first-come line of tools waiting for it, so only one launches the game at a time.
