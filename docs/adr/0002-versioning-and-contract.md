@@ -51,3 +51,7 @@ _2026-12-05, from [Are skill names, agent names and rule ids contract](https://g
 - **Not contract:** skill and agent text (`SKILL.md` bodies, descriptions, agent prompts), adding or dropping rules, an agent's tool list, and **rule ids** such as `x4-diff-patch/root-replace-readd`. Rule ids appear only in prose output and in this repo's own eval cases. They are kept stable by convention, and renaming one is a `### Changed` entry.
 - **Gate:** a `contract/plugin.json` lockfile snapshots the plugin name, the server key, the skill names with their invocation flags, and the agent names. The checker diffs it as above. Descriptions, prompts and rule ids stay out of the snapshot.
 - **Evals sit outside the gate.** A model-graded score is neither deterministic nor free. The structural eval lint is an ordinary test under `npm test`. It fails local and CI builds, but it is not part of the contract gate.
+
+## Amendment: the play config
+
+_2026-12-16, from [Spec: the runner's install and play, and native Linux defaults](https://github.com/ecarlste/x4-modkit/issues/248)._ Item 4 widens to **the `x4-allowlist.json` and `x4-play.json` formats.** `x4-play.json` names a mod repo's play profile and the extensions switched on in it besides the repo's own mod. It gets a JSON Schema under `contract/`, gated like the allowlist's: a schema that accepts less is breaking.
