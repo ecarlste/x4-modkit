@@ -93,6 +93,11 @@ jobs:
         run: echo "This PR changes only paths no test reads (see the changes job)."
       - uses: actions/checkout@v5
         if: env.SKIP != 'true'
+        with:
+          # The Windows contract step below compares against the last release tag. '0' is a string: the number 0 is
+          # falsy in an expression, so `&& 0 || 1` would always give 1.
+          fetch-depth: ${{ matrix.os == 'windows-latest' && '0' || '1' }}
+          fetch-tags: ${{ matrix.os == 'windows-latest' }}
       - uses: actions/setup-node@v5
         if: env.SKIP != 'true'
         with:
@@ -104,6 +109,13 @@ jobs:
         if: env.SKIP != 'true'
       - run: npm test
         if: env.SKIP != 'true'
+      # Git for Windows checks out with core.autocrlf=true, and the gate compares bytes, so a Windows clone must pass it
+      # too (#257). The Contract gate job covers the rest of the gate on Linux.
+      - name: Contract lockfiles are fresh on a Windows clone
+        if: env.SKIP != 'true' && matrix.os == 'windows-latest'
+        run: |
+          git config --show-origin --get-all core.autocrlf
+          npm run contract
 
   lint:
     name: Lint
