@@ -1,12 +1,14 @@
 // The process seam: launching X4, probing for running X4 processes and killing one. A game host
-// (ADR 0004) would plug in here. The Windows side drives `tasklist`/`taskkill`, through interop on
-// WSL. The POSIX side exists for the fake game that tests set as X4_EXE: a real X4 is never
+// (ADR 0004) would plug in here. The Windows side reads the process list through node:ffi and
+// kills with TerminateProcess on native Windows, and drives `tasklist`/`taskkill` through interop
+// on WSL. The POSIX side exists for the fake game that tests set as X4_EXE: a real X4 is never
 // launched on plain POSIX.
 import { spawn, type ChildProcess } from "node:child_process";
 import { accessSync, closeSync, constants, existsSync, openSync, readdirSync, readlinkSync, readSync, realpathSync } from "node:fs";
 import { basename, dirname } from "node:path";
 import type { PathHost } from "x4-modkit";
 import { runWindows } from "./windows.ts";
+import { listProcesses } from "./win32-processes.ts";
 
 /** A running X4 process. */
 export type X4Process = { name: string; pid: number };
@@ -64,17 +66,43 @@ export function probeSide(exe: string, host: PathHost): ProcessSide | undefined 
   return host.kind === "posix" ? undefined : windowsSide(exe, host);
 }
 
-function windowsSide(exe: string, host: PathHost): ProcessSide {
+/** What the Windows side reads processes from; tests swap both in. */
+export type WindowsProbes = {
+  /** Every process on native Windows, read without WMI; `undefined` when it can't be read. */
+  listProcesses(): X4Process[] | undefined;
+  /** `tasklist`'s CSV lines for the `X4*` processes, or `undefined` when it fails. */
+  tasklist(): string | undefined;
+};
+
+/**
+ * The Windows side. On native Windows it reads the process list itself (#256:
+ * `tasklist` and `taskkill` go through WMI, which can take 25 s a call) and
+ * falls back to `tasklist` when it can't. On WSL it runs `tasklist` through interop.
+ */
+export function windowsSide(exe: string, host: PathHost, probes: WindowsProbes = defaultProbes(host)): ProcessSide {
   return {
     kind: "windows",
     running() {
-      const out = runWindows("tasklist", ["/FO", "CSV", "/NH", "/FI", "IMAGENAME eq X4*"], host);
+      if (host.kind === "windows") {
+        const listed = probes.listProcesses();
+        if (listed !== undefined) return listed.filter((p) => /^x4/i.test(p.name));
+      }
+      const out = probes.tasklist();
       if (out === undefined) return undefined;
       // A line per process: "X4_nonsteam.exe","1234",... ; none prints a (localized) INFO line.
       return [...out.matchAll(/^"([^"]+)","(\d+)"/gm)].map((m) => ({ name: m[1]!, pid: Number(m[2]) }));
     },
     launch: (args, env) => launchFrom(exe, args, env),
     kill(pid) {
+      if (host.kind === "windows") {
+        // TerminateProcess: `taskkill` asks WMI too (#256). The game starts no child process to take with it.
+        try {
+          process.kill(pid);
+        } catch {
+          // Already gone.
+        }
+        return;
+      }
       runWindows("taskkill", ["/PID", String(pid), "/T", "/F"], host);
     },
     stop(game) {
@@ -85,6 +113,13 @@ function windowsSide(exe: string, host: PathHost): ProcessSide {
       for (const p of this.running() ?? []) this.kill(p.pid);
       game.kill("SIGKILL");
     },
+  };
+}
+
+function defaultProbes(host: PathHost): WindowsProbes {
+  return {
+    listProcesses,
+    tasklist: () => runWindows("tasklist", ["/FO", "CSV", "/NH", "/FI", "IMAGENAME eq X4*"], host),
   };
 }
 

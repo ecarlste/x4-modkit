@@ -31,6 +31,12 @@
       // The spec's one exception: the XPath fast path is tested against its internal evaluator.
       "files": ["packages/core/test/xpath-fast-path.test.ts"],
       "rules": { "no-restricted-imports": "off" }
+    },
+    {
+      // The runner's process seam (#256, docs/agents/codebase.md): the Windows side's fallback, with
+      // its probes swapped in, and the native process list, which only runs on Windows.
+      "files": ["packages/runner/test/process.test.ts", "packages/runner/test/win32-processes.test.ts"],
+      "rules": { "no-restricted-imports": "off" }
     }
   ],
   "ignorePatterns": ["**/dist/**"]
