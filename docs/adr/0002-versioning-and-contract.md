@@ -54,4 +54,4 @@ _2026-12-05, from [Are skill names, agent names and rule ids contract](https://g
 
 ## Amendment: the play config
 
-_2026-12-16, from [Spec: the runner's install and play, and native Linux defaults](https://github.com/ecarlste/x4-modkit/issues/248)._ Item 4 widens to **the `x4-allowlist.json` and `x4-play.json` formats.** `x4-play.json` names a mod repo's play profile and the extensions switched on in it besides the repo's own mod. It gets a JSON Schema under `contract/`, gated like the allowlist's: a schema that accepts less is breaking.
+_2026-12-16, from [Spec: the runner's install and play](https://github.com/ecarlste/x4-modkit/issues/248)._ Item 4 widens to **the `x4-allowlist.json` and `x4-play.json` formats.** `x4-play.json` names a mod repo's play profile and the extensions switched on in it besides the repo's own mod. It gets a JSON Schema under `contract/`, gated like the allowlist's: a schema that accepts less is breaking.
