@@ -6,6 +6,14 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## Unreleased
 
+### Fixed
+
+- The runner's check for a running X4 no longer waits on WMI on native Windows (#256), where `tasklist` took 25 s a
+  call on a machine with slow WMI, before every `run` and `manual`. It reads the process list itself through Node's
+  `node:ffi` (milliseconds), and stops the game with `process.kill` instead of `taskkill`, which asks WMI too. On a
+  Node without a working `node:ffi` (26.0.0, `--no-experimental-ffi`, or `--permission` without `--allow-ffi`) it
+  falls back to `tasklist`. WSL is unchanged.
+
 ## [1.4.1] - 2026-12-14
 
 ### Fixed
