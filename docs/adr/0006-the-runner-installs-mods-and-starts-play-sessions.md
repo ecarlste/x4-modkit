@@ -1,11 +1,11 @@
 # 0006: The runner installs mods and starts play sessions
 
 **Status:** Accepted, 2026-12-16
-**Ticket:** [Spec: the runner's install and play, and native Linux defaults](https://github.com/ecarlste/x4-modkit/issues/248)
+**Ticket:** [Spec: the runner's install and play](https://github.com/ecarlste/x4-modkit/issues/248)
 
 ## Context
 
-[ADR 0004](0004-game-test-runner-package-and-game-lock.md) built the runner on writes that never last: a deploy is undone before the game lock is let go, so a run never changes the playthrough. The mod repos also install their mods for good and play them in a profile of their own. headhunter does both with bash scripts that source pirates' bash game lock, pirates deploys with twin bash and PowerShell scripts, and swibh has neither and takes no lock. headhunter is moving to native Windows and Linux, where those scripts don't run, and porting them in each repo would make a third and fourth copy of the lock protocol.
+[ADR 0004](0004-game-test-runner-package-and-game-lock.md) built the runner on writes that never last: a deploy is undone before the game lock is let go, so a run never changes the playthrough. The mod repos also install their mods for good and play them in a profile of their own. headhunter does both with bash scripts that source pirates' bash game lock, pirates deploys with twin bash and PowerShell scripts, and swibh has neither and takes no lock. headhunter is moving off WSL to native Windows, where those scripts don't run, and porting them in each repo would make a third and fourth copy of the lock protocol.
 
 ## Decision
 
@@ -15,6 +15,7 @@
 - **`install` copies from the working tree only**, staged outside the extensions folder, each folder replaced whole and compared after the move, under the game lock.
 - **`play` launches from what is installed, never deploying.** It holds the game lock until the game exits, warns when the installed copy differs from the working tree, and is not an in-game run: no harness, no run record, no hold budget.
 - **Both undo a leftover deploy first**, as a run does, since a deploy may have stashed the folder `install` writes.
+- **Platform: native Windows, as the rest of the runner** ([ADR 0004's platform amendment](0004-game-test-runner-package-and-game-lock.md#amendment-platform)). Both commands also work on WSL, and both refuse on plain Linux, where the runner can't see whether X4 is running.
 - **The play setup is committed as `x4-play.json`** (the play profile id and the on list), not `x4.env` keys: it describes the repo, not the machine.
 
 ## Considered and rejected
