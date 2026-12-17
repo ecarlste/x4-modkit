@@ -1,0 +1,4 @@
+# Check out LF whatever core.autocrlf says (Git for Windows sets it to true): the contract gate and the
+# generated-schema tests compare bytes (#257). scripts/test/line-endings.test.ts checks it.
+* text=auto eol=lf
+*.gif binary
