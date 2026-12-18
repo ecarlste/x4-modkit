@@ -1,0 +1,50 @@
+{
+  "label": "wsl-reference",
+  "date": "2026-12-18T20:59:25.515Z",
+  "platform": "wsl",
+  "kernel": "6.18.58.1-microsoft-standard-WSL2",
+  "cpu": "AMD Ryzen 5 5600X 6-Core Processor",
+  "memory": "16 GB visible to WSL",
+  "repo": "/home/ecarlste/workspace/x4-modkit-bench",
+  "commit": "e5b0871b4c233805a7b3ca630a1e486d2be82680",
+  "branch": "main",
+  "worktrees": 11,
+  "drives": {
+    "repo": {
+      "path": "/home/ecarlste/workspace/x4-modkit-bench",
+      "drive": "/",
+      "fs": "ext4"
+    },
+    "temp": {
+      "path": "/tmp",
+      "drive": "/tmp",
+      "fs": "tmpfs"
+    },
+    "npmCache": {
+      "path": "/home/ecarlste/.npm",
+      "drive": "/",
+      "fs": "ext4"
+    }
+  },
+  "tools": {
+    "node": "v26.15.1",
+    "npm": "11.21.3",
+    "git": "git version 2.56.1",
+    "gh": "gh version 2.108.0 (2026-12-16)"
+  },
+  "runs": {
+    "runs": 10,
+    "slowRuns": 2,
+    "warmup": 1,
+    "only": [
+      "npm-ci",
+      "probes",
+      "git",
+      "hook",
+      "typecheck",
+      "contract",
+      "test",
+      "git-write"
+    ]
+  }
+}
