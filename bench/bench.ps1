@@ -87,6 +87,10 @@ $gitRoot = Split-Path (Split-Path $Git)
 if (-not $Bash) { $Bash = Join-Path $gitRoot "bin\bash.exe" }
 if (-not (Test-Path $Bash)) { throw "No bash at ${Bash}: pass -Bash" }
 $Node = Find-Exe "node.exe"
+# Started through WSL interop, PATH may lack the GitHub CLI that a Windows session has; the hook calls gh off main.
+if (-not (Get-Command gh.exe -ErrorAction SilentlyContinue) -and (Test-Path "$env:ProgramFiles\GitHub CLI\gh.exe")) {
+  $env:PATH += ";$env:ProgramFiles\GitHub CLI"
+}
 $Npm = Find-Exe "npm.cmd"
 
 # Keep the tests and the runner away from any real install or profile.
@@ -168,7 +172,11 @@ function Measure-Workflow([string]$name, [int]$n, [string]$file, [string[]]$argu
 }
 
 # Untimed git, for setup and checks.
-function G { & $Git -C $Repo @args 2>&1 | Out-String }
+function G {
+  # Git's warnings on stderr aren't errors here.
+  $ErrorActionPreference = "Continue"
+  (& $Git -C $Repo @args 2>&1 | ForEach-Object { "$_" }) -join "`n"
+}
 function Assert-Clean([string]$when) {
   $dirty = (G status --porcelain).Trim()
   if ($dirty) { throw "The clone has uncommitted files $when; the bench needs a clean tree:`n$dirty" }
@@ -178,6 +186,10 @@ function Assert-Clean([string]$when) {
 $branch = (G branch --show-current).Trim()
 if (-not $branch) { throw "The clone is on a detached HEAD; switch it to a branch" }
 Assert-Clean "before the bench"
+# A clone checked out before .gitattributes forced LF keeps CRLF files that git calls unchanged, and the contract
+# gate and the hook then fail or behave differently. Renormalize first.
+$crlf = @((G ls-files --eol) -split "`n" | Where-Object { $_ -match "w/crlf" }).Count
+if ($crlf) { throw "$crlf tracked file(s) have CRLF line endings on disk. Renormalize with 'git rm -r --cached -q .' then 'git reset --hard'" }
 G fetch --quiet --prune origin | Out-Null
 $head = (G rev-parse HEAD).Trim()
 if ($branch -eq "main") {
@@ -291,7 +303,7 @@ if ($Only -contains "git-write") {
   $scratch = "bench-$(Get-Date -Format 'yyyyMMddHHmmss')"
   G switch --quiet -c $scratch | Out-Null
   try {
-    $stage = { param($i) Set-Content -Encoding ASCII (Join-Path $Repo "bench-scratch.txt") "run $i $(Get-Random)"; G add bench-scratch.txt | Out-Null }
+    $stage = { param($i) [IO.File]::WriteAllText((Join-Path $Repo "bench-scratch.txt"), "run $i $(Get-Random)`n"); G add bench-scratch.txt | Out-Null }
     Measure-Workflow "git commit" $Runs $Git @("commit", "--quiet", "-m", "bench") -before $stage
   } finally {
     G switch --quiet --force $branch | Out-Null

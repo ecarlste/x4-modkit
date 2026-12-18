@@ -71,6 +71,8 @@ assert_clean() {
 branch=$(g branch --show-current)
 [ -n "$branch" ] || { echo "The clone is on a detached HEAD; switch it to a branch" >&2; exit 1; }
 assert_clean "before the bench"
+crlf=$(g ls-files --eol | grep -c 'w/crlf' || true)
+[ "$crlf" = 0 ] || { echo "$crlf tracked file(s) have CRLF line endings on disk. Renormalize with 'git rm -r --cached -q .' then 'git reset --hard'" >&2; exit 1; }
 g fetch --quiet --prune origin
 head=$(g rev-parse HEAD)
 if [ "$branch" = main ] && [ "$head" != "$(g rev-parse origin/main)" ]; then
