@@ -89,6 +89,21 @@ Measured: each git command got about 20 ms faster (`git status` 69 → 49 ms), t
 
 **What it costs:** git's messages are in English. `C.UTF-8` keeps UTF-8 in Git Bash's tools, which plain `C` would lose (`less` would show `git log`'s em-dashes as escapes). Use `LANG` rather than `LC_ALL`, so you can still override single categories. To undo, run `reg delete HKCU\Environment /v LANG /f`.
 
+## Optional: skip git's launcher
+
+This one is an extra, not one of the steps above. The `git` that PowerShell, npm and your editor find is `Git\cmd\git.exe`, a launcher that starts the real `git.exe` and waits for it. Every git command starts two processes. Git Bash already puts the real one first, so the SessionStart hook and the repo's `.sh` scripts skip the launcher anyway.
+
+To skip it everywhere else, add the folder that holds the real `git.exe` to the machine `PATH`, just above `C:\Program Files\Git\cmd` (admin):
+
+1. Find the folder: `C:\Program Files\Git\ucrt64\bin` in current Git for Windows releases, `mingw64\bin` in older ones. Use whichever holds `git.exe`.
+2. Open System Properties > Environment Variables, select `Path` under **System variables**, and click Edit.
+3. Click New, enter the folder, and use Move Up until it sits directly above `C:\Program Files\Git\cmd`. Not higher: that folder also holds a `curl.exe`, and above `C:\WINDOWS\system32` it would hide Windows' own.
+4. Open a new terminal. `(Get-Command git).Source` should now print the folder from step 1.
+
+Measured: about 9 ms per git command started from PowerShell or npm, and the suite −2.6%. On the dev machine, `git`, `gh` (including `gh auth setup-git`'s credential helper) and the SessionStart hook all worked with the new order.
+
+**What it costs:** it's a hand edit of the machine `PATH`. Reinstalling or updating Git for Windows may remove or reorder the entry, and a release that renames the folder leaves it pointing nowhere. Either way git still works, through the launcher again: check `(Get-Command git).Source` after an update. Everything else in that folder (`curl.exe`, `openssl.exe`, `tclsh.exe` and others) now comes before any later `PATH` entry, so check that nothing below `Git\cmd` has a program of the same name. To undo, delete the entry.
+
 ## Measured and not needed
 
 These were benched on the dev machine and gave little or nothing:
@@ -102,7 +117,6 @@ These were benched on the dev machine and gave little or nothing:
 | git's `core.fsmonitor`, `core.untrackedCache`, `feature.manyFiles`, `scalar` | Not measurable at this repo's size: each git command spends its time starting, not reading the work tree. |
 | git's `core.sha1dcBackend=accel`, `core.fsync=committed` with `core.fsyncMethod=batch`, `git maintenance start` | No change on `commit`, `switch` or the hook. |
 | `NODE_COMPILE_CACHE` | About 3% of the contract gate and nothing measurable elsewhere: npm already caches its own code, and Vitest transforms test files itself. Don't set it. |
-| Putting `ucrt64\bin` before `Git\cmd` on the machine `PATH` | Skips the `git.exe` launcher, about 9 ms per git call from PowerShell or npm (suite −2.6%). The folder's name changes between Git for Windows releases, and placed first it hides Windows' `curl.exe`. |
 
 ## What's left
 
