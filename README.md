@@ -171,4 +171,6 @@ npm run contract          # contract gate: lockfiles fresh, breaks declared
 npm run contract:update   # after an intended change to the public surface
 ```
 
+On Windows, [docs/windows-setup.md](docs/windows-setup.md) covers the setup that makes these as fast as CI or faster: a Dev Drive, one Defender exclusion and the locale.
+
 Every PR that touches `packages/` or `plugin/` adds an entry under `## Unreleased` in `CHANGELOG.md`. A change that breaks the contract goes under `### Breaking`. Releases are covered in [docs/releasing.md](docs/releasing.md). [docs/repo-mapping.md](docs/repo-mapping.md) maps the four X4 mod repos' tools to core.

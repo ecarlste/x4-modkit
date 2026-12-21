@@ -4,6 +4,7 @@ The seams and conventions to build on. Reviewers hold the code to [`CODING_STAND
 
 ## Commands
 
+- On Windows, [`docs/windows-setup.md`](../windows-setup.md) is the machine setup these commands were timed with, and what each step saves.
 - `npm run typecheck`, `npm run lint`.
 - `CI=1 npm test` runs the suite once. Plain `npm test` starts Vitest in watch mode.
 - `npm run test:install` runs the opt-in real-install project against `X4_PATH` (never in `npm test` or CI). `-- --log <debuglog>` adds the game-log comparison, and `-- --update-digests` rewrites the committed digests.
