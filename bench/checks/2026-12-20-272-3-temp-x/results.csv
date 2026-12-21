@@ -1,0 +1,158 @@
+﻿workflow,run,ms,exit
+npm ci,1,7162.4,0
+npm ci,2,14872,0
+probe: node -e 0,1,49.6,0
+probe: node -e 0,2,49.4,0
+probe: node -e 0,3,49.3,0
+probe: node -e 0,4,50.3,0
+probe: node -e 0,5,49.4,0
+probe: node -e 0,6,49.9,0
+probe: node -e 0,7,48.7,0
+probe: node -e 0,8,48.1,0
+probe: node -e 0,9,48.4,0
+probe: node -e 0,10,48.8,0
+probe: runner --help (no compile cache),1,163,0
+probe: runner --help (no compile cache),2,162.4,0
+probe: runner --help (no compile cache),3,166,0
+probe: runner --help (no compile cache),4,161.5,0
+probe: runner --help (no compile cache),5,162.5,0
+probe: runner --help (no compile cache),6,160.2,0
+probe: runner --help (no compile cache),7,164.6,0
+probe: runner --help (no compile cache),8,162.6,0
+probe: runner --help (no compile cache),9,163.2,0
+probe: runner --help (no compile cache),10,161.5,0
+probe: runner --help (warm compile cache),1,107.9,0
+probe: runner --help (warm compile cache),2,106.4,0
+probe: runner --help (warm compile cache),3,105.4,0
+probe: runner --help (warm compile cache),4,106,0
+probe: runner --help (warm compile cache),5,104.8,0
+probe: runner --help (warm compile cache),6,105.5,0
+probe: runner --help (warm compile cache),7,106.8,0
+probe: runner --help (warm compile cache),8,104.1,0
+probe: runner --help (warm compile cache),9,107.9,0
+probe: runner --help (warm compile cache),10,105.5,0
+probe: bash -c :,1,38.9,0
+probe: bash -c :,2,39.4,0
+probe: bash -c :,3,41.7,0
+probe: bash -c :,4,39.5,0
+probe: bash -c :,5,39.3,0
+probe: bash -c :,6,39.7,0
+probe: bash -c :,7,40.4,0
+probe: bash -c :,8,39.3,0
+probe: bash -c :,9,39.6,0
+probe: bash -c :,10,39,0
+probe: git --version,1,52.3,0
+probe: git --version,2,54.6,0
+probe: git --version,3,52.9,0
+probe: git --version,4,54.3,0
+probe: git --version,5,53.7,0
+probe: git --version,6,54.3,0
+probe: git --version,7,54,0
+probe: git --version,8,54.2,0
+probe: git --version,9,54.6,0
+probe: git --version,10,54.3,0
+git status,1,70,0
+git status,2,70,0
+git status,3,70.8,0
+git status,4,69.9,0
+git status,5,69.9,0
+git status,6,70,0
+git status,7,70.6,0
+git status,8,69.9,0
+git status,9,69.3,0
+git status,10,70.5,0
+git log,1,58.3,0
+git log,2,58.7,0
+git log,3,60.2,0
+git log,4,59.5,0
+git log,5,59,0
+git log,6,58.3,0
+git log,7,58.8,0
+git log,8,58.4,0
+git log,9,59.4,0
+git log,10,59.1,0
+git diff,1,69.7,0
+git diff,2,68.6,0
+git diff,3,69.4,0
+git diff,4,69.7,0
+git diff,5,68.7,0
+git diff,6,68.5,0
+git diff,7,70.1,0
+git diff,8,70,0
+git diff,9,69.3,0
+git diff,10,69.4,0
+git worktree list,1,59.8,0
+git worktree list,2,60.2,0
+git worktree list,3,60.1,0
+git worktree list,4,60.2,0
+git worktree list,5,59.9,0
+git worktree list,6,59.8,0
+git worktree list,7,63.2,0
+git worktree list,8,61,0
+git worktree list,9,60.2,0
+git worktree list,10,61.5,0
+git fetch,1,530.9,0
+git fetch,2,510.8,0
+git fetch,3,640.1,0
+git fetch,4,551.7,0
+git fetch,5,518.9,0
+git fetch,6,556.3,0
+git fetch,7,557.5,0
+git fetch,8,498.2,0
+git fetch,9,679.7,0
+git fetch,10,480.7,0
+SessionStart hook,1,3907.5,0
+SessionStart hook,2,3991.1,0
+SessionStart hook,3,3938.3,0
+SessionStart hook,4,3874.8,0
+SessionStart hook,5,4002.2,0
+SessionStart hook,6,3872.4,0
+SessionStart hook,7,3863.1,0
+SessionStart hook,8,3877,0
+SessionStart hook,9,3908,0
+SessionStart hook,10,4033.2,0
+npm run typecheck,1,892.2,0
+npm run typecheck,2,901.5,0
+npm run typecheck,3,897.6,0
+npm run typecheck,4,901.5,0
+npm run typecheck,5,908.1,0
+npm run typecheck,6,917.5,0
+npm run typecheck,7,936.3,0
+npm run typecheck,8,979.2,0
+npm run typecheck,9,921.1,0
+npm run typecheck,10,922.2,0
+npm run contract,1,5126.7,0
+npm run contract,2,5135.8,0
+npm run contract,3,5153.5,0
+npm run contract,4,5130.3,0
+npm run contract,5,5196.6,0
+npm run contract,6,5144.9,0
+npm run contract,7,5143.9,0
+npm run contract,8,5159.6,0
+npm run contract,9,5163,0
+npm run contract,10,5134.8,0
+npm test,1,130162.4,0
+npm test,2,130096.6,0
+git commit,1,92.9,0
+git commit,2,93.3,0
+git commit,3,98.1,0
+git commit,4,93.6,0
+git commit,5,95.7,0
+git commit,6,98.4,0
+git commit,7,98.6,0
+git commit,8,95.7,0
+git commit,9,96.5,0
+git commit,10,101.3,0
+git switch,1,84.3,0
+git switch,2,85.4,0
+git switch,3,82.9,0
+git switch,4,86.9,0
+git switch,5,83.2,0
+git switch,6,84.7,0
+git switch,7,82.9,0
+git switch,8,87,0
+git switch,9,83.3,0
+git switch,10,87.6,0
+npm ci,3,6920.8,0
+npm ci,4,6975.3,0
+npm ci,5,15950.9,0
