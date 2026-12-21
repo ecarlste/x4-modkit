@@ -1,0 +1,8 @@
+"workflow","pid","exit","s"
+"npm ci","36976","0","2.6"
+"npm run typecheck","9792","0","0.9"
+"npm run contract","9228","0","4.61"
+"SessionStart hook","45772","0","2.96"
+"git status","44324","0","0.04"
+"git fetch","41528","0","0.41"
+"npm test","34996","0","121.24"
