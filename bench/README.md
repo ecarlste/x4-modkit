@@ -7,6 +7,8 @@ Throwaway branch for the map [Make x4-modkit's own development fast on native Wi
 | `bench.ps1` | Times every workflow on native Windows (Windows PowerShell 5.1 or later). |
 | `bench.sh` | The same workflows in WSL, for the frozen WSL reference. |
 | `summarize.mjs` | Turns a results folder into a Markdown table to paste into a ticket, or compares two folders for a ladder rung. |
+| `step.ps1` | One ladder step: runs `bench.ps1` once per `-Only` group, each into its own folder (`bench.ps1` rewrites `results.csv` on every call), and prints the means. |
+| `admin.ps1` | The admin steps behind one UAC prompt: stops Armoury Crate (fan control stays) and adds, removes or lists Defender exclusions. Start it elevated with `-Command`; its help shows how. |
 
 ## What it times
 

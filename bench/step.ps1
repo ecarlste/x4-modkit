@@ -1,0 +1,33 @@
+<#
+.SYNOPSIS
+  One ladder step: runs bench.ps1 once per -Only group, each into its own folder, then prints every workflow's mean.
+
+.DESCRIPTION
+  bench.ps1 rewrites results.csv on every call, so groups sharing one -Out lose all but the last. This gives each
+  group results\<date>-<Label>\<group>\. Compare a group between two steps with:
+
+    node bench\summarize.mjs results\<after>\<group> --against results\<before>\<group>
+
+  When the 10% rule asks for more runs, add them in a sibling folder, for example:
+
+    bench.ps1 -Repo <repo> -Only npm-ci -SlowRuns 3 -Warmup 0 -Out results\<step>\npm-ci-extra
+
+.EXAMPLE
+  powershell -NoProfile -ExecutionPolicy Bypass -File bench\step.ps1 -Label 274-0-before
+#>
+param(
+  [Parameter(Mandatory = $true)][string]$Label,
+  [string[]]$Groups = @('probes', 'npm-ci', 'test'),
+  [string]$Repo = 'X:\workspace\x4-modkit-bench',
+  [int]$SlowRuns = 2
+)
+$base = Join-Path $PSScriptRoot "results\$(Get-Date -Format yyyy-MM-dd)-$Label"
+foreach ($g in $Groups) {
+  "=== $g $(Get-Date -Format HH:mm:ss)"
+  & powershell.exe -NoProfile -ExecutionPolicy Bypass -File (Join-Path $PSScriptRoot 'bench.ps1') -Repo $Repo -Only $g -SlowRuns $SlowRuns -Out "$base\$g" -Label $Label 2>&1 | Select-Object -Last 3
+}
+"=== done $(Get-Date -Format HH:mm:ss)"
+Get-ChildItem $base -Directory | ForEach-Object { Import-Csv "$($_.FullName)\results.csv" } | Group-Object workflow | ForEach-Object {
+  $ms = $_.Group | ForEach-Object { [double]$_.ms }
+  '{0,-42} n={1} mean={2:N0} ms  runs={3}  exits={4}' -f $_.Name, $ms.Count, ($ms | Measure-Object -Average).Average, ($ms -join ','), (($_.Group.exit | Sort-Object -Unique) -join ',')
+}
