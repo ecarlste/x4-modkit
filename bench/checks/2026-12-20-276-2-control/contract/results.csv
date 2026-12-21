@@ -1,0 +1,11 @@
+﻿workflow,run,ms,exit
+npm run contract,1,5081.8,0
+npm run contract,2,5129,0
+npm run contract,3,5067.1,0
+npm run contract,4,5079.2,0
+npm run contract,5,5198.5,0
+npm run contract,6,4968.1,0
+npm run contract,7,4586,0
+npm run contract,8,4554.4,0
+npm run contract,9,4610.7,0
+npm run contract,10,4560.3,0

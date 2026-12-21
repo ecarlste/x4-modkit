@@ -1,0 +1,11 @@
+﻿workflow,run,ms,exit
+npm run typecheck,1,892.4,0
+npm run typecheck,2,872.5,0
+npm run typecheck,3,888.9,0
+npm run typecheck,4,885.7,0
+npm run typecheck,5,875.5,0
+npm run typecheck,6,879.3,0
+npm run typecheck,7,885.4,0
+npm run typecheck,8,887.5,0
+npm run typecheck,9,885.3,0
+npm run typecheck,10,892.8,0

@@ -1,0 +1,51 @@
+﻿workflow,run,ms,exit
+probe: node -e 0,1,48.2,0
+probe: node -e 0,2,48.9,0
+probe: node -e 0,3,48.8,0
+probe: node -e 0,4,48.8,0
+probe: node -e 0,5,48.8,0
+probe: node -e 0,6,49.5,0
+probe: node -e 0,7,49.1,0
+probe: node -e 0,8,52.2,0
+probe: node -e 0,9,67.4,0
+probe: node -e 0,10,49.3,0
+probe: runner --help (no compile cache),1,161.5,0
+probe: runner --help (no compile cache),2,161.2,0
+probe: runner --help (no compile cache),3,160.4,0
+probe: runner --help (no compile cache),4,159.3,0
+probe: runner --help (no compile cache),5,161.9,0
+probe: runner --help (no compile cache),6,160.6,0
+probe: runner --help (no compile cache),7,160.5,0
+probe: runner --help (no compile cache),8,161.8,0
+probe: runner --help (no compile cache),9,161.7,0
+probe: runner --help (no compile cache),10,175.4,0
+probe: runner --help (warm compile cache),1,107.2,0
+probe: runner --help (warm compile cache),2,105.8,0
+probe: runner --help (warm compile cache),3,116.9,0
+probe: runner --help (warm compile cache),4,113.8,0
+probe: runner --help (warm compile cache),5,110.7,0
+probe: runner --help (warm compile cache),6,112.5,0
+probe: runner --help (warm compile cache),7,107.4,0
+probe: runner --help (warm compile cache),8,104,0
+probe: runner --help (warm compile cache),9,106.5,0
+probe: runner --help (warm compile cache),10,104.8,0
+probe: bash -c :,1,39.3,0
+probe: bash -c :,2,39.4,0
+probe: bash -c :,3,40.1,0
+probe: bash -c :,4,39.5,0
+probe: bash -c :,5,39.7,0
+probe: bash -c :,6,40,0
+probe: bash -c :,7,40.1,0
+probe: bash -c :,8,40.1,0
+probe: bash -c :,9,39.8,0
+probe: bash -c :,10,40,0
+probe: git --version,1,35.1,0
+probe: git --version,2,34,0
+probe: git --version,3,33.1,0
+probe: git --version,4,34.7,0
+probe: git --version,5,34.5,0
+probe: git --version,6,34.6,0
+probe: git --version,7,33.4,0
+probe: git --version,8,33.2,0
+probe: git --version,9,33.5,0
+probe: git --version,10,33.9,0

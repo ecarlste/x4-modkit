@@ -1,0 +1,10 @@
+--- a/packages/runner/test/helpers.ts
++++ b/packages/runner/test/helpers.ts
+@@ baseEnv
+-  const keep = ["PATH", "Path", "SystemRoot", "SYSTEMROOT", "WINDIR", "COMSPEC", "PATHEXT", "WSL_DISTRO_NAME", "WSL_INTEROP", "TEMP", "TMP"];
++  const keep = ["PATH", "Path", "SystemRoot", "SYSTEMROOT", "WINDIR", "COMSPEC", "PATHEXT", "WSL_DISTRO_NAME", "WSL_INTEROP", "TEMP", "TMP", "NODE_COMPILE_CACHE"];
+--- a/contract/tests/helpers.ts
++++ b/contract/tests/helpers.ts
+@@ runnerCli
+-  const keep = ["PATH", "Path", "SystemRoot", "SYSTEMROOT", "WINDIR", "COMSPEC", "PATHEXT", "TEMP", "TMP"];
++  const keep = ["PATH", "Path", "SystemRoot", "SYSTEMROOT", "WINDIR", "COMSPEC", "PATHEXT", "TEMP", "TMP", "NODE_COMPILE_CACHE"];
