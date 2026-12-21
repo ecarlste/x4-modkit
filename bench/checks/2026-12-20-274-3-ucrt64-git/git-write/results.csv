@@ -1,0 +1,21 @@
+﻿workflow,run,ms,exit
+git commit,1,67.9,0
+git commit,2,69.8,0
+git commit,3,69.2,0
+git commit,4,68.3,0
+git commit,5,68.6,0
+git commit,6,68.8,0
+git commit,7,70.2,0
+git commit,8,69.4,0
+git commit,9,67.7,0
+git commit,10,70.2,0
+git switch,1,55.5,0
+git switch,2,57.7,0
+git switch,3,54.9,0
+git switch,4,58.4,0
+git switch,5,54.6,0
+git switch,6,57.3,0
+git switch,7,55.1,0
+git switch,8,58,0
+git switch,9,54.4,0
+git switch,10,58.2,0

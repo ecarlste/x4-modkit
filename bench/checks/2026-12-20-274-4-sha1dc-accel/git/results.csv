@@ -1,0 +1,51 @@
+﻿workflow,run,ms,exit
+git status,1,50.1,0
+git status,2,49.7,0
+git status,3,50,0
+git status,4,49.2,0
+git status,5,50.3,0
+git status,6,49.6,0
+git status,7,48.7,0
+git status,8,52.1,0
+git status,9,49.8,0
+git status,10,49.1,0
+git log,1,39.5,0
+git log,2,38.8,0
+git log,3,39.8,0
+git log,4,39.4,0
+git log,5,41.8,0
+git log,6,41.4,0
+git log,7,40.3,0
+git log,8,40.9,0
+git log,9,41.2,0
+git log,10,41.1,0
+git diff,1,50,0
+git diff,2,50.8,0
+git diff,3,50.7,0
+git diff,4,50.4,0
+git diff,5,51.3,0
+git diff,6,49.8,0
+git diff,7,50.8,0
+git diff,8,48.6,0
+git diff,9,49.2,0
+git diff,10,51.5,0
+git worktree list,1,40.1,0
+git worktree list,2,40.3,0
+git worktree list,3,41.3,0
+git worktree list,4,41.7,0
+git worktree list,5,41.1,0
+git worktree list,6,40.1,0
+git worktree list,7,39.8,0
+git worktree list,8,40.6,0
+git worktree list,9,41.7,0
+git worktree list,10,41.5,0
+git fetch,1,446.1,0
+git fetch,2,453,0
+git fetch,3,438.8,0
+git fetch,4,435,0
+git fetch,5,421.6,0
+git fetch,6,444.6,0
+git fetch,7,416.4,0
+git fetch,8,420.7,0
+git fetch,9,423.1,0
+git fetch,10,476.3,0

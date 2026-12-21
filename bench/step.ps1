@@ -12,6 +12,9 @@
 
     bench.ps1 -Repo <repo> -Only npm-ci -SlowRuns 3 -Warmup 0 -Out results\<step>\npm-ci-extra
 
+  -Git picks the git.exe to time (bench.ps1's default is the first on PATH, which differs between a PowerShell
+  and a Git Bash parent). With a -Git outside Git for Windows' cmd folder, pass -Bash too.
+
 .EXAMPLE
   powershell -NoProfile -ExecutionPolicy Bypass -File bench\step.ps1 -Label 274-0-before
 #>
@@ -19,12 +22,17 @@ param(
   [Parameter(Mandatory = $true)][string]$Label,
   [string[]]$Groups = @('probes', 'npm-ci', 'test'),
   [string]$Repo = 'X:\workspace\x4-modkit-bench',
-  [int]$SlowRuns = 2
+  [int]$SlowRuns = 2,
+  [string]$Git,
+  [string]$Bash
 )
 $base = Join-Path $PSScriptRoot "results\$(Get-Date -Format yyyy-MM-dd)-$Label"
+$gitArg = @()
+if ($Git) { $gitArg += '-Git', $Git }
+if ($Bash) { $gitArg += '-Bash', $Bash }
 foreach ($g in $Groups) {
   "=== $g $(Get-Date -Format HH:mm:ss)"
-  & powershell.exe -NoProfile -ExecutionPolicy Bypass -File (Join-Path $PSScriptRoot 'bench.ps1') -Repo $Repo -Only $g -SlowRuns $SlowRuns -Out "$base\$g" -Label $Label 2>&1 | Select-Object -Last 3
+  & powershell.exe -NoProfile -ExecutionPolicy Bypass -File (Join-Path $PSScriptRoot 'bench.ps1') -Repo $Repo -Only $g -SlowRuns $SlowRuns -Out "$base\$g" -Label $Label @gitArg 2>&1 | Select-Object -Last 3
 }
 "=== done $(Get-Date -Format HH:mm:ss)"
 Get-ChildItem $base -Directory | ForEach-Object { Import-Csv "$($_.FullName)\results.csv" } | Group-Object workflow | ForEach-Object {

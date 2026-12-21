@@ -1,0 +1,908 @@
+19:53:38.373520 common-init.c:77             | d0 | main                     | version      |     |           |           |              | 2.56.1.windows.2
+19:53:38.373520 common-init.c:78             | d0 | main                     | start        |     |  0.030042 |           |              | 'C:\Program Files\Git\ucrt64\bin\git.exe' -C X:/workspace/x4-modkit-bench rev-parse --git-dir
+19:53:38.373520 ..._win32_process_info.c:185 | d0 | main                     | data_json    | r0  |  0.038387 |  0.038387 | process      | windows/ancestry:["bash.exe","bash.exe"]
+19:53:38.373520 ..._win32_process_info.c:190 | d0 | main                     | cmd_ancestry |     |           |           |              | ancestry:[bash.exe bash.exe]
+19:53:38.373520 git.c:507                    | d0 | main                     | cmd_name     |     |           |           |              | rev-parse (rev-parse)
+19:53:38.373520 repository.c:256             | d0 | main                     | def_repo     | r1  |           |           |              | worktree:X:/workspace/x4-modkit-bench
+19:53:38.373520 ..._win32_process_info.c:156 | d0 | main                     | data_json    | r1  |  0.040278 |  0.040278 | process      | windows/memory:{"PageFaultCount":4484,"PeakWorkingSetSize":9474048,"PeakPagefileUsage":2580480}
+19:53:38.373520 git.c:790                    | d0 | main                     | exit         |     |  0.040318 |           |              | code:0
+19:53:38.373520 trace2/tr2_tgt_perf.c:219    | d0 | main                     | atexit       |     |  0.040330 |           |              | code:0
+19:53:38.458206 common-init.c:77             | d0 | main                     | version      |     |           |           |              | 2.56.1.windows.2
+19:53:38.459206 common-init.c:78             | d0 | main                     | start        |     |  0.029843 |           |              | 'C:\Program Files\Git\ucrt64\bin\git.exe' -C X:/workspace/x4-modkit-bench fetch --quiet --prune origin
+19:53:38.467485 ..._win32_process_info.c:185 | d0 | main                     | data_json    | r0  |  0.038383 |  0.038383 | process      | windows/ancestry:["timeout.exe","timeout.exe"]
+19:53:38.467485 ..._win32_process_info.c:190 | d0 | main                     | cmd_ancestry |     |           |           |              | ancestry:[timeout.exe timeout.exe]
+19:53:38.468486 repository.c:256             | d0 | main                     | def_repo     | r1  |           |           |              | worktree:X:/workspace/x4-modkit-bench
+19:53:38.468486 git.c:507                    | d0 | main                     | cmd_name     |     |           |           |              | fetch (fetch)
+19:53:38.469487 read-cache.c:2389            | d0 | main                     | region_enter | r1  |  0.040642 |           | index        | label:do_read_index .git/index
+19:53:38.469487 cache-tree.c:726             | d0 | main                     | region_enter | r1  |  0.040802 |           | cache_tree   | ..label:read
+19:53:38.469487 cache-tree.c:728             | d0 | main                     | region_leave | r1  |  0.040884 |  0.000082 | cache_tree   | ..label:read
+19:53:38.469487 read-cache.c:2342            | d0 | main                     | data         | r1  |  0.040912 |  0.000270 | index        | ..read/version:2
+19:53:38.469487 read-cache.c:2344            | d0 | main                     | data         | r1  |  0.040921 |  0.000279 | index        | ..read/cache_nr:947
+19:53:38.469487 read-cache.c:2394            | d0 | main                     | region_leave | r1  |  0.040930 |  0.000288 | index        | label:do_read_index .git/index
+19:53:38.470486 builtin/fetch.c:2824         | d0 | main                     | region_enter | r1  |  0.041908 |           | fetch        | label:fetch-one
+19:53:38.471486 builtin/fetch.c:1999         | d0 | main                     | region_enter | r1  |  0.042146 |           | fetch        | ..label:remote_refs
+19:53:38.471486 run-command.c:748            | d0 | main                     | child_start  |     |  0.042213 |           |              | ....[ch0] class:remote-https argv:[git remote-https origin https://github.com/ecarlste/x4-modkit.git]
+19:53:38.490960 common-init.c:77             | d1 | main                     | version      |     |           |           |              | 2.56.1.windows.2
+19:53:38.491959 common-init.c:78             | d1 | main                     | start        |     |  0.011115 |           |              | git remote-https origin https://github.com/ecarlste/x4-modkit.git
+19:53:38.501957 ..._win32_process_info.c:185 | d1 | main                     | data_json    | r0  |  0.020553 |  0.020553 | process      | windows/ancestry:["git.exe","timeout.exe","timeout.exe"]
+19:53:38.501957 ..._win32_process_info.c:190 | d1 | main                     | cmd_ancestry |     |           |           |              | ancestry:[git.exe timeout.exe timeout.exe]
+19:53:38.501957 git.c:810                    | d1 | main                     | cmd_name     |     |           |           |              | _run_dashed_ (fetch/_run_dashed_)
+19:53:38.501957 run-command.c:748            | d1 | main                     | child_start  |     |  0.021410 |           |              | [ch0] class:dashed argv:[git-remote-https origin https://github.com/ecarlste/x4-modkit.git]
+19:53:38.512528 common-init.c:77             | d2 | main                     | version      |     |           |           |              | 2.56.1.windows.2
+19:53:38.512528 common-init.c:78             | d2 | main                     | start        |     |  0.010528 |           |              | git-remote-https origin https://github.com/ecarlste/x4-modkit.git
+19:53:38.524851 ..._win32_process_info.c:185 | d2 | main                     | data_json    | r0  |  0.021220 |  0.021220 | process      | windows/ancestry:["git.exe","git.exe","timeout.exe","timeout.exe"]
+19:53:38.524851 ..._win32_process_info.c:190 | d2 | main                     | cmd_ancestry |     |           |           |              | ancestry:[git.exe git.exe timeout.exe timeout.exe]
+19:53:38.524851 repository.c:256             | d2 | main                     | def_repo     | r1  |           |           |              | worktree:X:/workspace/x4-modkit-bench
+19:53:38.524851 remote-curl.c:1582           | d2 | main                     | cmd_name     |     |           |           |              | remote-curl (fetch/_run_dashed_/remote-curl)
+19:53:38.805627 connect.c:178                | d2 | main                     | data         |     |  0.299188 |  0.299188 | transfer     | negotiated-version:2
+19:53:38.805627 connect.c:178                | d0 | main                     | data         |     |  0.380355 |  0.338209 | transfer     | ....negotiated-version:2
+19:53:38.896485 builtin/fetch.c:2002         | d0 | main                     | region_leave | r1  |  0.467392 |  0.425246 | fetch        | ..label:remote_refs
+19:53:38.898489 builtin/fetch.c:1445         | d0 | main                     | region_enter | r1  |  0.469452 |           | fetch        | ..label:fetch_refs
+19:53:38.898489 fetch-pack.c:806             | d0 | main                     | region_enter |     |  0.469514 |           | fetch-pack   | ....label:parse_remote_refs_and_find_cutoff
+19:53:38.899489 fetch-pack.c:833             | d0 | main                     | region_leave |     |  0.470528 |  0.001014 | fetch-pack   | ....label:parse_remote_refs_and_find_cutoff
+19:53:38.899489 fetch-pack.c:839             | d0 | main                     | region_enter |     |  0.470543 |           | fetch-pack   | ....label:mark_complete_local_refs
+19:53:38.899489 fetch-pack.c:851             | d0 | main                     | region_leave |     |  0.470810 |  0.000267 | fetch-pack   | ....label:mark_complete_local_refs
+19:53:38.899489 fetch-pack.c:857             | d0 | main                     | region_enter |     |  0.470825 |           | fetch-pack   | ....label:mark_common_remote_refs
+19:53:38.899489 fetch-pack.c:866             | d0 | main                     | region_leave |     |  0.470881 |  0.000056 | fetch-pack   | ....label:mark_common_remote_refs
+19:53:38.899489 fetch-pack.c:1769            | d0 | main                     | region_enter | r1  |  0.470947 |           | fetch-pack   | ....label:negotiation_v2
+19:53:38.899489 fetch-pack.c:1774            | d0 | main                     | region_enter | r1  |  0.470960 |           | negotiation_ | ......label:round 1
+19:53:38.899489 fetch-pack.c:329             | d0 | main                     | data         | r1  |  0.470973 |  0.000013 | fetch        | ........filter/none:
+19:53:38.899489 fetch-pack.c:1443            | d0 | main                     | data         | r1  |  0.470993 |  0.000033 | negotiation_ | ........haves_added:16
+19:53:38.899489 fetch-pack.c:1444            | d0 | main                     | data         | r1  |  0.471001 |  0.000041 | negotiation_ | ........in_vain:16
+19:53:39.003468 fetch-pack.c:1800            | d0 | main                     | region_leave | r1  |  0.574374 |  0.103414 | negotiation_ | ......label:round 1
+19:53:39.003468 fetch-pack.c:1815            | d0 | main                     | region_leave | r1  |  0.574424 |  0.103477 | fetch-pack   | ....label:negotiation_v2
+19:53:39.003468 fetch-pack.c:1818            | d0 | main                     | data         | r1  |  0.574435 |  0.104983 | negotiation_ | ....total_rounds:1
+19:53:39.004478 run-command.c:748            | d0 | main                     | child_start  |     |  0.575316 |           |              | ....[ch1] class:? argv:[git unpack-objects -q --pack_header=2,6]
+19:53:39.004478 ..._win32_process_info.c:156 | d2 | main                     | data_json    | r1  |  0.494884 |  0.494884 | process      | windows/memory:{"PageFaultCount":7568,"PeakWorkingSetSize":17465344,"PeakPagefileUsage":5758976}
+19:53:39.004478 common-main.c:12             | d2 | main                     | exit         |     |  0.494906 |           |              | code:0
+19:53:39.004478 trace2/tr2_tgt_perf.c:219    | d2 | main                     | atexit       |     |  0.494918 |           |              | code:0
+19:53:39.005870 run-command.c:1026           | d1 | main                     | child_exit   |     |  0.527384 |  0.505974 |              | [ch0] pid:28996 code:0
+19:53:39.005870 ..._win32_process_info.c:156 | d1 | main                     | data_json    | r0  |  0.527520 |  0.527520 | process      | windows/memory:{"PageFaultCount":4810,"PeakWorkingSetSize":8822784,"PeakPagefileUsage":2490368}
+19:53:39.005870 git.c:832                    | d1 | main                     | exit         |     |  0.527538 |           |              | code:0
+19:53:39.005870 trace2/tr2_tgt_perf.c:219    | d1 | main                     | atexit       |     |  0.527549 |           |              | code:0
+19:53:39.021516 common-init.c:77             | d1 | main                     | version      |     |           |           |              | 2.56.1.windows.2
+19:53:39.022260 common-init.c:78             | d1 | main                     | start        |     |  0.010423 |           |              | git unpack-objects -q --pack_header=2,6
+19:53:39.031376 ..._win32_process_info.c:185 | d1 | main                     | data_json    | r0  |  0.019482 |  0.019482 | process      | windows/ancestry:["git.exe","timeout.exe","timeout.exe"]
+19:53:39.031376 ..._win32_process_info.c:190 | d1 | main                     | cmd_ancestry |     |           |           |              | ancestry:[git.exe timeout.exe timeout.exe]
+19:53:39.031376 repository.c:256             | d1 | main                     | def_repo     | r1  |           |           |              | worktree:X:/workspace/x4-modkit-bench
+19:53:39.032379 git.c:507                    | d1 | main                     | cmd_name     |     |           |           |              | unpack-objects (fetch/unpack-objects)
+19:53:39.038894 ..._win32_process_info.c:156 | d1 | main                     | data_json    | r1  |  0.033643 |  0.033643 | process      | windows/memory:{"PageFaultCount":5076,"PeakWorkingSetSize":9154560,"PeakPagefileUsage":2494464}
+19:53:39.038894 git.c:790                    | d1 | main                     | exit         |     |  0.033661 |           |              | code:0
+19:53:39.038894 trace2/tr2_tgt_perf.c:596    | d1 | main                     | counter      |     |           |           | fsync        | name:hardware-flush value:6
+19:53:39.038894 trace2/tr2_tgt_perf.c:219    | d1 | main                     | atexit       |     |  0.033674 |           |              | code:0
+19:53:39.038894 run-command.c:1026           | d0 | main                     | child_exit   |     |  0.618316 |  0.043000 |              | ....[ch1] pid:20672 code:0
+19:53:39.038894 run-command.c:1026           | d0 | main                     | child_exit   |     |  0.618547 |  0.576334 |              | ....[ch0] pid:27624 code:0
+19:53:39.038894 builtin/fetch.c:1447         | d0 | main                     | region_leave | r1  |  0.618570 |  0.149118 | fetch        | ..label:fetch_refs
+19:53:39.038894 builtin/fetch.c:1454         | d0 | main                     | region_enter | r1  |  0.618579 |           | fetch        | ..label:consume_refs
+19:53:39.038894 run-command.c:748            | d0 | main                     | child_start  |     |  0.618606 |           |              | ....[ch2] class:? argv:[git rev-list --objects --stdin --not --exclude-hidden=fetch --all --quiet --alternate-refs]
+19:53:39.063699 common-init.c:77             | d1 | main                     | version      |     |           |           |              | 2.56.1.windows.2
+19:53:39.064700 common-init.c:78             | d1 | main                     | start        |     |  0.010415 |           |              | git rev-list --objects --stdin --not --exclude-hidden=fetch --all --quiet --alternate-refs
+19:53:39.072545 ..._win32_process_info.c:185 | d1 | main                     | data_json    | r0  |  0.020200 |  0.020200 | process      | windows/ancestry:["git.exe","timeout.exe","timeout.exe"]
+19:53:39.072545 ..._win32_process_info.c:190 | d1 | main                     | cmd_ancestry |     |           |           |              | ancestry:[git.exe timeout.exe timeout.exe]
+19:53:39.072545 repository.c:256             | d1 | main                     | def_repo     | r1  |           |           |              | worktree:X:/workspace/x4-modkit-bench
+19:53:39.072545 git.c:507                    | d1 | main                     | cmd_name     |     |           |           |              | rev-list (fetch/rev-list)
+19:53:39.072545 ..._win32_process_info.c:156 | d1 | main                     | data_json    | r1  |  0.031030 |  0.031030 | process      | windows/memory:{"PageFaultCount":5437,"PeakWorkingSetSize":11038720,"PeakPagefileUsage":3649536}
+19:53:39.072545 git.c:790                    | d1 | main                     | exit         |     |  0.031048 |           |              | code:0
+19:53:39.072545 trace2/tr2_tgt_perf.c:219    | d1 | main                     | atexit       |     |  0.031058 |           |              | code:0
+19:53:39.072545 run-command.c:1026           | d0 | main                     | child_exit   |     |  0.658704 |  0.040098 |              | ....[ch2] pid:21052 code:0
+19:53:39.091034 builtin/fetch.c:1458         | d0 | main                     | region_leave | r1  |  0.662495 |  0.043916 | fetch        | ..label:consume_refs
+19:53:39.093034 builtin/fetch.c:2827         | d0 | main                     | region_leave | r1  |  0.664668 |  0.622760 | fetch        | label:fetch-one
+19:53:39.094035 builtin/fetch.c:2871         | d0 | main                     | region_enter | r1  |  0.664685 |           | fetch        | label:recurse-submodule 
+19:53:39.094035 run-command.c:1943           | d0 | main                     | region_enter |     |  0.664950 |           | submodule    | ..label:parallel/fetch max:1
+19:53:39.094035 run-command.c:1990           | d0 | main                     | region_leave |     |  0.664973 |  0.000023 | submodule    | ..label:parallel/fetch
+19:53:39.094035 builtin/fetch.c:2879         | d0 | main                     | region_leave | r1  |  0.664982 |  0.000297 | fetch        | label:recurse-submodule 
+19:53:39.094035 run-command.c:748            | d0 | main                     | child_start  |     |  0.664991 |           |              | [ch3] class:? argv:[git maintenance run --auto --quiet --detach]
+19:53:39.105588 common-init.c:77             | d1 | main                     | version      |     |           |           |              | 2.56.1.windows.2
+19:53:39.105588 common-init.c:78             | d1 | main                     | start        |     |  0.010481 |           |              | git maintenance run --auto --quiet --detach
+19:53:39.120673 ..._win32_process_info.c:185 | d1 | main                     | data_json    | r0  |  0.019904 |  0.019904 | process      | windows/ancestry:["git.exe","timeout.exe","timeout.exe"]
+19:53:39.120673 ..._win32_process_info.c:190 | d1 | main                     | cmd_ancestry |     |           |           |              | ancestry:[git.exe timeout.exe timeout.exe]
+19:53:39.121677 repository.c:256             | d1 | main                     | def_repo     | r1  |           |           |              | worktree:X:/workspace/x4-modkit-bench
+19:53:39.122330 git.c:507                    | d1 | main                     | cmd_name     |     |           |           |              | maintenance (fetch/maintenance)
+19:53:39.124437 builtin/gc.c:1424            | d1 | main                     | region_enter | r1  |  0.023911 |           | maintenance  | label:detach
+19:53:39.124437 builtin/gc.c:1426            | d1 | main                     | region_leave | r1  |  0.023924 |  0.000013 | maintenance  | label:detach
+19:53:39.127437 ..._win32_process_info.c:156 | d1 | main                     | data_json    | r1  |  0.026490 |  0.026490 | process      | windows/memory:{"PageFaultCount":5292,"PeakWorkingSetSize":10502144,"PeakPagefileUsage":3440640}
+19:53:39.127437 git.c:790                    | d1 | main                     | exit         |     |  0.026507 |           |              | code:0
+19:53:39.127437 trace2/tr2_tgt_perf.c:219    | d1 | main                     | atexit       |     |  0.026518 |           |              | code:0
+19:53:39.129437 run-command.c:1026           | d0 | main                     | child_exit   |     |  0.700463 |  0.035472 |              | [ch3] pid:11688 code:0
+19:53:39.129437 ..._win32_process_info.c:156 | d0 | main                     | data_json    | r1  |  0.700590 |  0.700590 | process      | windows/memory:{"PageFaultCount":5298,"PeakWorkingSetSize":12283904,"PeakPagefileUsage":5177344}
+19:53:39.129437 git.c:790                    | d0 | main                     | exit         |     |  0.700606 |           |              | code:0
+19:53:39.129437 trace2/tr2_tgt_perf.c:219    | d0 | main                     | atexit       |     |  0.700618 |           |              | code:0
+19:53:39.199143 common-init.c:77             | d0 | main                     | version      |     |           |           |              | 2.56.1.windows.2
+19:53:39.199143 common-init.c:78             | d0 | main                     | start        |     |  0.031740 |           |              | 'C:\Program Files\Git\ucrt64\bin\git.exe' -C X:/workspace/x4-modkit-bench worktree list --porcelain
+19:53:39.209160 ..._win32_process_info.c:185 | d0 | main                     | data_json    | r0  |  0.042646 |  0.042646 | process      | windows/ancestry:["bash.exe","bash.exe","bash.exe","bash.exe"]
+19:53:39.209160 ..._win32_process_info.c:190 | d0 | main                     | cmd_ancestry |     |           |           |              | ancestry:[bash.exe bash.exe bash.exe bash.exe]
+19:53:39.211164 repository.c:256             | d0 | main                     | def_repo     | r1  |           |           |              | worktree:X:/workspace/x4-modkit-bench
+19:53:39.211164 git.c:507                    | d0 | main                     | cmd_name     |     |           |           |              | worktree (worktree)
+19:53:39.217337 ..._win32_process_info.c:156 | d0 | main                     | data_json    | r1  |  0.049273 |  0.049273 | process      | windows/memory:{"PageFaultCount":5543,"PeakWorkingSetSize":9478144,"PeakPagefileUsage":2572288}
+19:53:39.217337 git.c:790                    | d0 | main                     | exit         |     |  0.049292 |           |              | code:0
+19:53:39.217337 trace2/tr2_tgt_perf.c:219    | d0 | main                     | atexit       |     |  0.049322 |           |              | code:0
+19:53:39.297421 common-init.c:77             | d0 | main                     | version      |     |           |           |              | 2.56.1.windows.2
+19:53:39.297421 common-init.c:78             | d0 | main                     | start        |     |  0.031051 |           |              | 'C:\Program Files\Git\ucrt64\bin\git.exe' -C X:/workspace/x4-modkit-bench status --porcelain
+19:53:39.306807 ..._win32_process_info.c:185 | d0 | main                     | data_json    | r0  |  0.039599 |  0.039599 | process      | windows/ancestry:["timeout.exe","timeout.exe"]
+19:53:39.306807 ..._win32_process_info.c:190 | d0 | main                     | cmd_ancestry |     |           |           |              | ancestry:[timeout.exe timeout.exe]
+19:53:39.306807 repository.c:256             | d0 | main                     | def_repo     | r1  |           |           |              | worktree:X:/workspace/x4-modkit-bench
+19:53:39.306807 git.c:507                    | d0 | main                     | cmd_name     |     |           |           |              | status (status)
+19:53:39.306807 read-cache.c:2389            | d0 | main                     | region_enter | r1  |  0.042241 |           | index        | label:do_read_index .git/index
+19:53:39.306807 cache-tree.c:726             | d0 | main                     | region_enter | r1  |  0.042399 |           | cache_tree   | ..label:read
+19:53:39.306807 cache-tree.c:728             | d0 | main                     | region_leave | r1  |  0.042481 |  0.000082 | cache_tree   | ..label:read
+19:53:39.306807 read-cache.c:2342            | d0 | main                     | data         | r1  |  0.042508 |  0.000267 | index        | ..read/version:2
+19:53:39.306807 read-cache.c:2344            | d0 | main                     | data         | r1  |  0.042518 |  0.000277 | index        | ..read/cache_nr:947
+19:53:39.306807 read-cache.c:2394            | d0 | main                     | region_leave | r1  |  0.042527 |  0.000286 | index        | label:do_read_index .git/index
+19:53:39.306807 read-cache.c:1553            | d0 | main                     | region_enter |     |  0.042542 |           | index        | label:refresh
+19:53:39.321130 read-cache.c:1635            | d0 | main                     | data         |     |  0.054364 |  0.011822 | index        | ..refresh/sum_lstat:947
+19:53:39.321130 read-cache.c:1636            | d0 | main                     | data         |     |  0.054381 |  0.011839 | index        | ..refresh/sum_scan:0
+19:53:39.321130 read-cache.c:1637            | d0 | main                     | region_leave |     |  0.054390 |  0.011848 | index        | label:refresh
+19:53:39.321130 wt-status.c:867              | d0 | main                     | region_enter | r1  |  0.055004 |           | status       | label:worktrees
+19:53:39.321130 diffcore-rename.c:1407       | d0 | main                     | region_enter | r1  |  0.055055 |           | diff         | ..label:setup
+19:53:39.321130 diffcore-rename.c:1460       | d0 | main                     | region_leave | r1  |  0.055063 |  0.000008 | diff         | ..label:setup
+19:53:39.321130 diffcore-rename.c:1640       | d0 | main                     | region_enter | r1  |  0.055071 |           | diff         | ..label:write back to queue
+19:53:39.321130 diffcore-rename.c:1717       | d0 | main                     | region_leave | r1  |  0.055076 |  0.000005 | diff         | ..label:write back to queue
+19:53:39.322469 wt-status.c:869              | d0 | main                     | region_leave | r1  |  0.055112 |  0.000108 | status       | label:worktrees
+19:53:39.322469 wt-status.c:876              | d0 | main                     | region_enter | r1  |  0.055144 |           | status       | label:index
+19:53:39.323475 unpack-trees.c:1911          | d0 | main                     | region_enter | r1  |  0.056704 |           | unpack_trees | ..label:unpack_trees
+19:53:39.323475 unpack-trees.c:2015          | d0 | main                     | region_enter | r1  |  0.057048 |           | unpack_trees | ....label:traverse_trees
+19:53:39.323475 unpack-trees.c:2017          | d0 | main                     | region_leave | r1  |  0.057076 |  0.000028 | unpack_trees | ....label:traverse_trees
+19:53:39.323475 unpack-trees.c:2114          | d0 | main                     | region_leave | r1  |  0.057092 |  0.000388 | unpack_trees | ..label:unpack_trees
+19:53:39.323475 diffcore-rename.c:1407       | d0 | main                     | region_enter | r1  |  0.057100 |           | diff         | ..label:setup
+19:53:39.323475 diffcore-rename.c:1460       | d0 | main                     | region_leave | r1  |  0.057106 |  0.000006 | diff         | ..label:setup
+19:53:39.323475 diffcore-rename.c:1640       | d0 | main                     | region_enter | r1  |  0.057113 |           | diff         | ..label:write back to queue
+19:53:39.323475 diffcore-rename.c:1717       | d0 | main                     | region_leave | r1  |  0.057118 |  0.000005 | diff         | ..label:write back to queue
+19:53:39.323475 wt-status.c:878              | d0 | main                     | region_leave | r1  |  0.057126 |  0.001982 | status       | label:index
+19:53:39.323475 wt-status.c:881              | d0 | main                     | region_enter | r1  |  0.057133 |           | status       | label:untracked
+19:53:39.323475 dir.c:3193                   | d0 | main                     | region_enter | r1  |  0.057229 |           | dir          | ..label:read_directory
+19:53:39.323475 name-hash.c:597              | d0 | main                     | region_enter | r1  |  0.057247 |           | index        | ....label:name-hash-init
+19:53:39.323475 name-hash.c:618              | d0 | main                     | region_leave | r1  |  0.057436 |  0.000189 | index        | ....label:name-hash-init
+19:53:39.323475 dir.c:3161                   | d0 | main                     | data         | r1  |  0.057982 |  0.000753 | read_directo | ....path:
+19:53:39.323475 dir.c:3169                   | d0 | main                     | data         | r1  |  0.057997 |  0.000768 | read_directo | ....directories-visited:350
+19:53:39.323475 dir.c:3171                   | d0 | main                     | data         | r1  |  0.058004 |  0.000775 | read_directo | ....paths-visited:1302
+19:53:39.323475 dir.c:3216                   | d0 | main                     | region_leave | r1  |  0.058010 |  0.000781 | dir          | ..label:read_directory
+19:53:39.323475 wt-status.c:883              | d0 | main                     | region_leave | r1  |  0.058019 |  0.000886 | status       | label:untracked
+19:53:39.323475 wt-status.c:2704             | d0 | main                     | data         | r1  |  0.058372 |  0.058372 | status       | count/changed:0
+19:53:39.323475 wt-status.c:2705             | d0 | main                     | data         | r1  |  0.058391 |  0.058391 | status       | count/untracked:0
+19:53:39.323475 wt-status.c:2707             | d0 | main                     | data         | r1  |  0.058399 |  0.058399 | status       | count/ignored:0
+19:53:39.323475 wt-status.c:2709             | d0 | main                     | region_enter | r1  |  0.058405 |           | status       | label:print
+19:53:39.323475 wt-status.c:2730             | d0 | main                     | region_leave | r1  |  0.058413 |  0.000008 | status       | label:print
+19:53:39.323475 ..._win32_process_info.c:156 | d0 | main                     | data_json    | r1  |  0.058555 |  0.058555 | process      | windows/memory:{"PageFaultCount":5067,"PeakWorkingSetSize":11427840,"PeakPagefileUsage":4370432}
+19:53:39.323475 git.c:790                    | d0 | main                     | exit         |     |  0.058571 |           |              | code:0
+19:53:39.323475 tree-walk.c:187              | d0 | main                     | data_json    | r1  |  0.058584 |  0.058584 | traverse_tre | statistics:{"traverse_trees_count":1,"traverse_trees_max_depth":1}
+19:53:39.323475 trace2/tr2_tgt_perf.c:219    | d0 | main                     | atexit       |     |  0.058606 |           |              | code:0
+19:53:39.381991 common-init.c:77             | d0 | main                     | version      |     |           |           |              | 2.56.1.windows.2
+19:53:39.386665 common-init.c:78             | d0 | main                     | start        |     |  0.030408 |           |              | 'C:\Program Files\Git\ucrt64\bin\git.exe' -C X:/workspace/x4-modkit-bench rev-parse HEAD
+19:53:39.396394 ..._win32_process_info.c:185 | d0 | main                     | data_json    | r0  |  0.039875 |  0.039875 | process      | windows/ancestry:["bash.exe","bash.exe","bash.exe"]
+19:53:39.396394 ..._win32_process_info.c:190 | d0 | main                     | cmd_ancestry |     |           |           |              | ancestry:[bash.exe bash.exe bash.exe]
+19:53:39.396394 git.c:507                    | d0 | main                     | cmd_name     |     |           |           |              | rev-parse (rev-parse)
+19:53:39.397398 repository.c:256             | d0 | main                     | def_repo     | r1  |           |           |              | worktree:X:/workspace/x4-modkit-bench
+19:53:39.398396 ..._win32_process_info.c:156 | d0 | main                     | data_json    | r1  |  0.041985 |  0.041985 | process      | windows/memory:{"PageFaultCount":5003,"PeakWorkingSetSize":9469952,"PeakPagefileUsage":2568192}
+19:53:39.398396 git.c:790                    | d0 | main                     | exit         |     |  0.042004 |           |              | code:0
+19:53:39.398396 trace2/tr2_tgt_perf.c:219    | d0 | main                     | atexit       |     |  0.042015 |           |              | code:0
+19:53:39.439205 common-init.c:77             | d0 | main                     | version      |     |           |           |              | 2.56.1.windows.2
+19:53:39.439205 common-init.c:78             | d0 | main                     | start        |     |  0.031177 |           |              | 'C:\Program Files\Git\ucrt64\bin\git.exe' -C X:/workspace/x4-modkit-bench branch --show-current
+19:53:39.459028 ..._win32_process_info.c:185 | d0 | main                     | data_json    | r0  |  0.039712 |  0.039712 | process      | windows/ancestry:["bash.exe","bash.exe"]
+19:53:39.459028 ..._win32_process_info.c:190 | d0 | main                     | cmd_ancestry |     |           |           |              | ancestry:[bash.exe bash.exe]
+19:53:39.460028 repository.c:256             | d0 | main                     | def_repo     | r1  |           |           |              | worktree:X:/workspace/x4-modkit-bench
+19:53:39.461030 git.c:507                    | d0 | main                     | cmd_name     |     |           |           |              | branch (branch)
+19:53:39.462028 ..._win32_process_info.c:156 | d0 | main                     | data_json    | r1  |  0.041917 |  0.041917 | process      | windows/memory:{"PageFaultCount":4508,"PeakWorkingSetSize":9465856,"PeakPagefileUsage":2564096}
+19:53:39.462028 git.c:790                    | d0 | main                     | exit         |     |  0.041935 |           |              | code:0
+19:53:39.462028 trace2/tr2_tgt_perf.c:219    | d0 | main                     | atexit       |     |  0.041946 |           |              | code:0
+19:53:39.539291 common-init.c:77             | d0 | main                     | version      |     |           |           |              | 2.56.1.windows.2
+19:53:39.539291 common-init.c:78             | d0 | main                     | start        |     |  0.029998 |           |              | 'C:\Program Files\Git\ucrt64\bin\git.exe' -C X:/workspace/x4-modkit-bench merge --quiet --ff-only origin/main
+19:53:39.555995 ..._win32_process_info.c:185 | d0 | main                     | data_json    | r0  |  0.038595 |  0.038595 | process      | windows/ancestry:["timeout.exe","timeout.exe"]
+19:53:39.555995 ..._win32_process_info.c:190 | d0 | main                     | cmd_ancestry |     |           |           |              | ancestry:[timeout.exe timeout.exe]
+19:53:39.557102 repository.c:256             | d0 | main                     | def_repo     | r1  |           |           |              | worktree:X:/workspace/x4-modkit-bench
+19:53:39.558104 git.c:507                    | d0 | main                     | cmd_name     |     |           |           |              | merge (merge)
+19:53:39.559103 read-cache.c:2389            | d0 | main                     | region_enter | r1  |  0.041852 |           | index        | label:do_read_index .git/index
+19:53:39.559103 cache-tree.c:726             | d0 | main                     | region_enter | r1  |  0.042010 |           | cache_tree   | ..label:read
+19:53:39.559103 cache-tree.c:728             | d0 | main                     | region_leave | r1  |  0.042088 |  0.000078 | cache_tree   | ..label:read
+19:53:39.559103 read-cache.c:2342            | d0 | main                     | data         | r1  |  0.042115 |  0.000263 | index        | ..read/version:2
+19:53:39.559103 read-cache.c:2344            | d0 | main                     | data         | r1  |  0.042124 |  0.000272 | index        | ..read/cache_nr:947
+19:53:39.559103 read-cache.c:2394            | d0 | main                     | region_leave | r1  |  0.042132 |  0.000280 | index        | label:do_read_index .git/index
+19:53:39.561102 ..._win32_process_info.c:156 | d0 | main                     | data_json    | r1  |  0.043929 |  0.043929 | process      | windows/memory:{"PageFaultCount":4985,"PeakWorkingSetSize":11108352,"PeakPagefileUsage":3653632}
+19:53:39.561102 git.c:790                    | d0 | main                     | exit         |     |  0.043948 |           |              | code:0
+19:53:39.561102 trace2/tr2_tgt_perf.c:219    | d0 | main                     | atexit       |     |  0.043958 |           |              | code:0
+19:53:39.631009 common-init.c:77             | d0 | main                     | version      |     |           |           |              | 2.56.1.windows.2
+19:53:39.632006 common-init.c:78             | d0 | main                     | start        |     |  0.031275 |           |              | 'C:\Program Files\Git\ucrt64\bin\git.exe' -C X:/workspace/x4-modkit-bench diff --name-only e5b0871b4c233805a7b3ca630a1e486d2be82680 HEAD -- AGENTS.md CLAUDE.md .claude/
+19:53:39.639348 ..._win32_process_info.c:185 | d0 | main                     | data_json    | r0  |  0.041773 |  0.041773 | process      | windows/ancestry:["bash.exe","bash.exe","bash.exe","bash.exe"]
+19:53:39.639348 ..._win32_process_info.c:190 | d0 | main                     | cmd_ancestry |     |           |           |              | ancestry:[bash.exe bash.exe bash.exe bash.exe]
+19:53:39.639348 git.c:507                    | d0 | main                     | cmd_name     |     |           |           |              | diff (diff)
+19:53:39.639348 repository.c:256             | d0 | main                     | def_repo     | r1  |           |           |              | worktree:X:/workspace/x4-modkit-bench
+19:53:39.639348 diffcore-rename.c:1407       | d0 | main                     | region_enter | r1  |  0.045245 |           | diff         | label:setup
+19:53:39.639348 diffcore-rename.c:1460       | d0 | main                     | region_leave | r1  |  0.045260 |  0.000015 | diff         | label:setup
+19:53:39.639348 diffcore-rename.c:1640       | d0 | main                     | region_enter | r1  |  0.045269 |           | diff         | label:write back to queue
+19:53:39.639348 diffcore-rename.c:1717       | d0 | main                     | region_leave | r1  |  0.045274 |  0.000005 | diff         | label:write back to queue
+19:53:39.639348 ..._win32_process_info.c:156 | d0 | main                     | data_json    | r1  |  0.045386 |  0.045386 | process      | windows/memory:{"PageFaultCount":5768,"PeakWorkingSetSize":10448896,"PeakPagefileUsage":2912256}
+19:53:39.639348 git.c:790                    | d0 | main                     | exit         |     |  0.045402 |           |              | code:0
+19:53:39.639348 trace2/tr2_tgt_perf.c:219    | d0 | main                     | atexit       |     |  0.045429 |           |              | code:0
+19:53:39.697501 common-init.c:77             | d0 | main                     | version      |     |           |           |              | 2.56.1.windows.2
+19:53:39.698499 common-init.c:78             | d0 | main                     | start        |     |  0.029772 |           |              | 'C:\Program Files\Git\ucrt64\bin\git.exe' -C X:/workspace/x4-modkit-bench branch --show-current
+19:53:39.706082 ..._win32_process_info.c:185 | d0 | main                     | data_json    | r0  |  0.037978 |  0.037978 | process      | windows/ancestry:["bash.exe","bash.exe"]
+19:53:39.706082 ..._win32_process_info.c:190 | d0 | main                     | cmd_ancestry |     |           |           |              | ancestry:[bash.exe bash.exe]
+19:53:39.706082 repository.c:256             | d0 | main                     | def_repo     | r1  |           |           |              | worktree:X:/workspace/x4-modkit-bench
+19:53:39.706082 git.c:507                    | d0 | main                     | cmd_name     |     |           |           |              | branch (branch)
+19:53:39.706082 ..._win32_process_info.c:156 | d0 | main                     | data_json    | r1  |  0.040003 |  0.040003 | process      | windows/memory:{"PageFaultCount":4505,"PeakWorkingSetSize":9461760,"PeakPagefileUsage":2564096}
+19:53:39.706082 git.c:790                    | d0 | main                     | exit         |     |  0.040021 |           |              | code:0
+19:53:39.706082 trace2/tr2_tgt_perf.c:219    | d0 | main                     | atexit       |     |  0.040032 |           |              | code:0
+19:53:39.772790 common-init.c:77             | d0 | main                     | version      |     |           |           |              | 2.56.1.windows.2
+19:53:39.772790 common-init.c:78             | d0 | main                     | start        |     |  0.030731 |           |              | 'C:\Program Files\Git\ucrt64\bin\git.exe' -C X:/workspace/x4-modkit-bench rev-list --count HEAD..origin/main
+19:53:39.788756 ..._win32_process_info.c:185 | d0 | main                     | data_json    | r0  |  0.040150 |  0.040150 | process      | windows/ancestry:["bash.exe","bash.exe","bash.exe"]
+19:53:39.788756 ..._win32_process_info.c:190 | d0 | main                     | cmd_ancestry |     |           |           |              | ancestry:[bash.exe bash.exe bash.exe]
+19:53:39.789511 repository.c:256             | d0 | main                     | def_repo     | r1  |           |           |              | worktree:X:/workspace/x4-modkit-bench
+19:53:39.790619 git.c:507                    | d0 | main                     | cmd_name     |     |           |           |              | rev-list (rev-list)
+19:53:39.793619 ..._win32_process_info.c:156 | d0 | main                     | data_json    | r1  |  0.044351 |  0.044351 | process      | windows/memory:{"PageFaultCount":5379,"PeakWorkingSetSize":10915840,"PeakPagefileUsage":3420160}
+19:53:39.793619 git.c:790                    | d0 | main                     | exit         |     |  0.044369 |           |              | code:0
+19:53:39.793619 trace2/tr2_tgt_perf.c:219    | d0 | main                     | atexit       |     |  0.044380 |           |              | code:0
+19:53:39.849034 common-init.c:77             | d0 | main                     | version      |     |           |           |              | 2.56.1.windows.2
+19:53:39.849034 common-init.c:78             | d0 | main                     | start        |     |  0.030121 |           |              | 'C:\Program Files\Git\ucrt64\bin\git.exe' -C X:/workspace/x4-modkit-bench rev-list --count origin/main..HEAD
+19:53:39.864373 ..._win32_process_info.c:185 | d0 | main                     | data_json    | r0  |  0.040853 |  0.040853 | process      | windows/ancestry:["bash.exe","bash.exe","bash.exe"]
+19:53:39.864373 ..._win32_process_info.c:190 | d0 | main                     | cmd_ancestry |     |           |           |              | ancestry:[bash.exe bash.exe bash.exe]
+19:53:39.865374 repository.c:256             | d0 | main                     | def_repo     | r1  |           |           |              | worktree:X:/workspace/x4-modkit-bench
+19:53:39.866375 git.c:507                    | d0 | main                     | cmd_name     |     |           |           |              | rev-list (rev-list)
+19:53:39.869374 ..._win32_process_info.c:156 | d0 | main                     | data_json    | r1  |  0.045418 |  0.045418 | process      | windows/memory:{"PageFaultCount":5404,"PeakWorkingSetSize":10915840,"PeakPagefileUsage":3424256}
+19:53:39.869374 git.c:790                    | d0 | main                     | exit         |     |  0.045437 |           |              | code:0
+19:53:39.869374 trace2/tr2_tgt_perf.c:219    | d0 | main                     | atexit       |     |  0.045447 |           |              | code:0
+19:53:39.939584 common-init.c:77             | d0 | main                     | version      |     |           |           |              | 2.56.1.windows.2
+19:53:39.939584 common-init.c:78             | d0 | main                     | start        |     |  0.031461 |           |              | 'C:\Program Files\Git\ucrt64\bin\git.exe' -C X:/workspace/x4-modkit-bench status --porcelain
+19:53:39.950022 ..._win32_process_info.c:185 | d0 | main                     | data_json    | r0  |  0.042126 |  0.042126 | process      | windows/ancestry:["bash.exe","bash.exe","bash.exe","bash.exe"]
+19:53:39.950022 ..._win32_process_info.c:190 | d0 | main                     | cmd_ancestry |     |           |           |              | ancestry:[bash.exe bash.exe bash.exe bash.exe]
+19:53:39.952026 repository.c:256             | d0 | main                     | def_repo     | r1  |           |           |              | worktree:X:/workspace/x4-modkit-bench
+19:53:39.952026 git.c:507                    | d0 | main                     | cmd_name     |     |           |           |              | status (status)
+19:53:39.954260 read-cache.c:2389            | d0 | main                     | region_enter | r1  |  0.044693 |           | index        | label:do_read_index .git/index
+19:53:39.954260 cache-tree.c:726             | d0 | main                     | region_enter | r1  |  0.044853 |           | cache_tree   | ..label:read
+19:53:39.954260 cache-tree.c:728             | d0 | main                     | region_leave | r1  |  0.044936 |  0.000083 | cache_tree   | ..label:read
+19:53:39.954260 read-cache.c:2342            | d0 | main                     | data         | r1  |  0.044964 |  0.000271 | index        | ..read/version:2
+19:53:39.954260 read-cache.c:2344            | d0 | main                     | data         | r1  |  0.044973 |  0.000280 | index        | ..read/cache_nr:947
+19:53:39.954260 read-cache.c:2394            | d0 | main                     | region_leave | r1  |  0.044982 |  0.000289 | index        | label:do_read_index .git/index
+19:53:39.954260 read-cache.c:1553            | d0 | main                     | region_enter |     |  0.044997 |           | index        | label:refresh
+19:53:39.963909 read-cache.c:1635            | d0 | main                     | data         |     |  0.054472 |  0.009475 | index        | ..refresh/sum_lstat:947
+19:53:39.963909 read-cache.c:1636            | d0 | main                     | data         |     |  0.054490 |  0.009493 | index        | ..refresh/sum_scan:0
+19:53:39.963909 read-cache.c:1637            | d0 | main                     | region_leave |     |  0.054498 |  0.009501 | index        | label:refresh
+19:53:39.963909 wt-status.c:867              | d0 | main                     | region_enter | r1  |  0.055006 |           | status       | label:worktrees
+19:53:39.963909 diffcore-rename.c:1407       | d0 | main                     | region_enter | r1  |  0.055060 |           | diff         | ..label:setup
+19:53:39.963909 diffcore-rename.c:1460       | d0 | main                     | region_leave | r1  |  0.055068 |  0.000008 | diff         | ..label:setup
+19:53:39.963909 diffcore-rename.c:1640       | d0 | main                     | region_enter | r1  |  0.055100 |           | diff         | ..label:write back to queue
+19:53:39.963909 diffcore-rename.c:1717       | d0 | main                     | region_leave | r1  |  0.055109 |  0.000009 | diff         | ..label:write back to queue
+19:53:39.963909 wt-status.c:869              | d0 | main                     | region_leave | r1  |  0.055134 |  0.000128 | status       | label:worktrees
+19:53:39.963909 wt-status.c:876              | d0 | main                     | region_enter | r1  |  0.055141 |           | status       | label:index
+19:53:39.965910 unpack-trees.c:1911          | d0 | main                     | region_enter | r1  |  0.056447 |           | unpack_trees | ..label:unpack_trees
+19:53:39.965910 unpack-trees.c:2015          | d0 | main                     | region_enter | r1  |  0.056755 |           | unpack_trees | ....label:traverse_trees
+19:53:39.965910 unpack-trees.c:2017          | d0 | main                     | region_leave | r1  |  0.056781 |  0.000026 | unpack_trees | ....label:traverse_trees
+19:53:39.965910 unpack-trees.c:2114          | d0 | main                     | region_leave | r1  |  0.056797 |  0.000350 | unpack_trees | ..label:unpack_trees
+19:53:39.965910 diffcore-rename.c:1407       | d0 | main                     | region_enter | r1  |  0.056805 |           | diff         | ..label:setup
+19:53:39.965910 diffcore-rename.c:1460       | d0 | main                     | region_leave | r1  |  0.056811 |  0.000006 | diff         | ..label:setup
+19:53:39.965910 diffcore-rename.c:1640       | d0 | main                     | region_enter | r1  |  0.056817 |           | diff         | ..label:write back to queue
+19:53:39.965910 diffcore-rename.c:1717       | d0 | main                     | region_leave | r1  |  0.056823 |  0.000006 | diff         | ..label:write back to queue
+19:53:39.965910 wt-status.c:878              | d0 | main                     | region_leave | r1  |  0.056830 |  0.001689 | status       | label:index
+19:53:39.965910 wt-status.c:881              | d0 | main                     | region_enter | r1  |  0.056837 |           | status       | label:untracked
+19:53:39.965910 dir.c:3193                   | d0 | main                     | region_enter | r1  |  0.056932 |           | dir          | ..label:read_directory
+19:53:39.965910 name-hash.c:597              | d0 | main                     | region_enter | r1  |  0.056949 |           | index        | ....label:name-hash-init
+19:53:39.965910 name-hash.c:618              | d0 | main                     | region_leave | r1  |  0.057142 |  0.000193 | index        | ....label:name-hash-init
+19:53:39.966910 dir.c:3161                   | d0 | main                     | data         | r1  |  0.057696 |  0.000764 | read_directo | ....path:
+19:53:39.966910 dir.c:3169                   | d0 | main                     | data         | r1  |  0.057711 |  0.000779 | read_directo | ....directories-visited:350
+19:53:39.966910 dir.c:3171                   | d0 | main                     | data         | r1  |  0.057718 |  0.000786 | read_directo | ....paths-visited:1302
+19:53:39.966910 dir.c:3216                   | d0 | main                     | region_leave | r1  |  0.057724 |  0.000792 | dir          | ..label:read_directory
+19:53:39.966910 wt-status.c:883              | d0 | main                     | region_leave | r1  |  0.057733 |  0.000896 | status       | label:untracked
+19:53:39.966910 wt-status.c:2704             | d0 | main                     | data         | r1  |  0.058078 |  0.058078 | status       | count/changed:0
+19:53:39.966910 wt-status.c:2705             | d0 | main                     | data         | r1  |  0.058097 |  0.058097 | status       | count/untracked:0
+19:53:39.966910 wt-status.c:2707             | d0 | main                     | data         | r1  |  0.058104 |  0.058104 | status       | count/ignored:0
+19:53:39.966910 wt-status.c:2709             | d0 | main                     | region_enter | r1  |  0.058111 |           | status       | label:print
+19:53:39.966910 wt-status.c:2730             | d0 | main                     | region_leave | r1  |  0.058137 |  0.000026 | status       | label:print
+19:53:39.967910 ..._win32_process_info.c:156 | d0 | main                     | data_json    | r1  |  0.058276 |  0.058276 | process      | windows/memory:{"PageFaultCount":6046,"PeakWorkingSetSize":11407360,"PeakPagefileUsage":4374528}
+19:53:39.967910 git.c:790                    | d0 | main                     | exit         |     |  0.058293 |           |              | code:0
+19:53:39.967910 tree-walk.c:187              | d0 | main                     | data_json    | r1  |  0.058304 |  0.058304 | traverse_tre | statistics:{"traverse_trees_count":1,"traverse_trees_max_depth":1}
+19:53:39.967910 trace2/tr2_tgt_perf.c:219    | d0 | main                     | atexit       |     |  0.058312 |           |              | code:0
+19:53:40.015389 common-init.c:77             | d0 | main                     | version      |     |           |           |              | 2.56.1.windows.2
+19:53:40.021080 common-init.c:78             | d0 | main                     | start        |     |  0.030436 |           |              | 'C:\Program Files\Git\ucrt64\bin\git.exe' -C X:/workspace/x4-modkit-bench for-each-ref '--format=%(upstream:track)' refs/heads/main
+19:53:40.029123 ..._win32_process_info.c:185 | d0 | main                     | data_json    | r0  |  0.038773 |  0.038773 | process      | windows/ancestry:["bash.exe","bash.exe"]
+19:53:40.029123 ..._win32_process_info.c:190 | d0 | main                     | cmd_ancestry |     |           |           |              | ancestry:[bash.exe bash.exe]
+19:53:40.030123 repository.c:256             | d0 | main                     | def_repo     | r1  |           |           |              | worktree:X:/workspace/x4-modkit-bench
+19:53:40.031125 git.c:507                    | d0 | main                     | cmd_name     |     |           |           |              | for-each-ref (for-each-ref)
+19:53:40.033124 ..._win32_process_info.c:156 | d0 | main                     | data_json    | r1  |  0.042518 |  0.042518 | process      | windows/memory:{"PageFaultCount":4705,"PeakWorkingSetSize":10190848,"PeakPagefileUsage":2879488}
+19:53:40.033124 git.c:790                    | d0 | main                     | exit         |     |  0.042536 |           |              | code:0
+19:53:40.033124 trace2/tr2_tgt_perf.c:219    | d0 | main                     | atexit       |     |  0.042547 |           |              | code:0
+19:53:40.082539 common-init.c:77             | d0 | main                     | version      |     |           |           |              | 2.56.1.windows.2
+19:53:40.082539 common-init.c:78             | d0 | main                     | start        |     |  0.030215 |           |              | 'C:\Program Files\Git\ucrt64\bin\git.exe' -C X:/workspace/x4-modkit-bench rev-parse --show-toplevel
+19:53:40.095874 ..._win32_process_info.c:185 | d0 | main                     | data_json    | r0  |  0.038592 |  0.038592 | process      | windows/ancestry:["bash.exe","bash.exe"]
+19:53:40.095874 ..._win32_process_info.c:190 | d0 | main                     | cmd_ancestry |     |           |           |              | ancestry:[bash.exe bash.exe]
+19:53:40.095874 git.c:507                    | d0 | main                     | cmd_name     |     |           |           |              | rev-parse (rev-parse)
+19:53:40.096876 repository.c:256             | d0 | main                     | def_repo     | r1  |           |           |              | worktree:X:/workspace/x4-modkit-bench
+19:53:40.097876 ..._win32_process_info.c:156 | d0 | main                     | data_json    | r1  |  0.040392 |  0.040392 | process      | windows/memory:{"PageFaultCount":4487,"PeakWorkingSetSize":9486336,"PeakPagefileUsage":2584576}
+19:53:40.097876 git.c:790                    | d0 | main                     | exit         |     |  0.040410 |           |              | code:0
+19:53:40.097876 trace2/tr2_tgt_perf.c:219    | d0 | main                     | atexit       |     |  0.040421 |           |              | code:0
+19:53:40.170756 common-init.c:77             | d0 | main                     | version      |     |           |           |              | 2.56.1.windows.2
+19:53:40.171757 common-init.c:78             | d0 | main                     | start        |     |  0.030479 |           |              | 'C:\Program Files\Git\ucrt64\bin\git.exe' -C X:/workspace/x4-modkit-bench worktree list --porcelain
+19:53:40.182596 ..._win32_process_info.c:185 | d0 | main                     | data_json    | r0  |  0.041270 |  0.041270 | process      | windows/ancestry:["bash.exe","bash.exe","bash.exe","bash.exe"]
+19:53:40.182596 ..._win32_process_info.c:190 | d0 | main                     | cmd_ancestry |     |           |           |              | ancestry:[bash.exe bash.exe bash.exe bash.exe]
+19:53:40.182596 repository.c:256             | d0 | main                     | def_repo     | r1  |           |           |              | worktree:X:/workspace/x4-modkit-bench
+19:53:40.182596 git.c:507                    | d0 | main                     | cmd_name     |     |           |           |              | worktree (worktree)
+19:53:40.188792 ..._win32_process_info.c:156 | d0 | main                     | data_json    | r1  |  0.047898 |  0.047898 | process      | windows/memory:{"PageFaultCount":5547,"PeakWorkingSetSize":9502720,"PeakPagefileUsage":2613248}
+19:53:40.188792 git.c:790                    | d0 | main                     | exit         |     |  0.047916 |           |              | code:0
+19:53:40.188792 trace2/tr2_tgt_perf.c:219    | d0 | main                     | atexit       |     |  0.047928 |           |              | code:0
+19:53:40.273167 common-init.c:77             | d0 | main                     | version      |     |           |           |              | 2.56.1.windows.2
+19:53:40.273167 common-init.c:78             | d0 | main                     | start        |     |  0.030779 |           |              | 'C:\Program Files\Git\ucrt64\bin\git.exe' -C X:/workspace/x4-modkit-bench/.claude/worktrees/bench-wt-01 status --porcelain
+19:53:40.273167 ..._win32_process_info.c:185 | d0 | main                     | data_json    | r0  |  0.039520 |  0.039520 | process      | windows/ancestry:["timeout.exe","timeout.exe"]
+19:53:40.273167 ..._win32_process_info.c:190 | d0 | main                     | cmd_ancestry |     |           |           |              | ancestry:[timeout.exe timeout.exe]
+19:53:40.273167 repository.c:256             | d0 | main                     | def_repo     | r1  |           |           |              | worktree:X:/workspace/x4-modkit-bench/.claude/worktrees/bench-wt-01
+19:53:40.273167 git.c:507                    | d0 | main                     | cmd_name     |     |           |           |              | status (status)
+19:53:40.273167 read-cache.c:2389            | d0 | main                     | region_enter | r1  |  0.042569 |           | index        | label:do_read_index X:/workspace/x4-modkit-bench/.git/worktrees/bench-wt-01/index
+19:53:40.273167 cache-tree.c:726             | d0 | main                     | region_enter | r1  |  0.043294 |           | cache_tree   | ..label:read
+19:53:40.273167 cache-tree.c:728             | d0 | main                     | region_leave | r1  |  0.043385 |  0.000091 | cache_tree   | ..label:read
+19:53:40.273167 read-cache.c:2342            | d0 | main                     | data         | r1  |  0.043413 |  0.000844 | index        | ..read/version:2
+19:53:40.273167 read-cache.c:2344            | d0 | main                     | data         | r1  |  0.043422 |  0.000853 | index        | ..read/cache_nr:947
+19:53:40.273167 read-cache.c:2394            | d0 | main                     | region_leave | r1  |  0.043431 |  0.000862 | index        | label:do_read_index X:/workspace/x4-modkit-bench/.git/worktrees/bench-wt-01/index
+19:53:40.273167 read-cache.c:1553            | d0 | main                     | region_enter |     |  0.043447 |           | index        | label:refresh
+19:53:40.339923 read-cache.c:1635            | d0 | main                     | data         |     |  0.110623 |  0.067176 | index        | ..refresh/sum_lstat:947
+19:53:40.339923 read-cache.c:1636            | d0 | main                     | data         |     |  0.110667 |  0.067220 | index        | ..refresh/sum_scan:0
+19:53:40.339923 read-cache.c:1637            | d0 | main                     | region_leave |     |  0.110678 |  0.067231 | index        | label:refresh
+19:53:40.339923 wt-status.c:867              | d0 | main                     | region_enter | r1  |  0.111095 |           | status       | label:worktrees
+19:53:40.339923 diffcore-rename.c:1407       | d0 | main                     | region_enter | r1  |  0.111145 |           | diff         | ..label:setup
+19:53:40.339923 diffcore-rename.c:1460       | d0 | main                     | region_leave | r1  |  0.111153 |  0.000008 | diff         | ..label:setup
+19:53:40.339923 diffcore-rename.c:1640       | d0 | main                     | region_enter | r1  |  0.111160 |           | diff         | ..label:write back to queue
+19:53:40.339923 diffcore-rename.c:1717       | d0 | main                     | region_leave | r1  |  0.111165 |  0.000005 | diff         | ..label:write back to queue
+19:53:40.339923 wt-status.c:869              | d0 | main                     | region_leave | r1  |  0.111186 |  0.000091 | status       | label:worktrees
+19:53:40.339923 wt-status.c:876              | d0 | main                     | region_enter | r1  |  0.111193 |           | status       | label:index
+19:53:40.356643 unpack-trees.c:1911          | d0 | main                     | region_enter | r1  |  0.112872 |           | unpack_trees | ..label:unpack_trees
+19:53:40.356643 unpack-trees.c:2015          | d0 | main                     | region_enter | r1  |  0.113221 |           | unpack_trees | ....label:traverse_trees
+19:53:40.356643 unpack-trees.c:2017          | d0 | main                     | region_leave | r1  |  0.113253 |  0.000032 | unpack_trees | ....label:traverse_trees
+19:53:40.356643 unpack-trees.c:2114          | d0 | main                     | region_leave | r1  |  0.113272 |  0.000400 | unpack_trees | ..label:unpack_trees
+19:53:40.356643 diffcore-rename.c:1407       | d0 | main                     | region_enter | r1  |  0.113282 |           | diff         | ..label:setup
+19:53:40.356643 diffcore-rename.c:1460       | d0 | main                     | region_leave | r1  |  0.113289 |  0.000007 | diff         | ..label:setup
+19:53:40.356643 diffcore-rename.c:1640       | d0 | main                     | region_enter | r1  |  0.113297 |           | diff         | ..label:write back to queue
+19:53:40.356643 diffcore-rename.c:1717       | d0 | main                     | region_leave | r1  |  0.113303 |  0.000006 | diff         | ..label:write back to queue
+19:53:40.356643 wt-status.c:878              | d0 | main                     | region_leave | r1  |  0.113313 |  0.002120 | status       | label:index
+19:53:40.356643 wt-status.c:881              | d0 | main                     | region_enter | r1  |  0.113321 |           | status       | label:untracked
+19:53:40.357722 dir.c:3193                   | d0 | main                     | region_enter | r1  |  0.113419 |           | dir          | ..label:read_directory
+19:53:40.357722 name-hash.c:597              | d0 | main                     | region_enter | r1  |  0.113436 |           | index        | ....label:name-hash-init
+19:53:40.357722 name-hash.c:618              | d0 | main                     | region_leave | r1  |  0.113634 |  0.000198 | index        | ....label:name-hash-init
+19:53:40.357722 dir.c:3161                   | d0 | main                     | data         | r1  |  0.114245 |  0.000826 | read_directo | ....path:
+19:53:40.357722 dir.c:3169                   | d0 | main                     | data         | r1  |  0.114266 |  0.000847 | read_directo | ....directories-visited:350
+19:53:40.357722 dir.c:3171                   | d0 | main                     | data         | r1  |  0.114275 |  0.000856 | read_directo | ....paths-visited:1297
+19:53:40.357722 dir.c:3216                   | d0 | main                     | region_leave | r1  |  0.114304 |  0.000885 | dir          | ..label:read_directory
+19:53:40.357722 wt-status.c:883              | d0 | main                     | region_leave | r1  |  0.114317 |  0.000996 | status       | label:untracked
+19:53:40.358722 wt-status.c:2704             | d0 | main                     | data         | r1  |  0.114684 |  0.114684 | status       | count/changed:0
+19:53:40.358722 wt-status.c:2705             | d0 | main                     | data         | r1  |  0.114707 |  0.114707 | status       | count/untracked:0
+19:53:40.358722 wt-status.c:2707             | d0 | main                     | data         | r1  |  0.114716 |  0.114716 | status       | count/ignored:0
+19:53:40.358722 wt-status.c:2709             | d0 | main                     | region_enter | r1  |  0.114724 |           | status       | label:print
+19:53:40.358722 wt-status.c:2730             | d0 | main                     | region_leave | r1  |  0.114732 |  0.000008 | status       | label:print
+19:53:40.358722 ..._win32_process_info.c:156 | d0 | main                     | data_json    | r1  |  0.114898 |  0.114898 | process      | windows/memory:{"PageFaultCount":5089,"PeakWorkingSetSize":11505664,"PeakPagefileUsage":4521984}
+19:53:40.358722 git.c:790                    | d0 | main                     | exit         |     |  0.114918 |           |              | code:0
+19:53:40.358722 tree-walk.c:187              | d0 | main                     | data_json    | r1  |  0.114931 |  0.114931 | traverse_tre | statistics:{"traverse_trees_count":1,"traverse_trees_max_depth":1}
+19:53:40.358722 trace2/tr2_tgt_perf.c:219    | d0 | main                     | atexit       |     |  0.114941 |           |              | code:0
+19:53:40.471812 common-init.c:77             | d0 | main                     | version      |     |           |           |              | 2.56.1.windows.2
+19:53:40.473359 common-init.c:78             | d0 | main                     | start        |     |  0.030648 |           |              | 'C:\Program Files\Git\ucrt64\bin\git.exe' -C X:/workspace/x4-modkit-bench for-each-ref '--format=%(upstream:track)' refs/heads/bench-wt-01
+19:53:40.481666 ..._win32_process_info.c:185 | d0 | main                     | data_json    | r0  |  0.039301 |  0.039301 | process      | windows/ancestry:["bash.exe","bash.exe"]
+19:53:40.481666 ..._win32_process_info.c:190 | d0 | main                     | cmd_ancestry |     |           |           |              | ancestry:[bash.exe bash.exe]
+19:53:40.481666 repository.c:256             | d0 | main                     | def_repo     | r1  |           |           |              | worktree:X:/workspace/x4-modkit-bench
+19:53:40.481666 git.c:507                    | d0 | main                     | cmd_name     |     |           |           |              | for-each-ref (for-each-ref)
+19:53:40.484455 ..._win32_process_info.c:156 | d0 | main                     | data_json    | r1  |  0.042491 |  0.042491 | process      | windows/memory:{"PageFaultCount":4534,"PeakWorkingSetSize":9498624,"PeakPagefileUsage":2568192}
+19:53:40.484455 git.c:790                    | d0 | main                     | exit         |     |  0.042509 |           |              | code:0
+19:53:40.484455 trace2/tr2_tgt_perf.c:219    | d0 | main                     | atexit       |     |  0.042519 |           |              | code:0
+19:53:40.568878 common-init.c:77             | d0 | main                     | version      |     |           |           |              | 2.56.1.windows.2
+19:53:40.569879 common-init.c:78             | d0 | main                     | start        |     |  0.030611 |           |              | 'C:\Program Files\Git\ucrt64\bin\git.exe' -C X:/workspace/x4-modkit-bench/.claude/worktrees/bench-wt-02 status --porcelain
+19:53:40.576913 ..._win32_process_info.c:185 | d0 | main                     | data_json    | r0  |  0.039046 |  0.039046 | process      | windows/ancestry:["timeout.exe","timeout.exe"]
+19:53:40.576913 ..._win32_process_info.c:190 | d0 | main                     | cmd_ancestry |     |           |           |              | ancestry:[timeout.exe timeout.exe]
+19:53:40.578918 repository.c:256             | d0 | main                     | def_repo     | r1  |           |           |              | worktree:X:/workspace/x4-modkit-bench/.claude/worktrees/bench-wt-02
+19:53:40.578918 git.c:507                    | d0 | main                     | cmd_name     |     |           |           |              | status (status)
+19:53:40.581145 read-cache.c:2389            | d0 | main                     | region_enter | r1  |  0.042142 |           | index        | label:do_read_index X:/workspace/x4-modkit-bench/.git/worktrees/bench-wt-02/index
+19:53:40.581145 cache-tree.c:726             | d0 | main                     | region_enter | r1  |  0.042851 |           | cache_tree   | ..label:read
+19:53:40.581145 cache-tree.c:728             | d0 | main                     | region_leave | r1  |  0.042939 |  0.000088 | cache_tree   | ..label:read
+19:53:40.581145 read-cache.c:2342            | d0 | main                     | data         | r1  |  0.042966 |  0.000824 | index        | ..read/version:2
+19:53:40.581145 read-cache.c:2344            | d0 | main                     | data         | r1  |  0.042975 |  0.000833 | index        | ..read/cache_nr:947
+19:53:40.581145 read-cache.c:2394            | d0 | main                     | region_leave | r1  |  0.042983 |  0.000841 | index        | label:do_read_index X:/workspace/x4-modkit-bench/.git/worktrees/bench-wt-02/index
+19:53:40.581145 read-cache.c:1553            | d0 | main                     | region_enter |     |  0.043000 |           | index        | label:refresh
+19:53:40.640142 read-cache.c:1635            | d0 | main                     | data         |     |  0.110013 |  0.067013 | index        | ..refresh/sum_lstat:947
+19:53:40.640142 read-cache.c:1636            | d0 | main                     | data         |     |  0.110033 |  0.067033 | index        | ..refresh/sum_scan:0
+19:53:40.640142 read-cache.c:1637            | d0 | main                     | region_leave |     |  0.110041 |  0.067041 | index        | label:refresh
+19:53:40.640142 wt-status.c:867              | d0 | main                     | region_enter | r1  |  0.110447 |           | status       | label:worktrees
+19:53:40.640142 diffcore-rename.c:1407       | d0 | main                     | region_enter | r1  |  0.110498 |           | diff         | ..label:setup
+19:53:40.640142 diffcore-rename.c:1460       | d0 | main                     | region_leave | r1  |  0.110506 |  0.000008 | diff         | ..label:setup
+19:53:40.640142 diffcore-rename.c:1640       | d0 | main                     | region_enter | r1  |  0.110512 |           | diff         | ..label:write back to queue
+19:53:40.640142 diffcore-rename.c:1717       | d0 | main                     | region_leave | r1  |  0.110518 |  0.000006 | diff         | ..label:write back to queue
+19:53:40.640142 wt-status.c:869              | d0 | main                     | region_leave | r1  |  0.110538 |  0.000091 | status       | label:worktrees
+19:53:40.640142 wt-status.c:876              | d0 | main                     | region_enter | r1  |  0.110545 |           | status       | label:index
+19:53:40.651154 unpack-trees.c:1911          | d0 | main                     | region_enter | r1  |  0.112043 |           | unpack_trees | ..label:unpack_trees
+19:53:40.651154 unpack-trees.c:2015          | d0 | main                     | region_enter | r1  |  0.112328 |           | unpack_trees | ....label:traverse_trees
+19:53:40.651154 unpack-trees.c:2017          | d0 | main                     | region_leave | r1  |  0.112355 |  0.000027 | unpack_trees | ....label:traverse_trees
+19:53:40.651154 unpack-trees.c:2114          | d0 | main                     | region_leave | r1  |  0.112371 |  0.000328 | unpack_trees | ..label:unpack_trees
+19:53:40.651154 diffcore-rename.c:1407       | d0 | main                     | region_enter | r1  |  0.112379 |           | diff         | ..label:setup
+19:53:40.651154 diffcore-rename.c:1460       | d0 | main                     | region_leave | r1  |  0.112408 |  0.000029 | diff         | ..label:setup
+19:53:40.651154 diffcore-rename.c:1640       | d0 | main                     | region_enter | r1  |  0.112418 |           | diff         | ..label:write back to queue
+19:53:40.651154 diffcore-rename.c:1717       | d0 | main                     | region_leave | r1  |  0.112423 |  0.000005 | diff         | ..label:write back to queue
+19:53:40.651154 wt-status.c:878              | d0 | main                     | region_leave | r1  |  0.112431 |  0.001886 | status       | label:index
+19:53:40.651154 wt-status.c:881              | d0 | main                     | region_enter | r1  |  0.112437 |           | status       | label:untracked
+19:53:40.651154 dir.c:3193                   | d0 | main                     | region_enter | r1  |  0.112538 |           | dir          | ..label:read_directory
+19:53:40.651154 name-hash.c:597              | d0 | main                     | region_enter | r1  |  0.112557 |           | index        | ....label:name-hash-init
+19:53:40.651154 name-hash.c:618              | d0 | main                     | region_leave | r1  |  0.112755 |  0.000198 | index        | ....label:name-hash-init
+19:53:40.651154 dir.c:3161                   | d0 | main                     | data         | r1  |  0.113400 |  0.000862 | read_directo | ....path:
+19:53:40.651154 dir.c:3169                   | d0 | main                     | data         | r1  |  0.113419 |  0.000881 | read_directo | ....directories-visited:350
+19:53:40.651154 dir.c:3171                   | d0 | main                     | data         | r1  |  0.113428 |  0.000890 | read_directo | ....paths-visited:1297
+19:53:40.651154 dir.c:3216                   | d0 | main                     | region_leave | r1  |  0.113434 |  0.000896 | dir          | ..label:read_directory
+19:53:40.651154 wt-status.c:883              | d0 | main                     | region_leave | r1  |  0.113442 |  0.001005 | status       | label:untracked
+19:53:40.651154 wt-status.c:2704             | d0 | main                     | data         | r1  |  0.113747 |  0.113747 | status       | count/changed:0
+19:53:40.651154 wt-status.c:2705             | d0 | main                     | data         | r1  |  0.113765 |  0.113765 | status       | count/untracked:0
+19:53:40.651154 wt-status.c:2707             | d0 | main                     | data         | r1  |  0.113772 |  0.113772 | status       | count/ignored:0
+19:53:40.651154 wt-status.c:2709             | d0 | main                     | region_enter | r1  |  0.113778 |           | status       | label:print
+19:53:40.651154 wt-status.c:2730             | d0 | main                     | region_leave | r1  |  0.113786 |  0.000008 | status       | label:print
+19:53:40.651154 ..._win32_process_info.c:156 | d0 | main                     | data_json    | r1  |  0.113930 |  0.113930 | process      | windows/memory:{"PageFaultCount":5104,"PeakWorkingSetSize":11567104,"PeakPagefileUsage":4505600}
+19:53:40.651154 git.c:790                    | d0 | main                     | exit         |     |  0.113946 |           |              | code:0
+19:53:40.651154 tree-walk.c:187              | d0 | main                     | data_json    | r1  |  0.113956 |  0.113956 | traverse_tre | statistics:{"traverse_trees_count":1,"traverse_trees_max_depth":1}
+19:53:40.651154 trace2/tr2_tgt_perf.c:219    | d0 | main                     | atexit       |     |  0.113964 |           |              | code:0
+19:53:40.772034 common-init.c:77             | d0 | main                     | version      |     |           |           |              | 2.56.1.windows.2
+19:53:40.773034 common-init.c:78             | d0 | main                     | start        |     |  0.030133 |           |              | 'C:\Program Files\Git\ucrt64\bin\git.exe' -C X:/workspace/x4-modkit-bench for-each-ref '--format=%(upstream:track)' refs/heads/bench-wt-02
+19:53:40.773584 ..._win32_process_info.c:185 | d0 | main                     | data_json    | r0  |  0.038372 |  0.038372 | process      | windows/ancestry:["bash.exe","bash.exe"]
+19:53:40.773584 ..._win32_process_info.c:190 | d0 | main                     | cmd_ancestry |     |           |           |              | ancestry:[bash.exe bash.exe]
+19:53:40.773584 repository.c:256             | d0 | main                     | def_repo     | r1  |           |           |              | worktree:X:/workspace/x4-modkit-bench
+19:53:40.773584 git.c:507                    | d0 | main                     | cmd_name     |     |           |           |              | for-each-ref (for-each-ref)
+19:53:40.773584 ..._win32_process_info.c:156 | d0 | main                     | data_json    | r1  |  0.041426 |  0.041426 | process      | windows/memory:{"PageFaultCount":4530,"PeakWorkingSetSize":9486336,"PeakPagefileUsage":2576384}
+19:53:40.773584 git.c:790                    | d0 | main                     | exit         |     |  0.041444 |           |              | code:0
+19:53:40.773584 trace2/tr2_tgt_perf.c:219    | d0 | main                     | atexit       |     |  0.041454 |           |              | code:0
+19:53:40.868117 common-init.c:77             | d0 | main                     | version      |     |           |           |              | 2.56.1.windows.2
+19:53:40.869119 common-init.c:78             | d0 | main                     | start        |     |  0.029875 |           |              | 'C:\Program Files\Git\ucrt64\bin\git.exe' -C X:/workspace/x4-modkit-bench/.claude/worktrees/bench-wt-03 status --porcelain
+19:53:40.873687 ..._win32_process_info.c:185 | d0 | main                     | data_json    | r0  |  0.038233 |  0.038233 | process      | windows/ancestry:["timeout.exe","timeout.exe"]
+19:53:40.873687 ..._win32_process_info.c:190 | d0 | main                     | cmd_ancestry |     |           |           |              | ancestry:[timeout.exe timeout.exe]
+19:53:40.873687 repository.c:256             | d0 | main                     | def_repo     | r1  |           |           |              | worktree:X:/workspace/x4-modkit-bench/.claude/worktrees/bench-wt-03
+19:53:40.873687 git.c:507                    | d0 | main                     | cmd_name     |     |           |           |              | status (status)
+19:53:40.873687 read-cache.c:2389            | d0 | main                     | region_enter | r1  |  0.041519 |           | index        | label:do_read_index X:/workspace/x4-modkit-bench/.git/worktrees/bench-wt-03/index
+19:53:40.873687 cache-tree.c:726             | d0 | main                     | region_enter | r1  |  0.042237 |           | cache_tree   | ..label:read
+19:53:40.873687 cache-tree.c:728             | d0 | main                     | region_leave | r1  |  0.042323 |  0.000086 | cache_tree   | ..label:read
+19:53:40.873687 read-cache.c:2342            | d0 | main                     | data         | r1  |  0.042350 |  0.000831 | index        | ..read/version:2
+19:53:40.873687 read-cache.c:2344            | d0 | main                     | data         | r1  |  0.042359 |  0.000840 | index        | ..read/cache_nr:947
+19:53:40.873687 read-cache.c:2394            | d0 | main                     | region_leave | r1  |  0.042367 |  0.000848 | index        | label:do_read_index X:/workspace/x4-modkit-bench/.git/worktrees/bench-wt-03/index
+19:53:40.873687 read-cache.c:1553            | d0 | main                     | region_enter |     |  0.042384 |           | index        | label:refresh
+19:53:40.940384 read-cache.c:1635            | d0 | main                     | data         |     |  0.109020 |  0.066636 | index        | ..refresh/sum_lstat:947
+19:53:40.940384 read-cache.c:1636            | d0 | main                     | data         |     |  0.109041 |  0.066657 | index        | ..refresh/sum_scan:0
+19:53:40.940384 read-cache.c:1637            | d0 | main                     | region_leave |     |  0.109050 |  0.066666 | index        | label:refresh
+19:53:40.940384 wt-status.c:867              | d0 | main                     | region_enter | r1  |  0.109455 |           | status       | label:worktrees
+19:53:40.940384 diffcore-rename.c:1407       | d0 | main                     | region_enter | r1  |  0.109525 |           | diff         | ..label:setup
+19:53:40.940384 diffcore-rename.c:1460       | d0 | main                     | region_leave | r1  |  0.109535 |  0.000010 | diff         | ..label:setup
+19:53:40.940384 diffcore-rename.c:1640       | d0 | main                     | region_enter | r1  |  0.109542 |           | diff         | ..label:write back to queue
+19:53:40.940384 diffcore-rename.c:1717       | d0 | main                     | region_leave | r1  |  0.109547 |  0.000005 | diff         | ..label:write back to queue
+19:53:40.940384 wt-status.c:869              | d0 | main                     | region_leave | r1  |  0.109569 |  0.000114 | status       | label:worktrees
+19:53:40.940384 wt-status.c:876              | d0 | main                     | region_enter | r1  |  0.109575 |           | status       | label:index
+19:53:40.950370 unpack-trees.c:1911          | d0 | main                     | region_enter | r1  |  0.111052 |           | unpack_trees | ..label:unpack_trees
+19:53:40.950370 unpack-trees.c:2015          | d0 | main                     | region_enter | r1  |  0.111334 |           | unpack_trees | ....label:traverse_trees
+19:53:40.950370 unpack-trees.c:2017          | d0 | main                     | region_leave | r1  |  0.111359 |  0.000025 | unpack_trees | ....label:traverse_trees
+19:53:40.950370 unpack-trees.c:2114          | d0 | main                     | region_leave | r1  |  0.111374 |  0.000322 | unpack_trees | ..label:unpack_trees
+19:53:40.950370 diffcore-rename.c:1407       | d0 | main                     | region_enter | r1  |  0.111382 |           | diff         | ..label:setup
+19:53:40.950370 diffcore-rename.c:1460       | d0 | main                     | region_leave | r1  |  0.111388 |  0.000006 | diff         | ..label:setup
+19:53:40.950370 diffcore-rename.c:1640       | d0 | main                     | region_enter | r1  |  0.111394 |           | diff         | ..label:write back to queue
+19:53:40.950370 diffcore-rename.c:1717       | d0 | main                     | region_leave | r1  |  0.111399 |  0.000005 | diff         | ..label:write back to queue
+19:53:40.950370 wt-status.c:878              | d0 | main                     | region_leave | r1  |  0.111407 |  0.001832 | status       | label:index
+19:53:40.950370 wt-status.c:881              | d0 | main                     | region_enter | r1  |  0.111413 |           | status       | label:untracked
+19:53:40.950370 dir.c:3193                   | d0 | main                     | region_enter | r1  |  0.111511 |           | dir          | ..label:read_directory
+19:53:40.950370 name-hash.c:597              | d0 | main                     | region_enter | r1  |  0.111528 |           | index        | ....label:name-hash-init
+19:53:40.950370 name-hash.c:618              | d0 | main                     | region_leave | r1  |  0.111720 |  0.000192 | index        | ....label:name-hash-init
+19:53:40.950370 dir.c:3161                   | d0 | main                     | data         | r1  |  0.112290 |  0.000779 | read_directo | ....path:
+19:53:40.950370 dir.c:3169                   | d0 | main                     | data         | r1  |  0.112305 |  0.000794 | read_directo | ....directories-visited:350
+19:53:40.950370 dir.c:3171                   | d0 | main                     | data         | r1  |  0.112312 |  0.000801 | read_directo | ....paths-visited:1297
+19:53:40.950370 dir.c:3216                   | d0 | main                     | region_leave | r1  |  0.112318 |  0.000807 | dir          | ..label:read_directory
+19:53:40.950370 wt-status.c:883              | d0 | main                     | region_leave | r1  |  0.112326 |  0.000913 | status       | label:untracked
+19:53:40.950370 wt-status.c:2704             | d0 | main                     | data         | r1  |  0.112613 |  0.112613 | status       | count/changed:0
+19:53:40.950370 wt-status.c:2705             | d0 | main                     | data         | r1  |  0.112632 |  0.112632 | status       | count/untracked:0
+19:53:40.950370 wt-status.c:2707             | d0 | main                     | data         | r1  |  0.112658 |  0.112658 | status       | count/ignored:0
+19:53:40.950370 wt-status.c:2709             | d0 | main                     | region_enter | r1  |  0.112668 |           | status       | label:print
+19:53:40.950370 wt-status.c:2730             | d0 | main                     | region_leave | r1  |  0.112676 |  0.000008 | status       | label:print
+19:53:40.952375 ..._win32_process_info.c:156 | d0 | main                     | data_json    | r1  |  0.112825 |  0.112825 | process      | windows/memory:{"PageFaultCount":5095,"PeakWorkingSetSize":11530240,"PeakPagefileUsage":4513792}
+19:53:40.952375 git.c:790                    | d0 | main                     | exit         |     |  0.112842 |           |              | code:0
+19:53:40.952375 tree-walk.c:187              | d0 | main                     | data_json    | r1  |  0.112854 |  0.112854 | traverse_tre | statistics:{"traverse_trees_count":1,"traverse_trees_max_depth":1}
+19:53:40.952375 trace2/tr2_tgt_perf.c:219    | d0 | main                     | atexit       |     |  0.112862 |           |              | code:0
+19:53:41.073261 common-init.c:77             | d0 | main                     | version      |     |           |           |              | 2.56.1.windows.2
+19:53:41.073823 common-init.c:78             | d0 | main                     | start        |     |  0.030267 |           |              | 'C:\Program Files\Git\ucrt64\bin\git.exe' -C X:/workspace/x4-modkit-bench for-each-ref '--format=%(upstream:track)' refs/heads/bench-wt-03
+19:53:41.080811 ..._win32_process_info.c:185 | d0 | main                     | data_json    | r0  |  0.038398 |  0.038398 | process      | windows/ancestry:["bash.exe","bash.exe"]
+19:53:41.080811 ..._win32_process_info.c:190 | d0 | main                     | cmd_ancestry |     |           |           |              | ancestry:[bash.exe bash.exe]
+19:53:41.082815 repository.c:256             | d0 | main                     | def_repo     | r1  |           |           |              | worktree:X:/workspace/x4-modkit-bench
+19:53:41.082815 git.c:507                    | d0 | main                     | cmd_name     |     |           |           |              | for-each-ref (for-each-ref)
+19:53:41.085075 ..._win32_process_info.c:156 | d0 | main                     | data_json    | r1  |  0.041523 |  0.041523 | process      | windows/memory:{"PageFaultCount":4535,"PeakWorkingSetSize":9498624,"PeakPagefileUsage":2572288}
+19:53:41.085075 git.c:790                    | d0 | main                     | exit         |     |  0.041541 |           |              | code:0
+19:53:41.085075 trace2/tr2_tgt_perf.c:219    | d0 | main                     | atexit       |     |  0.041551 |           |              | code:0
+19:53:41.170376 common-init.c:77             | d0 | main                     | version      |     |           |           |              | 2.56.1.windows.2
+19:53:41.170376 common-init.c:78             | d0 | main                     | start        |     |  0.030382 |           |              | 'C:\Program Files\Git\ucrt64\bin\git.exe' -C X:/workspace/x4-modkit-bench/.claude/worktrees/bench-wt-04 status --porcelain
+19:53:41.179400 ..._win32_process_info.c:185 | d0 | main                     | data_json    | r0  |  0.038972 |  0.038972 | process      | windows/ancestry:["timeout.exe","timeout.exe"]
+19:53:41.179400 ..._win32_process_info.c:190 | d0 | main                     | cmd_ancestry |     |           |           |              | ancestry:[timeout.exe timeout.exe]
+19:53:41.179400 repository.c:256             | d0 | main                     | def_repo     | r1  |           |           |              | worktree:X:/workspace/x4-modkit-bench/.claude/worktrees/bench-wt-04
+19:53:41.179400 git.c:507                    | d0 | main                     | cmd_name     |     |           |           |              | status (status)
+19:53:41.182436 read-cache.c:2389            | d0 | main                     | region_enter | r1  |  0.042077 |           | index        | label:do_read_index X:/workspace/x4-modkit-bench/.git/worktrees/bench-wt-04/index
+19:53:41.182436 cache-tree.c:726             | d0 | main                     | region_enter | r1  |  0.042777 |           | cache_tree   | ..label:read
+19:53:41.182436 cache-tree.c:728             | d0 | main                     | region_leave | r1  |  0.042861 |  0.000084 | cache_tree   | ..label:read
+19:53:41.182436 read-cache.c:2342            | d0 | main                     | data         | r1  |  0.042889 |  0.000812 | index        | ..read/version:2
+19:53:41.182436 read-cache.c:2344            | d0 | main                     | data         | r1  |  0.042898 |  0.000821 | index        | ..read/cache_nr:947
+19:53:41.182436 read-cache.c:2394            | d0 | main                     | region_leave | r1  |  0.042907 |  0.000830 | index        | label:do_read_index X:/workspace/x4-modkit-bench/.git/worktrees/bench-wt-04/index
+19:53:41.182436 read-cache.c:1553            | d0 | main                     | region_enter |     |  0.042924 |           | index        | label:refresh
+19:53:41.240645 read-cache.c:1635            | d0 | main                     | data         |     |  0.109816 |  0.066892 | index        | ..refresh/sum_lstat:947
+19:53:41.240645 read-cache.c:1636            | d0 | main                     | data         |     |  0.109836 |  0.066912 | index        | ..refresh/sum_scan:0
+19:53:41.240645 read-cache.c:1637            | d0 | main                     | region_leave |     |  0.109844 |  0.066920 | index        | label:refresh
+19:53:41.240645 wt-status.c:867              | d0 | main                     | region_enter | r1  |  0.110249 |           | status       | label:worktrees
+19:53:41.240645 diffcore-rename.c:1407       | d0 | main                     | region_enter | r1  |  0.110299 |           | diff         | ..label:setup
+19:53:41.240645 diffcore-rename.c:1460       | d0 | main                     | region_leave | r1  |  0.110307 |  0.000008 | diff         | ..label:setup
+19:53:41.240645 diffcore-rename.c:1640       | d0 | main                     | region_enter | r1  |  0.110314 |           | diff         | ..label:write back to queue
+19:53:41.240645 diffcore-rename.c:1717       | d0 | main                     | region_leave | r1  |  0.110319 |  0.000005 | diff         | ..label:write back to queue
+19:53:41.240645 wt-status.c:869              | d0 | main                     | region_leave | r1  |  0.110340 |  0.000091 | status       | label:worktrees
+19:53:41.240645 wt-status.c:876              | d0 | main                     | region_enter | r1  |  0.110347 |           | status       | label:index
+19:53:41.252346 unpack-trees.c:1911          | d0 | main                     | region_enter | r1  |  0.111822 |           | unpack_trees | ..label:unpack_trees
+19:53:41.252346 unpack-trees.c:2015          | d0 | main                     | region_enter | r1  |  0.112163 |           | unpack_trees | ....label:traverse_trees
+19:53:41.252346 unpack-trees.c:2017          | d0 | main                     | region_leave | r1  |  0.112190 |  0.000027 | unpack_trees | ....label:traverse_trees
+19:53:41.252346 unpack-trees.c:2114          | d0 | main                     | region_leave | r1  |  0.112205 |  0.000383 | unpack_trees | ..label:unpack_trees
+19:53:41.252346 diffcore-rename.c:1407       | d0 | main                     | region_enter | r1  |  0.112213 |           | diff         | ..label:setup
+19:53:41.252346 diffcore-rename.c:1460       | d0 | main                     | region_leave | r1  |  0.112219 |  0.000006 | diff         | ..label:setup
+19:53:41.252346 diffcore-rename.c:1640       | d0 | main                     | region_enter | r1  |  0.112226 |           | diff         | ..label:write back to queue
+19:53:41.252346 diffcore-rename.c:1717       | d0 | main                     | region_leave | r1  |  0.112231 |  0.000005 | diff         | ..label:write back to queue
+19:53:41.252346 wt-status.c:878              | d0 | main                     | region_leave | r1  |  0.112239 |  0.001892 | status       | label:index
+19:53:41.252346 wt-status.c:881              | d0 | main                     | region_enter | r1  |  0.112270 |           | status       | label:untracked
+19:53:41.252346 dir.c:3193                   | d0 | main                     | region_enter | r1  |  0.112374 |           | dir          | ..label:read_directory
+19:53:41.252346 name-hash.c:597              | d0 | main                     | region_enter | r1  |  0.112392 |           | index        | ....label:name-hash-init
+19:53:41.252346 name-hash.c:618              | d0 | main                     | region_leave | r1  |  0.112599 |  0.000207 | index        | ....label:name-hash-init
+19:53:41.252346 dir.c:3161                   | d0 | main                     | data         | r1  |  0.113175 |  0.000801 | read_directo | ....path:
+19:53:41.252346 dir.c:3169                   | d0 | main                     | data         | r1  |  0.113191 |  0.000817 | read_directo | ....directories-visited:350
+19:53:41.252346 dir.c:3171                   | d0 | main                     | data         | r1  |  0.113198 |  0.000824 | read_directo | ....paths-visited:1297
+19:53:41.252346 dir.c:3216                   | d0 | main                     | region_leave | r1  |  0.113205 |  0.000831 | dir          | ..label:read_directory
+19:53:41.252346 wt-status.c:883              | d0 | main                     | region_leave | r1  |  0.113213 |  0.000943 | status       | label:untracked
+19:53:41.254350 wt-status.c:2704             | d0 | main                     | data         | r1  |  0.113508 |  0.113508 | status       | count/changed:0
+19:53:41.254350 wt-status.c:2705             | d0 | main                     | data         | r1  |  0.113527 |  0.113527 | status       | count/untracked:0
+19:53:41.254350 wt-status.c:2707             | d0 | main                     | data         | r1  |  0.113535 |  0.113535 | status       | count/ignored:0
+19:53:41.254350 wt-status.c:2709             | d0 | main                     | region_enter | r1  |  0.113542 |           | status       | label:print
+19:53:41.254350 wt-status.c:2730             | d0 | main                     | region_leave | r1  |  0.113549 |  0.000007 | status       | label:print
+19:53:41.254350 ..._win32_process_info.c:156 | d0 | main                     | data_json    | r1  |  0.113791 |  0.113791 | process      | windows/memory:{"PageFaultCount":5098,"PeakWorkingSetSize":11538432,"PeakPagefileUsage":4526080}
+19:53:41.254350 git.c:790                    | d0 | main                     | exit         |     |  0.113829 |           |              | code:0
+19:53:41.254350 tree-walk.c:187              | d0 | main                     | data_json    | r1  |  0.113840 |  0.113840 | traverse_tre | statistics:{"traverse_trees_count":1,"traverse_trees_max_depth":1}
+19:53:41.254350 trace2/tr2_tgt_perf.c:219    | d0 | main                     | atexit       |     |  0.113849 |           |              | code:0
+19:53:41.372552 common-init.c:77             | d0 | main                     | version      |     |           |           |              | 2.56.1.windows.2
+19:53:41.372552 common-init.c:78             | d0 | main                     | start        |     |  0.030488 |           |              | 'C:\Program Files\Git\ucrt64\bin\git.exe' -C X:/workspace/x4-modkit-bench for-each-ref '--format=%(upstream:track)' refs/heads/bench-wt-04
+19:53:41.375563 ..._win32_process_info.c:185 | d0 | main                     | data_json    | r0  |  0.038981 |  0.038981 | process      | windows/ancestry:["bash.exe","bash.exe"]
+19:53:41.375563 ..._win32_process_info.c:190 | d0 | main                     | cmd_ancestry |     |           |           |              | ancestry:[bash.exe bash.exe]
+19:53:41.375563 repository.c:256             | d0 | main                     | def_repo     | r1  |           |           |              | worktree:X:/workspace/x4-modkit-bench
+19:53:41.375563 git.c:507                    | d0 | main                     | cmd_name     |     |           |           |              | for-each-ref (for-each-ref)
+19:53:41.375563 ..._win32_process_info.c:156 | d0 | main                     | data_json    | r1  |  0.042147 |  0.042147 | process      | windows/memory:{"PageFaultCount":4528,"PeakWorkingSetSize":9478144,"PeakPagefileUsage":2555904}
+19:53:41.375563 git.c:790                    | d0 | main                     | exit         |     |  0.042166 |           |              | code:0
+19:53:41.375563 trace2/tr2_tgt_perf.c:219    | d0 | main                     | atexit       |     |  0.042177 |           |              | code:0
+19:53:41.469613 common-init.c:77             | d0 | main                     | version      |     |           |           |              | 2.56.1.windows.2
+19:53:41.470614 common-init.c:78             | d0 | main                     | start        |     |  0.030560 |           |              | 'C:\Program Files\Git\ucrt64\bin\git.exe' -C X:/workspace/x4-modkit-bench/.claude/worktrees/bench-wt-05 status --porcelain
+19:53:41.479658 ..._win32_process_info.c:185 | d0 | main                     | data_json    | r0  |  0.039102 |  0.039102 | process      | windows/ancestry:["timeout.exe","timeout.exe"]
+19:53:41.479658 ..._win32_process_info.c:190 | d0 | main                     | cmd_ancestry |     |           |           |              | ancestry:[timeout.exe timeout.exe]
+19:53:41.479658 repository.c:256             | d0 | main                     | def_repo     | r1  |           |           |              | worktree:X:/workspace/x4-modkit-bench/.claude/worktrees/bench-wt-05
+19:53:41.479658 git.c:507                    | d0 | main                     | cmd_name     |     |           |           |              | status (status)
+19:53:41.479658 read-cache.c:2389            | d0 | main                     | region_enter | r1  |  0.042646 |           | index        | label:do_read_index X:/workspace/x4-modkit-bench/.git/worktrees/bench-wt-05/index
+19:53:41.479658 cache-tree.c:726             | d0 | main                     | region_enter | r1  |  0.043363 |           | cache_tree   | ..label:read
+19:53:41.479658 cache-tree.c:728             | d0 | main                     | region_leave | r1  |  0.043453 |  0.000090 | cache_tree   | ..label:read
+19:53:41.479658 read-cache.c:2342            | d0 | main                     | data         | r1  |  0.043480 |  0.000834 | index        | ..read/version:2
+19:53:41.479658 read-cache.c:2344            | d0 | main                     | data         | r1  |  0.043489 |  0.000843 | index        | ..read/cache_nr:947
+19:53:41.479658 read-cache.c:2394            | d0 | main                     | region_leave | r1  |  0.043497 |  0.000851 | index        | label:do_read_index X:/workspace/x4-modkit-bench/.git/worktrees/bench-wt-05/index
+19:53:41.479658 read-cache.c:1553            | d0 | main                     | region_enter |     |  0.043513 |           | index        | label:refresh
+19:53:41.541037 read-cache.c:1635            | d0 | main                     | data         |     |  0.110359 |  0.066846 | index        | ..refresh/sum_lstat:947
+19:53:41.541037 read-cache.c:1636            | d0 | main                     | data         |     |  0.110386 |  0.066873 | index        | ..refresh/sum_scan:0
+19:53:41.541037 read-cache.c:1637            | d0 | main                     | region_leave |     |  0.110394 |  0.066881 | index        | label:refresh
+19:53:41.541037 wt-status.c:867              | d0 | main                     | region_enter | r1  |  0.110811 |           | status       | label:worktrees
+19:53:41.541037 diffcore-rename.c:1407       | d0 | main                     | region_enter | r1  |  0.110864 |           | diff         | ..label:setup
+19:53:41.541037 diffcore-rename.c:1460       | d0 | main                     | region_leave | r1  |  0.110872 |  0.000008 | diff         | ..label:setup
+19:53:41.541037 diffcore-rename.c:1640       | d0 | main                     | region_enter | r1  |  0.110879 |           | diff         | ..label:write back to queue
+19:53:41.541037 diffcore-rename.c:1717       | d0 | main                     | region_leave | r1  |  0.110908 |  0.000029 | diff         | ..label:write back to queue
+19:53:41.541037 wt-status.c:869              | d0 | main                     | region_leave | r1  |  0.110934 |  0.000123 | status       | label:worktrees
+19:53:41.541037 wt-status.c:876              | d0 | main                     | region_enter | r1  |  0.110941 |           | status       | label:index
+19:53:41.552746 unpack-trees.c:1911          | d0 | main                     | region_enter | r1  |  0.112437 |           | unpack_trees | ..label:unpack_trees
+19:53:41.552746 unpack-trees.c:2015          | d0 | main                     | region_enter | r1  |  0.112719 |           | unpack_trees | ....label:traverse_trees
+19:53:41.552746 unpack-trees.c:2017          | d0 | main                     | region_leave | r1  |  0.112746 |  0.000027 | unpack_trees | ....label:traverse_trees
+19:53:41.552746 unpack-trees.c:2114          | d0 | main                     | region_leave | r1  |  0.112762 |  0.000325 | unpack_trees | ..label:unpack_trees
+19:53:41.552746 diffcore-rename.c:1407       | d0 | main                     | region_enter | r1  |  0.112770 |           | diff         | ..label:setup
+19:53:41.552746 diffcore-rename.c:1460       | d0 | main                     | region_leave | r1  |  0.112775 |  0.000005 | diff         | ..label:setup
+19:53:41.552746 diffcore-rename.c:1640       | d0 | main                     | region_enter | r1  |  0.112782 |           | diff         | ..label:write back to queue
+19:53:41.552746 diffcore-rename.c:1717       | d0 | main                     | region_leave | r1  |  0.112787 |  0.000005 | diff         | ..label:write back to queue
+19:53:41.552746 wt-status.c:878              | d0 | main                     | region_leave | r1  |  0.112794 |  0.001853 | status       | label:index
+19:53:41.552746 wt-status.c:881              | d0 | main                     | region_enter | r1  |  0.112801 |           | status       | label:untracked
+19:53:41.552746 dir.c:3193                   | d0 | main                     | region_enter | r1  |  0.112899 |           | dir          | ..label:read_directory
+19:53:41.552746 name-hash.c:597              | d0 | main                     | region_enter | r1  |  0.112917 |           | index        | ....label:name-hash-init
+19:53:41.552746 name-hash.c:618              | d0 | main                     | region_leave | r1  |  0.113121 |  0.000204 | index        | ....label:name-hash-init
+19:53:41.552746 dir.c:3161                   | d0 | main                     | data         | r1  |  0.113705 |  0.000806 | read_directo | ....path:
+19:53:41.552746 dir.c:3169                   | d0 | main                     | data         | r1  |  0.113720 |  0.000821 | read_directo | ....directories-visited:350
+19:53:41.552746 dir.c:3171                   | d0 | main                     | data         | r1  |  0.113728 |  0.000829 | read_directo | ....paths-visited:1297
+19:53:41.552746 dir.c:3216                   | d0 | main                     | region_leave | r1  |  0.113735 |  0.000836 | dir          | ..label:read_directory
+19:53:41.552746 wt-status.c:883              | d0 | main                     | region_leave | r1  |  0.113744 |  0.000943 | status       | label:untracked
+19:53:41.554750 wt-status.c:2704             | d0 | main                     | data         | r1  |  0.114044 |  0.114044 | status       | count/changed:0
+19:53:41.554750 wt-status.c:2705             | d0 | main                     | data         | r1  |  0.114064 |  0.114064 | status       | count/untracked:0
+19:53:41.554750 wt-status.c:2707             | d0 | main                     | data         | r1  |  0.114072 |  0.114072 | status       | count/ignored:0
+19:53:41.554750 wt-status.c:2709             | d0 | main                     | region_enter | r1  |  0.114079 |           | status       | label:print
+19:53:41.554750 wt-status.c:2730             | d0 | main                     | region_leave | r1  |  0.114086 |  0.000007 | status       | label:print
+19:53:41.554750 ..._win32_process_info.c:156 | d0 | main                     | data_json    | r1  |  0.114259 |  0.114259 | process      | windows/memory:{"PageFaultCount":5097,"PeakWorkingSetSize":11538432,"PeakPagefileUsage":4517888}
+19:53:41.554750 git.c:790                    | d0 | main                     | exit         |     |  0.114277 |           |              | code:0
+19:53:41.554750 tree-walk.c:187              | d0 | main                     | data_json    | r1  |  0.114291 |  0.114291 | traverse_tre | statistics:{"traverse_trees_count":1,"traverse_trees_max_depth":1}
+19:53:41.554750 trace2/tr2_tgt_perf.c:219    | d0 | main                     | atexit       |     |  0.114300 |           |              | code:0
+19:53:41.673758 common-init.c:77             | d0 | main                     | version      |     |           |           |              | 2.56.1.windows.2
+19:53:41.674319 common-init.c:78             | d0 | main                     | start        |     |  0.030567 |           |              | 'C:\Program Files\Git\ucrt64\bin\git.exe' -C X:/workspace/x4-modkit-bench for-each-ref '--format=%(upstream:track)' refs/heads/bench-wt-05
+19:53:41.681817 ..._win32_process_info.c:185 | d0 | main                     | data_json    | r0  |  0.038813 |  0.038813 | process      | windows/ancestry:["bash.exe","bash.exe"]
+19:53:41.681817 ..._win32_process_info.c:190 | d0 | main                     | cmd_ancestry |     |           |           |              | ancestry:[bash.exe bash.exe]
+19:53:41.681817 repository.c:256             | d0 | main                     | def_repo     | r1  |           |           |              | worktree:X:/workspace/x4-modkit-bench
+19:53:41.681817 git.c:507                    | d0 | main                     | cmd_name     |     |           |           |              | for-each-ref (for-each-ref)
+19:53:41.685278 ..._win32_process_info.c:156 | d0 | main                     | data_json    | r1  |  0.041860 |  0.041860 | process      | windows/memory:{"PageFaultCount":4529,"PeakWorkingSetSize":9478144,"PeakPagefileUsage":2568192}
+19:53:41.685278 git.c:790                    | d0 | main                     | exit         |     |  0.041878 |           |              | code:0
+19:53:41.685278 trace2/tr2_tgt_perf.c:219    | d0 | main                     | atexit       |     |  0.041889 |           |              | code:0
+19:53:41.769086 common-init.c:77             | d0 | main                     | version      |     |           |           |              | 2.56.1.windows.2
+19:53:41.770083 common-init.c:78             | d0 | main                     | start        |     |  0.030907 |           |              | 'C:\Program Files\Git\ucrt64\bin\git.exe' -C X:/workspace/x4-modkit-bench/.claude/worktrees/bench-wt-06 status --porcelain
+19:53:41.777883 ..._win32_process_info.c:185 | d0 | main                     | data_json    | r0  |  0.039472 |  0.039472 | process      | windows/ancestry:["timeout.exe","timeout.exe"]
+19:53:41.777883 ..._win32_process_info.c:190 | d0 | main                     | cmd_ancestry |     |           |           |              | ancestry:[timeout.exe timeout.exe]
+19:53:41.777883 repository.c:256             | d0 | main                     | def_repo     | r1  |           |           |              | worktree:X:/workspace/x4-modkit-bench/.claude/worktrees/bench-wt-06
+19:53:41.777883 git.c:507                    | d0 | main                     | cmd_name     |     |           |           |              | status (status)
+19:53:41.781731 read-cache.c:2389            | d0 | main                     | region_enter | r1  |  0.042696 |           | index        | label:do_read_index X:/workspace/x4-modkit-bench/.git/worktrees/bench-wt-06/index
+19:53:41.781731 cache-tree.c:726             | d0 | main                     | region_enter | r1  |  0.043381 |           | cache_tree   | ..label:read
+19:53:41.781731 cache-tree.c:728             | d0 | main                     | region_leave | r1  |  0.043472 |  0.000091 | cache_tree   | ..label:read
+19:53:41.781731 read-cache.c:2342            | d0 | main                     | data         | r1  |  0.043499 |  0.000803 | index        | ..read/version:2
+19:53:41.781731 read-cache.c:2344            | d0 | main                     | data         | r1  |  0.043527 |  0.000831 | index        | ..read/cache_nr:947
+19:53:41.781731 read-cache.c:2394            | d0 | main                     | region_leave | r1  |  0.043538 |  0.000842 | index        | label:do_read_index X:/workspace/x4-modkit-bench/.git/worktrees/bench-wt-06/index
+19:53:41.781731 read-cache.c:1553            | d0 | main                     | region_enter |     |  0.043555 |           | index        | label:refresh
+19:53:41.841116 read-cache.c:1635            | d0 | main                     | data         |     |  0.109832 |  0.066277 | index        | ..refresh/sum_lstat:947
+19:53:41.841116 read-cache.c:1636            | d0 | main                     | data         |     |  0.109855 |  0.066300 | index        | ..refresh/sum_scan:0
+19:53:41.841116 read-cache.c:1637            | d0 | main                     | region_leave |     |  0.109864 |  0.066309 | index        | label:refresh
+19:53:41.841116 wt-status.c:867              | d0 | main                     | region_enter | r1  |  0.110271 |           | status       | label:worktrees
+19:53:41.841116 diffcore-rename.c:1407       | d0 | main                     | region_enter | r1  |  0.110323 |           | diff         | ..label:setup
+19:53:41.841116 diffcore-rename.c:1460       | d0 | main                     | region_leave | r1  |  0.110331 |  0.000008 | diff         | ..label:setup
+19:53:41.841116 diffcore-rename.c:1640       | d0 | main                     | region_enter | r1  |  0.110338 |           | diff         | ..label:write back to queue
+19:53:41.841116 diffcore-rename.c:1717       | d0 | main                     | region_leave | r1  |  0.110343 |  0.000005 | diff         | ..label:write back to queue
+19:53:41.841116 wt-status.c:869              | d0 | main                     | region_leave | r1  |  0.110365 |  0.000094 | status       | label:worktrees
+19:53:41.841116 wt-status.c:876              | d0 | main                     | region_enter | r1  |  0.110371 |           | status       | label:index
+19:53:41.851047 unpack-trees.c:1911          | d0 | main                     | region_enter | r1  |  0.111847 |           | unpack_trees | ..label:unpack_trees
+19:53:41.851047 unpack-trees.c:2015          | d0 | main                     | region_enter | r1  |  0.112133 |           | unpack_trees | ....label:traverse_trees
+19:53:41.851047 unpack-trees.c:2017          | d0 | main                     | region_leave | r1  |  0.112162 |  0.000029 | unpack_trees | ....label:traverse_trees
+19:53:41.851047 unpack-trees.c:2114          | d0 | main                     | region_leave | r1  |  0.112180 |  0.000333 | unpack_trees | ..label:unpack_trees
+19:53:41.851047 diffcore-rename.c:1407       | d0 | main                     | region_enter | r1  |  0.112188 |           | diff         | ..label:setup
+19:53:41.851047 diffcore-rename.c:1460       | d0 | main                     | region_leave | r1  |  0.112194 |  0.000006 | diff         | ..label:setup
+19:53:41.851047 diffcore-rename.c:1640       | d0 | main                     | region_enter | r1  |  0.112201 |           | diff         | ..label:write back to queue
+19:53:41.851047 diffcore-rename.c:1717       | d0 | main                     | region_leave | r1  |  0.112206 |  0.000005 | diff         | ..label:write back to queue
+19:53:41.851047 wt-status.c:878              | d0 | main                     | region_leave | r1  |  0.112214 |  0.001843 | status       | label:index
+19:53:41.851047 wt-status.c:881              | d0 | main                     | region_enter | r1  |  0.112221 |           | status       | label:untracked
+19:53:41.851047 dir.c:3193                   | d0 | main                     | region_enter | r1  |  0.112320 |           | dir          | ..label:read_directory
+19:53:41.851047 name-hash.c:597              | d0 | main                     | region_enter | r1  |  0.112339 |           | index        | ....label:name-hash-init
+19:53:41.851047 name-hash.c:618              | d0 | main                     | region_leave | r1  |  0.112552 |  0.000213 | index        | ....label:name-hash-init
+19:53:41.851047 dir.c:3161                   | d0 | main                     | data         | r1  |  0.113133 |  0.000813 | read_directo | ....path:
+19:53:41.851047 dir.c:3169                   | d0 | main                     | data         | r1  |  0.113149 |  0.000829 | read_directo | ....directories-visited:350
+19:53:41.851047 dir.c:3171                   | d0 | main                     | data         | r1  |  0.113157 |  0.000837 | read_directo | ....paths-visited:1297
+19:53:41.851047 dir.c:3216                   | d0 | main                     | region_leave | r1  |  0.113163 |  0.000843 | dir          | ..label:read_directory
+19:53:41.851047 wt-status.c:883              | d0 | main                     | region_leave | r1  |  0.113171 |  0.000950 | status       | label:untracked
+19:53:41.851047 wt-status.c:2704             | d0 | main                     | data         | r1  |  0.113464 |  0.113464 | status       | count/changed:0
+19:53:41.851047 wt-status.c:2705             | d0 | main                     | data         | r1  |  0.113484 |  0.113484 | status       | count/untracked:0
+19:53:41.851047 wt-status.c:2707             | d0 | main                     | data         | r1  |  0.113492 |  0.113492 | status       | count/ignored:0
+19:53:41.851047 wt-status.c:2709             | d0 | main                     | region_enter | r1  |  0.113499 |           | status       | label:print
+19:53:41.853051 wt-status.c:2730             | d0 | main                     | region_leave | r1  |  0.113513 |  0.000014 | status       | label:print
+19:53:41.853051 ..._win32_process_info.c:156 | d0 | main                     | data_json    | r1  |  0.113658 |  0.113658 | process      | windows/memory:{"PageFaultCount":5102,"PeakWorkingSetSize":11554816,"PeakPagefileUsage":4530176}
+19:53:41.853051 git.c:790                    | d0 | main                     | exit         |     |  0.113675 |           |              | code:0
+19:53:41.853051 tree-walk.c:187              | d0 | main                     | data_json    | r1  |  0.113686 |  0.113686 | traverse_tre | statistics:{"traverse_trees_count":1,"traverse_trees_max_depth":1}
+19:53:41.853051 trace2/tr2_tgt_perf.c:219    | d0 | main                     | atexit       |     |  0.113695 |           |              | code:0
+19:53:41.973001 common-init.c:77             | d0 | main                     | version      |     |           |           |              | 2.56.1.windows.2
+19:53:41.974568 common-init.c:78             | d0 | main                     | start        |     |  0.030327 |           |              | 'C:\Program Files\Git\ucrt64\bin\git.exe' -C X:/workspace/x4-modkit-bench for-each-ref '--format=%(upstream:track)' refs/heads/bench-wt-06
+19:53:41.982065 ..._win32_process_info.c:185 | d0 | main                     | data_json    | r0  |  0.038705 |  0.038705 | process      | windows/ancestry:["bash.exe","bash.exe"]
+19:53:41.982065 ..._win32_process_info.c:190 | d0 | main                     | cmd_ancestry |     |           |           |              | ancestry:[bash.exe bash.exe]
+19:53:41.982065 repository.c:256             | d0 | main                     | def_repo     | r1  |           |           |              | worktree:X:/workspace/x4-modkit-bench
+19:53:41.984069 git.c:507                    | d0 | main                     | cmd_name     |     |           |           |              | for-each-ref (for-each-ref)
+19:53:41.984069 ..._win32_process_info.c:156 | d0 | main                     | data_json    | r1  |  0.041784 |  0.041784 | process      | windows/memory:{"PageFaultCount":4529,"PeakWorkingSetSize":9478144,"PeakPagefileUsage":2564096}
+19:53:41.986074 git.c:790                    | d0 | main                     | exit         |     |  0.041808 |           |              | code:0
+19:53:41.986074 trace2/tr2_tgt_perf.c:219    | d0 | main                     | atexit       |     |  0.041819 |           |              | code:0
+19:53:42.070058 common-init.c:77             | d0 | main                     | version      |     |           |           |              | 2.56.1.windows.2
+19:53:42.071056 common-init.c:78             | d0 | main                     | start        |     |  0.030578 |           |              | 'C:\Program Files\Git\ucrt64\bin\git.exe' -C X:/workspace/x4-modkit-bench/.claude/worktrees/bench-wt-07 status --porcelain
+19:53:42.074636 ..._win32_process_info.c:185 | d0 | main                     | data_json    | r0  |  0.038998 |  0.038998 | process      | windows/ancestry:["timeout.exe","timeout.exe"]
+19:53:42.074636 ..._win32_process_info.c:190 | d0 | main                     | cmd_ancestry |     |           |           |              | ancestry:[timeout.exe timeout.exe]
+19:53:42.074636 repository.c:256             | d0 | main                     | def_repo     | r1  |           |           |              | worktree:X:/workspace/x4-modkit-bench/.claude/worktrees/bench-wt-07
+19:53:42.074636 git.c:507                    | d0 | main                     | cmd_name     |     |           |           |              | status (status)
+19:53:42.074636 read-cache.c:2389            | d0 | main                     | region_enter | r1  |  0.042059 |           | index        | label:do_read_index X:/workspace/x4-modkit-bench/.git/worktrees/bench-wt-07/index
+19:53:42.074636 cache-tree.c:726             | d0 | main                     | region_enter | r1  |  0.042762 |           | cache_tree   | ..label:read
+19:53:42.074636 cache-tree.c:728             | d0 | main                     | region_leave | r1  |  0.042854 |  0.000092 | cache_tree   | ..label:read
+19:53:42.074636 read-cache.c:2342            | d0 | main                     | data         | r1  |  0.042881 |  0.000822 | index        | ..read/version:2
+19:53:42.074636 read-cache.c:2344            | d0 | main                     | data         | r1  |  0.042890 |  0.000831 | index        | ..read/cache_nr:947
+19:53:42.074636 read-cache.c:2394            | d0 | main                     | region_leave | r1  |  0.042898 |  0.000839 | index        | label:do_read_index X:/workspace/x4-modkit-bench/.git/worktrees/bench-wt-07/index
+19:53:42.074636 read-cache.c:1553            | d0 | main                     | region_enter |     |  0.042915 |           | index        | label:refresh
+19:53:42.141361 read-cache.c:1635            | d0 | main                     | data         |     |  0.109258 |  0.066343 | index        | ..refresh/sum_lstat:947
+19:53:42.141361 read-cache.c:1636            | d0 | main                     | data         |     |  0.109282 |  0.066367 | index        | ..refresh/sum_scan:0
+19:53:42.141361 read-cache.c:1637            | d0 | main                     | region_leave |     |  0.109290 |  0.066375 | index        | label:refresh
+19:53:42.141361 wt-status.c:867              | d0 | main                     | region_enter | r1  |  0.109703 |           | status       | label:worktrees
+19:53:42.141361 diffcore-rename.c:1407       | d0 | main                     | region_enter | r1  |  0.109753 |           | diff         | ..label:setup
+19:53:42.141361 diffcore-rename.c:1460       | d0 | main                     | region_leave | r1  |  0.109761 |  0.000008 | diff         | ..label:setup
+19:53:42.141361 diffcore-rename.c:1640       | d0 | main                     | region_enter | r1  |  0.109768 |           | diff         | ..label:write back to queue
+19:53:42.141361 diffcore-rename.c:1717       | d0 | main                     | region_leave | r1  |  0.109773 |  0.000005 | diff         | ..label:write back to queue
+19:53:42.141361 wt-status.c:869              | d0 | main                     | region_leave | r1  |  0.109794 |  0.000091 | status       | label:worktrees
+19:53:42.141361 wt-status.c:876              | d0 | main                     | region_enter | r1  |  0.109801 |           | status       | label:index
+19:53:42.151571 unpack-trees.c:1911          | d0 | main                     | region_enter | r1  |  0.111312 |           | unpack_trees | ..label:unpack_trees
+19:53:42.151571 unpack-trees.c:2015          | d0 | main                     | region_enter | r1  |  0.111628 |           | unpack_trees | ....label:traverse_trees
+19:53:42.151571 unpack-trees.c:2017          | d0 | main                     | region_leave | r1  |  0.111656 |  0.000028 | unpack_trees | ....label:traverse_trees
+19:53:42.151571 unpack-trees.c:2114          | d0 | main                     | region_leave | r1  |  0.111671 |  0.000359 | unpack_trees | ..label:unpack_trees
+19:53:42.151571 diffcore-rename.c:1407       | d0 | main                     | region_enter | r1  |  0.111679 |           | diff         | ..label:setup
+19:53:42.151571 diffcore-rename.c:1460       | d0 | main                     | region_leave | r1  |  0.111685 |  0.000006 | diff         | ..label:setup
+19:53:42.151571 diffcore-rename.c:1640       | d0 | main                     | region_enter | r1  |  0.111691 |           | diff         | ..label:write back to queue
+19:53:42.151571 diffcore-rename.c:1717       | d0 | main                     | region_leave | r1  |  0.111696 |  0.000005 | diff         | ..label:write back to queue
+19:53:42.151571 wt-status.c:878              | d0 | main                     | region_leave | r1  |  0.111703 |  0.001902 | status       | label:index
+19:53:42.151571 wt-status.c:881              | d0 | main                     | region_enter | r1  |  0.111710 |           | status       | label:untracked
+19:53:42.151571 dir.c:3193                   | d0 | main                     | region_enter | r1  |  0.111808 |           | dir          | ..label:read_directory
+19:53:42.151571 name-hash.c:597              | d0 | main                     | region_enter | r1  |  0.111825 |           | index        | ....label:name-hash-init
+19:53:42.151571 name-hash.c:618              | d0 | main                     | region_leave | r1  |  0.112019 |  0.000194 | index        | ....label:name-hash-init
+19:53:42.151571 dir.c:3161                   | d0 | main                     | data         | r1  |  0.112597 |  0.000789 | read_directo | ....path:
+19:53:42.151571 dir.c:3169                   | d0 | main                     | data         | r1  |  0.112611 |  0.000803 | read_directo | ....directories-visited:350
+19:53:42.151571 dir.c:3171                   | d0 | main                     | data         | r1  |  0.112619 |  0.000811 | read_directo | ....paths-visited:1297
+19:53:42.151571 dir.c:3216                   | d0 | main                     | region_leave | r1  |  0.112625 |  0.000817 | dir          | ..label:read_directory
+19:53:42.151571 wt-status.c:883              | d0 | main                     | region_leave | r1  |  0.112633 |  0.000923 | status       | label:untracked
+19:53:42.151571 wt-status.c:2704             | d0 | main                     | data         | r1  |  0.112924 |  0.112924 | status       | count/changed:0
+19:53:42.153576 wt-status.c:2705             | d0 | main                     | data         | r1  |  0.112949 |  0.112949 | status       | count/untracked:0
+19:53:42.153576 wt-status.c:2707             | d0 | main                     | data         | r1  |  0.112957 |  0.112957 | status       | count/ignored:0
+19:53:42.153576 wt-status.c:2709             | d0 | main                     | region_enter | r1  |  0.112963 |           | status       | label:print
+19:53:42.153576 wt-status.c:2730             | d0 | main                     | region_leave | r1  |  0.112971 |  0.000008 | status       | label:print
+19:53:42.153576 ..._win32_process_info.c:156 | d0 | main                     | data_json    | r1  |  0.113118 |  0.113118 | process      | windows/memory:{"PageFaultCount":5095,"PeakWorkingSetSize":11530240,"PeakPagefileUsage":4521984}
+19:53:42.153576 git.c:790                    | d0 | main                     | exit         |     |  0.113134 |           |              | code:0
+19:53:42.153576 tree-walk.c:187              | d0 | main                     | data_json    | r1  |  0.113145 |  0.113145 | traverse_tre | statistics:{"traverse_trees_count":1,"traverse_trees_max_depth":1}
+19:53:42.153576 trace2/tr2_tgt_perf.c:219    | d0 | main                     | atexit       |     |  0.113172 |           |              | code:0
+19:53:42.273246 common-init.c:77             | d0 | main                     | version      |     |           |           |              | 2.56.1.windows.2
+19:53:42.274244 common-init.c:78             | d0 | main                     | start        |     |  0.030353 |           |              | 'C:\Program Files\Git\ucrt64\bin\git.exe' -C X:/workspace/x4-modkit-bench for-each-ref '--format=%(upstream:track)' refs/heads/bench-wt-07
+19:53:42.282292 ..._win32_process_info.c:185 | d0 | main                     | data_json    | r0  |  0.038869 |  0.038869 | process      | windows/ancestry:["bash.exe","bash.exe"]
+19:53:42.282292 ..._win32_process_info.c:190 | d0 | main                     | cmd_ancestry |     |           |           |              | ancestry:[bash.exe bash.exe]
+19:53:42.282292 repository.c:256             | d0 | main                     | def_repo     | r1  |           |           |              | worktree:X:/workspace/x4-modkit-bench
+19:53:42.282292 git.c:507                    | d0 | main                     | cmd_name     |     |           |           |              | for-each-ref (for-each-ref)
+19:53:42.285473 ..._win32_process_info.c:156 | d0 | main                     | data_json    | r1  |  0.041977 |  0.041977 | process      | windows/memory:{"PageFaultCount":4530,"PeakWorkingSetSize":9482240,"PeakPagefileUsage":2576384}
+19:53:42.285473 git.c:790                    | d0 | main                     | exit         |     |  0.041995 |           |              | code:0
+19:53:42.285473 trace2/tr2_tgt_perf.c:219    | d0 | main                     | atexit       |     |  0.042005 |           |              | code:0
+19:53:42.369328 common-init.c:77             | d0 | main                     | version      |     |           |           |              | 2.56.1.windows.2
+19:53:42.369328 common-init.c:78             | d0 | main                     | start        |     |  0.030398 |           |              | 'C:\Program Files\Git\ucrt64\bin\git.exe' -C X:/workspace/x4-modkit-bench/.claude/worktrees/bench-wt-08 status --porcelain
+19:53:42.377691 ..._win32_process_info.c:185 | d0 | main                     | data_json    | r0  |  0.038784 |  0.038784 | process      | windows/ancestry:["timeout.exe","timeout.exe"]
+19:53:42.377691 ..._win32_process_info.c:190 | d0 | main                     | cmd_ancestry |     |           |           |              | ancestry:[timeout.exe timeout.exe]
+19:53:42.377691 repository.c:256             | d0 | main                     | def_repo     | r1  |           |           |              | worktree:X:/workspace/x4-modkit-bench/.claude/worktrees/bench-wt-08
+19:53:42.377691 git.c:507                    | d0 | main                     | cmd_name     |     |           |           |              | status (status)
+19:53:42.377691 read-cache.c:2389            | d0 | main                     | region_enter | r1  |  0.042098 |           | index        | label:do_read_index X:/workspace/x4-modkit-bench/.git/worktrees/bench-wt-08/index
+19:53:42.377691 cache-tree.c:726             | d0 | main                     | region_enter | r1  |  0.042788 |           | cache_tree   | ..label:read
+19:53:42.377691 cache-tree.c:728             | d0 | main                     | region_leave | r1  |  0.042876 |  0.000088 | cache_tree   | ..label:read
+19:53:42.377691 read-cache.c:2342            | d0 | main                     | data         | r1  |  0.042917 |  0.000819 | index        | ..read/version:2
+19:53:42.377691 read-cache.c:2344            | d0 | main                     | data         | r1  |  0.042926 |  0.000828 | index        | ..read/cache_nr:947
+19:53:42.377691 read-cache.c:2394            | d0 | main                     | region_leave | r1  |  0.042935 |  0.000837 | index        | label:do_read_index X:/workspace/x4-modkit-bench/.git/worktrees/bench-wt-08/index
+19:53:42.377691 read-cache.c:1553            | d0 | main                     | region_enter |     |  0.042951 |           | index        | label:refresh
+19:53:42.441595 read-cache.c:1635            | d0 | main                     | data         |     |  0.109050 |  0.066099 | index        | ..refresh/sum_lstat:947
+19:53:42.441595 read-cache.c:1636            | d0 | main                     | data         |     |  0.109072 |  0.066121 | index        | ..refresh/sum_scan:0
+19:53:42.441595 read-cache.c:1637            | d0 | main                     | region_leave |     |  0.109080 |  0.066129 | index        | label:refresh
+19:53:42.441595 wt-status.c:867              | d0 | main                     | region_enter | r1  |  0.109484 |           | status       | label:worktrees
+19:53:42.441595 diffcore-rename.c:1407       | d0 | main                     | region_enter | r1  |  0.109534 |           | diff         | ..label:setup
+19:53:42.441595 diffcore-rename.c:1460       | d0 | main                     | region_leave | r1  |  0.109542 |  0.000008 | diff         | ..label:setup
+19:53:42.441595 diffcore-rename.c:1640       | d0 | main                     | region_enter | r1  |  0.109549 |           | diff         | ..label:write back to queue
+19:53:42.441595 diffcore-rename.c:1717       | d0 | main                     | region_leave | r1  |  0.109554 |  0.000005 | diff         | ..label:write back to queue
+19:53:42.441595 wt-status.c:869              | d0 | main                     | region_leave | r1  |  0.109575 |  0.000091 | status       | label:worktrees
+19:53:42.441595 wt-status.c:876              | d0 | main                     | region_enter | r1  |  0.109582 |           | status       | label:index
+19:53:42.450491 unpack-trees.c:1911          | d0 | main                     | region_enter | r1  |  0.111097 |           | unpack_trees | ..label:unpack_trees
+19:53:42.450491 unpack-trees.c:2015          | d0 | main                     | region_enter | r1  |  0.111387 |           | unpack_trees | ....label:traverse_trees
+19:53:42.450491 unpack-trees.c:2017          | d0 | main                     | region_leave | r1  |  0.111413 |  0.000026 | unpack_trees | ....label:traverse_trees
+19:53:42.450491 unpack-trees.c:2114          | d0 | main                     | region_leave | r1  |  0.111429 |  0.000332 | unpack_trees | ..label:unpack_trees
+19:53:42.450491 diffcore-rename.c:1407       | d0 | main                     | region_enter | r1  |  0.111437 |           | diff         | ..label:setup
+19:53:42.450491 diffcore-rename.c:1460       | d0 | main                     | region_leave | r1  |  0.111442 |  0.000005 | diff         | ..label:setup
+19:53:42.450491 diffcore-rename.c:1640       | d0 | main                     | region_enter | r1  |  0.111449 |           | diff         | ..label:write back to queue
+19:53:42.450491 diffcore-rename.c:1717       | d0 | main                     | region_leave | r1  |  0.111454 |  0.000005 | diff         | ..label:write back to queue
+19:53:42.450491 wt-status.c:878              | d0 | main                     | region_leave | r1  |  0.111462 |  0.001880 | status       | label:index
+19:53:42.450491 wt-status.c:881              | d0 | main                     | region_enter | r1  |  0.111468 |           | status       | label:untracked
+19:53:42.450491 dir.c:3193                   | d0 | main                     | region_enter | r1  |  0.111568 |           | dir          | ..label:read_directory
+19:53:42.450491 name-hash.c:597              | d0 | main                     | region_enter | r1  |  0.111586 |           | index        | ....label:name-hash-init
+19:53:42.450491 name-hash.c:618              | d0 | main                     | region_leave | r1  |  0.111790 |  0.000204 | index        | ....label:name-hash-init
+19:53:42.450491 dir.c:3161                   | d0 | main                     | data         | r1  |  0.112499 |  0.000931 | read_directo | ....path:
+19:53:42.450491 dir.c:3169                   | d0 | main                     | data         | r1  |  0.112524 |  0.000956 | read_directo | ....directories-visited:350
+19:53:42.450491 dir.c:3171                   | d0 | main                     | data         | r1  |  0.112562 |  0.000994 | read_directo | ....paths-visited:1297
+19:53:42.450491 dir.c:3216                   | d0 | main                     | region_leave | r1  |  0.112574 |  0.001006 | dir          | ..label:read_directory
+19:53:42.450491 wt-status.c:883              | d0 | main                     | region_leave | r1  |  0.112585 |  0.001117 | status       | label:untracked
+19:53:42.450491 wt-status.c:2704             | d0 | main                     | data         | r1  |  0.112949 |  0.112949 | status       | count/changed:0
+19:53:42.450491 wt-status.c:2705             | d0 | main                     | data         | r1  |  0.112968 |  0.112968 | status       | count/untracked:0
+19:53:42.450491 wt-status.c:2707             | d0 | main                     | data         | r1  |  0.112976 |  0.112976 | status       | count/ignored:0
+19:53:42.450491 wt-status.c:2709             | d0 | main                     | region_enter | r1  |  0.112983 |           | status       | label:print
+19:53:42.450491 wt-status.c:2730             | d0 | main                     | region_leave | r1  |  0.112990 |  0.000007 | status       | label:print
+19:53:42.450491 ..._win32_process_info.c:156 | d0 | main                     | data_json    | r1  |  0.113138 |  0.113138 | process      | windows/memory:{"PageFaultCount":5102,"PeakWorkingSetSize":11554816,"PeakPagefileUsage":4521984}
+19:53:42.450491 git.c:790                    | d0 | main                     | exit         |     |  0.113154 |           |              | code:0
+19:53:42.450491 tree-walk.c:187              | d0 | main                     | data_json    | r1  |  0.113166 |  0.113166 | traverse_tre | statistics:{"traverse_trees_count":1,"traverse_trees_max_depth":1}
+19:53:42.450491 trace2/tr2_tgt_perf.c:219    | d0 | main                     | atexit       |     |  0.113175 |           |              | code:0
+19:53:42.574472 common-init.c:77             | d0 | main                     | version      |     |           |           |              | 2.56.1.windows.2
+19:53:42.575037 common-init.c:78             | d0 | main                     | start        |     |  0.030362 |           |              | 'C:\Program Files\Git\ucrt64\bin\git.exe' -C X:/workspace/x4-modkit-bench for-each-ref '--format=%(upstream:track)' refs/heads/bench-wt-08
+19:53:42.575037 ..._win32_process_info.c:185 | d0 | main                     | data_json    | r0  |  0.038682 |  0.038682 | process      | windows/ancestry:["bash.exe","bash.exe"]
+19:53:42.575037 ..._win32_process_info.c:190 | d0 | main                     | cmd_ancestry |     |           |           |              | ancestry:[bash.exe bash.exe]
+19:53:42.575037 repository.c:256             | d0 | main                     | def_repo     | r1  |           |           |              | worktree:X:/workspace/x4-modkit-bench
+19:53:42.575037 git.c:507                    | d0 | main                     | cmd_name     |     |           |           |              | for-each-ref (for-each-ref)
+19:53:42.575037 ..._win32_process_info.c:156 | d0 | main                     | data_json    | r1  |  0.041798 |  0.041798 | process      | windows/memory:{"PageFaultCount":4534,"PeakWorkingSetSize":9490432,"PeakPagefileUsage":2576384}
+19:53:42.575037 git.c:790                    | d0 | main                     | exit         |     |  0.041816 |           |              | code:0
+19:53:42.575037 trace2/tr2_tgt_perf.c:219    | d0 | main                     | atexit       |     |  0.041826 |           |              | code:0
+19:53:42.670570 common-init.c:77             | d0 | main                     | version      |     |           |           |              | 2.56.1.windows.2
+19:53:42.671570 common-init.c:78             | d0 | main                     | start        |     |  0.030366 |           |              | 'C:\Program Files\Git\ucrt64\bin\git.exe' -C X:/workspace/x4-modkit-bench/.claude/worktrees/bench-wt-09 status --porcelain
+19:53:42.678604 ..._win32_process_info.c:185 | d0 | main                     | data_json    | r0  |  0.038797 |  0.038797 | process      | windows/ancestry:["timeout.exe","timeout.exe"]
+19:53:42.678604 ..._win32_process_info.c:190 | d0 | main                     | cmd_ancestry |     |           |           |              | ancestry:[timeout.exe timeout.exe]
+19:53:42.680609 repository.c:256             | d0 | main                     | def_repo     | r1  |           |           |              | worktree:X:/workspace/x4-modkit-bench/.claude/worktrees/bench-wt-09
+19:53:42.680609 git.c:507                    | d0 | main                     | cmd_name     |     |           |           |              | status (status)
+19:53:42.680609 read-cache.c:2389            | d0 | main                     | region_enter | r1  |  0.042327 |           | index        | label:do_read_index X:/workspace/x4-modkit-bench/.git/worktrees/bench-wt-09/index
+19:53:42.680609 cache-tree.c:726             | d0 | main                     | region_enter | r1  |  0.043006 |           | cache_tree   | ..label:read
+19:53:42.680609 cache-tree.c:728             | d0 | main                     | region_leave | r1  |  0.043099 |  0.000093 | cache_tree   | ..label:read
+19:53:42.680609 read-cache.c:2342            | d0 | main                     | data         | r1  |  0.043127 |  0.000800 | index        | ..read/version:2
+19:53:42.680609 read-cache.c:2344            | d0 | main                     | data         | r1  |  0.043136 |  0.000809 | index        | ..read/cache_nr:947
+19:53:42.680609 read-cache.c:2394            | d0 | main                     | region_leave | r1  |  0.043144 |  0.000817 | index        | label:do_read_index X:/workspace/x4-modkit-bench/.git/worktrees/bench-wt-09/index
+19:53:42.680609 read-cache.c:1553            | d0 | main                     | region_enter |     |  0.043167 |           | index        | label:refresh
+19:53:42.742041 read-cache.c:1635            | d0 | main                     | data         |     |  0.109710 |  0.066543 | index        | ..refresh/sum_lstat:947
+19:53:42.742041 read-cache.c:1636            | d0 | main                     | data         |     |  0.109735 |  0.066568 | index        | ..refresh/sum_scan:0
+19:53:42.742041 read-cache.c:1637            | d0 | main                     | region_leave |     |  0.109743 |  0.066576 | index        | label:refresh
+19:53:42.742041 wt-status.c:867              | d0 | main                     | region_enter | r1  |  0.110165 |           | status       | label:worktrees
+19:53:42.742041 diffcore-rename.c:1407       | d0 | main                     | region_enter | r1  |  0.110216 |           | diff         | ..label:setup
+19:53:42.742041 diffcore-rename.c:1460       | d0 | main                     | region_leave | r1  |  0.110224 |  0.000008 | diff         | ..label:setup
+19:53:42.742041 diffcore-rename.c:1640       | d0 | main                     | region_enter | r1  |  0.110230 |           | diff         | ..label:write back to queue
+19:53:42.742041 diffcore-rename.c:1717       | d0 | main                     | region_leave | r1  |  0.110236 |  0.000006 | diff         | ..label:write back to queue
+19:53:42.742041 wt-status.c:869              | d0 | main                     | region_leave | r1  |  0.110256 |  0.000091 | status       | label:worktrees
+19:53:42.742041 wt-status.c:876              | d0 | main                     | region_enter | r1  |  0.110263 |           | status       | label:index
+19:53:42.753059 unpack-trees.c:1911          | d0 | main                     | region_enter | r1  |  0.111752 |           | unpack_trees | ..label:unpack_trees
+19:53:42.753059 unpack-trees.c:2015          | d0 | main                     | region_enter | r1  |  0.112036 |           | unpack_trees | ....label:traverse_trees
+19:53:42.753059 unpack-trees.c:2017          | d0 | main                     | region_leave | r1  |  0.112064 |  0.000028 | unpack_trees | ....label:traverse_trees
+19:53:42.753059 unpack-trees.c:2114          | d0 | main                     | region_leave | r1  |  0.112080 |  0.000328 | unpack_trees | ..label:unpack_trees
+19:53:42.753059 diffcore-rename.c:1407       | d0 | main                     | region_enter | r1  |  0.112109 |           | diff         | ..label:setup
+19:53:42.753059 diffcore-rename.c:1460       | d0 | main                     | region_leave | r1  |  0.112117 |  0.000008 | diff         | ..label:setup
+19:53:42.753059 diffcore-rename.c:1640       | d0 | main                     | region_enter | r1  |  0.112124 |           | diff         | ..label:write back to queue
+19:53:42.753059 diffcore-rename.c:1717       | d0 | main                     | region_leave | r1  |  0.112129 |  0.000005 | diff         | ..label:write back to queue
+19:53:42.753059 wt-status.c:878              | d0 | main                     | region_leave | r1  |  0.112136 |  0.001873 | status       | label:index
+19:53:42.753059 wt-status.c:881              | d0 | main                     | region_enter | r1  |  0.112143 |           | status       | label:untracked
+19:53:42.753059 dir.c:3193                   | d0 | main                     | region_enter | r1  |  0.112242 |           | dir          | ..label:read_directory
+19:53:42.753059 name-hash.c:597              | d0 | main                     | region_enter | r1  |  0.112259 |           | index        | ....label:name-hash-init
+19:53:42.753059 name-hash.c:618              | d0 | main                     | region_leave | r1  |  0.112459 |  0.000200 | index        | ....label:name-hash-init
+19:53:42.753059 dir.c:3161                   | d0 | main                     | data         | r1  |  0.113043 |  0.000801 | read_directo | ....path:
+19:53:42.753059 dir.c:3169                   | d0 | main                     | data         | r1  |  0.113058 |  0.000816 | read_directo | ....directories-visited:350
+19:53:42.753059 dir.c:3171                   | d0 | main                     | data         | r1  |  0.113066 |  0.000824 | read_directo | ....paths-visited:1297
+19:53:42.753059 dir.c:3216                   | d0 | main                     | region_leave | r1  |  0.113072 |  0.000830 | dir          | ..label:read_directory
+19:53:42.753059 wt-status.c:883              | d0 | main                     | region_leave | r1  |  0.113081 |  0.000938 | status       | label:untracked
+19:53:42.753059 wt-status.c:2704             | d0 | main                     | data         | r1  |  0.113368 |  0.113368 | status       | count/changed:0
+19:53:42.755064 wt-status.c:2705             | d0 | main                     | data         | r1  |  0.113392 |  0.113392 | status       | count/untracked:0
+19:53:42.755064 wt-status.c:2707             | d0 | main                     | data         | r1  |  0.113400 |  0.113400 | status       | count/ignored:0
+19:53:42.755064 wt-status.c:2709             | d0 | main                     | region_enter | r1  |  0.113406 |           | status       | label:print
+19:53:42.755064 wt-status.c:2730             | d0 | main                     | region_leave | r1  |  0.113412 |  0.000006 | status       | label:print
+19:53:42.755064 ..._win32_process_info.c:156 | d0 | main                     | data_json    | r1  |  0.113563 |  0.113563 | process      | windows/memory:{"PageFaultCount":5096,"PeakWorkingSetSize":11534336,"PeakPagefileUsage":4513792}
+19:53:42.755064 git.c:790                    | d0 | main                     | exit         |     |  0.113579 |           |              | code:0
+19:53:42.755064 tree-walk.c:187              | d0 | main                     | data_json    | r1  |  0.113590 |  0.113590 | traverse_tre | statistics:{"traverse_trees_count":1,"traverse_trees_max_depth":1}
+19:53:42.755064 trace2/tr2_tgt_perf.c:219    | d0 | main                     | atexit       |     |  0.113598 |           |              | code:0
+19:53:42.873728 common-init.c:77             | d0 | main                     | version      |     |           |           |              | 2.56.1.windows.2
+19:53:42.874728 common-init.c:78             | d0 | main                     | start        |     |  0.030227 |           |              | 'C:\Program Files\Git\ucrt64\bin\git.exe' -C X:/workspace/x4-modkit-bench for-each-ref '--format=%(upstream:track)' refs/heads/bench-wt-09
+19:53:42.882766 ..._win32_process_info.c:185 | d0 | main                     | data_json    | r0  |  0.039026 |  0.039026 | process      | windows/ancestry:["bash.exe","bash.exe"]
+19:53:42.882766 ..._win32_process_info.c:190 | d0 | main                     | cmd_ancestry |     |           |           |              | ancestry:[bash.exe bash.exe]
+19:53:42.882766 repository.c:256             | d0 | main                     | def_repo     | r1  |           |           |              | worktree:X:/workspace/x4-modkit-bench
+19:53:42.882766 git.c:507                    | d0 | main                     | cmd_name     |     |           |           |              | for-each-ref (for-each-ref)
+19:53:42.886234 ..._win32_process_info.c:156 | d0 | main                     | data_json    | r1  |  0.042150 |  0.042150 | process      | windows/memory:{"PageFaultCount":4531,"PeakWorkingSetSize":9482240,"PeakPagefileUsage":2568192}
+19:53:42.886234 git.c:790                    | d0 | main                     | exit         |     |  0.042168 |           |              | code:0
+19:53:42.886234 trace2/tr2_tgt_perf.c:219    | d0 | main                     | atexit       |     |  0.042178 |           |              | code:0
+19:53:42.969786 common-init.c:77             | d0 | main                     | version      |     |           |           |              | 2.56.1.windows.2
+19:53:42.969786 common-init.c:78             | d0 | main                     | start        |     |  0.030068 |           |              | 'C:\Program Files\Git\ucrt64\bin\git.exe' -C X:/workspace/x4-modkit-bench/.claude/worktrees/bench-wt-10 status --porcelain
+19:53:42.978867 ..._win32_process_info.c:185 | d0 | main                     | data_json    | r0  |  0.038764 |  0.038764 | process      | windows/ancestry:["timeout.exe","timeout.exe"]
+19:53:42.978867 ..._win32_process_info.c:190 | d0 | main                     | cmd_ancestry |     |           |           |              | ancestry:[timeout.exe timeout.exe]
+19:53:42.978867 repository.c:256             | d0 | main                     | def_repo     | r1  |           |           |              | worktree:X:/workspace/x4-modkit-bench/.claude/worktrees/bench-wt-10
+19:53:42.978867 git.c:507                    | d0 | main                     | cmd_name     |     |           |           |              | status (status)
+19:53:42.981885 read-cache.c:2389            | d0 | main                     | region_enter | r1  |  0.041856 |           | index        | label:do_read_index X:/workspace/x4-modkit-bench/.git/worktrees/bench-wt-10/index
+19:53:42.981885 cache-tree.c:726             | d0 | main                     | region_enter | r1  |  0.042534 |           | cache_tree   | ..label:read
+19:53:42.981885 cache-tree.c:728             | d0 | main                     | region_leave | r1  |  0.042623 |  0.000089 | cache_tree   | ..label:read
+19:53:42.981885 read-cache.c:2342            | d0 | main                     | data         | r1  |  0.042650 |  0.000794 | index        | ..read/version:2
+19:53:42.981885 read-cache.c:2344            | d0 | main                     | data         | r1  |  0.042659 |  0.000803 | index        | ..read/cache_nr:947
+19:53:42.981885 read-cache.c:2394            | d0 | main                     | region_leave | r1  |  0.042667 |  0.000811 | index        | label:do_read_index X:/workspace/x4-modkit-bench/.git/worktrees/bench-wt-10/index
+19:53:42.981885 read-cache.c:1553            | d0 | main                     | region_enter |     |  0.042684 |           | index        | label:refresh
+19:53:43.042088 read-cache.c:1635            | d0 | main                     | data         |     |  0.109117 |  0.066433 | index        | ..refresh/sum_lstat:947
+19:53:43.042088 read-cache.c:1636            | d0 | main                     | data         |     |  0.109142 |  0.066458 | index        | ..refresh/sum_scan:0
+19:53:43.042088 read-cache.c:1637            | d0 | main                     | region_leave |     |  0.109151 |  0.066467 | index        | label:refresh
+19:53:43.042088 wt-status.c:867              | d0 | main                     | region_enter | r1  |  0.109594 |           | status       | label:worktrees
+19:53:43.042088 diffcore-rename.c:1407       | d0 | main                     | region_enter | r1  |  0.109649 |           | diff         | ..label:setup
+19:53:43.042088 diffcore-rename.c:1460       | d0 | main                     | region_leave | r1  |  0.109658 |  0.000009 | diff         | ..label:setup
+19:53:43.042088 diffcore-rename.c:1640       | d0 | main                     | region_enter | r1  |  0.109665 |           | diff         | ..label:write back to queue
+19:53:43.042088 diffcore-rename.c:1717       | d0 | main                     | region_leave | r1  |  0.109670 |  0.000005 | diff         | ..label:write back to queue
+19:53:43.042088 wt-status.c:869              | d0 | main                     | region_leave | r1  |  0.109692 |  0.000098 | status       | label:worktrees
+19:53:43.042088 wt-status.c:876              | d0 | main                     | region_enter | r1  |  0.109698 |           | status       | label:index
+19:53:43.051301 unpack-trees.c:1911          | d0 | main                     | region_enter | r1  |  0.111224 |           | unpack_trees | ..label:unpack_trees
+19:53:43.051301 unpack-trees.c:2015          | d0 | main                     | region_enter | r1  |  0.111518 |           | unpack_trees | ....label:traverse_trees
+19:53:43.051301 unpack-trees.c:2017          | d0 | main                     | region_leave | r1  |  0.111548 |  0.000030 | unpack_trees | ....label:traverse_trees
+19:53:43.051301 unpack-trees.c:2114          | d0 | main                     | region_leave | r1  |  0.111566 |  0.000342 | unpack_trees | ..label:unpack_trees
+19:53:43.051301 diffcore-rename.c:1407       | d0 | main                     | region_enter | r1  |  0.111574 |           | diff         | ..label:setup
+19:53:43.051301 diffcore-rename.c:1460       | d0 | main                     | region_leave | r1  |  0.111580 |  0.000006 | diff         | ..label:setup
+19:53:43.051301 diffcore-rename.c:1640       | d0 | main                     | region_enter | r1  |  0.111586 |           | diff         | ..label:write back to queue
+19:53:43.051301 diffcore-rename.c:1717       | d0 | main                     | region_leave | r1  |  0.111591 |  0.000005 | diff         | ..label:write back to queue
+19:53:43.051301 wt-status.c:878              | d0 | main                     | region_leave | r1  |  0.111599 |  0.001901 | status       | label:index
+19:53:43.051301 wt-status.c:881              | d0 | main                     | region_enter | r1  |  0.111605 |           | status       | label:untracked
+19:53:43.051301 dir.c:3193                   | d0 | main                     | region_enter | r1  |  0.111704 |           | dir          | ..label:read_directory
+19:53:43.051301 name-hash.c:597              | d0 | main                     | region_enter | r1  |  0.111723 |           | index        | ....label:name-hash-init
+19:53:43.051301 name-hash.c:618              | d0 | main                     | region_leave | r1  |  0.111925 |  0.000202 | index        | ....label:name-hash-init
+19:53:43.051301 dir.c:3161                   | d0 | main                     | data         | r1  |  0.112515 |  0.000811 | read_directo | ....path:
+19:53:43.051301 dir.c:3169                   | d0 | main                     | data         | r1  |  0.112531 |  0.000827 | read_directo | ....directories-visited:350
+19:53:43.051301 dir.c:3171                   | d0 | main                     | data         | r1  |  0.112538 |  0.000834 | read_directo | ....paths-visited:1297
+19:53:43.051301 dir.c:3216                   | d0 | main                     | region_leave | r1  |  0.112545 |  0.000841 | dir          | ..label:read_directory
+19:53:43.051301 wt-status.c:883              | d0 | main                     | region_leave | r1  |  0.112553 |  0.000948 | status       | label:untracked
+19:53:43.053306 wt-status.c:2704             | d0 | main                     | data         | r1  |  0.112855 |  0.112855 | status       | count/changed:0
+19:53:43.053306 wt-status.c:2705             | d0 | main                     | data         | r1  |  0.112892 |  0.112892 | status       | count/untracked:0
+19:53:43.053306 wt-status.c:2707             | d0 | main                     | data         | r1  |  0.112903 |  0.112903 | status       | count/ignored:0
+19:53:43.053306 wt-status.c:2709             | d0 | main                     | region_enter | r1  |  0.112910 |           | status       | label:print
+19:53:43.053306 wt-status.c:2730             | d0 | main                     | region_leave | r1  |  0.112919 |  0.000009 | status       | label:print
+19:53:43.053306 ..._win32_process_info.c:156 | d0 | main                     | data_json    | r1  |  0.113073 |  0.113073 | process      | windows/memory:{"PageFaultCount":5096,"PeakWorkingSetSize":11530240,"PeakPagefileUsage":4534272}
+19:53:43.053306 git.c:790                    | d0 | main                     | exit         |     |  0.113090 |           |              | code:0
+19:53:43.053306 tree-walk.c:187              | d0 | main                     | data_json    | r1  |  0.113102 |  0.113102 | traverse_tre | statistics:{"traverse_trees_count":1,"traverse_trees_max_depth":1}
+19:53:43.053306 trace2/tr2_tgt_perf.c:219    | d0 | main                     | atexit       |     |  0.113111 |           |              | code:0
+19:53:43.174947 common-init.c:77             | d0 | main                     | version      |     |           |           |              | 2.56.1.windows.2
+19:53:43.175514 common-init.c:78             | d0 | main                     | start        |     |  0.030264 |           |              | 'C:\Program Files\Git\ucrt64\bin\git.exe' -C X:/workspace/x4-modkit-bench for-each-ref '--format=%(upstream:track)' refs/heads/bench-wt-10
+19:53:43.175514 ..._win32_process_info.c:185 | d0 | main                     | data_json    | r0  |  0.038572 |  0.038572 | process      | windows/ancestry:["bash.exe","bash.exe"]
+19:53:43.175514 ..._win32_process_info.c:190 | d0 | main                     | cmd_ancestry |     |           |           |              | ancestry:[bash.exe bash.exe]
+19:53:43.175514 repository.c:256             | d0 | main                     | def_repo     | r1  |           |           |              | worktree:X:/workspace/x4-modkit-bench
+19:53:43.175514 git.c:507                    | d0 | main                     | cmd_name     |     |           |           |              | for-each-ref (for-each-ref)
+19:53:43.175514 ..._win32_process_info.c:156 | d0 | main                     | data_json    | r1  |  0.041641 |  0.041641 | process      | windows/memory:{"PageFaultCount":4532,"PeakWorkingSetSize":9490432,"PeakPagefileUsage":2572288}
+19:53:43.175514 git.c:790                    | d0 | main                     | exit         |     |  0.041659 |           |              | code:0
+19:53:43.175514 trace2/tr2_tgt_perf.c:219    | d0 | main                     | atexit       |     |  0.041669 |           |              | code:0
