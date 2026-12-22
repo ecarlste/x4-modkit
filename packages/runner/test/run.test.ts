@@ -73,7 +73,7 @@ describe("run --tier", () => {
     await using s = await runSetup();
     const game = await s.script({}, fastRun("PASS: 3 bounties", "PASS: captured"));
 
-    const result = runner(["run", "--tier", "fast"], { cwd: s.cwd.path, env: { ...s.env, X4_FAKE_GAME_SCRIPT: game.path } });
+    const result = await runner(["run", "--tier", "fast"], { cwd: s.cwd.path, env: { ...s.env, X4_FAKE_GAME_SCRIPT: game.path } });
 
     expect(result.stderr).not.toContain("x4-mod-runner:");
     expect(result.code).toBe(0);
@@ -105,7 +105,7 @@ describe("run --tier", () => {
     await using s = await runSetup();
     const game = await s.script({}, fastRun("PASS: ok", "PASS: ok"));
 
-    const result = runner(["run", ...args], { cwd: s.cwd.path, env: { ...s.env, X4_FAKE_GAME_SCRIPT: game.path } });
+    const result = await runner(["run", ...args], { cwd: s.cwd.path, env: { ...s.env, X4_FAKE_GAME_SCRIPT: game.path } });
 
     expect(result.code).toBe(2);
     expect(result.stderr).toContain(message);
@@ -124,7 +124,7 @@ describe("run --tier", () => {
       harness(49, "run end: 1 passed, 0 failed, 1 skipped"),
     ]);
 
-    const result = runner(["run", "--tier", "fast", "--only", "board filled"], { cwd: s.cwd.path, env: { ...s.env, X4_FAKE_GAME_SCRIPT: game.path } });
+    const result = await runner(["run", "--tier", "fast", "--only", "board filled"], { cwd: s.cwd.path, env: { ...s.env, X4_FAKE_GAME_SCRIPT: game.path } });
 
     expect(result.stderr).not.toContain("x4-mod-runner:");
     expect(game.started().snapshot.md).toContain(`<set_value name="$selection" exact="['board filled']"/>`);
@@ -144,7 +144,7 @@ describe("run --tier", () => {
     await using s = await runSetup();
     const game = await s.script({}, fastRun("PASS: ok", "PASS: ok"));
 
-    const result = runner(["run", "--tier", "fast", "--only", "capture,board filled"], { cwd: s.cwd.path, env: { ...s.env, X4_FAKE_GAME_SCRIPT: game.path } });
+    const result = await runner(["run", "--tier", "fast", "--only", "capture,board filled"], { cwd: s.cwd.path, env: { ...s.env, X4_FAKE_GAME_SCRIPT: game.path } });
 
     expect(result.code).toBe(1);
     expect(readSummary(join(s.archive, "mymod", "20261205-140322")).tier.selection).toEqual(["board filled", "capture"]);
@@ -154,7 +154,7 @@ describe("run --tier", () => {
     await using s = await runSetup();
     const game = await s.script({}, fastRun("PASS: ok", "PASS: ok"));
 
-    const result = runner(["run", "--tier", "fast"], { cwd: s.cwd.path, env: { ...s.env, X4_FAKE_GAME_SCRIPT: game.path } });
+    const result = await runner(["run", "--tier", "fast"], { cwd: s.cwd.path, env: { ...s.env, X4_FAKE_GAME_SCRIPT: game.path } });
 
     expect(result.code).toBe(0);
     expect(result.stderr).toContain("Kill limit 6min 41s, hold estimate 6min 21s of the 5min budget");
@@ -168,7 +168,7 @@ describe("run --tier", () => {
     await using s = await runSetup();
     const game = await s.script({}, fastRun("PASS: ok", "FAIL: got away"));
 
-    const result = runner(["run", "--tier", "fast"], { cwd: s.cwd.path, env: { ...s.env, X4_FAKE_GAME_SCRIPT: game.path, X4_GAME_LOCK_BUDGET: "0s" } });
+    const result = await runner(["run", "--tier", "fast"], { cwd: s.cwd.path, env: { ...s.env, X4_FAKE_GAME_SCRIPT: game.path, X4_GAME_LOCK_BUDGET: "0s" } });
 
     expect(result.code).toBe(1);
     expect(readSummary(join(s.archive, "mymod", "20261205-140322")).hold).toBeGreaterThan(0);
@@ -181,7 +181,7 @@ describe("run --tier", () => {
     await using s = await runSetup();
     const game = await s.script({}, [harness(40, "run start: 2 tests"), harness(41, "test board filled: SKIP: no limit for timing real"), harness(42, "test slow: SKIP: no limit for timing real"), harness(43, "run end: 0 passed")]);
 
-    const result = runner(["run", "--tier", "full"], { cwd: s.cwd.path, env: { ...s.env, X4_FAKE_GAME_SCRIPT: game.path, X4_GAME_LOCK_BUDGET: "0s" } });
+    const result = await runner(["run", "--tier", "full"], { cwd: s.cwd.path, env: { ...s.env, X4_FAKE_GAME_SCRIPT: game.path, X4_GAME_LOCK_BUDGET: "0s" } });
 
     expect(result.code).toBe(0);
     expect(result.stderr).toContain('Kill limit 3min 41s, hold estimate 4min 11s (hold="long": no budget)');
@@ -193,7 +193,7 @@ describe("run --tier", () => {
     await using s = await runSetup();
     const game = await s.script({}, fastRun("PASS: 3 bounties", "FAIL: the ship got away"));
 
-    const result = runner(["run", "--tier", "fast"], { cwd: s.cwd.path, env: { ...s.env, X4_FAKE_GAME_SCRIPT: game.path } });
+    const result = await runner(["run", "--tier", "fast"], { cwd: s.cwd.path, env: { ...s.env, X4_FAKE_GAME_SCRIPT: game.path } });
 
     expect(result.code).toBe(1);
     const summary = readSummary(join(s.archive, "mymod", "20261205-140322"));
@@ -215,7 +215,7 @@ describe("run --tier", () => {
     const { X4_MOD_PATH: _, ...env } = s.env;
     const game = await s.script({}, fastRun("PASS: ok", "PASS: ok"));
 
-    const result = runner(["run", "--tier", "fast"], { cwd: s.cwd.path, env: { ...env, X4_FAKE_GAME_SCRIPT: game.path } });
+    const result = await runner(["run", "--tier", "fast"], { cwd: s.cwd.path, env: { ...env, X4_FAKE_GAME_SCRIPT: game.path } });
 
     expect(result.stderr).not.toContain("x4-mod-runner:");
     expect(result.code).toBe(0);
@@ -227,7 +227,7 @@ describe("run --tier", () => {
     await using s = await runSetup();
     const game = await s.script({}, [...fastRun("PASS: ok", "PASS: ok"), "[=ERROR=] 50.00 Error in MD cue md.MyMod.Setup: something"]);
 
-    const result = runner(["run", "--tier", "fast"], { cwd: s.cwd.path, env: { ...s.env, X4_FAKE_GAME_SCRIPT: game.path } });
+    const result = await runner(["run", "--tier", "fast"], { cwd: s.cwd.path, env: { ...s.env, X4_FAKE_GAME_SCRIPT: game.path } });
 
     expect(result.code).toBe(1);
     expect(readSummary(join(s.archive, "mymod", "20261205-140322")).checks).toMatchObject({ log: { status: "fail" }, gameTests: { status: "pass" } });
@@ -238,7 +238,7 @@ describe("run --tier", () => {
     const dlcError = "[=ERROR=] 50.00 No matching node for path '/a' in patch file 'extensions\\ego_dlc_split\\md\\x.xml'. Skipping node.";
     const game = await s.script({}, [...fastRun("PASS: ok", "PASS: ok"), dlcError]);
 
-    const result = runner(["run", "--tier", "fast"], { cwd: s.cwd.path, env: { ...s.env, X4_FAKE_GAME_SCRIPT: game.path } });
+    const result = await runner(["run", "--tier", "fast"], { cwd: s.cwd.path, env: { ...s.env, X4_FAKE_GAME_SCRIPT: game.path } });
 
     expect(result.code).toBe(0);
     expect(readSummary(join(s.archive, "mymod", "20261205-140322")).checks.log).toMatchObject({
@@ -252,7 +252,7 @@ describe("run --tier", () => {
     const dlcError = "[=ERROR=] 50.00 No matching node for path '/a' in patch file 'extensions\\ego_dlc_split\\md\\x.xml'. Skipping node.";
     const game = await s.script({}, [...fastRun("PASS: ok", "PASS: ok"), dlcError]);
 
-    const result = runner(["run", "--tier", "fast", "--judge", "ego_dlc_split"], { cwd: s.cwd.path, env: { ...s.env, X4_FAKE_GAME_SCRIPT: game.path } });
+    const result = await runner(["run", "--tier", "fast", "--judge", "ego_dlc_split"], { cwd: s.cwd.path, env: { ...s.env, X4_FAKE_GAME_SCRIPT: game.path } });
 
     expect(result.code).toBe(1);
     expect(readSummary(join(s.archive, "mymod", "20261205-140322")).checks.log).toMatchObject({
@@ -265,7 +265,7 @@ describe("run --tier", () => {
     await using s = await runSetup();
     const game = await s.script({}, fastRun("PASS: ok", "PASS: ok"));
 
-    const result = runner(["run", "--tier", "fast", "--judge", "ego_dlc_split,playthrough_mod"], { cwd: s.cwd.path, env: { ...s.env, X4_FAKE_GAME_SCRIPT: game.path } });
+    const result = await runner(["run", "--tier", "fast", "--judge", "ego_dlc_split,playthrough_mod"], { cwd: s.cwd.path, env: { ...s.env, X4_FAKE_GAME_SCRIPT: game.path } });
 
     expect(result.code).toBe(2);
     expect(result.stderr).toContain("--judge playthrough_mod: not a layer of the mod's stack");
@@ -280,7 +280,7 @@ describe("run --tier", () => {
       "[=ERROR=] 50.00 CheckGzipHeader() failed",
     ]);
 
-    const result = runner(["run", "--tier", "fast"], { cwd: s.cwd.path, env: { ...s.env, X4_FAKE_GAME_SCRIPT: game.path } });
+    const result = await runner(["run", "--tier", "fast"], { cwd: s.cwd.path, env: { ...s.env, X4_FAKE_GAME_SCRIPT: game.path } });
 
     expect(result.code).toBe(1);
     const log = readSummary(join(s.archive, "mymod", "20261205-140322")).checks.log;
@@ -300,7 +300,7 @@ describe("run --tier", () => {
       "[=ERROR=] 50.00 Ware Ice in sector Cluster_01_Sector001_macro will cause integer overflows",
     ]);
 
-    const result = runner(["run", "--tier", "fast"], { cwd: s.cwd.path, env: { ...s.env, X4_FAKE_GAME_SCRIPT: game.path } });
+    const result = await runner(["run", "--tier", "fast"], { cwd: s.cwd.path, env: { ...s.env, X4_FAKE_GAME_SCRIPT: game.path } });
 
     expect(result.code).toBe(0);
     const log = readSummary(join(s.archive, "mymod", "20261205-140322")).checks.log;
@@ -316,7 +316,7 @@ describe("run --tier", () => {
     const game = await s.script({ steps: [{ log: LOG_HEADER }, { log: harness(40, "run start: 2 tests") }, { log: harness(41, "test board filled: start") }, { hang: true }] });
     const env = { ...s.env, X4_FAKE_GAME_SCRIPT: game.path, X4_MOD_RUNNER_TIMINGS: JSON.stringify({ poll: 50, killLimit: 1500 }) };
 
-    const result = runner(["run", "--tier", "fast"], { cwd: s.cwd.path, env });
+    const result = await runner(["run", "--tier", "fast"], { cwd: s.cwd.path, env });
 
     expect(result.code).toBe(1);
     expect(() => process.kill(game.started().pid, 0)).toThrow();
@@ -332,7 +332,7 @@ describe("run --tier", () => {
   async function endedRun(s: Awaited<ReturnType<typeof runSetup>>, steps: FakeGameStep[], timings: object = {}, args: string[] = []) {
     const game = await s.script({ steps: [{ log: LOG_HEADER }, ...steps] });
     const env = { ...s.env, X4_FAKE_GAME_SCRIPT: game.path, X4_MOD_RUNNER_TIMINGS: JSON.stringify({ poll: 50, killLimit: 8000, ...timings }) };
-    const result = runner(["run", "--tier", "fast", ...args], { cwd: s.cwd.path, env });
+    const result = await runner(["run", "--tier", "fast", ...args], { cwd: s.cwd.path, env });
     const [runId] = readdirSync(join(s.archive, "mymod"));
     return { game, result, summary: readSummary(join(s.archive, "mymod", runId!)) };
   }
@@ -408,7 +408,7 @@ describe("run --tier", () => {
     await using s = await runSetup();
     const game = await s.script({ steps: [{ exit: 0 }] });
 
-    const result = runner(["run", "--tier", "fast"], { cwd: s.cwd.path, env: { ...s.env, X4_FAKE_GAME_SCRIPT: game.path } });
+    const result = await runner(["run", "--tier", "fast"], { cwd: s.cwd.path, env: { ...s.env, X4_FAKE_GAME_SCRIPT: game.path } });
 
     expect(result.code).toBe(2);
     const [runId] = readdirSync(join(s.archive, "mymod"));
@@ -457,7 +457,7 @@ describe("run --tier", () => {
     const testsBefore = tree(s.tests);
     const sourceBefore = tree(HARNESS_SOURCE);
 
-    const result = runner(["run", "--tier", "fast"], { cwd: s.cwd.path, env: { ...s.env, X4_FAKE_GAME_SCRIPT: game.path } });
+    const result = await runner(["run", "--tier", "fast"], { cwd: s.cwd.path, env: { ...s.env, X4_FAKE_GAME_SCRIPT: game.path } });
 
     expect(result.code).toBe(0);
     const { snapshot } = game.started();
@@ -500,7 +500,7 @@ describe("run --tier", () => {
     const md = join(s.harnessFolder, "md", "x4modkit_harness.xml");
     const game = await s.script({ snapshot: { md } }, [harness(40, "run start: 2 tests"), harness(41, "test board filled: SKIP: no limit for timing real"), harness(42, "test slow: SKIP: no limit for timing real"), harness(43, "run end: 0 passed")]);
 
-    const result = runner(["run", "--tier", "full"], { cwd: s.cwd.path, env: { ...s.env, X4_FAKE_GAME_SCRIPT: game.path } });
+    const result = await runner(["run", "--tier", "full"], { cwd: s.cwd.path, env: { ...s.env, X4_FAKE_GAME_SCRIPT: game.path } });
 
     expect(result.code).toBe(0);
     const deployedMd = game.started().snapshot.md as string;
@@ -519,7 +519,7 @@ describe("run --json", () => {
     await using s = await runSetup();
     const game = lines ? await s.script({}, lines) : await s.script({ steps: [] });
 
-    const result = runner(["run", "--tier", "fast", "--json"], { cwd: s.cwd.path, env: { ...s.env, X4_FAKE_GAME_SCRIPT: game.path } });
+    const result = await runner(["run", "--tier", "fast", "--json"], { cwd: s.cwd.path, env: { ...s.env, X4_FAKE_GAME_SCRIPT: game.path } });
 
     expect(result.code).toBe(code);
     const summary = parseSummary(result.stdout);
@@ -533,7 +533,7 @@ describe("run --json", () => {
     await using s = await runSetup();
     const game = await s.script({}, fastRun("PASS: ok", "PASS: ok"));
 
-    const result = runner(["run", "--tier", "nightly", "--json"], { cwd: s.cwd.path, env: { ...s.env, X4_FAKE_GAME_SCRIPT: game.path } });
+    const result = await runner(["run", "--tier", "nightly", "--json"], { cwd: s.cwd.path, env: { ...s.env, X4_FAKE_GAME_SCRIPT: game.path } });
 
     expect(result.code).toBe(2);
     expect(result.stdout).toBe("");
@@ -556,7 +556,7 @@ describe("run --junit", () => {
     ]);
     const junit = join(s.cwd.path, "reports", "game", "junit.xml");
 
-    const result = runner(["run", "--tier", "fast", "--junit", junit], { cwd: s.cwd.path, env: { ...s.env, X4_FAKE_GAME_SCRIPT: game.path } });
+    const result = await runner(["run", "--tier", "fast", "--junit", junit], { cwd: s.cwd.path, env: { ...s.env, X4_FAKE_GAME_SCRIPT: game.path } });
 
     expect(result.code).toBe(1);
     const parsed = (await parseJUnit(readFileSync(junit, "utf8"))) as TestSuites;
@@ -577,7 +577,7 @@ describe("run --junit", () => {
     const game = await s.script({ steps: [{ log: LOG_HEADER }, { log: harness(40, "run start: 2 tests") }, { log: harness(41, "test board filled: start") }, { hang: true }] });
     const env = { ...s.env, X4_FAKE_GAME_SCRIPT: game.path, X4_MOD_RUNNER_TIMINGS: JSON.stringify({ poll: 50, killLimit: 1000 }) };
 
-    const result = runner(["run", "--tier", "fast", "--junit", "junit.xml"], { cwd: s.cwd.path, env });
+    const result = await runner(["run", "--tier", "fast", "--junit", "junit.xml"], { cwd: s.cwd.path, env });
 
     expect(result.code).toBe(1);
     const parsed = (await parseJUnit(readFileSync(join(s.cwd.path, "junit.xml"), "utf8"))) as TestSuites;
@@ -593,7 +593,7 @@ describe("run --junit", () => {
     await using s = await runSetup();
     const game = await s.script({ steps: [] });
 
-    const result = runner(["run", "--tier", "fast", "--junit", "junit.xml"], { cwd: s.cwd.path, env: { ...s.env, X4_FAKE_GAME_SCRIPT: game.path } });
+    const result = await runner(["run", "--tier", "fast", "--junit", "junit.xml"], { cwd: s.cwd.path, env: { ...s.env, X4_FAKE_GAME_SCRIPT: game.path } });
 
     expect(result.code).toBe(2);
     const parsed = (await parseJUnit(readFileSync(join(s.cwd.path, "junit.xml"), "utf8"))) as TestSuites;
@@ -621,7 +621,7 @@ describe("run --markdown", () => {
     ]);
     const markdown = join(s.cwd.path, "reports", "game.md");
 
-    const result = runner(["run", "--tier", "fast", "--markdown", "reports/game.md"], { cwd: s.cwd.path, env: { ...s.env, X4_FAKE_GAME_SCRIPT: game.path } });
+    const result = await runner(["run", "--tier", "fast", "--markdown", "reports/game.md"], { cwd: s.cwd.path, env: { ...s.env, X4_FAKE_GAME_SCRIPT: game.path } });
 
     expect(result.code).toBe(1);
     const text = readFileSync(markdown, "utf8");
@@ -639,7 +639,7 @@ describe("run --markdown", () => {
     await using s = await runSetup();
     const game = await s.script({}, fastRun("PASS: 3 bounties", "PASS: captured"));
 
-    const result = runner(["run", "--tier", "fast", "--markdown", "game.md"], { cwd: s.cwd.path, env: { ...s.env, X4_FAKE_GAME_SCRIPT: game.path } });
+    const result = await runner(["run", "--tier", "fast", "--markdown", "game.md"], { cwd: s.cwd.path, env: { ...s.env, X4_FAKE_GAME_SCRIPT: game.path } });
 
     expect(result.code).toBe(0);
     const text = readFileSync(join(s.cwd.path, "game.md"), "utf8");
@@ -659,7 +659,7 @@ describe("run --markdown", () => {
       harness(49, "run end: 1 passed, 0 failed, 1 skipped"),
     ]);
 
-    const result = runner(["run", "--tier", "fast", "--only", "board filled", "--markdown", "game.md"], { cwd: s.cwd.path, env: { ...s.env, X4_FAKE_GAME_SCRIPT: game.path } });
+    const result = await runner(["run", "--tier", "fast", "--only", "board filled", "--markdown", "game.md"], { cwd: s.cwd.path, env: { ...s.env, X4_FAKE_GAME_SCRIPT: game.path } });
 
     expect(result.code).toBe(1);
     const text = readFileSync(join(s.cwd.path, "game.md"), "utf8");
@@ -673,7 +673,7 @@ describe("run --markdown", () => {
     const game = await s.script({ steps: [{ hang: true }] });
     const env = { ...s.env, X4_FAKE_GAME_SCRIPT: game.path, X4_MOD_RUNNER_TIMINGS: JSON.stringify({ poll: 50, launchLog: 500 }) };
 
-    const result = runner(["run", "--tier", "fast", "--markdown", "game.md"], { cwd: s.cwd.path, env });
+    const result = await runner(["run", "--tier", "fast", "--markdown", "game.md"], { cwd: s.cwd.path, env });
 
     expect(result.code).toBe(2);
     const text = readFileSync(join(s.cwd.path, "game.md"), "utf8");

@@ -28,7 +28,7 @@ describe("manual", () => {
     await using s = await setup();
     const game = await s.script({ snapshot: { deployed: s.deployed, md: join(s.deployed, "md", "mymod.xml") } });
 
-    const result = runner(["manual"], { cwd: s.cwd.path, env: { ...s.env, X4_FAKE_GAME_SCRIPT: game.path } });
+    const result = await runner(["manual"], { cwd: s.cwd.path, env: { ...s.env, X4_FAKE_GAME_SCRIPT: game.path } });
 
     expect(result.stderr).not.toContain("x4-mod-runner:");
     expect(result.code).toBe(0);
@@ -45,7 +45,7 @@ describe("manual", () => {
     await writeFile(join(s.profile, "content.xml"), '<content><extension id="playthrough_mod" enabled="true"/><extension id="gone" enabled="true"/></content>\n');
     const game = await s.script({ snapshot: { content: join(s.profile, "content.xml") } });
 
-    const result = runner(["manual"], { cwd: s.cwd.path, env: { ...s.env, X4_FAKE_GAME_SCRIPT: game.path } });
+    const result = await runner(["manual"], { cwd: s.cwd.path, env: { ...s.env, X4_FAKE_GAME_SCRIPT: game.path } });
 
     expect(result.code).toBe(0);
     expect(game.started().snapshot.content).toBe(
@@ -65,7 +65,7 @@ describe("manual", () => {
     await using s = await setup();
     const game = await s.script({ snapshot: { config: join(s.profile, "config.xml") } });
 
-    expect(runner(["manual"], { cwd: s.cwd.path, env: { ...s.env, X4_FAKE_GAME_SCRIPT: game.path } }).code).toBe(0);
+    expect((await runner(["manual"], { cwd: s.cwd.path, env: { ...s.env, X4_FAKE_GAME_SCRIPT: game.path } })).code).toBe(0);
 
     expect(game.started().snapshot.config).toBe('<?xml version="1.0" encoding="UTF-8"?>\n<root>\n  <uisafemode>false</uisafemode>\n</root>\n');
   });
@@ -76,8 +76,8 @@ describe("manual", () => {
     const first = await s.script({ config, snapshot: { config: join(s.profile, "config.xml") } });
     const second = await s.script({ snapshot: { config: join(s.profile, "config.xml") } });
 
-    expect(runner(["manual"], { cwd: s.cwd.path, env: { ...s.env, X4_FAKE_GAME_SCRIPT: first.path } }).code).toBe(0);
-    expect(runner(["manual"], { cwd: s.cwd.path, env: { ...s.env, X4_FAKE_GAME_SCRIPT: second.path } }).code).toBe(0);
+    expect((await runner(["manual"], { cwd: s.cwd.path, env: { ...s.env, X4_FAKE_GAME_SCRIPT: first.path } })).code).toBe(0);
+    expect((await runner(["manual"], { cwd: s.cwd.path, env: { ...s.env, X4_FAKE_GAME_SCRIPT: second.path } })).code).toBe(0);
 
     expect(first.started().snapshot.config).toBe(config);
     expect(second.started().snapshot.config).toBe("<root>\n  <uisafemode>false</uisafemode>\n  <volume_master>0.3</volume_master>\n</root>\n");
@@ -90,7 +90,7 @@ describe("manual", () => {
     const game = await s.script({}, lines);
     await writeFile(join(s.cwd.path, "x4-allowlist.json"), JSON.stringify({ entries: [{ log: { match: "order\\.mymod", example: "Error in AI script order.mymod: something" }, reason: "known" }] }));
 
-    const result = runner(["manual"], { cwd: s.cwd.path, env: { ...s.env, X4_FAKE_GAME_SCRIPT: game.path } });
+    const result = await runner(["manual"], { cwd: s.cwd.path, env: { ...s.env, X4_FAKE_GAME_SCRIPT: game.path } });
 
     expect(result.code).toBe(0);
     const record = join(s.archive, "mymod", "20261205-140322");
@@ -121,7 +121,7 @@ describe("manual", () => {
     await writeFile(join(s.mod, "md", "mymod.xml"), "<mdscript name=\"MyMod\" changed=\"1\"/>\n");
     const game = await s.script({}, ["[=ERROR=] 2.00 Error in AI script order.mymod: something"]);
 
-    const result = runner(["manual"], { cwd: s.cwd.path, env: { ...s.env, X4_FAKE_GAME_SCRIPT: game.path } });
+    const result = await runner(["manual"], { cwd: s.cwd.path, env: { ...s.env, X4_FAKE_GAME_SCRIPT: game.path } });
 
     expect(result.code).toBe(1);
     const summary = readSummary(join(s.archive, "mymod", "20261205-140322"));
@@ -134,7 +134,7 @@ describe("manual", () => {
     await using s = await setup();
     const game = await s.script({}, ["[=ERROR=] 2.00 Budget story_hq_boso of gamestart custom_creative has invalid group"]);
 
-    const result = runner(["manual", "--json"], { cwd: s.cwd.path, env: { ...s.env, X4_FAKE_GAME_SCRIPT: game.path } });
+    const result = await runner(["manual", "--json"], { cwd: s.cwd.path, env: { ...s.env, X4_FAKE_GAME_SCRIPT: game.path } });
 
     expect(result.code).toBe(0);
     const log = parseSummary(result.stdout).checks.log;
@@ -147,8 +147,8 @@ describe("manual", () => {
     const dlcError = "[=ERROR=] 2.00 No matching node for path '/a' in patch file 'extensions\\ego_dlc_split\\md\\x.xml'. Skipping node.";
     const game = await s.script({}, [dlcError]);
 
-    const plain = runner(["manual"], { cwd: s.cwd.path, env: { ...s.env, X4_FAKE_GAME_SCRIPT: game.path } });
-    const judged = runner(["manual", "--judge", "ego_dlc_split", "--json"], { cwd: s.cwd.path, env: { ...s.env, X4_FAKE_GAME_SCRIPT: game.path } });
+    const plain = await runner(["manual"], { cwd: s.cwd.path, env: { ...s.env, X4_FAKE_GAME_SCRIPT: game.path } });
+    const judged = await runner(["manual", "--judge", "ego_dlc_split", "--json"], { cwd: s.cwd.path, env: { ...s.env, X4_FAKE_GAME_SCRIPT: game.path } });
 
     expect(plain.code).toBe(0);
     expect(judged.code).toBe(1);
@@ -159,8 +159,8 @@ describe("manual", () => {
     await using s = await setup();
     const game = await s.script();
 
-    expect(runner(["manual"], { cwd: s.cwd.path, env: { ...s.env, X4_FAKE_GAME_SCRIPT: game.path } }).code).toBe(0);
-    expect(runner(["manual"], { cwd: s.cwd.path, env: { ...s.env, X4_FAKE_GAME_SCRIPT: game.path } }).code).toBe(0);
+    expect((await runner(["manual"], { cwd: s.cwd.path, env: { ...s.env, X4_FAKE_GAME_SCRIPT: game.path } })).code).toBe(0);
+    expect((await runner(["manual"], { cwd: s.cwd.path, env: { ...s.env, X4_FAKE_GAME_SCRIPT: game.path } })).code).toBe(0);
 
     expect(readdirSync(join(s.archive, "mymod"))).toEqual(["20261205-140322", "20261205-140322-2"]);
     expect(readSummary(join(s.archive, "mymod", "20261205-140322-2")).runId).toBe("20261205-140322-2");
@@ -171,7 +171,7 @@ describe("manual", () => {
     await using s = await setup();
     const game = await s.script({ steps: [{ log: LOG_HEADER }, { log: "[General] 0.00 started" }, { wait: 300 }] });
 
-    const result = runner(["manual"], { cwd: s.cwd.path, env: { ...s.env, X4_GAME_LOCK_BUDGET: "1ms", X4_FAKE_GAME_SCRIPT: game.path } });
+    const result = await runner(["manual"], { cwd: s.cwd.path, env: { ...s.env, X4_GAME_LOCK_BUDGET: "1ms", X4_FAKE_GAME_SCRIPT: game.path } });
 
     expect(result.code).toBe(0);
     expect(result.stderr + result.stdout).not.toMatch(/budget/i);
@@ -221,7 +221,7 @@ describe("manual", () => {
     await using s = await setup();
     const game = await s.script();
 
-    const result = runner(["manual", "--json"], { cwd: s.cwd.path, env: { ...s.env, X4_FAKE_GAME_SCRIPT: game.path } });
+    const result = await runner(["manual", "--json"], { cwd: s.cwd.path, env: { ...s.env, X4_FAKE_GAME_SCRIPT: game.path } });
 
     expect(result.code).toBe(0);
     expect(JSON.parse(result.stdout)).toEqual(readSummary(join(s.archive, "mymod", "20261205-140322")));
@@ -231,7 +231,7 @@ describe("manual", () => {
     await using s = await setup();
     const game = await s.script({}, ["[=ERROR=] 2.00 Error in AI script order.mymod: something"]);
 
-    const result = runner(["manual", "--junit", "junit.xml", "--markdown", "report.md"], { cwd: s.cwd.path, env: { ...s.env, X4_FAKE_GAME_SCRIPT: game.path } });
+    const result = await runner(["manual", "--junit", "junit.xml", "--markdown", "report.md"], { cwd: s.cwd.path, env: { ...s.env, X4_FAKE_GAME_SCRIPT: game.path } });
 
     expect(result.code).toBe(1);
     const junit = (await parseJUnit(readFileSync(join(s.cwd.path, "junit.xml"), "utf8"))) as TestSuites;
@@ -246,7 +246,7 @@ describe("manual", () => {
   /** Runs `manual` on a game that quits at once, with no log. */
   async function exitedEarlyRun(s: Awaited<ReturnType<typeof setup>>) {
     const game = await s.script({ steps: [{ exit: 0 }] });
-    const result = runner(["manual"], { cwd: s.cwd.path, env: { ...s.env, X4_FAKE_GAME_SCRIPT: game.path } });
+    const result = await runner(["manual"], { cwd: s.cwd.path, env: { ...s.env, X4_FAKE_GAME_SCRIPT: game.path } });
     return { result, start: game.started() };
   }
 
@@ -273,7 +273,7 @@ describe("manual", () => {
     await using s = await setup();
     const game = await s.script({}, ["[General] 50.00 Game Over - Player has died", "[Init   ] 60.00 Starting new game using gamestart 'x4ep1_gamestart_tutorial' in 8.00 (590967)"]);
 
-    const result = runner(["manual"], { cwd: s.cwd.path, env: { ...s.env, X4_FAKE_GAME_SCRIPT: game.path } });
+    const result = await runner(["manual"], { cwd: s.cwd.path, env: { ...s.env, X4_FAKE_GAME_SCRIPT: game.path } });
 
     expect(result.code).toBe(0);
     const summary = readSummary(join(s.archive, "mymod", "20261205-140322"));
@@ -286,16 +286,16 @@ describe("attach", () => {
   test("writes humanResult, with an optional note, into the record's summary", async () => {
     await using s = await setup();
     const game = await s.script();
-    expect(runner(["manual"], { cwd: s.cwd.path, env: { ...s.env, X4_FAKE_GAME_SCRIPT: game.path } }).code).toBe(0);
+    expect((await runner(["manual"], { cwd: s.cwd.path, env: { ...s.env, X4_FAKE_GAME_SCRIPT: game.path } })).code).toBe(0);
     const record = join(s.archive, "mymod", "20261205-140322");
 
-    const failed = runner(["attach", "20261205-140322", "--result", "fail", "--note", "the menu opened twice"], { cwd: s.cwd.path, env: s.env });
+    const failed = await runner(["attach", "20261205-140322", "--result", "fail", "--note", "the menu opened twice"], { cwd: s.cwd.path, env: s.env });
 
     expect(failed.code).toBe(0);
     expect(failed.stdout).toContain(record);
     expect(readSummary(record).humanResult).toMatchObject({ result: "fail", note: "the menu opened twice" });
 
-    const passed = runner(["attach", "20261205-140322", "--result", "pass"], { cwd: s.cwd.path, env: { X4_RUN_ARCHIVE: s.archive } });
+    const passed = await runner(["attach", "20261205-140322", "--result", "pass"], { cwd: s.cwd.path, env: { X4_RUN_ARCHIVE: s.archive } });
 
     expect(passed.code).toBe(0);
     const summary = readSummary(record);
@@ -313,7 +313,7 @@ describe("attach", () => {
     await mkdir(join(s.archive, "mymod", "20261205-140322"), { recursive: true });
     await writeFile(join(s.archive, "mymod", "20261205-140322", "summary.json"), "{}");
 
-    const result = runner(args, { cwd: s.cwd.path, env: { X4_RUN_ARCHIVE: s.archive } });
+    const result = await runner(args, { cwd: s.cwd.path, env: { X4_RUN_ARCHIVE: s.archive } });
 
     expect(result.code).toBe(2);
     expect(result.stderr).toContain(message);

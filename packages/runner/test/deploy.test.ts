@@ -75,7 +75,7 @@ describe("deploy", () => {
     const before = tree(s.deployed);
     const game = await s.script({ snapshot: { md: join(s.deployed, "md", "mymod.xml"), stash: join(s.install.path, "x4modkit.stash") } });
 
-    const result = runner(["manual"], { cwd: s.cwd.path, env: { ...s.env, X4_FAKE_GAME_SCRIPT: game.path } });
+    const result = await runner(["manual"], { cwd: s.cwd.path, env: { ...s.env, X4_FAKE_GAME_SCRIPT: game.path } });
 
     expect(result.stderr).not.toContain("x4-mod-runner:");
     expect(result.code).toBe(0);
@@ -95,7 +95,7 @@ describe("deploy", () => {
     expect(existsSync(join(s.install.path, "x4modkit.deploy.json"))).toBe(true);
     const game = await s.script({ snapshot: { md: join(s.deployed, "md", "mymod.xml") } });
 
-    const result = runner(["manual"], { cwd: s.cwd.path, env: { ...s.env, X4_GAME_LOCK_STALE: "0.6", X4_FAKE_GAME_SCRIPT: game.path } });
+    const result = await runner(["manual"], { cwd: s.cwd.path, env: { ...s.env, X4_GAME_LOCK_STALE: "0.6", X4_FAKE_GAME_SCRIPT: game.path } });
 
     expect(result.stderr).not.toContain("x4-mod-runner:");
     expect(result.code).toBe(0);
@@ -161,7 +161,7 @@ describe("deploy", () => {
       },
     });
 
-    const result = runner(["manual"], { cwd: s.cwd.path, env: { ...s.env, X4_FAKE_GAME_SCRIPT: game.path } });
+    const result = await runner(["manual"], { cwd: s.cwd.path, env: { ...s.env, X4_FAKE_GAME_SCRIPT: game.path } });
 
     expect(result.stderr).not.toContain("x4-mod-runner:");
     expect(result.code).toBe(0);
@@ -185,7 +185,7 @@ describe("clean", () => {
     const before = tree(s.deployed);
     await killedRun(s);
 
-    const result = runner(["clean"], { cwd: s.cwd.path, env: { ...s.env, X4_GAME_LOCK_STALE: "0.6" } });
+    const result = await runner(["clean"], { cwd: s.cwd.path, env: { ...s.env, X4_GAME_LOCK_STALE: "0.6" } });
 
     expect(result.stderr).not.toContain("x4-mod-runner:");
     expect(result.code).toBe(0);
@@ -201,7 +201,7 @@ describe("clean", () => {
   test("with no leftover deploy, says so and exits 0", async () => {
     await using s = await setup(X4_EXE_NAME);
 
-    const result = runner(["clean"], { cwd: s.cwd.path, env: s.env });
+    const result = await runner(["clean"], { cwd: s.cwd.path, env: s.env });
 
     expect(result.code).toBe(0);
     expect(result.stdout).toContain("No leftover deploy");
@@ -217,7 +217,7 @@ describe("clean", () => {
     await writeFile(join(s.deployed, "content.xml"), "mine");
     const mine = tree(s.deployed);
 
-    const result = runner(["clean"], { cwd: s.cwd.path, env: { ...s.env, X4_GAME_LOCK_STALE: "0.6" } });
+    const result = await runner(["clean"], { cwd: s.cwd.path, env: { ...s.env, X4_GAME_LOCK_STALE: "0.6" } });
 
     expect(result.code).toBe(0);
     expect(tree(s.deployed)).toEqual(mine);
@@ -232,7 +232,7 @@ describe("clean", () => {
     await killedRun(s);
     await using game = await startGame(join(s.install.path, X4_EXE_NAME), s.cwd.path);
 
-    const result = runner(["clean"], { cwd: s.cwd.path, env: { ...s.env, X4_GAME_LOCK_STALE: "0.6" } });
+    const result = await runner(["clean"], { cwd: s.cwd.path, env: { ...s.env, X4_GAME_LOCK_STALE: "0.6" } });
 
     expect(result.code).toBe(2);
     expect(result.stderr).toContain(`X4 is running: `);

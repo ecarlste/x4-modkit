@@ -1,15 +1,16 @@
-import { spawn, spawnSync } from "node:child_process";
+import { spawn } from "node:child_process";
 import { copyFile, link, mkdir, mkdtempDisposable, readFile, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { delimiter, join } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
 import { inject } from "vitest";
+import { main } from "../src/cli.ts";
 import type { FakeGameScript } from "./fake-game/script.ts";
 
 const BIN = join(import.meta.dirname, "../src/bin.ts");
 
 /**
- * Node's compile cache for the CLI runs, so they don't each compile the runner's sources again: the contributor's own,
+ * Node's compile cache for the CLI's processes, so they don't each compile the runner's sources again: the contributor's own,
  * else a folder the suite keeps between runs, which deleting `node_modules` clears.
  */
 const COMPILE_CACHE = process.env.NODE_COMPILE_CACHE || join(import.meta.dirname, "../../../node_modules/.cache/x4-modkit-compile-cache");
@@ -25,18 +26,30 @@ export type CliResult = { code: number | null; stdout: string; stderr: string };
 export type RunnerOptions = { cwd: string; env?: Record<string, string>; interop?: boolean };
 
 /**
- * Runs the `x4-mod-runner` CLI from source in a child process, as a user would.
- * The environment is `env` plus only what a process needs to start and a
- * compile cache: no real `x4.env` keys, and home and the XDG folders point into
- * `cwd`, so the user's own config and run archive stay out.
+ * Runs the `x4-mod-runner` CLI from source by calling its `main` in this process, which saves a Node start a call.
+ * It sees what a process started with {@link startRunner} would: the same environment and `cwd`, with the newline
+ * `bin.ts` ends each write with. The environment is `env` plus only what a process needs to start and a compile
+ * cache: no real `x4.env` keys, and home and the XDG folders point into `cwd`, so the user's own config and run
+ * archive stay out.
+ *
+ * Await each run before the next. A run to signal, kill or race with another needs {@link startRunner}: the runner
+ * raises a caught signal again on its own process, which here is the test worker.
  */
-export function runner(args: string[], options: RunnerOptions): CliResult {
-  const result = spawnSync(process.execPath, ["--conditions=x4-modkit-source", BIN, ...args], {
+export async function runner(args: string[], options: RunnerOptions): Promise<CliResult> {
+  let stdout = "";
+  let stderr = "";
+  const code = await main(args, {
     cwd: options.cwd,
     env: runnerEnv(options),
-    encoding: "utf8",
+    out: (text) => (stdout += `${text}\n`),
+    err: (text) => (stderr += `${text}\n`),
   });
-  return { code: result.status, stdout: result.stdout, stderr: result.stderr };
+  return { code, stdout, stderr };
+}
+
+/** Runs the CLI like {@link runner}, but by starting the real `bin.ts`: only for tests of the bin itself. */
+export function runnerProcess(args: string[], options: RunnerOptions): Promise<CliResult> {
+  return startRunner(args, options).done;
 }
 
 /** A CLI run started with {@link startRunner}, still running or finished. */
@@ -48,7 +61,7 @@ export type RunningRunner = {
   done: Promise<CliResult>;
 };
 
-/** Starts the CLI like {@link runner}, without waiting for it: for runs that race each other. */
+/** Starts the CLI in a process of its own, without waiting for it: for runs that race each other, or that a test signals or kills. */
 export function startRunner(args: string[], options: RunnerOptions): RunningRunner {
   const child = spawn(process.execPath, ["--conditions=x4-modkit-source", BIN, ...args], {
     cwd: options.cwd,

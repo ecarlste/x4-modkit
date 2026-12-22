@@ -52,7 +52,7 @@ describe("the game lock", () => {
     await using s = await setup();
     await writeFile(s.lock, piratesLock());
 
-    const result = runner(["preflight"], { cwd: s.cwd.path, env: { ...s.env, X4_GAME_LOCK_WAIT: "0.3" } });
+    const result = await runner(["preflight"], { cwd: s.cwd.path, env: { ...s.env, X4_GAME_LOCK_WAIT: "0.3" } });
 
     expect(result.code).toBe(2);
     expect(result.stderr).toContain(`The game lock (${s.lock}) isn't yours yet: held by ${PIRATES_HOLDER}`);
@@ -65,7 +65,7 @@ describe("the game lock", () => {
     await using s = await setup();
     const missing = join(s.install.path, "not-there");
 
-    const result = runner(["preflight"], { cwd: s.cwd.path, env: { ...s.env, X4_PATH: missing } });
+    const result = await runner(["preflight"], { cwd: s.cwd.path, env: { ...s.env, X4_PATH: missing } });
 
     expect(result.code).toBe(2);
     expect(result.stderr).toContain(`X4 install folder not found: ${missing}`);
@@ -75,7 +75,7 @@ describe("the game lock", () => {
   test("lock says the lock is free and nobody is waiting", async () => {
     await using s = await setup();
 
-    const result = runner(["lock"], { cwd: s.cwd.path, env: s.env });
+    const result = await runner(["lock"], { cwd: s.cwd.path, env: s.env });
 
     expect(result.code).toBe(0);
     expect(result.stdout.trim()).toBe(`The game lock (${s.lock}) is free, nobody waiting`);
@@ -88,7 +88,7 @@ describe("the game lock", () => {
     await writeFile(join(s.queue, "000003"), piratesLock({ what: "deploy", pid: 7 }));
     await writeFile(join(s.queue, "000002"), piratesLock({ what: "manual", pid: 6 }));
 
-    const result = runner(["lock"], { cwd: s.cwd.path, env: s.env });
+    const result = await runner(["lock"], { cwd: s.cwd.path, env: s.env });
 
     expect(result.code).toBe(0);
     const lines = result.stdout.trim().split("\n");
@@ -104,7 +104,7 @@ describe("the game lock", () => {
     await using s = await setup();
     await writeFile(s.lock, "");
 
-    const result = runner(["lock"], { cwd: s.cwd.path, env: s.env });
+    const result = await runner(["lock"], { cwd: s.cwd.path, env: s.env });
 
     expect(result.code).toBe(0);
     expect(result.stdout).toMatch(
@@ -117,7 +117,7 @@ describe("the game lock", () => {
     await using s = await setup();
     await writeFile(s.lock, piratesLock());
 
-    const result = runner(["preflight"], { cwd: s.cwd.path, env: { ...s.env, X4_GAME_LOCK_STALE: "0.5", X4_GAME_LOCK_WAIT: "5" } });
+    const result = await runner(["preflight"], { cwd: s.cwd.path, env: { ...s.env, X4_GAME_LOCK_STALE: "0.5", X4_GAME_LOCK_WAIT: "5" } });
 
     expect(result.code).toBe(0);
     expect(result.stderr).toContain(`Taking over the game lock: ${PIRATES_HOLDER} hasn't updated it for 0.5 s, so it looks crashed`);
@@ -129,7 +129,7 @@ describe("the game lock", () => {
     await using s = await setup();
     await writeFile(s.lock, "");
 
-    const result = runner(["preflight"], { cwd: s.cwd.path, env: { ...s.env, X4_GAME_LOCK_STALE: "0.5", X4_GAME_LOCK_WAIT: "5" } });
+    const result = await runner(["preflight"], { cwd: s.cwd.path, env: { ...s.env, X4_GAME_LOCK_STALE: "0.5", X4_GAME_LOCK_WAIT: "5" } });
 
     expect(result.code).toBe(0);
     expect(result.stderr).toContain("Taking over the game lock: an empty lock file hasn't updated it for 0.5 s");
@@ -140,7 +140,7 @@ describe("the game lock", () => {
     await using s = await setup();
     await writeFile(s.lock, "");
 
-    const result = runner(["preflight"], { cwd: s.cwd.path, env: { ...s.env, X4_GAME_LOCK_WAIT: "0.2" } });
+    const result = await runner(["preflight"], { cwd: s.cwd.path, env: { ...s.env, X4_GAME_LOCK_WAIT: "0.2" } });
 
     expect(result.code).toBe(2);
     expect(result.stderr).toContain("Waiting for the game lock: 1st in line; held by an empty lock file");
@@ -205,7 +205,7 @@ describe("the game lock", () => {
     await mkdir(s.queue);
     await writeFile(join(s.queue, "000001"), piratesLock({ what: "deploy", pid: 7 }));
 
-    const result = runner(["preflight"], { cwd: s.cwd.path, env: { ...s.env, X4_GAME_LOCK_WAIT: "0", X4_GAME_LOCK_TOKEN: "parent-token" } });
+    const result = await runner(["preflight"], { cwd: s.cwd.path, env: { ...s.env, X4_GAME_LOCK_WAIT: "0", X4_GAME_LOCK_TOKEN: "parent-token" } });
 
     expect(result.code).toBe(0);
     expect(result.stderr).toBe("");
@@ -217,7 +217,7 @@ describe("the game lock", () => {
     await using s = await setup();
     await writeFile(s.lock, piratesLock({ token: "parent-token" }));
 
-    const result = runner(["preflight"], { cwd: s.cwd.path, env: { ...s.env, X4_GAME_LOCK_WAIT: "0", X4_GAME_LOCK_TOKEN: "another-token" } });
+    const result = await runner(["preflight"], { cwd: s.cwd.path, env: { ...s.env, X4_GAME_LOCK_WAIT: "0", X4_GAME_LOCK_TOKEN: "another-token" } });
 
     expect(result.code).toBe(2);
     expect(result.stderr).toContain(`isn't yours yet: held by ${PIRATES_HOLDER}`);
@@ -228,7 +228,7 @@ describe("the game lock", () => {
     await mkdir(s.queue);
     await writeFile(join(s.queue, "000001"), piratesLock({ what: "deploy", pid: 7 }));
 
-    const result = runner(["preflight"], { cwd: s.cwd.path, env: { ...s.env, X4_GAME_LOCK_WAIT: "0" } });
+    const result = await runner(["preflight"], { cwd: s.cwd.path, env: { ...s.env, X4_GAME_LOCK_WAIT: "0" } });
 
     expect(result.code).toBe(2);
     expect(result.stderr).toContain(
@@ -242,7 +242,7 @@ describe("the game lock", () => {
     await mkdir(s.queue);
     await writeFile(join(s.queue, "000001"), piratesLock({ what: "deploy", pid: 7 }));
 
-    const result = runner(["preflight"], { cwd: s.cwd.path, env: { ...s.env, X4_GAME_LOCK_STALE: "0.5", X4_GAME_LOCK_WAIT: "5" } });
+    const result = await runner(["preflight"], { cwd: s.cwd.path, env: { ...s.env, X4_GAME_LOCK_STALE: "0.5", X4_GAME_LOCK_WAIT: "5" } });
 
     expect(result.code).toBe(0);
     expect(result.stderr).toContain("Dropping deploy (x4-pirates-life-mod, main), pid 7 on wsl, since 2026-11-11T09:00:00Z from the game lock's line");
@@ -255,7 +255,7 @@ describe("the game lock", () => {
     await addFakeGame(other.path, "X4_nonsteam.exe");
     await writeFile(s.lock, piratesLock());
 
-    const result = runner(["preflight"], { cwd: s.cwd.path, env: { ...s.env, X4_PATH: other.path, X4_GAME_LOCK_WAIT: "0" } });
+    const result = await runner(["preflight"], { cwd: s.cwd.path, env: { ...s.env, X4_PATH: other.path, X4_GAME_LOCK_WAIT: "0" } });
 
     expect(result.code).toBe(0);
     expect(readFileSync(s.lock, "utf8")).toBe(piratesLock());
@@ -329,7 +329,7 @@ describe("the game lock", () => {
   test("refuses a lock setting that isn't seconds with exit 2", async () => {
     await using s = await setup();
 
-    const result = runner(["preflight"], { cwd: s.cwd.path, env: { ...s.env, X4_GAME_LOCK_WAIT: "5min" } });
+    const result = await runner(["preflight"], { cwd: s.cwd.path, env: { ...s.env, X4_GAME_LOCK_WAIT: "5min" } });
 
     expect(result.code).toBe(2);
     expect(result.stderr).toContain('X4_GAME_LOCK_WAIT takes seconds, not "5min"');
