@@ -1,5 +1,5 @@
 // The other runner tests call `main` in-process (`runner` in helpers.ts). These start the real bin, for what only it does:
-// ending each write with a newline, and turning main's result into the process's exit code.
+// ending each write with a newline, turning main's result into the process's exit code, and what Node itself prints.
 import { describe, expect, test } from "vitest";
 import { repo, runnerProcess } from "./helpers.ts";
 import { setup } from "./run-setup.ts";
@@ -14,6 +14,9 @@ describe("the bin", () => {
     expect(result.code, result.stderr).toBe(1);
     expect(result.stdout).toMatch(/End reason: normal[^]*[^\n]\n$/);
     expect(result.stderr).toMatch(/[^\n]\n$/);
+    // On Windows the probe loads node:ffi, whose ExperimentalWarning the runner keeps quiet (#256). Node
+    // writes warnings to the process's stderr, which an in-process run doesn't collect.
+    expect(result.stderr).not.toContain("ExperimentalWarning");
   });
 
   test("exits 2 for an unknown command", async () => {

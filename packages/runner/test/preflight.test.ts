@@ -99,8 +99,6 @@ describe("preflight", () => {
 
     expect(result.code).toBe(2);
     expect(result.stderr).toContain(`X4 is running: X4_nonsteam.exe (pid ${game.pid})`);
-    // On Windows the probe loads node:ffi, whose ExperimentalWarning the runner keeps quiet (#256).
-    expect(result.stderr).not.toContain("ExperimentalWarning");
     expect(() => process.kill(game.pid, 0)).not.toThrow();
   });
 
