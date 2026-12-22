@@ -17,8 +17,8 @@ export type ProcessSide = {
   kind: "windows" | "posix";
   /** Every running X4 process this side can see. `undefined` when it couldn't look. */
   running(): X4Process[] | undefined;
-  /** Starts the game from its own folder with `args`. */
-  launch(args: string[], env?: Record<string, string | undefined>): ChildProcess;
+  /** Starts the game from its own folder with `args` and `env` as its environment. */
+  launch(args: string[], env: Record<string, string | undefined>): ChildProcess;
   /** Kills a process by pid, forcibly. */
   kill(pid: number): void;
   /**
@@ -36,19 +36,20 @@ export type LaunchPlan = { side: ProcessSide } | { refusal: string };
  * Picks the side that launches `exe` on `host`. A Windows executable runs on
  * Windows, or on WSL through interop; on plain POSIX it is refused, since a
  * real X4 isn't supported there. Anything else (the fake game) runs on the
- * POSIX side when it is executable, and is refused on Windows.
+ * POSIX side when it is executable, and is refused on Windows. The side runs
+ * its Windows commands with `env`.
  */
-export function planLaunch(exe: string, host: PathHost): LaunchPlan {
+export function planLaunch(exe: string, host: PathHost, env: Record<string, string | undefined>): LaunchPlan {
   const windowsExe = isWindowsExecutable(exe);
   if (host.kind === "windows") {
-    return windowsExe ? { side: windowsSide(exe, host) } : { refusal: `X4_EXE is not a Windows executable, so it can't be launched on Windows: ${exe}` };
+    return windowsExe ? { side: realWindowsSide(exe, host, env) } : { refusal: `X4_EXE is not a Windows executable, so it can't be launched on Windows: ${exe}` };
   }
   if (windowsExe) {
     if (host.kind === "posix") {
       return { refusal: `X4_EXE is a Windows executable, which can't be launched on this platform (the runner supports Windows and WSL): ${exe}` };
     }
     if (!wslInteropOn()) return { refusal: `WSL interop is off, so the Windows executable in X4_EXE can't be launched from WSL: ${exe}` };
-    return { side: windowsSide(exe, host) };
+    return { side: realWindowsSide(exe, host, env) };
   }
   try {
     accessSync(exe, constants.X_OK);
@@ -62,8 +63,8 @@ export function planLaunch(exe: string, host: PathHost): LaunchPlan {
  * The side that probes for a running X4 when `exe` can't be launched: the
  * Windows side wherever Windows runs (a real X4 runs there), else none.
  */
-export function probeSide(exe: string, host: PathHost): ProcessSide | undefined {
-  return host.kind === "posix" ? undefined : windowsSide(exe, host);
+export function probeSide(exe: string, host: PathHost, env: Record<string, string | undefined>): ProcessSide | undefined {
+  return host.kind === "posix" ? undefined : realWindowsSide(exe, host, env);
 }
 
 /** What the Windows side reads processes from; tests swap both in. */
@@ -78,8 +79,9 @@ export type WindowsProbes = {
  * The Windows side. On native Windows it reads the process list itself (#256:
  * `tasklist` and `taskkill` go through WMI, which can take 25 s a call) and
  * falls back to `tasklist` when it can't. On WSL it runs `tasklist` through interop.
+ * `env` is what `taskkill` runs with on WSL: only a test that never kills there leaves it out.
  */
-export function windowsSide(exe: string, host: PathHost, probes: WindowsProbes = defaultProbes(host)): ProcessSide {
+export function windowsSide(exe: string, host: PathHost, probes: WindowsProbes, env: Record<string, string | undefined> = {}): ProcessSide {
   return {
     kind: "windows",
     running() {
@@ -92,7 +94,7 @@ export function windowsSide(exe: string, host: PathHost, probes: WindowsProbes =
       // A line per process: "X4_nonsteam.exe","1234",... ; none prints a (localized) INFO line.
       return [...out.matchAll(/^"([^"]+)","(\d+)"/gm)].map((m) => ({ name: m[1]!, pid: Number(m[2]) }));
     },
-    launch: (args, env) => launchFrom(exe, args, env),
+    launch: (args, gameEnv) => launchFrom(exe, args, gameEnv),
     kill(pid) {
       if (host.kind === "windows") {
         // TerminateProcess: `taskkill` asks WMI too (#256). The game starts no child process to take with it.
@@ -103,7 +105,7 @@ export function windowsSide(exe: string, host: PathHost, probes: WindowsProbes =
         }
         return;
       }
-      runWindows("taskkill", ["/PID", String(pid), "/T", "/F"], host);
+      runWindows("taskkill", ["/PID", String(pid), "/T", "/F"], host, env);
     },
     stop(game) {
       if (host.kind === "windows") {
@@ -116,11 +118,13 @@ export function windowsSide(exe: string, host: PathHost, probes: WindowsProbes =
   };
 }
 
-function defaultProbes(host: PathHost): WindowsProbes {
-  return {
+/** The Windows side on the real probes, running its Windows commands with `env`. */
+function realWindowsSide(exe: string, host: PathHost, env: Record<string, string | undefined>): ProcessSide {
+  const probes: WindowsProbes = {
     listProcesses,
-    tasklist: () => runWindows("tasklist", ["/FO", "CSV", "/NH", "/FI", "IMAGENAME eq X4*"], host),
+    tasklist: () => runWindows("tasklist", ["/FO", "CSV", "/NH", "/FI", "IMAGENAME eq X4*"], host, env),
   };
+  return windowsSide(exe, host, probes, env);
 }
 
 /**
@@ -159,7 +163,7 @@ function posixSide(exe: string): ProcessSide {
   };
 }
 
-function launchFrom(exe: string, args: string[], env: Record<string, string | undefined> = process.env): ChildProcess {
+function launchFrom(exe: string, args: string[], env: Record<string, string | undefined>): ChildProcess {
   return spawn(exe, args, { cwd: dirname(exe), env, stdio: "ignore", windowsHide: false });
 }
 

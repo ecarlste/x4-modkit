@@ -53,7 +53,7 @@ export function preflight(settings: RunnerSettings): PreflightResult {
   if (!isFile(settings.exe)) {
     refusals.push(`X4_EXE not found: ${settings.exe}`);
   } else {
-    const plan = planLaunch(settings.exe, settings.host);
+    const plan = planLaunch(settings.exe, settings.host, settings.env);
     if ("refusal" in plan) refusals.push(plan.refusal);
     else side = plan.side;
   }
@@ -96,8 +96,8 @@ export function preflight(settings: RunnerSettings): PreflightResult {
  * or one when that can't be checked. `side` is the launch side, if known.
  */
 export function runningX4(settings: RunnerSettings, side?: ProcessSide): string[] {
-  const plan = side === undefined && isFile(settings.exe) ? planLaunch(settings.exe, settings.host) : undefined;
-  const probe = side ?? (plan && "side" in plan ? plan.side : probeSide(settings.exe, settings.host));
+  const plan = side === undefined && isFile(settings.exe) ? planLaunch(settings.exe, settings.host, settings.env) : undefined;
+  const probe = side ?? (plan && "side" in plan ? plan.side : probeSide(settings.exe, settings.host, settings.env));
   const running = probe?.running();
   if (probe && running === undefined) return ["Couldn't check for a running X4 (tasklist failed). Make sure no X4 is running, then try again."];
   return (running ?? []).map((p) => `X4 is running: ${p.name} (pid ${p.pid}). Quit it first; the runner leaves it alone.`);

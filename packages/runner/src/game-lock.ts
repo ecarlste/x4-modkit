@@ -101,7 +101,7 @@ export async function takeGameLock(install: string, options: TakeGameLockOptions
   if (handed && field(readText(file), "token") === handed) return heldLock(file, handed, true, () => {});
 
   const token = `${process.pid}-${randomInt(1e9)}-${Math.floor(Date.now() / 1000)}`;
-  const holder: Holder = { token, what: options.what, ...repoAndBranch(options.cwd), started: utcNow(), beat: 0 };
+  const holder: Holder = { token, what: options.what, ...repoAndBranch(options.cwd, options.env), started: utcNow(), beat: 0 };
   const ticket = joinLine(queue, holder);
   const leave = () => rmSync(ticket, { force: true });
   const onSignal = (signal: NodeJS.Signals) => {
@@ -462,8 +462,8 @@ function hostKind(): "wsl" | "windows" | "linux" {
 }
 
 /** The repo folder's name and branch, as pirates names a holder: the folder itself and `-` outside git. */
-function repoAndBranch(cwd: string): { repo: string; branch: string } {
-  const top = git(cwd, "rev-parse", "--show-toplevel");
-  return { repo: basename(top || cwd), branch: git(cwd, "rev-parse", "--abbrev-ref", "HEAD") || "-" };
+function repoAndBranch(cwd: string, env: Record<string, string | undefined>): { repo: string; branch: string } {
+  const top = git(cwd, env, "rev-parse", "--show-toplevel");
+  return { repo: basename(top || cwd), branch: git(cwd, env, "rev-parse", "--abbrev-ref", "HEAD") || "-" };
 }
 
