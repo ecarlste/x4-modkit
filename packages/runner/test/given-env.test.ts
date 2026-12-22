@@ -7,8 +7,8 @@ import { expect, test } from "vitest";
 
 const SRC = join(import.meta.dirname, "../src");
 
-// `process.env` and `process.cwd`, and the ways to reach them this test can't follow: a computed key, `process`
-// itself assigned (or destructured), and importing it.
+// `process.env` and `process.cwd`, and the likeliest ways around those names: a computed key, `process` itself
+// assigned or destructured, and importing it.
 const READ = /\bprocess\s*(?:\?\.|\.)\s*(?:env|cwd)\b|\bprocess\s*(?:\?\.)?\s*\[|=\s*process\b(?!\s*[.?[(])|["'](?:node:)?process["']/g;
 
 /** Every read of the process's own environment or working folder in `file`, as `<file>: <read>`. */

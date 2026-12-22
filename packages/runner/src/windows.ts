@@ -12,8 +12,8 @@ export function windowsCommand(name: string, host: PathHost): string | undefined
 }
 
 /**
- * Runs a Windows command with `env` as its whole environment and returns its
- * stdout, or `undefined` if it can't be run or fails.
+ * Runs a Windows command with `env` as its environment and returns its stdout,
+ * or `undefined` if it can't be run or fails.
  */
 export function runWindows(name: string, args: string[], host: PathHost, env: Record<string, string | undefined>): string | undefined {
   const command = windowsCommand(name, host);
@@ -30,8 +30,9 @@ const SHELL_FOLDERS = "HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Explo
 /**
  * The user's Documents folder as Windows resolves it, native for `host`: the
  * registry's `Personal` shell folder, so OneDrive and other redirects are
- * followed, with `%VARIABLES%` expanded from `env` the way Windows would.
- * On WSL both reads go through interop. `undefined` on plain POSIX or when it can't be read.
+ * followed, with `%VARIABLES%` expanded the way Windows would: from
+ * `env` on Windows, by `cmd.exe` on WSL, where both reads go through interop.
+ * `undefined` on plain POSIX or when it can't be read.
  */
 export function documentsFolder(host: PathHost, env: Record<string, string | undefined>): string | undefined {
   const query = runWindows("reg", ["query", SHELL_FOLDERS, "/v", "Personal"], host, env);

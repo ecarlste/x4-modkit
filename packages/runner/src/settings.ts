@@ -20,7 +20,7 @@ export const DEFAULT_HOLD_BUDGET = "5min";
 /** Everything a runner command needs from config, with the runner's defaults applied. */
 export type RunnerSettings = {
   host: PathHost;
-  /** The environment the settings were resolved with, which every command the runner runs gets. */
+  /** The environment the settings were resolved with: what the Windows commands run with. */
   env: Record<string, string | undefined>;
   /** Core's config for the working folder, as resolved: what the run reads `X4_MOD_PATH` from. */
   config: ResolvedConfig;

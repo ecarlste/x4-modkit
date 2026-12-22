@@ -42,14 +42,14 @@ export type LaunchPlan = { side: ProcessSide } | { refusal: string };
 export function planLaunch(exe: string, host: PathHost, env: Record<string, string | undefined>): LaunchPlan {
   const windowsExe = isWindowsExecutable(exe);
   if (host.kind === "windows") {
-    return windowsExe ? { side: windowsSide(exe, host, defaultProbes(host, env), env) } : { refusal: `X4_EXE is not a Windows executable, so it can't be launched on Windows: ${exe}` };
+    return windowsExe ? { side: realWindowsSide(exe, host, env) } : { refusal: `X4_EXE is not a Windows executable, so it can't be launched on Windows: ${exe}` };
   }
   if (windowsExe) {
     if (host.kind === "posix") {
       return { refusal: `X4_EXE is a Windows executable, which can't be launched on this platform (the runner supports Windows and WSL): ${exe}` };
     }
     if (!wslInteropOn()) return { refusal: `WSL interop is off, so the Windows executable in X4_EXE can't be launched from WSL: ${exe}` };
-    return { side: windowsSide(exe, host, defaultProbes(host, env), env) };
+    return { side: realWindowsSide(exe, host, env) };
   }
   try {
     accessSync(exe, constants.X_OK);
@@ -64,7 +64,7 @@ export function planLaunch(exe: string, host: PathHost, env: Record<string, stri
  * Windows side wherever Windows runs (a real X4 runs there), else none.
  */
 export function probeSide(exe: string, host: PathHost, env: Record<string, string | undefined>): ProcessSide | undefined {
-  return host.kind === "posix" ? undefined : windowsSide(exe, host, defaultProbes(host, env), env);
+  return host.kind === "posix" ? undefined : realWindowsSide(exe, host, env);
 }
 
 /** What the Windows side reads processes from; tests swap both in. */
@@ -118,11 +118,13 @@ export function windowsSide(exe: string, host: PathHost, probes: WindowsProbes, 
   };
 }
 
-function defaultProbes(host: PathHost, env: Record<string, string | undefined>): WindowsProbes {
-  return {
+/** The Windows side on the real probes, running its Windows commands with `env`. */
+function realWindowsSide(exe: string, host: PathHost, env: Record<string, string | undefined>): ProcessSide {
+  const probes: WindowsProbes = {
     listProcesses,
     tasklist: () => runWindows("tasklist", ["/FO", "CSV", "/NH", "/FI", "IMAGENAME eq X4*"], host, env),
   };
+  return windowsSide(exe, host, probes, env);
 }
 
 /**
