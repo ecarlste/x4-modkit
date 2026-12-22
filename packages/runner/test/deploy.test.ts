@@ -67,7 +67,7 @@ function alive(pid: number): boolean {
 
 describe("deploy", () => {
   test("stashes a playthrough's copy of the mod out of extensions\\ for the run and puts it back byte for byte", async () => {
-    await using s = await setup();
+    await using s = await setup("X4_nonsteam.exe");
     await playthroughCopy(s.deployed);
     const before = tree(s.deployed);
     const game = await s.script({ snapshot: { md: join(s.deployed, "md", "mymod.xml"), stash: join(s.install.path, "x4modkit.stash") } });
@@ -85,7 +85,7 @@ describe("deploy", () => {
   });
 
   test("the next manual run undoes a killed run's leftover deploy, says so and records it in its summary", async () => {
-    await using s = await setup();
+    await using s = await setup("X4_nonsteam.exe");
     await playthroughCopy(s.deployed);
     const before = tree(s.deployed);
     await killedRun(s);
@@ -115,7 +115,7 @@ describe("deploy", () => {
   test.skipIf(process.platform === "win32").each(["SIGINT", "SIGTERM"] as const)(
     "on %s kills the game, removes the deploy, restores the stash, deletes the manifest and lets the lock go",
     async (signal) => {
-      await using s = await setup();
+      await using s = await setup("X4_nonsteam.exe");
       await playthroughCopy(s.deployed);
       const before = tree(s.deployed);
       const game = await s.script({ steps: [{ log: LOG_HEADER }, { log: "[General] 0.00 started" }, { hang: true }] });
@@ -135,7 +135,7 @@ describe("deploy", () => {
   );
 
   test('deploys the repo\'s test extension with enabled="0" forced in its content.xml, switched on only in the test profile; the mod keeps its own', async () => {
-    await using s = await setup();
+    await using s = await setup("X4_nonsteam.exe");
     const modContent = '<?xml version="1.0" encoding="utf-8"?>\n<content id="mymod" version="100" name="mymod" enabled="1">\n  <dependency id="ego_dlc_split"/>\n</content>\n';
     await writeFile(join(s.mod, "content.xml"), modContent);
     const tests = join(s.mod, "tests", "mymod_tests");
@@ -177,7 +177,7 @@ describe("deploy", () => {
 
 describe("clean", () => {
   test("undoes a killed run's leftover deploy without a run, and says what it did", async () => {
-    await using s = await setup();
+    await using s = await setup("X4_nonsteam.exe");
     await playthroughCopy(s.deployed);
     const before = tree(s.deployed);
     await killedRun(s);
@@ -196,7 +196,7 @@ describe("clean", () => {
   });
 
   test("with no leftover deploy, says so and exits 0", async () => {
-    await using s = await setup();
+    await using s = await setup("X4_nonsteam.exe");
 
     const result = runner(["clean"], { cwd: s.cwd.path, env: s.env });
 
@@ -205,7 +205,7 @@ describe("clean", () => {
   });
 
   test("leaves alone, and reports, a folder the manifest lists that doesn't carry the run's marker", async () => {
-    await using s = await setup();
+    await using s = await setup("X4_nonsteam.exe");
     await playthroughCopy(s.deployed);
     await killedRun(s);
     // Someone put their own copy where the killed run's deploy was.
@@ -225,7 +225,7 @@ describe("clean", () => {
   });
 
   test("refuses, exit 2, while X4 runs: it may be the dead run's game, still using the deploy", async () => {
-    await using s = await setup();
+    await using s = await setup("X4_nonsteam.exe");
     await killedRun(s);
     await using game = await startGame(join(s.install.path, "X4_nonsteam.exe"), s.cwd.path);
 
