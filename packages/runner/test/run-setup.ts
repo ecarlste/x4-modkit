@@ -19,8 +19,7 @@ export const LAUNCH_FAILED_TIMEOUT = 30_000;
 /**
  * A fake install with a DLC and a playthrough extension, the fake game as
  * `exe` (set as X4_EXE), and a repo holding the mod `mymod` (depending on the
- * DLC) in `mod/`, with the profile root and run archive beside it. A file that
- * passes an `X4*` name belongs in the `runner-x4` project (`vitest.config.ts`).
+ * DLC) in `mod/`, with the profile root and run archive beside it.
  */
 export async function setup(exe = "fake-game.exe") {
   const install = await fakeInstall({

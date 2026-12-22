@@ -18,8 +18,8 @@ const PROCESS_QUERY_LIMITED_INFORMATION = 0x1000;
 
 let kernel32: Kernel32 | null | undefined;
 
-/** A process on this machine, named by its image's base name. */
-export type WindowsProcess = { name: string; pid: number };
+/** A process on this machine, named by its image's base name, with the image's full path. */
+export type WindowsProcess = { name: string; pid: number; path: string };
 
 /**
  * Every process on this Windows machine that can be opened to read its image
@@ -50,7 +50,7 @@ function readProcesses(kernel: Kernel32): WindowsProcess[] | undefined {
       length.writeUInt32LE(name.length / 2, 0);
       if (!kernel.QueryFullProcessImageNameW(handle, 0, name, length)) continue;
       const path = name.toString("utf16le", 0, length.readUInt32LE(0) * 2);
-      found.push({ name: path.slice(path.lastIndexOf("\\") + 1), pid });
+      found.push({ name: path.slice(path.lastIndexOf("\\") + 1), pid, path });
     } finally {
       kernel.CloseHandle(handle);
     }

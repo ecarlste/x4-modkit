@@ -4,15 +4,6 @@ import { defineConfig } from "vitest/config";
 // "x4-modkit-source" condition, so tests run against src without a build.
 const conditions = ["x4-modkit-source"];
 
-// The runner test files that name a fake game X4* (`addFakeGame`, `startGame`, or a helper that calls them), and
-// `process`, which tests the probe on made-up X4* process lists. A new file that names one goes here; any other runner
-// test file lands in the parallel `runner` project by itself.
-const RUNNER_X4_FILES = ["deploy", "game-lock", "packed-bin", "preflight", "process", "tests-xml"].map((name) => `test/${name}.test.ts`);
-
-// Both runner projects run global-setup.ts, which builds the fake game (a Node single executable) only when it isn't
-// built yet: the second project finds the first one's.
-const runnerOptions = { root: "./packages/runner", globalSetup: ["test/global-setup.ts"] };
-
 export default defineConfig({
   resolve: { conditions },
   ssr: { resolve: { conditions } },
@@ -29,16 +20,16 @@ export default defineConfig({
       },
       {
         extends: true,
-        // The runner tests that never run a fake game named X4*: safe side by side. Its exe has another name, through
-        // X4_EXE. `*.real-game.test.ts` launch the real game: the `real-game` project below, never plain `npm test`.
-        test: { ...runnerOptions, name: "runner", include: ["test/**/*.test.ts"], exclude: ["**/*.real-game.test.ts", ...RUNNER_X4_FILES] },
-      },
-      {
-        extends: true,
-        // The runner tests that name a fake game X4*. On Windows the probe for a running X4 sees every X4* process, so
-        // one file's running fake X4 would refuse another file's preflight: one file at a time there. Vitest starts a
-        // project without file parallelism only after the parallel ones, so these never overlap `runner` either.
-        test: { ...runnerOptions, name: "runner-x4", include: RUNNER_X4_FILES, fileParallelism: process.platform !== "win32" },
+        // Safe side by side, whatever a test names its fake game: `runner` in test/helpers.ts has each CLI run see only
+        // the running X4 of its own fake install. global-setup.ts builds the fake game (a Node single executable) once.
+        // `*.real-game.test.ts` launch the real game: the `real-game` project below, never plain `npm test`.
+        test: {
+          name: "runner",
+          root: "./packages/runner",
+          globalSetup: ["test/global-setup.ts"],
+          include: ["test/**/*.test.ts"],
+          exclude: ["**/*.real-game.test.ts"],
+        },
       },
       {
         // The behavioural contract tests: the release tag's copy is replayed against later code.
