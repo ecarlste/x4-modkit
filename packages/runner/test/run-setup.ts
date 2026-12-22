@@ -32,7 +32,7 @@ export async function setup(exe = "fake-game.exe") {
   const profileRoot = join(cwd.path, "profiles");
   await mkdir(profileRoot);
   const archive = join(cwd.path, "archive");
-  const game = await addFakeGame(install.path, exe);
+  const exePath = await addFakeGame(install.path, exe);
   return {
     install,
     cwd,
@@ -41,7 +41,7 @@ export async function setup(exe = "fake-game.exe") {
     profile: join(profileRoot, "90000101"),
     archive,
     deployed: join(install.path, "extensions", "mymod"),
-    env: { X4_PATH: install.path, X4_EXE: game, X4_MOD_PATH: mod, X4_PROFILE_ROOT: profileRoot, X4_RUN_ARCHIVE: archive, X4_GAME_LOCK_POLL: "0.05" },
+    env: { X4_PATH: install.path, X4_EXE: exePath, X4_MOD_PATH: mod, X4_PROFILE_ROOT: profileRoot, X4_RUN_ARCHIVE: archive, X4_GAME_LOCK_POLL: "0.05" },
     /** A game script logging the header and `lines`, then quitting; it records its start in `started`. */
     async script(extra: Partial<FakeGameScript> = {}, lines: string[] = [], header = LOG_HEADER) {
       const started = join(cwd.path, `started-${Math.random().toString(36).slice(2)}.json`);
