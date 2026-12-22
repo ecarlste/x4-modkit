@@ -4,6 +4,7 @@ import { isAbsolute, join, relative, resolve } from "node:path";
 import {
   assertDatExists,
   catalogIndex,
+  isMissing,
   isNotFound,
   openDat,
   readCatalogEntry,
@@ -214,7 +215,7 @@ function listDir(source: Source, dir: string): Promise<Dirent[] | undefined> {
   let entries = cache.get(dir);
   if (!entries) {
     entries = retryRefused(() => readdir(dir, { withFileTypes: true })).catch((error: unknown) => {
-      if (isNotFound(error) || (error as NodeJS.ErrnoException).code === "ENOTDIR") return undefined;
+      if (isMissing(error)) return undefined;
       // Any other failure is thrown, or the folder's files would silently go missing from the merge.
       cache.delete(dir);
       throw error;

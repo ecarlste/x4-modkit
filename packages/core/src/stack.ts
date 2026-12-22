@@ -1,6 +1,6 @@
 import { readdir, readFile } from "node:fs/promises";
 import { basename, join, resolve } from "node:path";
-import { isNotFound } from "./catalog.ts";
+import { isMissing, isNotFound } from "./catalog.ts";
 import { CONTENT_XML, parseContentXml } from "./content-xml.ts";
 import { isModkitError, ModkitError } from "./errors.ts";
 import { retryRefused } from "./refused.ts";
@@ -118,15 +118,30 @@ export async function resolveStack(
 }
 
 /**
+ * The reordered stacks kept per stack, so that a check repeated on a cached
+ * stack (each page of an MCP result) reuses the id indexes cached on them. Only
+ * the first few orders are kept: an index of a big install takes a lot of memory.
+ */
+const reordered = new WeakMap<Stack, Map<string, Stack>>();
+const KEPT_ORDERS = 8;
+
+/**
  * The stack `resolveStack` would give for the same layers in another `order`,
  * without reading the install again: its layers are the same objects, so what
  * was read and cached for one order serves them all. Throws
  * `stack-invalid-order`. Internal.
  */
 export function reorderStack(stack: Stack, order: string[]): Stack {
+  let kept = reordered.get(stack);
+  if (!kept) reordered.set(stack, (kept = new Map()));
+  const key = order.join("\u0000");
+  const known = kept.get(key);
+  if (known) return known;
   const [vanilla, ...extensions] = stack.layers as [Layer, ...Layer[]];
   const { layers, orderVerified } = orderLayers(extensions, order);
-  return { ...stack, layers: [vanilla, ...layers], orderVerified };
+  const result: Stack = { ...stack, layers: [vanilla, ...layers], orderVerified };
+  if (kept.size < KEPT_ORDERS) kept.set(key, result);
+  return result;
 }
 
 /**
@@ -183,7 +198,7 @@ async function readLayer(folder: string): Promise<Candidate | undefined> {
   try {
     bytes = await retryRefused(() => readFile(join(folder, CONTENT_XML)));
   } catch (error) {
-    if (isNotFound(error) || (error as NodeJS.ErrnoException).code === "ENOTDIR") return undefined;
+    if (isMissing(error)) return undefined;
     throw error;
   }
   try {

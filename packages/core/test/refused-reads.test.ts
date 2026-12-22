@@ -1,6 +1,6 @@
 import fs from "node:fs/promises";
 import { join } from "node:path";
-import { checkPatches, checkReferences, mergedFile, resolveStack, type CheckReport } from "x4-modkit";
+import { checkLayerFiles, checkLog, checkPatches, checkReferences, mergedFile, resolveStack, stackFingerprint, type CheckReport } from "x4-modkit";
 import { contentXml, diff, fakeInstall, layer, type FakeInstall } from "x4-modkit/testing";
 import { afterEach, describe, expect, test, vi } from "vitest";
 
@@ -70,6 +70,52 @@ describe("reads Windows refuses for a moment", () => {
 
     expect([...refused].sort()).toEqual([...CALLS].sort());
     expect(said(report)).toEqual(said(expected));
+  });
+
+  test("checkLayerFiles gives the same report when the first try of every read is refused", async () => {
+    await using calm = await patched();
+    await using fixture = await patched();
+    const options = (install: FakeInstall) => ({ cwd: install.path, env: { X4_PATH: install.path }, stack: { top: "mod" } });
+    const expected = await checkLayerFiles(options(calm));
+
+    refuse(fixture.path, 1);
+
+    expect(said(await checkLayerFiles(options(fixture)))).toEqual(said(expected));
+  });
+
+  test("checkLog reads a log whose first read is refused", async () => {
+    await using fixture = await patched();
+    const log = join(fixture.path, "debuglog.txt");
+    await fs.writeFile(log, "[=ERROR=] 1.00 something broke\n");
+    const options = { cwd: fixture.path, env: { X4_PATH: fixture.path }, stack: { top: "mod" }, path: log };
+    const expected = await checkLog(options);
+
+    refuse(log, 1);
+
+    const report = await checkLog(options);
+    expect(expected.status).not.toBe("not-checked");
+    expect(report.status).toBe(expected.status);
+    expect(report.findings).toEqual(expected.findings);
+  });
+
+  test("a merge keeps the files of a folder whose first listing is refused", async () => {
+    await using fixture = await patched();
+    const expected = await mergedFile(await resolveStack(fixture.path, "mod"), "md/b.xml");
+    const stack = await resolveStack(fixture.path, "mod");
+
+    refuse(fixture.path, 1);
+
+    expect(await mergedFile(stack, "md/b.xml")).toEqual(expected);
+  });
+
+  test("a stack's fingerprint is the same when the first try of every read is refused", async () => {
+    await using fixture = await patched();
+    const stack = await resolveStack(fixture.path, "mod");
+    const expected = await stackFingerprint(stack);
+
+    refuse(fixture.path, 1);
+
+    expect(await stackFingerprint(stack)).toBe(expected);
   });
 
   test("a file that stays refused is an error, naming the file", async () => {

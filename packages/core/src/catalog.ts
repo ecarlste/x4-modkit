@@ -91,6 +91,11 @@ function datPath(catPath: string): string {
   return catPath.replace(/\.cat$/i, ".dat");
 }
 
+/** Whether nothing is at the path: it doesn't exist, or a folder in it is a file. */
+export function isMissing(error: unknown): boolean {
+  return isNotFound(error) || (error as NodeJS.ErrnoException | undefined)?.code === "ENOTDIR";
+}
+
 export function isNotFound(error: unknown): boolean {
   return (error as NodeJS.ErrnoException | undefined)?.code === "ENOENT";
 }

@@ -400,7 +400,7 @@ describe("checkPatches", () => {
       validate(all);
     });
 
-    test("every order of a stack is judged on one resolve of it: only the order differs", async () => {
+    test("every order of a stack is judged on one resolve of it", async () => {
       await using fixture = await peers();
       const resolver = vi.fn(resolveStack);
 
@@ -412,7 +412,7 @@ describe("checkPatches", () => {
         resolveStack: resolver,
       });
 
-      expect(report.runs).toHaveLength(2);
+      expect(report.runs.map((r) => r.order)).toEqual([["vanilla", "hh", "swi"], ["vanilla", "swi", "hh"]]);
       expect(resolver).toHaveBeenCalledTimes(1);
     });
   });

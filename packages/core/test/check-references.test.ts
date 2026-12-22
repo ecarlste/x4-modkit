@@ -1,8 +1,8 @@
-import { mkdtempDisposable, writeFile } from "node:fs/promises";
+import { mkdtempDisposable, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, test } from "vitest";
-import { checkReferences, formatReport, type CheckReport } from "x4-modkit";
+import { checkReferences, formatReport, resolveStack, type CheckReport } from "x4-modkit";
 import { contentXml, diff, fakeInstall, layer, type Files } from "x4-modkit/testing";
 
 const WARES = '<wares><ware id="energycells"/><ware id="food"/></wares>';
@@ -147,6 +147,27 @@ describe("checkReferences", () => {
     expect(report.findings).toMatchObject([{ verdict: "allowed", entry: { index: 0 } }]);
     expect(report.entries.stale).toMatchObject([{ index: 1 }]);
     expect(report.status).toBe("fail");
+  });
+
+  test("a second check of the same resolved stack reuses what was read for each order", async () => {
+    await using install = await fakeInstall({
+      vanilla: layer({ catalogs: [{ "libraries/wares.xml": WARES }] }),
+      extensions: {
+        mod: layer({ content: contentXml({ id: "mod" }), loose: { "md/mod.xml": script("Mod", "ware.nope") } }),
+        peer: layer({ content: contentXml({ id: "peer" }), loose: { "md/peer.xml": script("Peer", "ware.food") } }),
+      },
+    });
+    const stack = await resolveStack(install.path, "mod", { extraLayers: ["peer"] });
+    const options = { cwd: install.path, env: { X4_PATH: install.path }, stack: { top: "mod" }, orders: "all" as const, resolveStack: async () => stack };
+    const first = await checkReferences(options);
+
+    // Reading either order's files again would now fail.
+    await rm(join(install.extension("mod"), "md"), { recursive: true });
+    const second = await checkReferences(options);
+
+    expect(first.runs).toHaveLength(2);
+    expect(dangling(first)).toHaveLength(1);
+    expect(second).toEqual(first);
   });
 
   test("orders all judges every allowed order together", async () => {

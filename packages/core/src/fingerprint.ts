@@ -2,6 +2,7 @@ import { createHash } from "node:crypto";
 import { readdir, stat } from "node:fs/promises";
 import { join } from "node:path";
 import { CONTENT_XML } from "./content-xml.ts";
+import { retryRefused } from "./refused.ts";
 import type { Source } from "./sources.ts";
 import { VANILLA_ID, type Stack } from "./stack.ts";
 
@@ -36,7 +37,7 @@ async function line(path: string): Promise<string> {
 
 async function stamp(path: string): Promise<string> {
   try {
-    const info = await stat(path);
+    const info = await retryRefused(() => stat(path));
     return `${info.size}\t${info.mtimeMs}`;
   } catch {
     return "-";
@@ -46,7 +47,7 @@ async function stamp(path: string): Promise<string> {
 /** The line of every installed extension's `content.xml`, in folder-name order. */
 async function contentXmls(install: string): Promise<string[]> {
   const extensions = join(install, "extensions");
-  const installed = await readdir(extensions, { withFileTypes: true }).catch(() => []);
+  const installed = await retryRefused(() => readdir(extensions, { withFileTypes: true })).catch(() => []);
   const folders = installed.filter((e) => e.isDirectory()).map((e) => e.name);
   folders.sort((a, b) => (a < b ? -1 : a > b ? 1 : 0));
   return await Promise.all(folders.map((folder) => line(join(extensions, folder, CONTENT_XML))));
@@ -61,7 +62,7 @@ async function contentXmls(install: string): Promise<string[]> {
 async function looseFiles(source: Extract<Source, { kind: "loose" }>, vanilla: boolean): Promise<string[]> {
   const paths: string[] = [];
   const walk = async (dir: string, root: boolean): Promise<void> => {
-    const entries = await readdir(dir, { withFileTypes: true }).catch(() => []);
+    const entries = await retryRefused(() => readdir(dir, { withFileTypes: true })).catch(() => []);
     const nested: Promise<void>[] = [];
     for (const entry of entries) {
       const lower = entry.name.toLowerCase();

@@ -6,6 +6,11 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## Unreleased
 
+### Changed
+
+- The patch and reference checks with `orders: "all"` resolve each stack once instead of once per load order (#300):
+  about 5 times faster on a small install with 100 orders. A `resolveStack` passed to a check is called once per stack.
+
 ### Fixed
 
 - The runner's check for a running X4 no longer waits on WMI on native Windows (#256), where `tasklist` took 25 s a
@@ -18,11 +23,6 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
   file there. Core now tries such a read again, for up to about 0.2 s.
 - A folder of an install that can't be read is an error, no longer taken for an empty one (#300), which could leave its
   files out of a merge without a word. A missing folder still counts as empty.
-
-### Changed
-
-- The patch and reference checks with `orders: "all"` resolve each stack once instead of once per load order (#300):
-  about 5 times faster on a small install with 100 orders. A `resolveStack` passed to a check is called once per stack.
 
 ## [1.4.1] - 2026-12-14
 
