@@ -11,11 +11,12 @@ import { addFakeGame, repo, writeScript } from "./helpers.ts";
 export const LOG_HEADER = "Logfile started, time Sat Dec  5 14:03:22 2026";
 
 /**
- * A fake install with a DLC and a playthrough extension, the fake game as its
- * NoSteam exe, and a repo holding the mod `mymod` (depending on the DLC) in
- * `mod/`, with the profile root and run archive beside it.
+ * A fake install with a DLC and a playthrough extension, the fake game as
+ * `exe` (set as X4_EXE), and a repo holding the mod `mymod` (depending on the
+ * DLC) in `mod/`, with the profile root and run archive beside it. A file that
+ * passes an `X4*` name belongs in the `runner-x4` project (`vitest.config.ts`).
  */
-export async function setup() {
+export async function setup(exe = "fake-game.exe") {
   const install = await fakeInstall({
     vanilla: layer({ catalogs: [{ "libraries/wares.xml": "<wares/>" }] }),
     extensions: {
@@ -31,7 +32,7 @@ export async function setup() {
   const profileRoot = join(cwd.path, "profiles");
   await mkdir(profileRoot);
   const archive = join(cwd.path, "archive");
-  await addFakeGame(install.path, "X4_nonsteam.exe");
+  const exePath = await addFakeGame(install.path, exe);
   return {
     install,
     cwd,
@@ -40,7 +41,7 @@ export async function setup() {
     profile: join(profileRoot, "90000101"),
     archive,
     deployed: join(install.path, "extensions", "mymod"),
-    env: { X4_PATH: install.path, X4_MOD_PATH: mod, X4_PROFILE_ROOT: profileRoot, X4_RUN_ARCHIVE: archive, X4_GAME_LOCK_POLL: "0.05" },
+    env: { X4_PATH: install.path, X4_EXE: exePath, X4_MOD_PATH: mod, X4_PROFILE_ROOT: profileRoot, X4_RUN_ARCHIVE: archive, X4_GAME_LOCK_POLL: "0.05" },
     /** A game script logging the header and `lines`, then quitting; it records its start in `started`. */
     async script(extra: Partial<FakeGameScript> = {}, lines: string[] = [], header = LOG_HEADER) {
       const started = join(cwd.path, `started-${Math.random().toString(36).slice(2)}.json`);

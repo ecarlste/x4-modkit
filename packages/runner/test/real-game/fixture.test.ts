@@ -19,7 +19,8 @@ test("the fixture's tier, logged as the harness would, meets the real-game proje
     extensions: { x4modkit_realgame: layer({ content: contentXml({ id: "x4modkit_realgame", version: "99" }) }) },
   });
   await using repo = await fixtureRepo();
-  await addFakeGame(install.path, "X4_nonsteam.exe");
+  // Not named X4*, so this file can run beside others on Windows (`vitest.config.ts`).
+  const exe = await addFakeGame(install.path, "fake-game.exe");
   const profileRoot = join(repo.path, "profiles");
   await mkdir(profileRoot);
   const script = await writeScript(repo.path, {
@@ -44,6 +45,7 @@ test("the fixture's tier, logged as the harness would, meets the real-game proje
     cwd: repo.path,
     env: {
       X4_PATH: install.path,
+      X4_EXE: exe,
       X4_MOD_PATH: repo.mod,
       X4_PROFILE_ROOT: profileRoot,
       X4_RUN_ARCHIVE: join(repo.path, "archive"),
