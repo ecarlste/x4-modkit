@@ -1,4 +1,4 @@
-import { utimes, writeFile } from "node:fs/promises";
+import { mkdir, rm, utimes, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { describe, expect, test } from "vitest";
 import { resolveStack, stackFingerprint } from "x4-modkit";
@@ -53,6 +53,31 @@ describe("stackFingerprint", () => {
     const before = await stackFingerprint(stack);
 
     await writeFile(join(fixture.extension("modb"), "e.xml"), "<e/>");
+
+    expect(await stackFingerprint(stack)).not.toBe(before);
+  });
+
+  test("moves when a file or folder it covers is removed", async () => {
+    await using fixture = await install();
+    const stack = await resolveStack(fixture.path, "moda");
+    const before = await stackFingerprint(stack);
+
+    await rm(join(fixture.path, "version.dat"));
+    const withoutFile = await stackFingerprint(stack);
+    await rm(join(fixture.path, "extensions"), { recursive: true });
+
+    expect(withoutFile).not.toBe(before);
+    expect(await stackFingerprint(stack)).not.toBe(withoutFile);
+  });
+
+  test("moves when an extensions folder without a content.xml gets one", async () => {
+    await using fixture = await install();
+    await mkdir(join(fixture.path, "extensions", "empty"));
+    const stack = await resolveStack(fixture.path, "moda");
+
+    const before = await stackFingerprint(stack);
+
+    await writeFile(join(fixture.path, "extensions", "empty", "content.xml"), contentXml({ id: "empty" }));
 
     expect(await stackFingerprint(stack)).not.toBe(before);
   });

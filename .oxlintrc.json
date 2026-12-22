@@ -10,6 +10,36 @@
   },
   "overrides": [
     {
+      // Core's async file reads go through refused.ts, which tries one that Windows refuses again (#300).
+      // testing.ts only writes fake installs.
+      "files": ["packages/core/src/**"],
+      "excludeFiles": ["packages/core/src/refused.ts", "packages/core/src/testing.ts"],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "paths": [
+              {
+                "name": "node:fs/promises",
+                "allowTypeImports": true,
+                "message": "Import file reads from packages/core/src/refused.ts, which tries again when Windows refuses one for a moment (#300)."
+              },
+              {
+                "name": "fs/promises",
+                "allowTypeImports": true,
+                "message": "Import file reads from packages/core/src/refused.ts, which tries again when Windows refuses one for a moment (#300)."
+              },
+              {
+                "name": "node:fs",
+                "importNames": ["promises"],
+                "message": "Import file reads from packages/core/src/refused.ts, which tries again when Windows refuses one for a moment (#300)."
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
       // Tests drive a package's public exports or its MCP tool calls, never its internal
       // modules (spec "Testing Decisions", docs/spec/x4-modkit-core-and-mcp.md).
       "files": ["packages/*/test/**"],

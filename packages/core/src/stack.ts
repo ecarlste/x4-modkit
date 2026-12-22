@@ -1,9 +1,8 @@
-import { readdir, readFile } from "node:fs/promises";
 import { basename, join, resolve } from "node:path";
 import { isMissing, isNotFound } from "./catalog.ts";
 import { CONTENT_XML, parseContentXml } from "./content-xml.ts";
 import { isModkitError, ModkitError } from "./errors.ts";
-import { retryRefused } from "./refused.ts";
+import { readdir, readFile } from "./refused.ts";
 import { discoverSources, listSourceFiles, type Source } from "./sources.ts";
 
 /** A dependency named in a layer's `content.xml`. */
@@ -179,7 +178,7 @@ async function installedLayers(installPath: string): Promise<Map<string, Candida
   const root = join(installPath, "extensions");
   let entries;
   try {
-    entries = await retryRefused(() => readdir(root, { withFileTypes: true }));
+    entries = await readdir(root, { withFileTypes: true });
   } catch (error) {
     if (isNotFound(error)) return new Map();
     throw error;
@@ -196,7 +195,7 @@ async function installedLayers(installPath: string): Promise<Map<string, Candida
 async function readLayer(folder: string): Promise<Candidate | undefined> {
   let bytes;
   try {
-    bytes = await retryRefused(() => readFile(join(folder, CONTENT_XML)));
+    bytes = await readFile(join(folder, CONTENT_XML));
   } catch (error) {
     if (isMissing(error)) return undefined;
     throw error;
@@ -394,7 +393,7 @@ export function summarizeStack(stack: Stack): StackSummary {
 async function readGameVersion(installPath: string): Promise<string> {
   const path = join(installPath, "version.dat");
   try {
-    return (await retryRefused(() => readFile(path, "utf8"))).trim();
+    return (await readFile(path, "utf8")).trim();
   } catch (error) {
     if (!isNotFound(error)) throw error;
     throw new ModkitError("install-missing-catalog", { path }, `${path} is missing`, { cause: error });

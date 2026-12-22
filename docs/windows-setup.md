@@ -45,6 +45,8 @@ Then sign out and back in, so every program picks up the new `TEMP`. The old cac
 
 Measured: the npm cache took `npm ci` from 7.77 to 6.72 s. `TEMP` took the suite from 144 to 130 s (−10%), because the tests build their fixtures there.
 
+**What it costs:** heavy file churn, such as the suite's own, makes a ReFS volume freeze for up to about 2 s and refuse some opens with `EPERM`, whatever file they name. The next try works. Core's async reads of an install try again by themselves, but the runner's reads and the tests' own file calls don't, so a test that fails once with `EPERM` may be this: run it again. [#300](https://github.com/ecarlste/x4-modkit/issues/300) has the details, and its comments hold the script that reproduces it. The faster suite is still worth it.
+
 To undo:
 
 ```powershell
