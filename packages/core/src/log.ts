@@ -1,7 +1,6 @@
-import { readFile } from "node:fs/promises";
 import { basename } from "node:path";
 import { ModkitError } from "./errors.ts";
-import { retryRefused } from "./refused.ts";
+import { readFile } from "./refused.ts";
 import { listSourceFiles, readSourceFile } from "./sources.ts";
 import { summarizeStack, VANILLA_ID, type Stack, type StackSummary } from "./stack.ts";
 
@@ -109,7 +108,7 @@ const VERSION = / in (\d+\.\d+) \((\d+)\)\s*$/;
 export async function readLog(path: string): Promise<Log> {
   let text: string;
   try {
-    text = await retryRefused(() => readFile(path, "utf8"));
+    text = await readFile(path, "utf8");
   } catch (error) {
     throw new ModkitError("log-unreadable", { path }, `cannot read the debug log ${path}: ${(error as Error).message}`, {
       cause: error,

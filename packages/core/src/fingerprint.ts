@@ -1,8 +1,9 @@
 import { createHash } from "node:crypto";
-import { readdir, stat } from "node:fs/promises";
+import type { Dirent } from "node:fs";
 import { join } from "node:path";
+import { isMissing } from "./catalog.ts";
 import { CONTENT_XML } from "./content-xml.ts";
-import { retryRefused } from "./refused.ts";
+import { readdir, stat } from "./refused.ts";
 import type { Source } from "./sources.ts";
 import { VANILLA_ID, type Stack } from "./stack.ts";
 
@@ -13,7 +14,8 @@ import { VANILLA_ID, type Stack } from "./stack.ts";
  * `content.xml`, which decide the layers. Two calls give the same value
  * exactly when none of those changed, so a cache keyed by it serves an
  * unchanged stack and drops one whose files were edited. Only stats, never
- * reads file contents.
+ * reads file contents. Throws when it can't look at one of them, as an edit
+ * there would go unseen; a missing one is part of the value.
  */
 export async function stackFingerprint(stack: Stack): Promise<string> {
   // Every stat starts at once (each is slow on a drvfs install); the lines
@@ -37,17 +39,28 @@ async function line(path: string): Promise<string> {
 
 async function stamp(path: string): Promise<string> {
   try {
-    const info = await retryRefused(() => stat(path));
+    const info = await stat(path);
     return `${info.size}\t${info.mtimeMs}`;
-  } catch {
-    return "-";
+  } catch (error) {
+    if (isMissing(error)) return "-";
+    throw error;
+  }
+}
+
+/** A folder's entries: none when it is missing. */
+async function listFolder(path: string): Promise<Dirent[]> {
+  try {
+    return await readdir(path, { withFileTypes: true });
+  } catch (error) {
+    if (isMissing(error)) return [];
+    throw error;
   }
 }
 
 /** The line of every installed extension's `content.xml`, in folder-name order. */
 async function contentXmls(install: string): Promise<string[]> {
   const extensions = join(install, "extensions");
-  const installed = await retryRefused(() => readdir(extensions, { withFileTypes: true })).catch(() => []);
+  const installed = await listFolder(extensions);
   const folders = installed.filter((e) => e.isDirectory()).map((e) => e.name);
   folders.sort((a, b) => (a < b ? -1 : a > b ? 1 : 0));
   return await Promise.all(folders.map((folder) => line(join(extensions, folder, CONTENT_XML))));
@@ -62,7 +75,7 @@ async function contentXmls(install: string): Promise<string[]> {
 async function looseFiles(source: Extract<Source, { kind: "loose" }>, vanilla: boolean): Promise<string[]> {
   const paths: string[] = [];
   const walk = async (dir: string, root: boolean): Promise<void> => {
-    const entries = await retryRefused(() => readdir(dir, { withFileTypes: true })).catch(() => []);
+    const entries = await listFolder(dir);
     const nested: Promise<void>[] = [];
     for (const entry of entries) {
       const lower = entry.name.toLowerCase();

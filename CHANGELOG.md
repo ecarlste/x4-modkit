@@ -23,6 +23,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
   file there. Core now tries such a read again, for up to about 0.2 s.
 - A folder of an install that can't be read is an error, no longer taken for an empty one (#300), which could leave its
   files out of a merge without a word. A missing folder still counts as empty.
+- `stackFingerprint` throws when it can't look at a file or folder of the stack (#302), instead of taking it for a
+  missing one, which could hide an edit there from the MCP server's cache. A missing one still counts as missing.
 
 ## [1.4.1] - 2026-12-14
 

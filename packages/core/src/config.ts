@@ -252,6 +252,9 @@ function visitFolders(root: string, depth: number, skip: (name: string) => boole
     try {
       entries = readdirSync(folder, { withFileTypes: true });
     } catch {
+      // Any error counts as no folders below, since resolving the config must not fail on a folder the repo happens
+      // to hold. What is found is still right, only perhaps not all there is: the config names the folder it took the
+      // mod from, or every folder searched, and X4_MOD_PATH overrides the search.
       return;
     }
     const names = entries

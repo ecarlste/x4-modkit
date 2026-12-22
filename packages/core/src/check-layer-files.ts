@@ -1,4 +1,3 @@
-import { readFile } from "node:fs/promises";
 import { basename, join } from "node:path";
 import { fileMatches, hasMatcher, type Allowlist, type AllowlistEntry } from "./allowlist.ts";
 import { isNotFound } from "./catalog.ts";
@@ -21,7 +20,7 @@ import {
   type FindingWhy,
   type FileProblem,
 } from "./report.ts";
-import { retryRefused } from "./refused.ts";
+import { readFile } from "./refused.ts";
 import { listSourceFiles, readSourceFile } from "./sources.ts";
 import { summarizeStack, VANILLA_ID, type Layer, type Stack, type StackSummary } from "./stack.ts";
 import { XElement, type XDocument } from "./xml/dom.ts";
@@ -501,7 +500,7 @@ function declaredElementNames(set: XsdSet): string[] {
 
 async function readContentXml(folder: string): Promise<Uint8Array | undefined> {
   try {
-    return await retryRefused(() => readFile(join(folder, CONTENT_XML)));
+    return await readFile(join(folder, CONTENT_XML));
   } catch (error) {
     if (isNotFound(error)) return undefined;
     throw error;

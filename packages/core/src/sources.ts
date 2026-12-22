@@ -1,5 +1,5 @@
 import type { Dirent } from "node:fs";
-import { readdir, readFile, type FileHandle } from "node:fs/promises";
+import type { FileHandle } from "node:fs/promises";
 import { isAbsolute, join, relative, resolve } from "node:path";
 import {
   assertDatExists,
@@ -12,7 +12,7 @@ import {
 } from "./catalog.ts";
 import { ModkitError } from "./errors.ts";
 import { toGamePath } from "./game-path.ts";
-import { retryRefused } from "./refused.ts";
+import { readdir, readFile } from "./refused.ts";
 
 /**
  * One source of files inside a layer: its loose folder, or one catalog.
@@ -32,7 +32,7 @@ export async function discoverSources(
 ): Promise<Source[]> {
   let names: string[];
   try {
-    names = await retryRefused(() => readdir(folder));
+    names = await readdir(folder);
   } catch (error) {
     if (!options.vanilla || !isNotFound(error)) throw error;
     names = [];
@@ -75,7 +75,7 @@ export async function readSourceFile(source: Source, gamePath: string): Promise<
     return entry === undefined ? undefined : await readFromDat(source, entry);
   }
   const native = await findLoose(source, path);
-  return native === undefined ? undefined : await retryRefused(() => readFile(native));
+  return native === undefined ? undefined : await readFile(native);
 }
 
 /**
@@ -186,7 +186,7 @@ export async function listSourceFiles(source: Source): Promise<string[]> {
   if (source.kind === "catalog") return [...(await indexOf(source)).keys()];
   const found: string[] = [];
   const walk = async (dir: string, prefix: string) => {
-    for (const entry of await retryRefused(() => readdir(dir, { withFileTypes: true }))) {
+    for (const entry of await readdir(dir, { withFileTypes: true })) {
       if (prefix === "" && isRootExcluded(source, entry.name)) continue;
       const gamePath = prefix + entry.name.toLowerCase();
       if (entry.isDirectory()) await walk(join(dir, entry.name), `${gamePath}/`);
@@ -214,7 +214,7 @@ function listDir(source: Source, dir: string): Promise<Dirent[] | undefined> {
   if (!cache) listings.set(source, (cache = new Map()));
   let entries = cache.get(dir);
   if (!entries) {
-    entries = retryRefused(() => readdir(dir, { withFileTypes: true })).catch((error: unknown) => {
+    entries = readdir(dir, { withFileTypes: true }).catch((error: unknown) => {
       if (isMissing(error)) return undefined;
       // Any other failure is thrown, or the folder's files would silently go missing from the merge.
       cache.delete(dir);

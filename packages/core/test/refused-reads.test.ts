@@ -136,4 +136,17 @@ describe("reads Windows refuses for a moment", () => {
 
     await expect(mergedFile(stack, "md/b.xml")).rejects.toThrow(/EPERM.*md/);
   });
+
+  test.each([
+    ["the extensions folder", ["extensions"], /EPERM.*extensions/],
+    ["a loose folder", ["md"], /EPERM.*md/],
+    ["an installed extension's content.xml", ["extensions", "mod", "content.xml"], /EPERM.*content\.xml/],
+  ])("%s that stays refused is an error, never fingerprinted as missing", async (_, path, error) => {
+    await using fixture = await patched();
+    const stack = await resolveStack(fixture.path, "mod");
+
+    refuse(join(fixture.path, ...path), Infinity);
+
+    await expect(stackFingerprint(stack)).rejects.toThrow(error);
+  });
 });
