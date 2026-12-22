@@ -104,6 +104,18 @@ describe("preflight", () => {
     expect(() => process.kill(game.pid, 0)).not.toThrow();
   });
 
+  // What lets the runner's test files, and two worktrees' suites, run side by side on Windows (#296).
+  test("passes while another test's fake X4 runs from its own install", async () => {
+    await using s = await setup();
+    await using other = await setup();
+    await using _game = await startGame(other.exe!, other.cwd.path);
+
+    const result = runner(["preflight"], { cwd: s.cwd.path, env: s.env });
+
+    expect(result.stderr).toBe("");
+    expect(result.code).toBe(0);
+  });
+
   test("refuses an X4_EXE this platform can't launch", async () => {
     await using s = await setup({ exe: false });
     const exe = join(s.install.path, "X4.exe");

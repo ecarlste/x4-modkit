@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { expect, test } from "vitest";
 import { fakeInstall } from "x4-modkit/testing";
 import { npm, packWorkspaces } from "../../../scripts/pack.ts";
-import { addFakeGame, baseEnv, tempDir } from "./helpers.ts";
+import { addFakeGame, baseEnv, ownFakeGameOnly, tempDir } from "./helpers.ts";
 
 const repoRoot = join(import.meta.dirname, "../../..");
 
@@ -31,7 +31,7 @@ test("the packed tarball's bin runs preflight", { timeout: 180_000 }, async () =
     env: { ...baseEnv(tmp.path), npm_config_cache: process.env.npm_config_cache ?? join(tmp.path, ".npm"),
       // npm prints a notice on stderr when a newer npm is out, which says nothing about the runner.
       npm_config_update_notifier: "false",
-      X4_PATH: install.path, X4_PROFILE_ROOT: profileRoot },
+      X4_PATH: install.path, X4_PROFILE_ROOT: profileRoot, ...ownFakeGameOnly({ X4_PATH: install.path }) },
     encoding: "utf8",
     shell: process.platform === "win32",
   });
