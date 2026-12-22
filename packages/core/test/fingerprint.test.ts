@@ -70,11 +70,15 @@ describe("stackFingerprint", () => {
     expect(await stackFingerprint(stack)).not.toBe(withoutFile);
   });
 
-  test("takes an extensions entry with no content.xml", async () => {
+  test("moves when an extensions folder without a content.xml gets one", async () => {
     await using fixture = await install();
     await mkdir(join(fixture.path, "extensions", "empty"));
     const stack = await resolveStack(fixture.path, "moda");
 
-    expect(await stackFingerprint(stack)).toBe(await stackFingerprint(stack));
+    const before = await stackFingerprint(stack);
+
+    await writeFile(join(fixture.path, "extensions", "empty", "content.xml"), contentXml({ id: "empty" }));
+
+    expect(await stackFingerprint(stack)).not.toBe(before);
   });
 });

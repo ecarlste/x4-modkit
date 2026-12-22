@@ -1,12 +1,12 @@
 import * as fs from "node:fs/promises";
 
 /**
- * The file reads core uses, each trying again when Windows refuses it with
+ * The async file reads core uses, each trying again when Windows refuses it with
  * `EPERM`. A ReFS volume (a Windows Dev Drive) freezes for up to seconds while
  * other programs create and delete many files on it, and some opens caught in
  * that come back as "access denied", whatever file they name (#300). A read
- * that stays refused throws its last error. Lint keeps the rest of core from
- * importing `node:fs/promises` itself.
+ * that stays refused throws its last error. Lint keeps the rest of core's
+ * `src/` from importing these from `node:fs/promises`, except `testing.ts`.
  */
 export const access = retrying(fs.access);
 export const open = retrying(fs.open);

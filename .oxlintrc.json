@@ -23,6 +23,16 @@
                 "name": "node:fs/promises",
                 "allowTypeImports": true,
                 "message": "Import file reads from packages/core/src/refused.ts, which tries again when Windows refuses one for a moment (#300)."
+              },
+              {
+                "name": "fs/promises",
+                "allowTypeImports": true,
+                "message": "Import file reads from packages/core/src/refused.ts, which tries again when Windows refuses one for a moment (#300)."
+              },
+              {
+                "name": "node:fs",
+                "importNames": ["promises"],
+                "message": "Import file reads from packages/core/src/refused.ts, which tries again when Windows refuses one for a moment (#300)."
               }
             ]
           }

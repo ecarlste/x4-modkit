@@ -252,9 +252,10 @@ function visitFolders(root: string, depth: number, skip: (name: string) => boole
     try {
       entries = readdirSync(folder, { withFileTypes: true });
     } catch {
-      // Any error counts as no folders below, since resolving the config must not fail on a folder the repo happens
-      // to hold. What is found is still right, only perhaps not all there is: the config names the folder it took the
-      // mod from, or every folder searched, and X4_MOD_PATH overrides the search.
+      // Any error counts as no folders below: resolveConfig never throws, and a repo may hold a folder nobody can read
+      // that has nothing to do with the mod. The cost: a mod or test extension below such a folder is not found, so
+      // another mod can look like the only one. The config names the mod folder and test extensions it did find, so
+      // the caller can tell, and X4_MOD_PATH settles which mod.
       return;
     }
     const names = entries
