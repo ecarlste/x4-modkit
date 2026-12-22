@@ -182,7 +182,7 @@ async function inGameRun(settings: RunnerSettings, options: InGameRunOptions, ch
       const judged = [...sources];
       sources.push(...kind.extraSources);
       prepareTestProfile(profile, stack, sources.slice(1).map((s) => s.id));
-      const repo = repoState(modFolder);
+      const repo = repoState(modFolder, options.env);
       const deployed = deploy(settings.install, sources);
       try {
         kind.configure(deployed);
@@ -388,9 +388,9 @@ function topLayerFolder(stack: Stack): string {
 }
 
 /** The mod folder's commit and branch, and whether its working tree differs from the commit. */
-function repoState(folder: string): RepoState | undefined {
-  const commit = git(folder, "rev-parse", "HEAD");
-  const status = git(folder, "status", "--porcelain", "--", ".");
+function repoState(folder: string, env: Record<string, string | undefined>): RepoState | undefined {
+  const commit = git(folder, env, "rev-parse", "HEAD");
+  const status = git(folder, env, "status", "--porcelain", "--", ".");
   if (!commit || status === undefined) return undefined;
-  return { commit, branch: git(folder, "rev-parse", "--abbrev-ref", "HEAD") ?? "HEAD", dirty: status !== "" };
+  return { commit, branch: git(folder, env, "rev-parse", "--abbrev-ref", "HEAD") ?? "HEAD", dirty: status !== "" };
 }

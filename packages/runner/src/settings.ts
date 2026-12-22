@@ -20,6 +20,8 @@ export const DEFAULT_HOLD_BUDGET = "5min";
 /** Everything a runner command needs from config, with the runner's defaults applied. */
 export type RunnerSettings = {
   host: PathHost;
+  /** The environment the settings were resolved with, which every command the runner runs gets. */
+  env: Record<string, string | undefined>;
   /** Core's config for the working folder, as resolved: what the run reads `X4_MOD_PATH` from. */
   config: ResolvedConfig;
   /** `X4_PATH`. */
@@ -42,7 +44,7 @@ export type RunnerSettings = {
 };
 
 export type SettingsOptions = {
-  env?: Record<string, string | undefined>;
+  env: Record<string, string | undefined>;
   host?: PathHost;
 };
 
@@ -52,7 +54,7 @@ export type SettingsOptions = {
  * Throws {@link CouldNotRun} when `X4_PATH` is missing, a lock setting isn't seconds
  * or `X4_GAME_LOCK_BUDGET` isn't a duration.
  */
-export function resolveSettings(cwd: string, options: SettingsOptions = {}): RunnerSettings {
+export function resolveSettings(cwd: string, options: SettingsOptions): RunnerSettings {
   const { env, host, config } = configFor(cwd, options);
   let install: string;
   try {
@@ -63,10 +65,11 @@ export function resolveSettings(cwd: string, options: SettingsOptions = {}): Run
   const keys = config.runnerKeys ?? {};
   return {
     host,
+    env,
     config,
     install,
     exe: keys.X4_EXE?.value ?? defaultExe(install),
-    profileRoot: keys.X4_PROFILE_ROOT?.value ?? defaultProfileRoot(host),
+    profileRoot: keys.X4_PROFILE_ROOT?.value ?? defaultProfileRoot(host, env),
     profileId: keys.X4_TEST_PROFILE_ID?.value ?? DEFAULT_TEST_PROFILE_ID,
     runArchive: keys.X4_RUN_ARCHIVE?.value ?? defaultRunArchive(host, env),
     lock: gameLockSettings({
@@ -82,14 +85,14 @@ export function resolveSettings(cwd: string, options: SettingsOptions = {}): Run
  * `X4_RUN_ARCHIVE` with its default, for commands that need only the run
  * archive (`attach`): no `X4_PATH` needed.
  */
-export function resolveRunArchive(cwd: string, options: SettingsOptions = {}): string {
+export function resolveRunArchive(cwd: string, options: SettingsOptions): string {
   const { env, host, config } = configFor(cwd, options);
   return config.runnerKeys?.X4_RUN_ARCHIVE?.value ?? defaultRunArchive(host, env);
 }
 
 /** Core's config for `cwd`, with the environment and path host it was resolved with. */
 function configFor(cwd: string, options: SettingsOptions) {
-  const env = options.env ?? process.env;
+  const { env } = options;
   const host = options.host ?? currentPathHost();
   return { env, host, config: resolveConfig(cwd, { env, pathHost: host }) };
 }
@@ -106,8 +109,8 @@ function defaultExe(install: string): string {
   return existsSync(noSteam) ? noSteam : join(install, "X4.exe");
 }
 
-function defaultProfileRoot(host: PathHost): string | undefined {
-  const documents = documentsFolder(host);
+function defaultProfileRoot(host: PathHost, env: Record<string, string | undefined>): string | undefined {
+  const documents = documentsFolder(host, env);
   return documents && join(documents, "Egosoft", "X4");
 }
 
