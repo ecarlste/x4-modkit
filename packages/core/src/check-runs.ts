@@ -4,7 +4,7 @@ import { ALLOWLIST_FILE, loadAllowlist, type Allowlist } from "./allowlist.ts";
 import { findRepoRoot, requireConfigKey, resolveConfig, type ResolveConfigOptions, type ResolvedConfig } from "./config.ts";
 import { ModkitError } from "./errors.ts";
 import { CONTENT_XML } from "./content-xml.ts";
-import { allowedOrders, resolveStack, type ResolveStackOptions, type Stack } from "./stack.ts";
+import { allowedOrders, reorderStack, resolveStack, type ResolveStackOptions, type Stack } from "./stack.ts";
 
 /**
  * One stack a check resolves: `top` and how to build it. With no `top`: the
@@ -28,9 +28,6 @@ export type CheckRunsOptions = ResolveConfigOptions & {
   resolveStack?: StackResolver;
 };
 
-/** A resolved stack of a check, with what it was resolved from. Internal. */
-export type CheckStack = { top: string; options: CheckStackOptions; stack: Stack };
-
 /**
  * Resolves config and every stack a check asks for. A stack naming no `top`
  * gets the default stack ({@link CheckStackOptions}). Also returns the judged
@@ -41,10 +38,10 @@ export type CheckStack = { top: string; options: CheckStackOptions; stack: Stack
 export async function resolveCheckStacks(
   options: CheckRunsOptions,
   config: ResolvedConfig = resolveConfig(options.cwd, options),
-): Promise<{ install: string; stacks: CheckStack[]; judge: string[] }> {
+): Promise<{ stacks: Stack[]; judge: string[] }> {
   const resolve = options.resolveStack ?? resolveStack;
   const install = requireConfigKey(config, "X4_PATH");
-  const stacks: CheckStack[] = [];
+  const stacks: Stack[] = [];
   let judge: string[] | undefined;
   for (const given of Array.isArray(options.stack) ? options.stack : [options.stack ?? {}]) {
     const opts = layerFoldersFrom(options.cwd, given);
@@ -55,12 +52,12 @@ export async function resolveCheckStacks(
     const top = withTestExtension ? testExtension : mod;
     const stackOptions = withTestExtension ? { ...opts, extraLayers: [mod, ...(opts.extraLayers ?? [])] } : opts;
     const stack = await resolve(install, top, stackOptions);
-    stacks.push({ top, options: stackOptions, stack });
+    stacks.push(stack);
     const modId = withTestExtension ? stack.layers.find((l) => samePath(l.folder, mod))?.id : undefined;
     judge ??= modId === undefined ? [stack.top] : [modId, stack.top];
   }
   if (stacks.length === 0) throw new Error("a check needs at least one stack");
-  return { install, stacks, judge: judge! };
+  return { stacks, judge: judge! };
 }
 
 /**
@@ -116,16 +113,15 @@ export function checkAllowlist(options: CheckRunsOptions): Allowlist {
  * its own order, then with `orders: "all"` every other allowed order. Ids:
  * `default`, `order-2`… for one stack; `stack-1`, `stack-1.order-2`… for
  * several. `truncated` when there were more allowed orders than `allowedOrders`
- * gives. Internal.
+ * gives. The orders share the stack's layers, so the install isn't read again
+ * for each (#300). Internal.
  */
-export async function stackRuns(
-  install: string,
-  { top, options, stack }: CheckStack,
+export function stackRuns(
+  stack: Stack,
   s: number,
   count: number,
   orders: "default" | "all" = "default",
-  resolve: StackResolver = resolveStack,
-): Promise<{ runs: { id: string; stack: Stack }[]; truncated: boolean }> {
+): { runs: { id: string; stack: Stack }[]; truncated: boolean } {
   const prefix = count > 1 ? `stack-${s + 1}` : "";
   const ordered = [stack];
   let truncated = false;
@@ -134,7 +130,7 @@ export async function stackRuns(
     const allowed = allowedOrders(stack);
     truncated = allowed.truncated;
     for (const order of allowed.orders) {
-      if (order.join("\u0000") !== own) ordered.push(await resolve(install, top, { ...options, order }));
+      if (order.join("\u0000") !== own) ordered.push(reorderStack(stack, order));
     }
   }
   const runs = ordered.map((run, o) => ({

@@ -13,6 +13,16 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
   `node:ffi` (milliseconds), and stops the game with `process.kill` instead of `taskkill`, which asks WMI too. On a
   Node without a working `node:ffi` (26.0.0, `--no-experimental-ffi`, or `--permission` without `--allow-ffi`) it
   falls back to `tasklist`. WSL is unchanged.
+- Checks and merges no longer fail with `EPERM` when Windows refuses a read for a moment (#300). A ReFS volume, such as
+  a Dev Drive, freezes briefly while other programs create and delete many files on it, and refuses some opens of any
+  file there. Core now tries such a read again, for up to about 0.2 s.
+- A folder of an install that can't be read is an error, no longer taken for an empty one (#300), which could leave its
+  files out of a merge without a word. A missing folder still counts as empty.
+
+### Changed
+
+- The patch and reference checks with `orders: "all"` resolve each stack once instead of once per load order (#300):
+  about 5 times faster on a small install with 100 orders. A `resolveStack` passed to a check is called once per stack.
 
 ## [1.4.1] - 2026-12-14
 

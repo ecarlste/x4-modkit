@@ -3,6 +3,7 @@ import { basename, join, resolve } from "node:path";
 import { isNotFound } from "./catalog.ts";
 import { CONTENT_XML, parseContentXml } from "./content-xml.ts";
 import { isModkitError, ModkitError } from "./errors.ts";
+import { retryRefused } from "./refused.ts";
 import { discoverSources, listSourceFiles, type Source } from "./sources.ts";
 
 /** A dependency named in a layer's `content.xml`. */
@@ -98,13 +99,7 @@ export async function resolveStack(
   const chosen = collect(roots, installed, disabled);
   const broken = chosen.find((c) => c.parseError !== undefined);
   if (broken) throw broken.parseError;
-  const gameOrder = defaultOrder(chosen, byFolderIgnoringCase);
-  let orderVerified = sameIds(gameOrder, defaultOrder(chosen, byFolderExact));
-  let final = gameOrder;
-  if (options.order !== undefined) {
-    final = explicitOrder(chosen, options.order);
-    orderVerified &&= sameIds(final, gameOrder);
-  }
+  const { layers: final, orderVerified } = orderLayers(chosen, options.order);
 
   const vanilla: Layer = {
     id: VANILLA_ID,
@@ -120,6 +115,18 @@ export async function resolveStack(
     layers.push({ ...c, sources, unread: await findUnread(sources) });
   }
   return { install: installPath, top: top?.id ?? VANILLA_ID, gameVersion, layers, orderVerified, preferLooseFiles };
+}
+
+/**
+ * The stack `resolveStack` would give for the same layers in another `order`,
+ * without reading the install again: its layers are the same objects, so what
+ * was read and cached for one order serves them all. Throws
+ * `stack-invalid-order`. Internal.
+ */
+export function reorderStack(stack: Stack, order: string[]): Stack {
+  const [vanilla, ...extensions] = stack.layers as [Layer, ...Layer[]];
+  const { layers, orderVerified } = orderLayers(extensions, order);
+  return { ...stack, layers: [vanilla, ...layers], orderVerified };
 }
 
 /**
@@ -157,7 +164,7 @@ async function installedLayers(installPath: string): Promise<Map<string, Candida
   const root = join(installPath, "extensions");
   let entries;
   try {
-    entries = await readdir(root, { withFileTypes: true });
+    entries = await retryRefused(() => readdir(root, { withFileTypes: true }));
   } catch (error) {
     if (isNotFound(error)) return new Map();
     throw error;
@@ -174,7 +181,7 @@ async function installedLayers(installPath: string): Promise<Map<string, Candida
 async function readLayer(folder: string): Promise<Candidate | undefined> {
   let bytes;
   try {
-    bytes = await readFile(join(folder, CONTENT_XML));
+    bytes = await retryRefused(() => readFile(join(folder, CONTENT_XML)));
   } catch (error) {
     if (isNotFound(error) || (error as NodeJS.ErrnoException).code === "ENOTDIR") return undefined;
     throw error;
@@ -246,6 +253,16 @@ function collect(roots: Candidate[], installed: Map<string, Candidate>, disabled
   return [...done.values()];
 }
 
+/** What putting layers in order looks at. */
+type Orderable = Pick<Layer, "id" | "folder" | "dependencies">;
+
+/** The non-vanilla layers in `order`, or in the game's own order without one, and whether that order is verified. */
+function orderLayers<L extends Orderable>(layers: L[], order: string[] | undefined): { layers: L[]; orderVerified: boolean } {
+  const gameOrder = defaultOrder(layers, byFolderIgnoringCase);
+  const final = order === undefined ? gameOrder : explicitOrder(layers, order);
+  return { layers: final, orderVerified: sameIds(gameOrder, defaultOrder(layers, byFolderExact)) && sameIds(final, gameOrder) };
+}
+
 /** Peers by folder name, ignoring case (inferred), then exactly. */
 function byFolderIgnoringCase(a: { folder: string }, b: { folder: string }): number {
   return compare(basename(a.folder).toLowerCase(), basename(b.folder).toLowerCase()) || byFolderExact(a, b);
@@ -261,21 +278,21 @@ function compare(a: string, b: string): number {
 }
 
 /** Dependencies first; among the layers ready to load, the lowest folder name goes next. */
-function defaultOrder(layers: Candidate[], byFolder: (a: Candidate, b: Candidate) => number): Candidate[] {
+function defaultOrder<L extends Orderable>(layers: L[], byFolder: (a: L, b: L) => number): L[] {
   const ids = new Set(layers.map((l) => l.id));
   const placed = new Set<string>();
   const remaining = [...layers].sort(byFolder);
-  const ordered: Candidate[] = [];
+  const ordered: L[] = [];
   while (remaining.length > 0) {
     const next = remaining.findIndex((l) => l.dependencies.every((d) => !ids.has(d.id) || placed.has(d.id)));
-    const [layer] = remaining.splice(next, 1) as [Candidate];
+    const [layer] = remaining.splice(next, 1) as [L];
     ordered.push(layer);
     placed.add(layer.id);
   }
   return ordered;
 }
 
-function explicitOrder(layers: Candidate[], order: string[]): Candidate[] {
+function explicitOrder<L extends Orderable>(layers: L[], order: string[]): L[] {
   const ids = order[0] === VANILLA_ID ? order.slice(1) : order;
   const byId = new Map(layers.map((l) => [l.id, l]));
   const invalid = (reason: string) =>
@@ -296,7 +313,7 @@ function explicitOrder(layers: Candidate[], order: string[]): Candidate[] {
   return ids.map((id) => byId.get(id)!);
 }
 
-function sameIds(a: Candidate[], b: Candidate[]): boolean {
+function sameIds(a: Orderable[], b: Orderable[]): boolean {
   return a.length === b.length && a.every((l, i) => l.id === b[i]!.id);
 }
 
@@ -362,7 +379,7 @@ export function summarizeStack(stack: Stack): StackSummary {
 async function readGameVersion(installPath: string): Promise<string> {
   const path = join(installPath, "version.dat");
   try {
-    return (await readFile(path, "utf8")).trim();
+    return (await retryRefused(() => readFile(path, "utf8"))).trim();
   } catch (error) {
     if (!isNotFound(error)) throw error;
     throw new ModkitError("install-missing-catalog", { path }, `${path} is missing`, { cause: error });

@@ -21,6 +21,7 @@ import {
   type FindingWhy,
   type FileProblem,
 } from "./report.ts";
+import { retryRefused } from "./refused.ts";
 import { listSourceFiles, readSourceFile } from "./sources.ts";
 import { summarizeStack, VANILLA_ID, type Layer, type Stack, type StackSummary } from "./stack.ts";
 import { XElement, type XDocument } from "./xml/dom.ts";
@@ -382,8 +383,8 @@ export type CheckLayerFilesOptions = CheckRunsOptions & {
 export async function checkLayerFiles(options: CheckLayerFilesOptions): Promise<CheckReport> {
   let summary: StackSummary | undefined;
   try {
-    const { install, stacks, judge: defaultJudge } = await resolveCheckStacks(options);
-    summary = summarizeStack(stacks[0]!.stack);
+    const { stacks, judge: defaultJudge } = await resolveCheckStacks(options);
+    summary = summarizeStack(stacks[0]!);
     const allowlist = checkAllowlist(options);
     const judged = new Set(options.judge ?? defaultJudge);
     const labels = options.labels ?? [];
@@ -392,12 +393,12 @@ export async function checkLayerFiles(options: CheckLayerFilesOptions): Promise<
     // A layer's files don't depend on the stack it is in: each folder is read once.
     const byFolder = new Map<string, Promise<LayerFinding[]>>();
     // The schemas are the base layer's, the same in every stack of one install.
-    const context = await ruleContext(stacks[0]!.stack);
+    const context = await ruleContext(stacks[0]!);
 
     const runs: CheckReport["runs"] = [];
     let anyJudged = false;
     for (const [index, checkStack] of stacks.entries()) {
-      for (const { id, stack } of (await stackRuns(install, checkStack, index, stacks.length, "default", options.resolveStack)).runs) {
+      for (const { id, stack } of stackRuns(checkStack, index, stacks.length).runs) {
         const run = summarizeStack(stack);
         runs.push({ id, order: run.order });
         const active = usage.activeIn({ gameVersion: run.gameVersion, layers: run.order, labels });
@@ -500,7 +501,7 @@ function declaredElementNames(set: XsdSet): string[] {
 
 async function readContentXml(folder: string): Promise<Uint8Array | undefined> {
   try {
-    return await readFile(join(folder, CONTENT_XML));
+    return await retryRefused(() => readFile(join(folder, CONTENT_XML)));
   } catch (error) {
     if (isNotFound(error)) return undefined;
     throw error;
