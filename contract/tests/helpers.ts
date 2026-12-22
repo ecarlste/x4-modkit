@@ -58,7 +58,8 @@ export async function connect(options: CreateServerOptions) {
  * workspace package. Unbuilt (plain `npm test`), its `dist/*.js` bin runs from
  * the matching `src/*.ts` under the `x4-modkit-source` condition. The
  * environment is bare: only `env`, the PATH and Windows' own variables, a
- * compile cache, and a home inside `cwd`.
+ * compile cache, the C locale (git starts faster in it on Windows), and a home
+ * inside `cwd`.
  */
 export function runnerCli(args: string[], { cwd, env = {} }: { cwd: string; env?: Record<string, string> }) {
   const pkg = require.resolve("x4-mod-runner/package.json");
@@ -73,6 +74,7 @@ export function runnerCli(args: string[], { cwd, env = {} }: { cwd: string; env?
     env: {
       ...base,
       NODE_COMPILE_CACHE: COMPILE_CACHE,
+      LC_ALL: "C",
       HOME: home,
       USERPROFILE: home,
       XDG_CONFIG_HOME: join(home, ".config"),

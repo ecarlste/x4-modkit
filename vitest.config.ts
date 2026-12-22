@@ -8,6 +8,9 @@ export default defineConfig({
   resolve: { conditions },
   ssr: { resolve: { conditions } },
   test: {
+    // Git for Windows sets up translations at every start, about 25 ms a process, unless the locale is C. Every process
+    // a test starts with the worker's environment inherits this, whatever locale the contributor has set.
+    env: { LC_ALL: "C" },
     projects: [
       {
         extends: true,

@@ -97,12 +97,22 @@ function runnerEnv({ cwd, env = {}, interop = false }: RunnerOptions): Record<st
   return { ...merged, PATH: merged.PATH ? `${stubs}${delimiter}${merged.PATH}` : stubs };
 }
 
-/** The environment a child process needs, with home folders under `home`. */
+/**
+ * The environment a child process needs, with home folders under `home`, and the C locale the root `vitest.config.ts`
+ * gives every test worker, so git starts faster on Windows.
+ */
 export function baseEnv(home: string): Record<string, string> {
   const keep = ["PATH", "Path", "SystemRoot", "SYSTEMROOT", "WINDIR", "COMSPEC", "PATHEXT", "WSL_DISTRO_NAME", "WSL_INTEROP", "TEMP", "TMP"];
   const env: Record<string, string> = {};
   for (const key of keep) if (process.env[key] !== undefined) env[key] = process.env[key];
-  return { ...env, HOME: home, USERPROFILE: home, XDG_CONFIG_HOME: join(home, ".config"), XDG_STATE_HOME: join(home, ".state") };
+  return {
+    ...env,
+    LC_ALL: "C",
+    HOME: home,
+    USERPROFILE: home,
+    XDG_CONFIG_HOME: join(home, ".config"),
+    XDG_STATE_HOME: join(home, ".state"),
+  };
 }
 
 /** A temp folder holding `.git`, so config lookups stop there. Dispose to remove it. */
