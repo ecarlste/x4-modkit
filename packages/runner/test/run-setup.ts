@@ -1,14 +1,20 @@
 // The fake install, repo and fake game scripts the in-game run tests (manual, deploy) start from.
-import { readFileSync } from "node:fs";
-import { mkdir, writeFile } from "node:fs/promises";
+import { existsSync, readFileSync } from "node:fs";
+import { mkdir, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { fromJSONSchema } from "zod";
 import { contentXml, fakeInstall, layer } from "x4-modkit/testing";
 import type { FakeGameScript, FakeGameStart } from "./fake-game/script.ts";
-import { addFakeGame, repo, writeScript } from "./helpers.ts";
+import { addFakeGame, repo, runner, writeScript, type CliResult } from "./helpers.ts";
 
 /** The first line X4 writes to a debug log: the run id comes from its clock. */
 export const LOG_HEADER = "Logfile started, time Sat Dec  5 14:03:22 2026";
+
+/** The `launchLog` limits, in ms, that `launchFailedRun` tries in turn. */
+const LAUNCH_LOG_LIMITS = [500, 2000, 8000];
+
+/** Long enough for a test that calls `launchFailedRun` to reach the last limit. */
+export const LAUNCH_FAILED_TIMEOUT = 30_000;
 
 /**
  * A fake install with a DLC and a playthrough extension, the fake game as
@@ -52,6 +58,30 @@ export async function setup(exe = "fake-game.exe") {
         ...extra,
       });
       return { path, started: () => JSON.parse(readFileSync(started, "utf8")) as FakeGameStart };
+    },
+    /**
+     * Runs the CLI with `args` on a game that starts, writes no log and hangs, so the runner kills it `limit` ms after
+     * launching it. On a loaded machine that can be before the game has recorded its start, which would leave no pid to
+     * check the kill with: that run is dropped, record and all, and tried again with a longer limit. A run that ended any
+     * other way, or left its deploy or the lock behind, throws with the runner's output instead.
+     */
+    async launchFailedRun(args: string[]): Promise<{ result: CliResult; start: FakeGameStart; limit: number }> {
+      for (const limit of LAUNCH_LOG_LIMITS) {
+        const game = await this.script({ steps: [{ hang: true }] });
+        const timings = JSON.stringify({ poll: 50, launchLog: limit });
+        const result = runner(args, { cwd: cwd.path, env: { ...this.env, X4_FAKE_GAME_SCRIPT: game.path, X4_MOD_RUNNER_TIMINGS: timings } });
+        try {
+          return { result, start: game.started(), limit };
+        } catch {
+          // Killed before it wrote the file, or halfway through.
+          const left = ["x4modkit.deploy.json", "game.lock"].filter((name) => existsSync(join(install.path, name)));
+          if (result.code !== 2 || !result.stdout.includes("End reason: launch-failed") || left.length > 0) {
+            throw new Error(`the game recorded no start, in a run that wasn't a clean launch-failed (exit ${result.code}, left behind: ${left.join(", ") || "nothing"})\n${result.stdout}\n${result.stderr}`);
+          }
+          await rm(archive, { recursive: true, force: true });
+        }
+      }
+      throw new Error(`the fake game never recorded its start within ${LAUNCH_LOG_LIMITS.at(-1)} ms`);
     },
     async [Symbol.asyncDispose]() {
       await cwd[Symbol.asyncDispose]();

@@ -4,9 +4,9 @@ import { mkdir, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { parse as parseJUnit, type TestSuites } from "junit2json";
 import { describe, expect, test } from "vitest";
-import type { FakeGameStep } from "./fake-game/script.ts";
-import { runner, startRunner, until } from "./helpers.ts";
-import { LOG_HEADER, parseSummary, readSummary, setup } from "./run-setup.ts";
+import type { FakeGameStart } from "./fake-game/script.ts";
+import { runner, startRunner, until, type CliResult } from "./helpers.ts";
+import { LAUNCH_FAILED_TIMEOUT, LOG_HEADER, parseSummary, readSummary, setup } from "./run-setup.ts";
 
 /** Makes `folder` a git repo on `main` with one commit of everything in it but what `.gitignore` names. */
 async function commitAll(folder: string) {
@@ -243,14 +243,20 @@ describe("manual", () => {
     expect(markdown).toContain("Error in AI script order.mymod: something");
   });
 
-  test.each<[string, FakeGameStep, object]>([
-    ["exited-early", { exit: 0 }, {}],
-    ["launch-failed", { hang: true }, { poll: 50, launchLog: 500 }],
-  ])("a game that writes no log ends %s with the Steam hint, exit 2, cleans up, lets the lock go and still leaves a record", async (endReason, step, timings) => {
-    await using s = await setup();
-    const game = await s.script({ steps: [step] });
+  /** Runs `manual` on a game that quits at once, with no log. */
+  async function exitedEarlyRun(s: Awaited<ReturnType<typeof setup>>) {
+    const game = await s.script({ steps: [{ exit: 0 }] });
+    const result = runner(["manual"], { cwd: s.cwd.path, env: { ...s.env, X4_FAKE_GAME_SCRIPT: game.path } });
+    return { result, start: game.started() };
+  }
 
-    const result = runner(["manual"], { cwd: s.cwd.path, env: { ...s.env, X4_FAKE_GAME_SCRIPT: game.path, X4_MOD_RUNNER_TIMINGS: JSON.stringify(timings) } });
+  test.each<[string, (s: Awaited<ReturnType<typeof setup>>) => Promise<{ result: CliResult; start: FakeGameStart }>]>([
+    ["exited-early", exitedEarlyRun],
+    ["launch-failed", (s) => s.launchFailedRun(["manual"])],
+  ])("a game that writes no log ends %s with the Steam hint, exit 2, cleans up, lets the lock go and still leaves a record", { timeout: LAUNCH_FAILED_TIMEOUT }, async (endReason, run) => {
+    await using s = await setup();
+
+    const { result, start } = await run(s);
 
     expect(result.code).toBe(2);
     expect(result.stdout).toContain(`End reason: ${endReason}. `);
@@ -258,7 +264,7 @@ describe("manual", () => {
     const [runId] = readdirSync(join(s.archive, "mymod"));
     const summary = readSummary(join(s.archive, "mymod", runId!));
     expect(summary).toMatchObject({ endReason, hint: expect.stringContaining("X4_PROFILE_ROOT is wrong"), checks: { log: { status: "not-checked" } } });
-    expect(() => process.kill(game.started().pid, 0)).toThrow();
+    expect(() => process.kill(start.pid, 0)).toThrow();
     expect(existsSync(s.deployed)).toBe(false);
     expect(existsSync(join(s.install.path, "game.lock"))).toBe(false);
   });

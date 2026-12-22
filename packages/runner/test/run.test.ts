@@ -7,7 +7,7 @@ import { describe, expect, test } from "vitest";
 import { contentXml } from "x4-modkit/testing";
 import { runner } from "./helpers.ts";
 import type { FakeGameStep } from "./fake-game/script.ts";
-import { LOG_HEADER, parseSummary, readSummary, setup } from "./run-setup.ts";
+import { LAUNCH_FAILED_TIMEOUT, LOG_HEADER, parseSummary, readSummary, setup } from "./run-setup.ts";
 
 const MARKER = "[mymod-test]";
 const HARNESS_SOURCE = join(import.meta.dirname, "../harness/x4modkit_harness");
@@ -418,20 +418,18 @@ describe("run --tier", () => {
     expectCleanedUp(s);
   });
 
-  test("a game that writes no log in time is killed and ends launch-failed with the Steam hint, exit 2", async () => {
+  test("a game that writes no log in time is killed and ends launch-failed with the Steam hint, exit 2", { timeout: LAUNCH_FAILED_TIMEOUT }, async () => {
     await using s = await runSetup();
-    const game = await s.script({ steps: [{ hang: true }] });
-    const env = { ...s.env, X4_FAKE_GAME_SCRIPT: game.path, X4_MOD_RUNNER_TIMINGS: JSON.stringify({ poll: 50, launchLog: 500 }) };
 
-    const result = runner(["run", "--tier", "fast"], { cwd: s.cwd.path, env });
+    const { result, start, limit } = await s.launchFailedRun(["run", "--tier", "fast"]);
 
     expect(result.code).toBe(2);
     const [runId] = readdirSync(join(s.archive, "mymod"));
     const summary = readSummary(join(s.archive, "mymod", runId!));
     expect(summary).toMatchObject({ endReason: "launch-failed", hint: expect.stringContaining("hands the launch to Steam") });
-    expect(Date.parse(summary.ended) - Date.parse(summary.started)).toBeGreaterThanOrEqual(500);
+    expect(Date.parse(summary.ended) - Date.parse(summary.started)).toBeGreaterThanOrEqual(limit);
     expect(result.stdout).toContain("X4_PROFILE_ROOT is wrong");
-    expectCleanedUp(s, game.started().pid);
+    expectCleanedUp(s, start.pid);
   });
 
   test("a game that doesn't quit after the run's end is killed after the grace, and the run still ends normal", async () => {
