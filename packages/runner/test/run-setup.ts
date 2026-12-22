@@ -1,5 +1,5 @@
 // The fake install, repo and fake game scripts the in-game run tests (manual, deploy) start from.
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { mkdir, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { fromJSONSchema } from "zod";
@@ -62,7 +62,8 @@ export async function setup(exe = "fake-game.exe") {
     /**
      * Runs the CLI with `args` on a game that starts, writes no log and hangs, so the runner kills it `limit` ms after
      * launching it. On a loaded machine that can be before the game has recorded its start, which would leave no pid to
-     * check the kill with: that run is dropped, record and all, and tried again with a longer limit.
+     * check the kill with: that run is dropped, record and all, and tried again with a longer limit. A run that ended any
+     * other way, or left its deploy or the lock behind, throws with the runner's output instead.
      */
     async launchFailedRun(args: string[]): Promise<{ result: CliResult; start: FakeGameStart; limit: number }> {
       for (const limit of LAUNCH_LOG_LIMITS) {
@@ -73,6 +74,10 @@ export async function setup(exe = "fake-game.exe") {
           return { result, start: game.started(), limit };
         } catch {
           // Killed before it wrote the file, or halfway through.
+          const left = ["x4modkit.deploy.json", "game.lock"].filter((name) => existsSync(join(install.path, name)));
+          if (result.code !== 2 || !result.stdout.includes("End reason: launch-failed") || left.length > 0) {
+            throw new Error(`the game recorded no start, in a run that wasn't a clean launch-failed (exit ${result.code}, left behind: ${left.join(", ") || "nothing"})\n${result.stdout}\n${result.stderr}`);
+          }
           await rm(archive, { recursive: true, force: true });
         }
       }
