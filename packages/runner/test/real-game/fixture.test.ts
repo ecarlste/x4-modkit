@@ -40,7 +40,7 @@ test("the fixture's tier, logged as the harness would, meets the real-game proje
   });
   const before = installSnapshot(install.path);
 
-  const result = runner(["run", "--tier", TIER], {
+  const result = await runner(["run", "--tier", TIER], {
     cwd: repo.path,
     env: {
       X4_PATH: install.path,

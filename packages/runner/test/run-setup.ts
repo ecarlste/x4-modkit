@@ -68,7 +68,7 @@ export async function setup(exe = "fake-game.exe") {
       for (const limit of LAUNCH_LOG_LIMITS) {
         const game = await this.script({ steps: [{ hang: true }] });
         const timings = JSON.stringify({ poll: 50, launchLog: limit });
-        const result = runner(args, { cwd: cwd.path, env: { ...this.env, X4_FAKE_GAME_SCRIPT: game.path, X4_MOD_RUNNER_TIMINGS: timings } });
+        const result = await runner(args, { cwd: cwd.path, env: { ...this.env, X4_FAKE_GAME_SCRIPT: game.path, X4_MOD_RUNNER_TIMINGS: timings } });
         try {
           return { result, start: game.started(), limit };
         } catch {

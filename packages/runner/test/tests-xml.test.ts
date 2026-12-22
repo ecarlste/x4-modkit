@@ -55,7 +55,7 @@ describe("preflight on a test extension's tests.xml", () => {
     await using s = await setup();
     const folder = await testExtension(s.cwd.path, VALID);
 
-    const result = runner(["preflight"], { cwd: s.cwd.path, env: s.env });
+    const result = await runner(["preflight"], { cwd: s.cwd.path, env: s.env });
 
     expect(result.stderr).toBe("");
     expect(result.code).toBe(0);
@@ -70,7 +70,7 @@ describe("preflight on a test extension's tests.xml", () => {
     await using s = await setup();
     await testExtension(s.cwd.path, VALID);
 
-    const result = runner(["preflight"], { cwd: s.cwd.path, env: s.env });
+    const result = await runner(["preflight"], { cwd: s.cwd.path, env: s.env });
 
     expect(result.code).toBe(0);
     // fast: 60 + 60 + 5 + (120 / 6 + 30 realtime) + 3 × 3 + 60 + 30 deploy and cleanup = 274 s
@@ -84,7 +84,7 @@ describe("preflight on a test extension's tests.xml", () => {
     await using s = await setup();
     await testExtension(s.cwd.path, VALID);
 
-    const result = runner(["preflight"], { cwd: s.cwd.path, env: { ...s.env, X4_GAME_LOCK_BUDGET: "4min" } });
+    const result = await runner(["preflight"], { cwd: s.cwd.path, env: { ...s.env, X4_GAME_LOCK_BUDGET: "4min" } });
 
     expect(result.code).toBe(0);
     expect(result.stdout).toMatch(/Tier fast:.*, hold estimate 4min 34s of the 4min budget$/m);
@@ -98,7 +98,7 @@ describe("preflight on a test extension's tests.xml", () => {
   test("refuses an X4_GAME_LOCK_BUDGET that isn't a duration", async () => {
     await using s = await setup();
 
-    const result = runner(["preflight"], { cwd: s.cwd.path, env: { ...s.env, X4_GAME_LOCK_BUDGET: "five" } });
+    const result = await runner(["preflight"], { cwd: s.cwd.path, env: { ...s.env, X4_GAME_LOCK_BUDGET: "five" } });
 
     expect(result.code).toBe(2);
     expect(result.stderr).toContain(`X4_GAME_LOCK_BUDGET must be a duration such as 5min, not "five"`);
@@ -109,7 +109,7 @@ describe("preflight on a test extension's tests.xml", () => {
     await mkdir(join(s.env.X4_PATH, "game.queue"));
     await writeFile(join(s.env.X4_PATH, "game.queue", "000001"), "token=other\nwhat=run\n");
 
-    const result = runner(["run", "--tier", "fast"], { cwd: s.cwd.path, env: { ...s.env, X4_GAME_LOCK_BUDGET: "five", X4_GAME_LOCK_WAIT: "0" } });
+    const result = await runner(["run", "--tier", "fast"], { cwd: s.cwd.path, env: { ...s.env, X4_GAME_LOCK_BUDGET: "five", X4_GAME_LOCK_WAIT: "0" } });
 
     expect(result.code).toBe(2);
     expect(result.stderr).toBe(`x4-mod-runner: X4_GAME_LOCK_BUDGET must be a duration such as 5min, not "five"\n`);
@@ -122,7 +122,7 @@ describe("finding the test extension", () => {
     await mkdir(join(s.cwd.path, "mod"));
     await writeFile(join(s.cwd.path, "mod", "content.xml"), `<content id="mymod" enabled="1"/>`);
 
-    const result = runner(["preflight"], { cwd: s.cwd.path, env: s.env });
+    const result = await runner(["preflight"], { cwd: s.cwd.path, env: s.env });
 
     expect(result.code).toBe(0);
     expect(result.stdout).toContain("Test extension:  none found");
@@ -132,7 +132,7 @@ describe("finding the test extension", () => {
     await using s = await setup();
     const folder = await testExtension(s.cwd.path, VALID);
 
-    const result = runner(["preflight"], { cwd: join(s.cwd.path, "tests"), env: s.env });
+    const result = await runner(["preflight"], { cwd: join(s.cwd.path, "tests"), env: s.env });
 
     expect(result.code).toBe(0);
     expect(result.stdout).toContain(`Test extension:  ${folder}`);
@@ -146,7 +146,7 @@ describe("finding the test extension", () => {
     await writeFile(join(second, "content.xml"), `<content id="other_tests" enabled="0"/>`);
     await writeFile(join(second, "tests.xml"), VALID);
 
-    const result = runner(["preflight"], { cwd: s.cwd.path, env: s.env });
+    const result = await runner(["preflight"], { cwd: s.cwd.path, env: s.env });
 
     expect(result.code).toBe(2);
     expect(result.stderr).toContain(`More than one test extension in the repo`);
@@ -160,7 +160,7 @@ describe("the test extension's source content.xml", () => {
     await using s = await setup();
     const folder = await testExtension(s.cwd.path, VALID, `<content id="mymod_tests" name="My tests" version="100" enabled="${enabled}"/>`);
 
-    const result = runner(["preflight"], { cwd: s.cwd.path, env: s.env });
+    const result = await runner(["preflight"], { cwd: s.cwd.path, env: s.env });
 
     expect(result.code).toBe(0);
     expect(result.stdout).toContain(
@@ -174,7 +174,7 @@ describe("preflight refuses an invalid tests.xml with exit 2, naming the problem
     await using s = await setup();
     const folder = await testExtension(s.cwd.path, xml);
 
-    const result = runner(["preflight"], { cwd: s.cwd.path, env: s.env });
+    const result = await runner(["preflight"], { cwd: s.cwd.path, env: s.env });
 
     expect(result.code).toBe(2);
     expect(result.stderr).toContain(`Invalid ${join(folder, "tests.xml")}: ${problem}`);
@@ -184,7 +184,7 @@ describe("preflight refuses an invalid tests.xml with exit 2, naming the problem
     await using s = await setup();
     await testExtension(s.cwd.path, xml);
 
-    const result = runner(["preflight"], { cwd: s.cwd.path, env: s.env });
+    const result = await runner(["preflight"], { cwd: s.cwd.path, env: s.env });
 
     expect(result.stderr).toBe("");
     expect(result.code).toBe(0);

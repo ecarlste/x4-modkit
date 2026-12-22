@@ -31,7 +31,7 @@ describe("preflight", () => {
   test("passes with exit 0 when a run could start, and reports the install, game version and defaults", async () => {
     await using s = await setup();
 
-    const result = runner(["preflight"], { cwd: s.cwd.path, env: s.env });
+    const result = await runner(["preflight"], { cwd: s.cwd.path, env: s.env });
 
     expect(result.stderr).toBe("");
     expect(result.code).toBe(0);
@@ -45,7 +45,7 @@ describe("preflight", () => {
   test("defaults X4_EXE to X4.exe in the install when there is no X4_nonsteam.exe", async () => {
     await using s = await setup({ exe: "X4.exe" });
 
-    const result = runner(["preflight"], { cwd: s.cwd.path, env: s.env });
+    const result = await runner(["preflight"], { cwd: s.cwd.path, env: s.env });
 
     expect(result.code).toBe(0);
     expect(result.stdout).toContain(`X4_EXE:          ${join(s.install.path, "X4.exe")}`);
@@ -54,7 +54,7 @@ describe("preflight", () => {
   test("refuses a missing X4_EXE with exit 2, naming its path", async () => {
     await using s = await setup({ exe: false });
 
-    const result = runner(["preflight"], { cwd: s.cwd.path, env: s.env });
+    const result = await runner(["preflight"], { cwd: s.cwd.path, env: s.env });
 
     expect(result.code).toBe(2);
     expect(result.stderr).toContain(`X4_EXE not found: ${join(s.install.path, "X4.exe")}`);
@@ -65,7 +65,7 @@ describe("preflight", () => {
     const exe = join(s.install.path, "Elsewhere.exe");
     await writeFile(join(s.cwd.path, "x4.env"), `X4_EXE=${exe}\n`);
 
-    const result = runner(["preflight"], { cwd: s.cwd.path, env: s.env });
+    const result = await runner(["preflight"], { cwd: s.cwd.path, env: s.env });
 
     expect(result.code).toBe(2);
     expect(result.stderr).toContain(`X4_EXE not found: ${exe}`);
@@ -75,7 +75,7 @@ describe("preflight", () => {
   test.runIf(host === "wsl")("on WSL, runner() without interop gets failing Windows command stubs, so preflight's probe fails at once", async () => {
     await using s = await setup({ exe: false });
 
-    const result = runner(["preflight"], { cwd: s.cwd.path, env: s.env });
+    const result = await runner(["preflight"], { cwd: s.cwd.path, env: s.env });
 
     expect(result.code).toBe(2);
     expect(result.stderr).toContain("Couldn't check for a running X4 (tasklist failed)");
@@ -85,7 +85,7 @@ describe("preflight", () => {
     await using s = await setup();
     const missing = join(s.cwd.path, "no-profiles");
 
-    const result = runner(["preflight"], { cwd: s.cwd.path, env: { ...s.env, X4_PROFILE_ROOT: missing } });
+    const result = await runner(["preflight"], { cwd: s.cwd.path, env: { ...s.env, X4_PROFILE_ROOT: missing } });
 
     expect(result.code).toBe(2);
     expect(result.stderr).toContain(`Profile root not found: ${missing}. Set X4_PROFILE_ROOT`);
@@ -95,12 +95,10 @@ describe("preflight", () => {
     await using s = await setup();
     await using game = await startGame(s.exe!, s.cwd.path);
 
-    const result = runner(["preflight"], { cwd: s.cwd.path, env: s.env });
+    const result = await runner(["preflight"], { cwd: s.cwd.path, env: s.env });
 
     expect(result.code).toBe(2);
     expect(result.stderr).toContain(`X4 is running: X4_nonsteam.exe (pid ${game.pid})`);
-    // On Windows the probe loads node:ffi, whose ExperimentalWarning the runner keeps quiet (#256).
-    expect(result.stderr).not.toContain("ExperimentalWarning");
     expect(() => process.kill(game.pid, 0)).not.toThrow();
   });
 
@@ -110,7 +108,7 @@ describe("preflight", () => {
     await using other = await setup();
     await using _game = await startGame(other.exe!, other.cwd.path);
 
-    const result = runner(["preflight"], { cwd: s.cwd.path, env: s.env });
+    const result = await runner(["preflight"], { cwd: s.cwd.path, env: s.env });
 
     expect(result.stderr).toBe("");
     expect(result.code).toBe(0);
@@ -122,7 +120,7 @@ describe("preflight", () => {
     await writeFile(exe, "not a program");
     await chmod(exe, 0o644);
 
-    const result = runner(["preflight"], { cwd: s.cwd.path, env: s.env });
+    const result = await runner(["preflight"], { cwd: s.cwd.path, env: s.env });
 
     expect(result.code).toBe(2);
     expect(result.stderr).toMatch(/X4_EXE is not (executable on this platform|a Windows executable)/);
@@ -135,7 +133,7 @@ describe("preflight", () => {
     await writeFile(exe, "MZ\x90\x00");
     await chmod(exe, 0o755);
 
-    const result = runner(["preflight"], { cwd: s.cwd.path, env: s.env });
+    const result = await runner(["preflight"], { cwd: s.cwd.path, env: s.env });
 
     expect(result.code).toBe(2);
     expect(result.stderr).toContain(`X4_EXE is a Windows executable, which can't be launched on this platform`);
@@ -144,7 +142,7 @@ describe("preflight", () => {
   test("refuses a test profile id that isn't numeric", async () => {
     await using s = await setup();
 
-    const result = runner(["preflight"], { cwd: s.cwd.path, env: { ...s.env, X4_TEST_PROFILE_ID: "tests" } });
+    const result = await runner(["preflight"], { cwd: s.cwd.path, env: { ...s.env, X4_TEST_PROFILE_ID: "tests" } });
 
     expect(result.code).toBe(2);
     expect(result.stderr).toContain(`X4_TEST_PROFILE_ID must be a number, not "tests"`);
@@ -153,7 +151,7 @@ describe("preflight", () => {
   test("reports any game version, with no version gate", async () => {
     await using s = await setup({ version: "900" });
 
-    const result = runner(["preflight"], { cwd: s.cwd.path, env: s.env });
+    const result = await runner(["preflight"], { cwd: s.cwd.path, env: s.env });
 
     expect(result.code).toBe(0);
     expect(result.stdout).toContain("Game version:    9.00 (version.dat 900)");
@@ -165,7 +163,7 @@ describe("preflight", () => {
     const text = JSON.stringify({ runId: "20261205-213000", deployed: ["extensions/mod"], stashed: [] });
     await writeFile(manifest, text);
 
-    const result = runner(["preflight"], { cwd: s.cwd.path, env: s.env });
+    const result = await runner(["preflight"], { cwd: s.cwd.path, env: s.env });
 
     expect(result.code).toBe(0);
     expect(result.stdout).toContain(`Leftover deploy: ${manifest} (run 20261205-213000), left as found`);
@@ -176,7 +174,7 @@ describe("preflight", () => {
     await using s = await setup();
     await using state = await tempDir();
 
-    const result = runner(["preflight"], { cwd: s.cwd.path, env: { ...s.env, XDG_STATE_HOME: state.path, LOCALAPPDATA: state.path } });
+    const result = await runner(["preflight"], { cwd: s.cwd.path, env: { ...s.env, XDG_STATE_HOME: state.path, LOCALAPPDATA: state.path } });
 
     expect(result.code).toBe(0);
     expect(result.stdout).toContain(`Run archive:     ${join(state.path, "x4-modkit", "runs")}`);
@@ -185,7 +183,7 @@ describe("preflight", () => {
   test.runIf(host !== "posix")("defaults the profile root to Documents, as Windows resolves it, plus Egosoft\\X4", async () => {
     await using s = await setup();
 
-    const result = runner(["preflight"], { cwd: s.cwd.path, env: { X4_PATH: s.install.path }, interop: true });
+    const result = await runner(["preflight"], { cwd: s.cwd.path, env: { X4_PATH: s.install.path }, interop: true });
 
     const root = /Profile root:\s+(.+)/.exec(result.stdout + result.stderr)?.[1];
     expect(root).toMatch(/[\\/]Egosoft[\\/]X4$/);
@@ -195,7 +193,7 @@ describe("preflight", () => {
   test.runIf(host === "posix")("refuses with no profile root on plain POSIX, saying to set X4_PROFILE_ROOT", async () => {
     await using s = await setup();
 
-    const result = runner(["preflight"], { cwd: s.cwd.path, env: { X4_PATH: s.install.path } });
+    const result = await runner(["preflight"], { cwd: s.cwd.path, env: { X4_PATH: s.install.path } });
 
     expect(result.code).toBe(2);
     expect(result.stderr).toContain("Set X4_PROFILE_ROOT");
@@ -204,7 +202,7 @@ describe("preflight", () => {
   test("exits 2 when X4_PATH isn't set", async () => {
     await using cwd = await repo();
 
-    const result = runner(["preflight"], { cwd: cwd.path });
+    const result = await runner(["preflight"], { cwd: cwd.path });
 
     expect(result.code).toBe(2);
     expect(result.stderr).toContain("X4_PATH is not set");
@@ -215,7 +213,7 @@ describe("the CLI", () => {
   test("exits 2 for an unknown command or flag", async () => {
     await using cwd = await repo();
 
-    expect(runner(["launch-it"], { cwd: cwd.path }).code).toBe(2);
-    expect(runner(["preflight", "--nope"], { cwd: cwd.path }).code).toBe(2);
+    expect((await runner(["launch-it"], { cwd: cwd.path })).code).toBe(2);
+    expect((await runner(["preflight", "--nope"], { cwd: cwd.path })).code).toBe(2);
   });
 });

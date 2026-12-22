@@ -67,6 +67,23 @@
       // its probes swapped in, and the native process list, which only runs on Windows.
       "files": ["packages/runner/test/process.test.ts", "packages/runner/test/win32-processes.test.ts"],
       "rules": { "no-restricted-imports": "off" }
+    },
+    {
+      // The Runner CLI seam (docs/agents/codebase.md): `runner` calls the CLI's `main` in-process (#291).
+      "files": ["packages/runner/test/helpers.ts"],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "patterns": [
+              {
+                "group": ["**/src", "**/src/**", "!**/src/cli.ts"],
+                "message": "The runner's test helpers reach only the CLI's main (src/cli.ts), not its other internal modules."
+              }
+            ]
+          }
+        ]
+      }
     }
   ],
   "ignorePatterns": ["**/dist/**"]
