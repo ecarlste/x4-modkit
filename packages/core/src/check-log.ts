@@ -139,7 +139,7 @@ export async function checkLog(options: CheckLogOptions): Promise<LogCheckReport
   try {
     const config = resolveConfig(options.cwd, options);
     const path = options.path === undefined ? requireConfigKey(config, "X4_LOG") : resolve(options.cwd, options.path);
-    const { stack } = (await resolveCheckStacks(options, config)).stacks[0]!;
+    const stack = (await resolveCheckStacks(options, config)).stacks[0]!;
     summary = summarizeStack(stack);
     const allowlist = checkAllowlist(options);
     const read = await readLog(path);

@@ -1,8 +1,8 @@
 import { mkdir, mkdtempDisposable, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { describe, expect, test } from "vitest";
-import { ALLOWLIST_FILE, CHECK_REPORT_SCHEMA, checkPatches, formatReport, type CheckReport } from "x4-modkit";
+import { describe, expect, test, vi } from "vitest";
+import { ALLOWLIST_FILE, CHECK_REPORT_SCHEMA, checkPatches, formatReport, resolveStack, type CheckReport } from "x4-modkit";
 import { contentXml, diff, fakeInstall, layer, writeLayer, type Files } from "x4-modkit/testing";
 import { fromJSONSchema } from "zod";
 
@@ -398,6 +398,22 @@ describe("checkPatches", () => {
       expect(formatReport(all)).toMatch(/only the first 100/);
       expect(two).not.toHaveProperty("ordersTruncated");
       validate(all);
+    });
+
+    test("every order of a stack is judged on one resolve of it", async () => {
+      await using fixture = await peers();
+      const resolver = vi.fn(resolveStack);
+
+      const report = await checkPatches({
+        cwd: fixture.path,
+        env: { X4_PATH: fixture.path },
+        stack: { top: "hh", extraLayers: ["swi"] },
+        orders: "all",
+        resolveStack: resolver,
+      });
+
+      expect(report.runs.map((r) => r.order)).toEqual([["vanilla", "hh", "swi"], ["vanilla", "swi", "hh"]]);
+      expect(resolver).toHaveBeenCalledTimes(1);
     });
   });
 

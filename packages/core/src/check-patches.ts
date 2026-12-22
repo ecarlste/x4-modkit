@@ -266,8 +266,8 @@ export type CheckPatchesOptions = ResolveConfigOptions &
 export async function checkPatches(options: CheckPatchesOptions): Promise<CheckReport> {
   let summary: StackSummary | undefined;
   try {
-    const { install, stacks, judge: defaultJudge } = await resolveCheckStacks(options);
-    summary = summarizeStack(stacks[0]!.stack);
+    const { stacks, judge: defaultJudge } = await resolveCheckStacks(options);
+    summary = summarizeStack(stacks[0]!);
     const allowlist = checkAllowlist(options);
     const judge = options.judge ?? defaultJudge;
 
@@ -275,10 +275,10 @@ export async function checkPatches(options: CheckPatchesOptions): Promise<CheckR
     let ordersTruncated = false;
     let anyPaths = false;
     for (const [index, checkStack] of stacks.entries()) {
-      const { paths, languages } = await judgedFiles(checkStack.stack, judge);
+      const { paths, languages } = await judgedFiles(checkStack, judge);
       if (paths.length === 0 && languages.length === 0) continue;
       anyPaths = true;
-      const { runs: orderRuns, truncated } = await stackRuns(install, checkStack, index, stacks.length, options.orders, options.resolveStack);
+      const { runs: orderRuns, truncated } = stackRuns(checkStack, index, stacks.length, options.orders);
       ordersTruncated ||= truncated;
       for (const { id, stack: run } of orderRuns) {
         const outcomes: OpOutcome[] = [];

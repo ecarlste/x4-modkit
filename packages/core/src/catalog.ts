@@ -2,6 +2,7 @@ import { createHash } from "node:crypto";
 import { access, open, readFile, stat, type FileHandle } from "node:fs/promises";
 import { ModkitError } from "./errors.ts";
 import { toGamePath } from "./game-path.ts";
+import { retryRefused } from "./refused.ts";
 
 /** One file in a catalog: where its bytes sit in the `.dat`, and their MD5. */
 export type CatalogEntry = { gamePath: string; offset: number; size: number; md5: string };
@@ -16,13 +17,13 @@ const cache = new Map<string, CachedIndex>();
  * Indexes are cached per catalog until its size or mtime changes.
  */
 export async function catalogIndex(catPath: string): Promise<Map<string, CatalogEntry>> {
-  const info = await stat(catPath);
+  const info = await retryRefused(() => stat(catPath));
   const cached = cache.get(catPath);
   if (cached && cached.mtimeMs === info.mtimeMs && cached.size === info.size) return cached.entries;
 
   const entries = new Map<string, CatalogEntry>();
   let offset = 0;
-  for (const line of (await readFile(catPath, "utf8")).split(/\r?\n/)) {
+  for (const line of (await retryRefused(() => readFile(catPath, "utf8"))).split(/\r?\n/)) {
     if (line.trim() === "") continue;
     const parts = line.split(" ");
     const md5 = parts.at(-1)!.toLowerCase();
@@ -64,7 +65,7 @@ export async function readCatalogEntry(catPath: string, entry: CatalogEntry, dat
 export async function openDat(catPath: string): Promise<FileHandle> {
   const dat = datPath(catPath);
   try {
-    return await open(dat, "r");
+    return await retryRefused(() => open(dat, "r"));
   } catch (error) {
     if (isNotFound(error)) throw missingDat(dat, error);
     throw error;
@@ -75,7 +76,7 @@ export async function openDat(catPath: string): Promise<FileHandle> {
 export async function assertDatExists(catPath: string): Promise<void> {
   const dat = datPath(catPath);
   try {
-    await access(dat);
+    await retryRefused(() => access(dat));
   } catch (error) {
     if (isNotFound(error)) throw missingDat(dat, error);
     throw error;
@@ -88,6 +89,11 @@ function missingDat(dat: string, cause: unknown): ModkitError<"install-missing-c
 
 function datPath(catPath: string): string {
   return catPath.replace(/\.cat$/i, ".dat");
+}
+
+/** Whether nothing is at the path: it doesn't exist, or a folder in it is a file. */
+export function isMissing(error: unknown): boolean {
+  return isNotFound(error) || (error as NodeJS.ErrnoException | undefined)?.code === "ENOTDIR";
 }
 
 export function isNotFound(error: unknown): boolean {

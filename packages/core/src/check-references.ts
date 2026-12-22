@@ -143,8 +143,8 @@ export type CheckReferencesOptions = CheckRunsOptions &
 export async function checkReferences(options: CheckReferencesOptions): Promise<CheckReport> {
   let summary: StackSummary | undefined;
   try {
-    const { install, stacks, judge: defaultJudge } = await resolveCheckStacks(options);
-    summary = summarizeStack(stacks[0]!.stack);
+    const { stacks, judge: defaultJudge } = await resolveCheckStacks(options);
+    summary = summarizeStack(stacks[0]!);
     const allowlist = checkAllowlist(options);
     const judge = options.judge ?? defaultJudge;
     const languages = (options.languages ?? DEFAULT_LANGUAGES).map((l) => (/^\d{1,3}$/.test(l) ? l.padStart(3, "0") : l));
@@ -153,7 +153,7 @@ export async function checkReferences(options: CheckReferencesOptions): Promise<
     let ordersTruncated = false;
     let anyJudged = false;
     for (const [index, checkStack] of stacks.entries()) {
-      const { runs: orderRuns, truncated } = await stackRuns(install, checkStack, index, stacks.length, options.orders, options.resolveStack);
+      const { runs: orderRuns, truncated } = stackRuns(checkStack, index, stacks.length, options.orders);
       ordersTruncated ||= truncated;
       for (const { id, stack: run } of orderRuns) {
         const ids = await idIndex(run, { languages, judged: judge, ...(options.scope === undefined ? {} : { scope: options.scope }) });
