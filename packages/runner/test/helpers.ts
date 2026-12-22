@@ -78,20 +78,20 @@ export async function until<T>(check: () => T | undefined | false, what: string,
 }
 
 /**
- * Narrows the probe for a running X4 to the fake install in `env`'s X4_PATH, so on Windows a CLI run sees only its own
- * test's fake game, never another test file's or worktree's (`probeFolder` in `src/process.ts`).
+ * Narrows the probe for a running X4 to the fake install at `install`, so on Windows a CLI run sees only its own test's
+ * fake game, never another test file's or worktree's (`probeFolder` in `src/process.ts`).
  */
-export function ownFakeGameOnly(env: Record<string, string>): Record<string, string> {
-  return env.X4_PATH ? { X4_MOD_RUNNER_PROBE_FOLDER: env.X4_PATH } : {};
+export function ownFakeGameOnly(install: string | undefined): Record<string, string> {
+  return install ? { X4_MOD_RUNNER_PROBE_FOLDER: install } : {};
 }
 
 /**
  * The CLI's environment: {@link baseEnv}, the compile cache, {@link ownFakeGameOnly}, `env`, and the Windows command
- * stubs first on PATH unless `interop`. The cache isn't in `baseEnv`, which the packed bin runs with: Node keys entries by path, so a bin installed
- * in a new temp folder would add entries on every run that nothing reads again.
+ * stubs first on PATH unless `interop`. The cache isn't in `baseEnv`, which the packed bin runs with: Node keys entries
+ * by path, so a bin installed in a new temp folder would add entries on every run that nothing reads again.
  */
 function runnerEnv({ cwd, env = {}, interop = false }: RunnerOptions): Record<string, string> {
-  const merged: Record<string, string> = { ...baseEnv(cwd), NODE_COMPILE_CACHE: COMPILE_CACHE, ...ownFakeGameOnly(env), ...env };
+  const merged: Record<string, string> = { ...baseEnv(cwd), NODE_COMPILE_CACHE: COMPILE_CACHE, ...ownFakeGameOnly(env.X4_PATH), ...env };
   const stubs = inject("windowsStubs");
   if (interop || !stubs) return merged;
   return { ...merged, PATH: merged.PATH ? `${stubs}${delimiter}${merged.PATH}` : stubs };

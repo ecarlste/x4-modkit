@@ -31,7 +31,7 @@ test("the packed tarball's bin runs preflight", { timeout: 180_000 }, async () =
     env: { ...baseEnv(tmp.path), npm_config_cache: process.env.npm_config_cache ?? join(tmp.path, ".npm"),
       // npm prints a notice on stderr when a newer npm is out, which says nothing about the runner.
       npm_config_update_notifier: "false",
-      X4_PATH: install.path, X4_PROFILE_ROOT: profileRoot, ...ownFakeGameOnly({ X4_PATH: install.path }) },
+      X4_PATH: install.path, X4_PROFILE_ROOT: profileRoot, ...ownFakeGameOnly(install.path) },
     encoding: "utf8",
     shell: process.platform === "win32",
   });

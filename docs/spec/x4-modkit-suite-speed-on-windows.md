@@ -16,7 +16,7 @@ The gap has three causes, measured on the map:
 
 Five changes to the suite's config and test helpers, plus one prefactor of the runner's source that changes nothing for users. They land in order, and each is measured on top of the ones before it. One that isn't faster is reverted, not kept. The suite stays green on CI's Windows and Linux jobs throughout, and neither gets slower.
 
-1. The runner's tests split into two projects: the six files that name a fake game `X4*` keep running one at a time on Windows, and the other seven run in parallel.
+1. The runner's tests split into two projects: the six files that name a fake game `X4*` keep running one at a time on Windows, and the other seven run in parallel. (Superseded by [#296](https://github.com/ecarlste/x4-modkit/issues/296): every runner test file runs in parallel.)
 2. The helpers that start the CLI give it a compile cache: the contributor's `NODE_COMPILE_CACHE` when set, else a folder the suite owns.
 3. The suite sets `LC_ALL=C` for every process it starts, so git skips its translation setup whatever the contributor's environment.
 4. The runner's tests call `main(argv, io)` in-process instead of starting a Node process, except for the few that need a real one.
@@ -31,7 +31,7 @@ Five changes to the suite's config and test helpers, plus one prefactor of the r
 5. As a contributor who hasn't set `NODE_COMPILE_CACHE`, I want the runner's tests to keep a cache of their own between runs, so that later runs start faster with nothing to configure.
 6. As a contributor, I want the suite's own compile cache inside the repo's dependency folder, so that a fresh `npm ci` or deleting `node_modules` clears it.
 7. As a contributor on native Windows, I want the runner's tests that never start a fake game `X4*` to run in parallel, so that they don't wait on each other.
-8. As a contributor on native Windows, I want the runner's tests that do start a fake game `X4*` to keep running one at a time, so that one file's running fake X4 never refuses another file's preflight.
+8. As a contributor on native Windows, I want the runner's tests that do start a fake game `X4*` to keep running one at a time, so that one file's running fake X4 never refuses another file's preflight. (Superseded by [#296](https://github.com/ecarlste/x4-modkit/issues/296): each test sees only its own fake game.)
 9. As a contributor, I want the fake game built once per suite run, however many projects use it, so that splitting the runner's tests adds no build.
 10. As a contributor, I want most runner tests to call the CLI's `main` in-process, so that they don't each pay a Node start.
 11. As a contributor, I want an in-process runner test to see exactly what a spawned CLI would: the same bare environment, the same `cwd`, and the same stdout, stderr and exit code, so that the tests still prove what a user gets.
@@ -61,6 +61,7 @@ Five changes to the suite's config and test helpers, plus one prefactor of the r
 
 ### Step 1: runner files in parallel on Windows
 
+- **Superseded by [#296](https://github.com/ecarlste/x4-modkit/issues/296):** a test-only setting narrows the runner's probe to a test's own fake install, so the two projects below are one again, and all its files run in parallel. The rest of this step is as it was first built.
 - Expected, not measured: on Windows the runner project's 73.8 s in a row, against WSL's 30.1 s for the whole suite.
 - The runner project splits in two. One holds the six files that start a fake game named `X4*` (`deploy`, `game-lock`, `packed-bin`, `preflight`, `process`, `tests-xml`) and keeps today's rule: its files run one at a time on Windows, in parallel elsewhere. The other holds the remaining seven and runs its files in parallel everywhere. Both keep the runner's include and exclude rules otherwise (no `*.real-game.test.ts`).
 - The fake game stays built once per suite run, shared by both projects, not once per project.

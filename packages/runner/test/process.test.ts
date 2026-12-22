@@ -5,6 +5,7 @@ import { join } from "node:path";
 import { describe, expect, test } from "vitest";
 import type { PathHost } from "x4-modkit";
 import { windowsSide } from "../src/process.ts";
+import type { WindowsProcess } from "../src/win32-processes.ts";
 import { tempDir } from "./helpers.ts";
 
 const TASKLIST = '"X4_nonsteam.exe","4242","Console","1","1,234,567 K"\n';
@@ -80,7 +81,7 @@ describe("the Windows side's X4 probe narrowed to a folder", () => {
   }
 
   /** The pids that count as a running X4 with the setting at `folder`. */
-  function counted(listed: { name: string; pid: number; path: string }[] | undefined, folder: string | undefined, host: PathHost = { kind: "windows" }) {
+  function counted(listed: WindowsProcess[] | undefined, folder: string | undefined, host: PathHost = { kind: "windows" }) {
     const side = windowsSide("X4.exe", host, { listProcesses: () => listed, tasklist: () => TASKLIST }, { X4_MOD_RUNNER_PROBE_FOLDER: folder });
     return side.running()?.map((p) => p.pid);
   }
