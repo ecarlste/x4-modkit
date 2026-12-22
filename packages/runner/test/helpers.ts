@@ -8,6 +8,12 @@ import type { FakeGameScript } from "./fake-game/script.ts";
 
 const BIN = join(import.meta.dirname, "../src/bin.ts");
 
+/**
+ * Node's compile cache for the CLI runs, so they don't each compile the runner's sources again: the contributor's own,
+ * else a folder the suite keeps between runs, which deleting `node_modules` clears.
+ */
+const COMPILE_CACHE = process.env.NODE_COMPILE_CACHE || join(import.meta.dirname, "../../../node_modules/.cache/x4-modkit-compile-cache");
+
 export type CliResult = { code: number | null; stdout: string; stderr: string };
 
 /**
@@ -20,9 +26,9 @@ export type RunnerOptions = { cwd: string; env?: Record<string, string>; interop
 
 /**
  * Runs the `x4-mod-runner` CLI from source in a child process, as a user would.
- * The environment is `env` plus only what a process needs to start: no real
- * `x4.env` keys, and home and the XDG folders point into `cwd`, so the user's
- * own config and run archive stay out.
+ * The environment is `env` plus only what a process needs to start and a
+ * compile cache: no real `x4.env` keys, and home and the XDG folders point into
+ * `cwd`, so the user's own config and run archive stay out.
  */
 export function runner(args: string[], options: RunnerOptions): CliResult {
   const result = spawnSync(process.execPath, ["--conditions=x4-modkit-source", BIN, ...args], {
@@ -71,9 +77,13 @@ export async function until<T>(check: () => T | undefined | false, what: string,
   }
 }
 
-/** The CLI's environment: {@link baseEnv}, `env`, and the Windows command stubs first on PATH unless `interop`. */
+/**
+ * The CLI's environment: {@link baseEnv}, the compile cache, `env`, and the Windows command stubs first on PATH unless
+ * `interop`. The cache isn't in `baseEnv`, which the packed bin runs with: Node keys entries by path, so a bin installed
+ * in a new temp folder would add entries on every run that nothing reads again.
+ */
 function runnerEnv({ cwd, env = {}, interop = false }: RunnerOptions): Record<string, string> {
-  const merged = { ...baseEnv(cwd), ...env };
+  const merged: Record<string, string> = { ...baseEnv(cwd), NODE_COMPILE_CACHE: COMPILE_CACHE, ...env };
   const stubs = inject("windowsStubs");
   if (interop || !stubs) return merged;
   return { ...merged, PATH: merged.PATH ? `${stubs}${delimiter}${merged.PATH}` : stubs };

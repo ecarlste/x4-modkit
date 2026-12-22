@@ -12,6 +12,12 @@ import { createServer, type CreateServerOptions } from "x4-mod-mcp";
 
 const require = createRequire(import.meta.url);
 
+/**
+ * Node's compile cache for the bin: the contributor's own, else the folder the runner's tests keep under
+ * `node_modules` (named again here, since this folder imports nothing outside itself).
+ */
+const COMPILE_CACHE = process.env.NODE_COMPILE_CACHE || join(import.meta.dirname, "../../node_modules/.cache/x4-modkit-compile-cache");
+
 /** A JSON Schema core publishes as `x4-modkit/schemas/<file>`. */
 export function publishedSchema(file: string): Record<string, unknown> {
   return JSON.parse(readFileSync(require.resolve(`x4-modkit/schemas/${file}`), "utf8"));
@@ -51,8 +57,8 @@ export async function connect(options: CreateServerOptions) {
  * Runs the `x4-mod-runner` bin as `npx x4-mod-runner` would, from the
  * workspace package. Unbuilt (plain `npm test`), its `dist/*.js` bin runs from
  * the matching `src/*.ts` under the `x4-modkit-source` condition. The
- * environment is bare: only `env`, the PATH and Windows' own variables, and a
- * home inside `cwd`.
+ * environment is bare: only `env`, the PATH and Windows' own variables, a
+ * compile cache, and a home inside `cwd`.
  */
 export function runnerCli(args: string[], { cwd, env = {} }: { cwd: string; env?: Record<string, string> }) {
   const pkg = require.resolve("x4-mod-runner/package.json");
@@ -64,7 +70,15 @@ export function runnerCli(args: string[], { cwd, env = {} }: { cwd: string; env?
   const home = join(cwd, ".home");
   return spawnSync(process.execPath, ["--conditions=x4-modkit-source", script, ...args], {
     cwd,
-    env: { ...base, HOME: home, USERPROFILE: home, XDG_CONFIG_HOME: join(home, ".config"), XDG_STATE_HOME: join(home, ".state"), ...env },
+    env: {
+      ...base,
+      NODE_COMPILE_CACHE: COMPILE_CACHE,
+      HOME: home,
+      USERPROFILE: home,
+      XDG_CONFIG_HOME: join(home, ".config"),
+      XDG_STATE_HOME: join(home, ".state"),
+      ...env,
+    },
     encoding: "utf8",
   });
 }
