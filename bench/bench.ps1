@@ -83,8 +83,13 @@ function Find-Exe([string]$name) {
   $cmd.Source
 }
 if (-not $Git) { $Git = Find-Exe "git.exe" }
-$gitRoot = Split-Path (Split-Path $Git)
-if (-not $Bash) { $Bash = Join-Path $gitRoot "bin\bash.exe" }
+if (-not $Bash) {
+  # Git for Windows' root holds bin\bash.exe. Git is in its cmd folder, or, started from Git Bash, deeper (ucrt64\bin).
+  $gitRoot = Split-Path $Git
+  while ($gitRoot -and -not (Test-Path (Join-Path $gitRoot "bin\bash.exe"))) { $gitRoot = Split-Path $gitRoot }
+  if (-not $gitRoot) { throw "No bin\bash.exe in any folder above ${Git}: pass -Bash" }
+  $Bash = Join-Path $gitRoot "bin\bash.exe"
+}
 if (-not (Test-Path $Bash)) { throw "No bash at ${Bash}: pass -Bash" }
 $Node = Find-Exe "node.exe"
 # Started through WSL interop, PATH may lack the GitHub CLI that a Windows session has; the hook calls gh off main.

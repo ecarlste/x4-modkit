@@ -13,7 +13,10 @@
     bench.ps1 -Repo <repo> -Only npm-ci -SlowRuns 3 -Warmup 0 -Out results\<step>\npm-ci-extra
 
   -Git picks the git.exe to time (bench.ps1's default is the first on PATH, which differs between a PowerShell
-  and a Git Bash parent). With a -Git outside Git for Windows' cmd folder, pass -Bash too.
+  and a Git Bash parent, for the suite's own git calls too: start both sides of a comparison from the same shell).
+
+  A group that writes no results stops the step with exit 1, so a script can stop before the next one. A workflow that
+  ran and failed doesn't: its exit code is in the summary's exits.
 
 .EXAMPLE
   powershell -NoProfile -ExecutionPolicy Bypass -File bench\step.ps1 -Label 274-0-before
@@ -32,7 +35,16 @@ if ($Git) { $gitArg += '-Git', $Git }
 if ($Bash) { $gitArg += '-Bash', $Bash }
 foreach ($g in $Groups) {
   "=== $g $(Get-Date -Format HH:mm:ss)"
-  & powershell.exe -NoProfile -ExecutionPolicy Bypass -File (Join-Path $PSScriptRoot 'bench.ps1') -Repo $Repo -Only $g -SlowRuns $SlowRuns -Out "$base\$g" -Label $Label @gitArg 2>&1 | Select-Object -Last 3
+  $output = & powershell.exe -NoProfile -ExecutionPolicy Bypass -File (Join-Path $PSScriptRoot 'bench.ps1') -Repo $Repo -Only $g -SlowRuns $SlowRuns -Out "$base\$g" -Label $Label @gitArg 2>&1
+  $code = $LASTEXITCODE
+  $csv = "$base\$g\results.csv"
+  if ($code -ne 0 -or -not (Test-Path $csv) -or -not @(Import-Csv $csv).Count) {
+    $output | ForEach-Object { "$_" }
+    "=== FAILED $g (exit $code): no usable results, stopping"
+    exit 1
+  }
+  "git: $((Get-Content -Raw "$base\$g\context.json" | ConvertFrom-Json).tools.gitPath)"
+  $output | Select-Object -Last 3
 }
 "=== done $(Get-Date -Format HH:mm:ss)"
 Get-ChildItem $base -Directory | ForEach-Object { Import-Csv "$($_.FullName)\results.csv" } | Group-Object workflow | ForEach-Object {
