@@ -87,7 +87,7 @@ setx LANG C.UTF-8
 
 Programs started afterwards pick it up. Restart your terminals and editor.
 
-Measured: each git command got about 20 ms faster (`git status` 69 → 49 ms), the SessionStart hook 3.45 → 2.93 s, and the suite **130.5 → 120.1 s** (−8%), because the scripts tests start a lot of git.
+Measured: each git command got about 20 ms faster (`git status` 69 → 49 ms), the SessionStart hook 3.45 → 2.93 s, and the suite **130.5 → 120.1 s** (−8%), because the scripts tests start a lot of git. The suite has since set `LC_ALL=C` for its own git, so that gain no longer needs this step. Your own git commands and the hook still do.
 
 **What it costs:** git's messages are in English. `C.UTF-8` keeps UTF-8 in Git Bash's tools, which plain `C` would lose (`less` would show `git log`'s em-dashes as escapes). Use `LANG` rather than `LC_ALL`, so you can still override single categories. To undo, run `reg delete HKCU\Environment /v LANG /f`.
 
